@@ -108,7 +108,8 @@ App::run();
 7. **Pure view build**: Never mutate state or do disk/network I/O while building `view.php`; only inside callbacks (`action:`, `onSubmit`, `onAppear`, `task`, `onChange`).
 8. **Built-in I/O & images**: Use `URLSession::shared()` inside `App::go()` fibers (state bound via `Content::file()` auto-updates UI — no manual refresh). Use `AsyncImage($url)` for remote images; decode local `MyPHP\UI\Image::fromBytes()` once in state. Resolve bundled assets via `App::path(PathName::Resources) . '/file.png'`.
 9. **Empty states & charts**: Write `Chart($data)(...)` directly (single points auto-scale). Hide empty metric `Section`s or show `ContentUnavailableView` — never draw big empty placeholder boxes.
-10. **Minimal scope**: Build **only** the screens, controls, and actions requested. Never add unrequested gradients, decorative banners, custom colors, or extra tabs.
+10. **Minimal scope & progressive disclosure**: Build **only** the screens, controls, and actions requested. Never add unrequested gradients, decorative banners, custom colors, or extra tabs. Keep list screens clean — put create/edit forms behind `->toolbar(...)` + `->sheet(...)` or a `NavigationStack` sub-page, and collapse advanced/optional settings (>4 fields) inside `DisclosureGroup`.
+11. **Cross-platform symbols**: For `Tab(..., systemImage:)` and `Label`, prefer symbols mapped in `src/Platform/Android/MaterialSymbols.php` so Android tab icons never draw empty.
 
 ## 3. Common Views & Exact Signatures
 
