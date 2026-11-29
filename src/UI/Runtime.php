@@ -762,6 +762,7 @@ final class Runtime
                     $this->scrollAt($e[1], $e[2], $e[3], $e[4], $e[5] ?? true);
                     $this->wheeled = true;
                     if ($this->touchMode) {
+                        $this->pendingTouchField = null;
                         $this->touchScrollUntil = $this->now / 1e9 + 0.65;
                     }
                     break; // ['scroll', x, y, dx, dy, precise]: a mouse wheel's notches are not precise
@@ -3751,6 +3752,10 @@ final class Runtime
         $this->touchFlash = [];
         $this->pressDraggable = null;
         $this->pendingTouchField = null;
+        $this->input->events = array_values(array_filter(
+            $this->input->events,
+            static fn(array $e): bool => !($e[0] === 'down' && ($e[3] ?? 0) === 0),
+        ));
         $this->input->mouseDown = false;
         $this->input->mouseInside = false;
         $this->pointerPress = null;

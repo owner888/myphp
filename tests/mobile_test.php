@@ -550,6 +550,14 @@ $h->input->push(['scroll', $fx, $fy, 0.0, -40.0, true, false]);
 $h->frame();
 same(null, $h->rt->focus, 'scrolling after landing on TextField keeps focus null');
 same(null, $h->input->focus, 'scrolling after landing on TextField keeps keyboard closed');
+// Same-frame fast swipe (down + cancelTouchPress + scroll queued before frame) also keeps focus null
+$h->input->mouse($fx, $fy);
+$h->input->push(['down', $fx, $fy, 0, 1]);
+$h->rt->cancelTouchPress();
+$h->input->push(['scroll', $fx, $fy, 0.0, -40.0, true, false]);
+$h->frame();
+same(null, $h->rt->focus, 'same-frame fast swipe over TextField keeps focus null');
+same(null, $h->input->focus, 'same-frame fast swipe over TextField keeps keyboard closed');
 // Clean tap (down + up) focuses the field
 $h->clickOn($field);
 $h->frame();
