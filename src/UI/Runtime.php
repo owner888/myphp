@@ -345,6 +345,8 @@ final class Runtime
     private ?int $enterToggle = null;
     /** @var array<int, array{0: TextState, 1: float, 2: float, 3: float, 4: float, 5: float}> id => state, text x, text y, line h, size, inner width (text areas) */
     private array $fields = [];
+    /** @var array{0: int, 1: float, 2: float}|null Unfocused field pressed on a touch screen, awaiting release without scroll (cancelTouchPress clears it so scrolling over a field never pops the keyboard). */
+    private ?array $pendingTouchField = null;
     /** @var array<int, Closure> the nodes taking their input as it comes (Node::handleInput), from last frame, and the one that took a press, which the pointer's moves and release go to wherever they are */
     private array $inputs = [];
     private ?int $captured = null;
@@ -669,7 +671,7 @@ final class Runtime
                     $this->presses[] = [$e[1], $e[2]];
                     if ($this->touchMode) { $this->touchPressAt = hrtime(true) / 1e9; } // its pressed look waits (touchSettling)
                     $this->pressMods = ($e[5] ?? 0) & Key::MODIFIERS;
-                    $this->pressAt($e[1], $e[2]);
+                    $this->pressAt($e[1], $e[2], $e[4] < 2);
                     if ($e[4] >= 2 && $this->focus !== null && isset($this->fields[$this->focus])) {
                         $this->fields[$this->focus][0]->{$e[4] === 2 ? 'selectWord' : 'selectLine'}(); // a double click takes the word, a triple the line
                     }
@@ -712,7 +714,18 @@ final class Runtime
                     unset($p);
                     if ($this->drag !== null) {
                         $this->drag = null; // releasing the thumb is not a click
-                    } elseif ($e[3] === 1) { $this->rightClicks[] = [$e[1], $e[2]]; } elseif ($e[3] === 2) { $this->middleClicks[] = [$e[1], $e[2]]; } elseif (!$moved && $pressedHere) { $this->clicks[] = [$e[1], $e[2], ($e[5] ?? 0) & Key::MODIFIERS, $this->clickTakers($e[1], $e[2])]; }
+                    } elseif ($e[3] === 1) { $this->rightClicks[] = [$e[1], $e[2]]; } elseif ($e[3] === 2) { $this->middleClicks[] = [$e[1], $e[2]]; } elseif (!$moved && $pressedHere) {
+                        if ($this->pendingTouchField !== null) {
+                            [$fid, $fx, $fy] = $this->pendingTouchField;
+                            if (isset($this->fields[$fid])) {
+                                $this->focus = $fid;
+                                $this->focusVisible = false;
+                                $this->placeCaret($fid, $fx, $fy, false);
+                            }
+                        }
+                        $this->clicks[] = [$e[1], $e[2], ($e[5] ?? 0) & Key::MODIFIERS, $this->clickTakers($e[1], $e[2])];
+                    }
+                    $this->pendingTouchField = null;
                     break;
                 case 'drag':
                     if ($this->pointerPress !== null && $this->pointerPress['down']) {
@@ -2655,8 +2668,9 @@ final class Runtime
     }
 
     /** A left press: focuses the innermost field, button or list under it, placing the caret in a field. */
-    private function pressAt(float $x, float $y): void
+    private function pressAt(float $x, float $y, bool $deferTouchField = false): void
     {
+        $this->pendingTouchField = null;
         if ($this->keepsFocus($x, $y)) { return; }
         $best = null; $bestArea = INF;
         foreach ($this->focusables as $id) {
@@ -2669,6 +2683,11 @@ final class Runtime
             if ($this->focusedText() !== null || ($this->touch && $this->focus !== null && isset($this->fields[$this->focus]))) {
                 $this->focus = null; // a press on nothing to focus takes it from selectable text, as mygo's pointerDown; on a touch screen from a field too
             }
+            return;
+        }
+        if ($deferTouchField && ($this->touch || $this->touchMode) && isset($this->fields[$best]) && $best !== $this->focus) {
+            // On touch screens, defer focusing an unfocused text field until pointer release so starting a scroll gesture on a field never pops the soft keyboard.
+            $this->pendingTouchField = [$best, $x, $y];
             return;
         }
         if ($best !== $this->focus) {
@@ -3731,6 +3750,7 @@ final class Runtime
     {
         $this->touchFlash = [];
         $this->pressDraggable = null;
+        $this->pendingTouchField = null;
         $this->input->mouseDown = false;
         $this->input->mouseInside = false;
         $this->pointerPress = null;

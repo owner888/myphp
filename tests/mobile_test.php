@@ -521,3 +521,36 @@ foreach (['iOS', 'Android'] as $platform) {
     check(str_contains($window, '$rt->isDraggingControl() || $this->touchDragAxes !== 0'), "$platform Window lets a move go to a node dragged along an axis");
     check(str_contains($window, '$rt->pressDragAxes() ?: $this->touchDragAxes'), "$platform Window takes the axes from the press, or from the first touch");
 }
+
+// Scrolling a page when the finger lands on an unfocused TextField must not focus it or pop the soft keyboard;
+// only a clean tap (down + up without cancelTouchPress) focuses the field.
+$fieldVal = '';
+$h = new Headless(\MyPHP\UI\Content::view(function () use (&$fieldVal) {
+    return \Form()(
+        \Section(header: 'Profile')(
+            \TextField('Username', text: $fieldVal, prompt: 'Enter username'),
+        ),
+    );
+})->view, 390, 844);
+$h->rt->touch = true;
+$h->rt->touchMode = true;
+$h->frame(2);
+$field = $h->byLabel('Username');
+check($field !== null, 'touch scroll test finds TextField');
+$fx = $field->x + $field->w / 2;
+$fy = $field->y + $field->h / 2;
+// Simulate finger landing on field and starting a scroll (cancelTouchPress)
+$h->input->mouse($fx, $fy);
+$h->input->push(['down', $fx, $fy, 0, 1]);
+$h->frame();
+same(null, $h->rt->focus, 'finger down on unfocused TextField does not focus before release');
+same(null, $h->input->focus, 'finger down on unfocused TextField does not pop soft keyboard');
+$h->rt->cancelTouchPress();
+$h->input->push(['scroll', $fx, $fy, 0.0, -40.0, true, false]);
+$h->frame();
+same(null, $h->rt->focus, 'scrolling after landing on TextField keeps focus null');
+same(null, $h->input->focus, 'scrolling after landing on TextField keeps keyboard closed');
+// Clean tap (down + up) focuses the field
+$h->clickOn($field);
+$h->frame();
+check($h->rt->focus !== null && $h->input->focus !== null, 'clean tap on TextField focuses it and opens keyboard');
