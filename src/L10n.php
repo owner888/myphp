@@ -19,7 +19,7 @@ use RuntimeException;
 final class L10n
 {
     /** The namespace of the keys with which apps change MyPHP's strings: "myphp.<key>". */
-    public const NAMESPACE = 'myphp';
+    public const string CATALOG_NAMESPACE = 'myphp';
     private static ?Catalog $catalog = null;
     /** @var array<string, L10n> */
     private static array $in = [];
@@ -29,7 +29,7 @@ final class L10n
     /** The catalog of MyPHP's strings, which `myphp generate` checks the keys "myphp.<key>" of apps against. */
     public static function catalog(): Catalog
     {
-        return self::$catalog ??= Catalog::library(__DIR__ . '/l10n', 'en', self::NAMESPACE);
+        return self::$catalog ??= Catalog::library(__DIR__ . '/l10n', 'en', self::CATALOG_NAMESPACE);
     }
 
     /** The languages MyPHP's own strings are in, English first. @return list<string> */

@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\{CallContext, Channel, ChannelWait};
-use MyPHP\Plugins\WebSocket\{Options, Request, Service, WebSocket};
+use MyPHP\Plugins\WebSocket\{Client, Options, Request, Service, WebSocket};
 
 try {
     \MyPHP\Native\Curl::ffi();
@@ -75,6 +75,28 @@ function wsNext(WsTask $conn, array $others = []): ?array
     $url = "ws://127.0.0.1:$port";
     try {
         same('websocket', WebSocket::plugin()->name, 'the plugin is websocket');
+        // Native PHP callers use the same handshake/frames, without a page or IPC.
+        $native = new Client($url, protocols: ['chat']);
+        $next = static function (Client $client): ?array {
+            $until = hrtime(true) + 5_000_000_000;
+            do {
+                $events = $client->poll();
+                if ($events !== []) { return $events[0]; }
+                usleep(1000);
+            } while (hrtime(true) < $until);
+            return null;
+        };
+        same(['type' => 'open', 'protocol' => 'chat'], $next($native), 'native client opens with the common handshake');
+        $native->sendText('native');
+        same(['type' => 'text', 'data' => 'native'], $next($native), 'native text echo');
+        $native->sendBinary("\1\2");
+        same(['type' => 'binary', 'data' => "\1\2"], $next($native), 'native binary echo');
+        $native->sendText('close');
+        same(['type' => 'close', 'code' => 4000], $next($native), 'native close event');
+        check($native->closed(), 'native transport is closed');
+        $cancel = new Client($url);
+        $cancel->poll(); $cancel->close();
+        same([], $cancel->poll(), 'cancelled dial never opens again');
         $s = WebSocket::plugin()->service;
         $page = new CallContext(null);
         $connect = fn(Service $s, CallContext $ctx, array $opts) => new WsTask($s->connect($ctx, $opts, new Channel(fn() => null, fn() => null, 1, 'k')));
@@ -240,7 +262,7 @@ final class WsPipe implements \MyPHP\Plugins\WebSocket\Transport
     $slow = new \MyPHP\Plugins\WebSocket\Conn($p = new WsPipe('', false, 3), true, 1 << 20);
     $end1 = $slow->writeFrame($Conn::OP_TEXT, 'one');
     $end2 = $slow->writeFrame($Conn::OP_TEXT, 'two');
-    same([3, 5, 10], [$slow->written(), $end1, $end2], 'written as the transport takes it');
+    same([3, 5, 10, 7], [$slow->written(), $end1, $end2, $slow->pendingBytes()], 'written as the transport takes it, with pending byte count');
     $p->room = PHP_INT_MAX;
     $slow->flush();
     same(10, $slow->written(), 'then the rest');

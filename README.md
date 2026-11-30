@@ -296,6 +296,8 @@ App::run();   // MYPHP_GENERATE=src/myphp.ts php app.php writes the typed client
 
 ### Try it
 
+[Live Translation for macOS](examples/airpods-translate/README.md) shows bilingual captions and can speak translations through AirPods or another system output. It streams audio with Gemini Live Translate using only PHP, `Audio\Capture`, `Audio\PcmStream`, FFI and the native WebSocket client, and needs a Gemini API key; launch it with `bin/myphp dev examples/airpods-translate`. Face-to-face mode preconnects both directions with explicit speaker turns and independent output devices. The single-mode source language hint defaults to Mandarin with English as target; caption headings and debug logs expose the language tags returned by Gemini.
+
 ```sh
 myphp run -d macos examples/webview          # Notes: a page calling a bound PHP service, with events
 myphp generate examples/webview       # writes examples/webview/myphp.ts, the TypeScript client
@@ -674,6 +676,8 @@ App::run();   // MYPHP_GENERATE=src/myphp.ts php app.php 则只生成带类型�
 ```
 
 ### 运行
+
+[macOS 实时翻译](examples/airpods-translate/README.md) 全 PHP 实现，使用 `Audio\Capture`、`Audio\PcmStream`、FFI 与原生 WebSocket 客户端对接 Gemini Live，显示双语字幕并经 AirPods 等系统输出播放译文语音。配置 Gemini API 密钥后，运行 `bin/myphp dev examples/airpods-translate`。支持双人轮流对话及独立耳机/扬声器输出；单向默认普通话译英语，也可选自动识别；双栏标题和开发日志展示 Gemini 返回的识别语言代码。
 
 ```sh
 myphp run -d macos examples/webview          # Notes：页面调用绑定的 PHP 服务，带事件

@@ -36,7 +36,6 @@ final class Demo
             Representation::bytes(Format::HTML, '<h1>' . htmlspecialchars($title) . '</h1><p>' . htmlspecialchars($body) . '</p>'),
             Representation::lazy(NOTE_FORMAT, function () use ($title, $body) {
                 $this->providers++;
-                $this->win?->invalidate();
                 return json_encode(['Title' => $title, 'Body' => $body], JSON_THROW_ON_ERROR);
             }),
         ));

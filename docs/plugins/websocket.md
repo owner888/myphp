@@ -27,3 +27,37 @@ composer require guzzlehttp/psr7
 ## 2. Built-in `libcurl` WebSocket Client
 
 MyPHP also ships a native `libcurl`-based WebSocket transport (`MyPHP\Plugins\WebSocket\WebSocket`) that supports custom handshake headers (`Authorization`, `Cookie`, `Origin`), subprotocols, text/binary frames, and automatic ping/pong handling on the run loop.
+
+### Connect from native PHP
+
+`MyPHP\Plugins\WebSocket\Client` shares the plugin's handshake and framing
+without a WebView or IPC. Its constructor starts no blocking work; `poll()`
+advances the connection and returns `open` (with `protocol`), `text` or
+`binary` (raw bytes in `data`), and `close` (with `code`) events. Use a fiber:
+
+```php
+use MyPHP\App;
+use MyPHP\Plugins\WebSocket\Client;
+
+$client = new Client('wss://example.com/socket');
+App::go(static function () use ($client): void {
+    try {
+        while (!$client->closed()) {
+            foreach ($client->poll() as $event) {
+                if ($event['type'] === 'open') { $client->sendText('hello'); }
+                if ($event['type'] === 'text') { $client->close(); }
+            }
+            App::sleep(0.015);
+        }
+    } finally {
+        $client->close();
+    }
+});
+```
+
+Pass `headers: [['Authorization', 'Bearer …']]` and `protocols: [...]` when
+needed. `sendText()` and `sendBinary()` queue nonblocking writes;
+`pendingBytes()` tells how many unsent frame bytes wait in the transport.
+Bound that number when streaming audio. `close()` cancels a pending handshake
+or closes the transport; exceptions from `poll()` signal failures. Call it
+also on app/window shutdown.

@@ -16,6 +16,115 @@ $music = Audio::openStream(__DIR__ . '/sounds/spring.ogg'); // decoded as it pla
 $music->setLoop(true)->setVolume(0.6)->play();
 ```
 
+## Live Translation on macOS
+
+The [Live Translation example](https://github.com/owner888/myphp/tree/main/examples/airpods-translate)
+shows bilingual captions and can speak translations through the Mac's
+current output, including AirPods. Its app code is entirely PHP: `Capture`
+records through FFI and `PcmStream` feeds the existing mixer. With
+`GEMINI_API_KEY` set, run `bin/myphp dev examples/airpods-translate` from
+the MyPHP checkout. Select the source language hint, target language and
+system output (default Mandarin Chinese to English), opt in to translated
+audio playback if wanted, click Start and grant microphone access. Source
+`auto` leaves recognition unrestricted; a selected language sends a
+`languageCodes` hint, not a guarantee of recognition.
+Apple `Speech.framework` (`MyPHP\Audio\SpeechRecognizer`) transcribes 16 kHz PCM locally for instant captions while Gemini Flash streams text translations asynchronously; or the `gemini-3.5-live-translate-preview` model receives continuous 16 kHz PCM
+in 100 ms chunks over a WebSocket and returns translated 24 kHz audio and
+independent input/output captions. The target language is fixed for a session;
+in single translation mode, stop and restart to change direction. Wear headphones during playback to
+avoid acoustic feedback, as capture continues. Audio, including silence,
+goes to Gemini while connected; each caption stream keeps its last 20 rows in
+memory only by default. `GEMINI_LIVE_MODEL` may override the model with a short ID for
+a Live Translation model; the ordinary `GEMINI_MODEL` is not used.
+The opt-in synthetic-speech smoke check reports separate setup, source
+caption, translated caption and PCM arrival times; these do not include
+microphone or Bluetooth playback delay.
+The two caption headings show the last `languageCode` returned by Gemini
+(or `-` if absent). Development logs record source/output language codes
+separately from the requested source hint and target. Set `GEMINI_LIVE_LOG_TRANSCRIPTS=1`
+only if you also want transcript fragments printed; the terminal/logs may
+then retain speech text. Audio and API keys are never logged.
+
+
+### Face-to-face conversation
+
+The app opens directly to a full-window bilingual chat feed and preconnects two reciprocal
+Live sessions with separate language hints, captions and audio streams.
+Select the speaker for each turn and end the turn with the same button.
+Only that direction receives real microphone PCM; the other receives
+equal-duration silence to keep the stream continuous. Both sessions may
+consume API quota. This is explicit turn-taking, not automatic diarization.
+
+Choose the output for yourself (e.g. AirPods) and the output for the other
+person (e.g. the Mac's speakers), or leave either at captions only. The
+headphone route streams translation as it arrives; the partner's
+loudspeaker route buffers up to 30 seconds during a turn and plays after
+End Turn to reduce acoustic feedback. Wait for playback to finish before
+the next turn. Use short utterances. Neither route changes the system
+default; an unavailable selected device stops the conversation.
+
+## Microphone capture and live PCM
+
+`MyPHP\Audio\Capture` records signed little-endian mono PCM16 on Apple Silicon
+macOS (`Capture::supported()` checks availability). Provide
+`NSMicrophoneUsageDescription` in `macos.infoPlist` in `myphp.json`. Only
+request permission from an explicit recording action:
+
+```php
+use MyPHP\Audio\{Capture, CapturePermission, PcmStream};
+
+Capture::requestPermission(); // asynchronous; poll Capture::permission() in an App::go fiber
+// Once permission() is CapturePermission::Authorized:
+$capture = Capture::open(16000);
+$pcm = $capture->read(); // nonblocking; '' while no recorded bytes have arrived
+$capture->close();
+```
+
+Audio Queue delivers callbacks on the main run loop; PHP copies completed
+buffers, not calling application or network code from the callback. Read
+regularly to avoid a two-second recording backlog; a stopped device or
+overflow throws. Close on Stop and before quitting.
+
+A `PcmStream` feeds the regular MyPHP mixer on any supported audio-output
+platform. Samples can be mono or stereo, signed little-endian PCM16; the mixer
+resamples to its output rate. An empty stream waits in silence, accepting later
+bytes without ending. `bufferedFrames()` counts queued input frames, not the
+mixer's/device's own buffers.
+
+```php
+$stream = new PcmStream(24000, channels: 1, maxBufferSeconds: 5.0);
+$stream->play();
+$stream->append($translatedPcm); // PCM16 at 24 kHz, from a live server
+$stream->finish();     // play out queued data and end, or close() to stop now
+```
+
+Append whole frames; an overflow throws rather than dropping audio. For a
+continuous session, keep appending and use `close()` when finished instead.
+
+
+### Output to an independent device (macOS)
+
+`MyPHP\Audio\DevicePcmStream` is for PCM16 addressed to a specific Core Audio
+output on Apple Silicon macOS. `DevicePcmStream::devices()` returns actual
+device UIDs mapped to names; select a UID from that list. It shares the
+bounded PCM source with `PcmStream`, but uses a separate native queue rather
+than the global mixer. Each instance can use a different output.
+
+```php
+use MyPHP\Audio\DevicePcmStream;
+
+$devices = DevicePcmStream::devices();
+$out = new DevicePcmStream($selectedUID, sampleRate: 24000);
+$out->play();
+$out->append($translatedPcm);
+$out->check(); // poll regularly to surface native callback errors
+$out->close();
+```
+
+A selected device must exist, and its UID is verified when the queue opens.
+No silent default-device fallback is used. `bufferedFrames()` counts
+pending input frames; close on Stop or device removal.
+
 ## Sounds and streams
 
 A `Sound` holds decoded samples for effects that play often: `play()`

@@ -17,7 +17,7 @@ class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
 
 /** The window's state: its log, the line wrapping, the window, and what its buttons and context menu do (set below). */
 $s = (object)['log' => ['Use the menu, the buttons, or right-click.'], 'wrap' => true, 'window' => null, 'closing' => false, 'actions' => [], 'open' => null, 'save' => null];
-$log = function (string $line) use ($s) { $s->log[] = $line; $s->window?->invalidate(); };
+$log = function (string $line) use ($s) { $s->log[] = $line; };
 
 $open = function () use ($log) {
     $paths = Dialog::open(new OpenDialogOptions(parent: Window::focused(), title: 'Open notes', multiple: true,

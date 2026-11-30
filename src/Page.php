@@ -167,6 +167,7 @@ final class Page
         foreach ($this->listeners[$event] ?? [] as $fn) {
             $fn(...$args);
         }
+        UI\Reactive\Observer::sync();
     }
 
     // Loading.

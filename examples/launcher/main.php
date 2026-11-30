@@ -133,7 +133,6 @@ final class Launcher
             $this->apps = Shell::installedApps();
             $this->loading = false;
             $this->filter();
-            $this->panel?->invalidate();
         });
     }
 

@@ -15,6 +15,7 @@ class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
 /** A note's window: its document, and the text being edited, which view.php shows. */
 final class Note
 {
+    public int $rev = 0;
     public function __construct(public Document $doc, public string $text) {}
 }
 
@@ -29,8 +30,8 @@ $notes = new Documents(new DocumentsOptions(
         $note = new Note($doc, $doc->content());
         $w = new Window(new WindowOptions(width: 640, height: 480, stateKey: 'note', content: Content::file(__DIR__ . '/view.php', $note)));
         // Reverted, or changed by another app: show the file's text.
-        $doc->onReload(function () use ($doc, $note, $w): void { $note->text = $doc->content(); $w->invalidate(); });
-        $doc->onStateChange(fn() => $w->invalidate());
+        $doc->onReload(function () use ($doc, $note): void { $note->text = $doc->content(); });
+        $doc->onStateChange(function () use ($note): void { $note->rev++; });
         return $w;
     },
 ));

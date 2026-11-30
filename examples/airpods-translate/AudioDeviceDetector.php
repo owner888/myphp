@@ -6,25 +6,32 @@ namespace Examples\AirPodsTranslate;
 use FFI;
 use MyPHP\Native\ObjC;
 
-/**
- * Detects system default audio input device using CoreAudio.
- */
+/** Names of the system's current default audio routes. */
 final class AudioDeviceDetector
 {
     private static ?FFI $ca = null;
 
-    /** Returns the name of the current default audio input device, e.g. "ada的AirPods". */
-    public static function defaultInputName(): string
+    public static function defaultInputName(): ?string
+    {
+        return self::defaultName(0x64496e20); // 'dIn '
+    }
+
+    public static function defaultOutputName(): ?string
+    {
+        return self::defaultName(0x644f7574); // 'dOut'
+    }
+
+    private static function defaultName(int $selector): ?string
     {
         $ca = self::ca();
         $addr = $ca->new('AudioObjectPropertyAddress');
-        [$addr->mSelector, $addr->mScope, $addr->mElement] = [0x64496e20, 0x676c6f62, 0]; // 'dIn ', 'glob'
+        [$addr->mSelector, $addr->mScope, $addr->mElement] = [$selector, 0x676c6f62, 0]; // 'glob'
         $id = $ca->new('uint32_t');
         $size = $ca->new('uint32_t');
         $size->cdata = 4;
 
         if ($ca->AudioObjectGetPropertyData(1, FFI::addr($addr), 0, null, FFI::addr($size), FFI::addr($id)) !== 0 || $id->cdata === 0) {
-            return '未知输入设备';
+            return null;
         }
 
         [$addr->mSelector, $addr->mScope] = [0x6c6e616d, 0x676c6f62]; // 'lnam', 'glob'
@@ -32,19 +39,12 @@ final class AudioDeviceDetector
         $size->cdata = FFI::sizeof($ref);
 
         if ($ca->AudioObjectGetPropertyData($id->cdata, FFI::addr($addr), 0, null, FFI::addr($size), FFI::addr($ref)) !== 0 || FFI::isNull($ref)) {
-            return '默认麦克风';
+            return null;
         }
 
         $s = ObjC::phpStr(ObjC::import($ref));
         ObjC::msg('v:', ObjC::import($ref), 'release');
-        return $s ?: '默认麦克风';
-    }
-
-    /** Whether the current input device is likely an AirPods device. */
-    public static function isAirPods(?string $name = null): bool
-    {
-        $name ??= self::defaultInputName();
-        return stripos($name, 'airpods') !== false;
+        return $s !== '' ? $s : null;
     }
 
     private static function ca(): FFI

@@ -99,7 +99,7 @@ final class PhpHttp
                 } elseif (fwrite($out, $chunk) !== strlen($chunk)) {
                     throw new RuntimeException("$who: cannot write $saveTo");
                 }
-                if ($onData !== null) { $onData($chunk); }
+                if ($onData !== null) { $onData($chunk); \MyPHP\UI\Reactive\Observer::sync(); }
                 $tell($sent, $total, $got, false);
             }
             $tell($sent, max($total, $got), $got, true);

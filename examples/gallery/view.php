@@ -493,7 +493,6 @@ $streamMarkdown = function (): void {
         if ($m->stream !== $id) { return; } // a new stream stopped this one
         if ($i >= strlen($src)) {
             $m->done = true;
-            $this->win?->invalidate();
             return;
         }
         // Tokens of 1 to 8 bytes, in bursts, whole characters.
@@ -501,7 +500,6 @@ $streamMarkdown = function (): void {
         while ($n < strlen($src) - $i && (ord($src[$i + $n]) & 0xc0) === 0x80) { $n++; }
         $i += $n;
         $m->text = substr($src, 0, $i);
-        $this->win?->invalidate();
         App::after(mt_rand(10, 49) / 1000, $next);
     };
     App::after(0.01, $next);

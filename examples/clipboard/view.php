@@ -14,7 +14,7 @@ return fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
     HStack(spacing: 8)(
         Button('Copy note', action: function () {
             try {
-                Clipboard::write($this->data(), new ClipboardOptions(onRelease: function () { $this->releases++; $this->win?->invalidate(); }));
+                Clipboard::write($this->data(), new ClipboardOptions(onRelease: function () { $this->releases++; }));
                 $this->status = 'Copied; JSON is produced only if requested';
             } catch (\RuntimeException $e) { $this->status = $e->getMessage(); }
         }),

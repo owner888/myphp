@@ -81,7 +81,6 @@ final class Photos
         $this->selected = $select === null ? 0 : max(0, (int)array_search($select, $this->files, true));
         $this->viewing = $select !== null;
         $this->window?->setTitle(basename($path));
-        $this->window?->invalidate();
     }
 
     public function select(int $i): void

@@ -324,7 +324,7 @@ final class Piano
         $start = microtime(true);
         $at = function (float $t, \Closure $fn) use ($i, $start): void {
             App::after(max(0.0, $start + $t - microtime(true)), function () use ($i, $fn): void {
-                if ($this->song === $i) { $fn(); $this->win?->invalidate(); }
+                if ($this->song === $i) { $fn(); }
             });
         };
         $t = 0.0;

@@ -28,7 +28,7 @@ final class Browser
     public bool $dialog = false, $alert = false;
     public int $zoom = 1;
     public NavigationSplitViewVisibility $visibility = NavigationSplitViewVisibility::all;
-    public int $likes = 0;
+    public int $likes = 0, $navTick = 0;
     /** Tells pages how many likes there are. */
     public Event $liked;
 
@@ -56,7 +56,6 @@ final class Notes
     public function like(): int
     {
         $this->b->liked->broadcast(++$this->b->likes);
-        $this->b->win?->invalidate(); // the native badge shows them too
         return $this->b->likes;
     }
 }
@@ -73,7 +72,6 @@ App::whenReady(function () use ($s) {
         new Tab('notes', 'Notes', $s->win->newWebView(new WebViewOptions('/notes.html'))),
         new Tab('web', 'example.com', $s->win->newWebView(new WebViewOptions('https://example.com'))),
     ];
-    foreach ($s->tabs as $tb) { $tb->view->page()->on('didNavigate', fn() => $s->win->invalidate()); } // navigation changes what Back and Forward can do
-    $s->win->invalidate();
+    foreach ($s->tabs as $tb) { $tb->view->page()->on('didNavigate', fn() => $s->navTick++); } // navigation changes what Back and Forward can do
 });
 App::run();

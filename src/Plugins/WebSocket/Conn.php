@@ -92,6 +92,9 @@ final class Conn
         return $this->written;
     }
 
+    /** Bytes still waiting for the nonblocking transport. */
+    public function pendingBytes(): int { return strlen($this->out); }
+
     public function done(): bool
     {
         return $this->done;

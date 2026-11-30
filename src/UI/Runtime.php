@@ -3430,7 +3430,12 @@ final class Runtime
     /** Asks for the next frame built anew, while painting too, where animationFrame() asks for one that only paints again: what painting found the view must build otherwise, as a diff's nodes laid out for other lines (mygo's services.Invalidate). */
     public function invalidate(): void
     {
-        if ($this->building) { $this->animating = true; } else { $this->needsFrame = true; }
+        if ($this->building) {
+            $this->animating = true;
+        } else {
+            $this->needsFrame = true;
+            if ($this->requestFrame !== null) { ($this->requestFrame)(); }
+        }
     }
 
     /** Which half of stepper $id the mouse is held down on: 1 increment, -1 decrement, 0 neither. */

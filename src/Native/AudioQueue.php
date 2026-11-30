@@ -18,7 +18,8 @@ use MyPHP\Logger;
  */
 final class AudioQueue implements Device
 {
-    private const LINEAR_PCM = 0x6C70636D, FLOAT = 1; // 'lpcm', kAudioFormatFlagIsFloat
+    public const LINEAR_PCM = 0x6C70636D; // 'lpcm'
+    private const FLOAT = 1; // kAudioFormatFlagIsFloat
     private static ?FFI $c = null;
     /** @var ?\Closure the callback, kept alive while queues use it */
     private static ?\Closure $callback = null;
@@ -29,12 +30,20 @@ final class AudioQueue implements Device
     private bool $closed = false, $started = false;
     private float $last = 0.0;
 
-    private static function c(): FFI
+    /** @internal Shared AudioToolbox bindings for input and output queues. */
+    public static function c(): FFI
     {
         return self::$c ??= FFI::cdef('
             typedef struct { double mSampleRate; uint32_t mFormatID, mFormatFlags, mBytesPerPacket, mFramesPerPacket, mBytesPerFrame, mChannelsPerFrame, mBitsPerChannel, mReserved; } AudioStreamBasicDescription;
             typedef struct { uint32_t mAudioDataBytesCapacity; void* mAudioData; uint32_t mAudioDataByteSize; void* mUserData; uint32_t mPacketDescriptionCapacity; void* mPacketDescriptions; uint32_t mPacketDescriptionCount; } AudioQueueBuffer;
             typedef void (*AudioQueueOutputCallback)(void*, void*, AudioQueueBuffer*);
+            typedef void (*AudioQueueInputCallback)(void*, void*, AudioQueueBuffer*, const void*, uint32_t, const void*);
+            int32_t AudioQueueNewInput(const AudioStreamBasicDescription*, AudioQueueInputCallback, void*, void*, void*, uint32_t, void**);
+            int32_t AudioQueueGetProperty(void*, uint32_t, void*, uint32_t*);
+            int32_t AudioQueueSetProperty(void*, uint32_t, const void*, uint32_t);
+            void* CFStringCreateWithCString(void*, const char*, uint32_t);
+            unsigned char CFEqual(const void*, const void*);
+            void CFRelease(const void*);
             int32_t AudioQueueNewOutput(const AudioStreamBasicDescription*, AudioQueueOutputCallback, void*, void*, void*, uint32_t, void**);
             int32_t AudioQueueAllocateBuffer(void*, uint32_t, AudioQueueBuffer**);
             int32_t AudioQueueEnqueueBuffer(void*, AudioQueueBuffer*, uint32_t, void*);

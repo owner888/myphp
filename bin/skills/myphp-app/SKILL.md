@@ -122,6 +122,10 @@ App::run();
 
 *(Load `references/*.md` ONLY if needed: `references/widgets.md` for Table/3D SceneView/Game/ffigen/all controls, `references/async.md` for URLSession/SQLite/Secrets, `references/windows.md` for multi-window/menus/tray, `references/pitfalls.md` for debugging.)*
 
+## Voice input and spoken translation on macOS
+
+See [`examples/airpods-translate`](../../../examples/airpods-translate/README.md) for a MyPHP window with bilingual captions and optional spoken translations. Use `MyPHP\Audio\Capture` for microphone capture on Apple Silicon macOS: set `macos.infoPlist.NSMicrophoneUsageDescription`, request permission on explicit Start, poll `permission()` in a fiber, and read PCM16 after `Authorized`. `PcmStream` feeds PCM16 into the existing mixer, and `MyPHP\Plugins\WebSocket\Client` provides nonblocking `poll()`/`sendText()`/`sendBinary()` without a WebView. Close all three on Stop; no Swift or helper process is needed. Use `myphp dev examples/airpods-translate` with `GEMINI_API_KEY` set and disclose that continuous audio is sent to Gemini during a session. The default `gemini-3.5-live-translate-preview` takes a fixed target language and sends 16 kHz input PCM in 100 ms chunks. Single mode follows the system output; face-to-face mode uses two preconnected Live sessions (one real mic direction and one silence direction) and `MyPHP\Audio\DevicePcmStream` to pin separate Core Audio outputs on macOS. Delay the partner loudspeaker until End Turn, cap its buffer, and recommend headphones for the other output. Use `inputAudioTranscription.languageCodes` as an optional source-language hint (not a forced result). Keep detected `languageCode` separate from the requested hint and target; log metadata through `Logger`, and transcript content only on explicit opt-in (`GEMINI_LIVE_LOG_TRANSCRIPTS=1` in this example).
+
 ## 4. Verify & Package
 
 1. `myphp analyze` — checks `php -l`, view hot-reload rules, Swift/PHP typos, and SwiftUI hints (must report **0 errors, 0 hints**).

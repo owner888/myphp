@@ -278,6 +278,7 @@ final class Pasteboard
                     $b = trim(explode("\n", $b)[0]); // one URL
                 }
                 ObjC::msg('b:pp', $item, 'setData:forType:', ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $b, strlen($b)), $type);
+                \MyPHP\UI\Reactive\Observer::sync();
             }],
             'pasteboardFinishedWithDataProvider:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $board) {
                 if (self::$source !== null && Mem::addr(self::$source['obj']) === Mem::addr($self)) {

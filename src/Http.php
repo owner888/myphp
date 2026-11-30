@@ -201,7 +201,7 @@ final class Http
                 $state->body .= $chunk;
             }
             if ($onData !== null) {
-                try { $onData($chunk); } catch (\Throwable $e) { $thrown = $e; return 0; }
+                try { $onData($chunk); UI\Reactive\Observer::sync(); } catch (\Throwable $e) { $thrown = $e; return 0; }
             }
             return $size * $n;
         };
