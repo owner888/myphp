@@ -64,7 +64,7 @@ input client, rendering) shows its builder, `$c` a `Context`: an app
 reaches it only inside a `Representable` or a `Canvas`.
 
 `myphp init -template native my-app` starts a native UI project (see
-[the CLI](../cli.md#myphp-init)). The [counter
+[the CLI](../cli.md#myphp-create-alias-init)). The [counter
 example](../../examples/counter-native) has a headless test in
 `tests/examples_test.php`, and the [widgets](../../examples/widgets) and
 [gallery](../../examples/gallery) examples show the controls and layouts.

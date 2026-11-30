@@ -37,7 +37,7 @@ centered on the screen. Sizes and positions are in points.
 | Option | |
 |---|---|
 | `title` | the window title; defaults to the app name, and a page's `<title>` replaces it |
-| `url` | loaded once the window exists; `/` and other URLs without a scheme are pages of the [frontend](frontend.md#how-pages-load); `html` loads a string of HTML instead |
+| `url` | loaded once the window exists; `/` and other URLs without a scheme are pages of the [frontend](frontend.md); `html` loads a string of HTML instead |
 | `content` | shows [native UI](ui/README.md) that MyPHP draws, instead of a page |
 | `width`, `height` | the size of the window, or of what it shows with `useContentSize` |
 | `x`, `y` | the top-left corner; the window is centered when both are 0 |
@@ -46,7 +46,7 @@ centered on the screen. Sizes and positions are in points.
 | `stateKey` | remembers the window's bounds and state under this key, see [below](#remember-where-windows-were) |
 | `hidden` | creates the window without showing it |
 | `maximized`, `fullScreen` | creates it maximized or in full screen |
-| `frameless` | no title bar and borders: the page draws them, see [custom title bars](frontend.md#custom-title-bars), or the [native UI](ui/windows.md) |
+| `frameless` | no title bar and borders: the page draws them, see [custom title bars](ui/windows.md#hidden-title-bars-and-windowdraggesture), or the [native UI](ui/windows.md) |
 | `titleBarStyle` | `'hidden'` hides the title bar but keeps the window buttons over the page, or over [native UI](ui/windows.md) |
 | `trafficLightPosition` | moves the window buttons of a hidden title bar (macOS) |
 | `hideWindowButtons` | hides the window buttons of a hidden title bar, which keeps its resizing top edge, shadow and corners: the page draws its own and calls `minimize()`, `maximize()`, `unmaximize()` and `close()` |
@@ -360,7 +360,7 @@ returns a function that removes it:
 | `maximize`, `unmaximize`, `minimize`, `restore` | its state changed |
 | `enterFullScreen`, `leaveFullScreen` | it entered or left full screen |
 | `readyToShow` | its first page is ready to be displayed, or its native UI drew its first frame |
-| `fileDrop` (with a `FileDropEvent`) | files were dropped on its page, or on native UI that did not take them, see [dropped files](ui/input.md#dropped-files) |
+| `fileDrop` (with a `FileDropEvent`) | files were dropped on its page, or on native UI that did not take them, see [dropped files](ui/drag-and-drop.md) |
 
 Ask before closing a window with unsaved changes:
 
@@ -418,7 +418,7 @@ new Window(new WindowOptions(
 |---|---|
 | `preloadScript` | JavaScript run before every page's own scripts |
 | `preloadAllFrames` | runs `preloadScript` in the page's iframes too, of every origin |
-| `trustedOrigins` | other origins whose pages may call PHP, see [who may call](bindings.md#who-may-call) |
+| `trustedOrigins` | other origins whose pages may call PHP, see [who may call](bindings.md#4-security-boundary-trustedorigins) |
 | `untrusted` | a page that may never call PHP, for third-party or user-supplied HTML |
 | `devTools` | `DevTools::Auto` (the inspector in development), `Enabled` or `Disabled`; for a window of native UI, its [inspector](inspector.md) |
 | `zoomFactor`, `userAgent` | the page's zoom (1 is 100%) and user agent |
@@ -464,8 +464,7 @@ $win->page()->on('willNavigate', function (NavigateEvent $e) {
 During development the app's pages come from the dev server, an `http`
 URL: check the host, or `App::isDev()`, when your rule depends on the
 scheme. Links that open new windows go through the window's open handler,
-`setWindowOpenHandler()`, see [links and new
-windows](frontend.md#links-and-new-windows).
+`setWindowOpenHandler()`, which lets the app handle requests to open another window.
 
 ### More of a page
 

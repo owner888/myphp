@@ -17,7 +17,7 @@ the titles at the top of a tablet held upright. With
 `->tabViewStyle(TabViewStyle::sidebarAdaptable)` the desktop and a tablet on
 its side show a sidebar of the tabs instead, a `NavigationSplitView`, as
 SwiftUI's on iOS 18 and macOS 15: write an app's top-level pages once, and
-never branch on the platform for it.
+never branch on the platform for it. The automatic desktop tabs fill the available width and height; a `NavigationStack` with a virtualized `ListView` in a tab uses the remaining height below the tab strip.
 
 A tab keeps its pages' history as another shows. `->badge()` on a `Tab`
 shows a count by it. `Tab(value:, role: TabRole::search)` is the app's

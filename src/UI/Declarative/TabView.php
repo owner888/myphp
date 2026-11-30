@@ -286,7 +286,7 @@ final class TabView extends View
           $c->end();
         $c->end();
         $this->selection = $this->tabs[$index]->value ?? $this->selection;
-        View::takeRoom($n, $env->axis, View::FLEX_X);
+        View::takeRoom($n, $env->axis, View::FLEX_X | View::FLEX_Y);
         return $n;
     }
 }

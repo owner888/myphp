@@ -288,7 +288,7 @@ $p->kill();
 - The output is handed over whole at the end: for progress as it runs,
   have the program write to a file and read that, or use the APIs made for
   the job, as `MyPHP\Http` for HTTP requests
-  ([from PHP or native UI](plugins/fetch.md#from-php-or-native-ui)).
+  ([from PHP or native UI](plugins/fetch.md)).
 
 ## Secrets
 

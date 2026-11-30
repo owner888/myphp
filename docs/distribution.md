@@ -338,7 +338,7 @@ environment.
 ## Linux
 
 `myphp build` writes the launcher, named after the app's
-[`slug`](configuration.md#the-app), which is its name in lower case by
+[`slug`](configuration.md#core-fields), which is its name in lower case by
 default, a desktop entry and the icon, and a Debian package, which
 installs the app in `/opt/my-app` with its desktop entry, icons, URL
 schemes and file types:

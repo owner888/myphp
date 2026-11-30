@@ -166,7 +166,7 @@ two frames more, twice in a row, so what it renders from their replies
 shows), saves the window's capture as a PNG
 (default `<dir>/.myphp/screenshot.png`), prints the roles, labels and keys
 of the elements it shows, and quits the app as Quit does (SIGTERM). The
-app needs no change: run from its project in development with
+app needs no change. On macOS the native window capture is the GPU-drawn UI layer, not a capture of the composited desktop window: system materials behind that layer may appear transparent, and separately presented video is not part of that image. Run from its project in development with
 `MYPHP_AUTOMATION` set, it is driven by the [automation
 plugin](automation.md#turning-it-on), here on a socket of its own.
 
@@ -298,7 +298,7 @@ compiles PHP. `myphp build` does the same the first time it needs one.
 ## myphp generate
 
 Writes the TypeScript client of the bound services and declared events
-(see [bindings](bindings.md#the-generated-client)) and the accessors of the
+(see [bindings](bindings.md)) and the accessors of the
 app's catalogs of messages (see [languages](i18n.md)). `myphp dev` and
 `myphp build` run it, so you rarely do.
 

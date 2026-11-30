@@ -132,5 +132,5 @@ App::run();
    $h->clickText('Run'); $h->frame();
    same(1, count($state->logs), 'ran');
    ```
-3. `myphp screenshot -size 960x680 -out /tmp/shot.png .` — inspect PNG: no bordered hand-drawn cards, title/toolbar aligned with `sidebar.left`, automatic Form labels (no duplicates), no empty dark placeholder boxes, no unrequested extras.
+3. `myphp screenshot -size 960x680 -out /tmp/shot.png .` — inspect PNG: no bordered hand-drawn cards, title/toolbar aligned with `sidebar.left`, automatic Form labels (no duplicates), no empty dark placeholder boxes, no unrequested extras. On macOS this is the native GPU UI layer, not the system-composited window: native material holes may be transparent and separate video layers absent. Do not force a native material's appearance to make a screenshot opaque.
 4. Package with `myphp build -platform darwin/arm64|windows/amd64|linux/amd64|ios/arm64|android/arm64` (Windows builds run on Windows via `myphp.cmd build`). Mobile dev: `myphp run -d ios|android .`, live logs: `myphp logs`.

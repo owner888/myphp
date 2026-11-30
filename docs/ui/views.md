@@ -79,7 +79,7 @@ a closure of the item), and `->id($key)` gives any view one, as SwiftUI's
 PHP runs the app on one thread. Work that waits, as a download, runs in a
 fiber of its own with `App::go()`, which lets the app draw and take events
 while the fiber waits: an HTTP request with `URLSession::shared()` (see
-[from PHP or native UI](../plugins/fetch.md#from-php-or-native-ui)),
+[from PHP or native UI](../plugins/fetch.md)),
 `App::sleep()`, `App::wait()`. `->task(fn() => …)` starts one as a view
 appears, as SwiftUI's.
 
@@ -109,7 +109,7 @@ compared one level in (`$state->doc->title`, a list of objects); a change
 deeper than that, or in state a closure reaches some other way (a global, a
 static), takes a `State` or a hooked property (`Observer::get`/`set`),
 which track themselves. A SQLite query does not wait in
-a fiber: it is synchronous (see [SQLite](../plugins/sqlite.md#from-php-or-native-ui)).
+a fiber: it is synchronous (see [SQLite](../plugins/sqlite.md#opening-and-querying-a-database)).
 
 ## Something that changes with time
 

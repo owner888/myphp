@@ -632,6 +632,16 @@ $row = $h->rect($h->byLabel('first'));
 same(16.0 + 16.0, $row[0], 'the group 16 in from the side, its row 16 in from the group');
 check($row[1] >= 16.0, 'and 16 below the top at least: ' . json_encode($row));
 
+// An automatic desktop TabView must fill its vertical room, including a NavigationStack's virtual list.
+$desktopTabs = new class { public int $tab = 0; };
+$desktopTabView = new Headless(fn(Context $c) => Content::render(fn() => TabView(selection: $desktopTabs->tab)(
+    Tab('List', value: 0)(NavigationStack()(ListView(200000)(fn(int $i) => Text("Row $i"))->accessibilityLabel('Desktop tab list')->navigationTitle('Rows'))),
+    Tab('Other', value: 1)(Text('Other')),
+), $c), 400, 600);
+$desktopTabView->frame(3);
+$desktopList = $desktopTabView->byLabel('Desktop tab list');
+check($desktopList !== null && $desktopTabView->rect($desktopList)[3] > 400, 'desktop automatic TabView gives its navigation list the vertical room');
+
 // TabView(.sidebarAdaptable), one view for every screen: a sidebar on the desktop and a tablet on its side (a
 // NavigationSplitView of the tabs), tabs across the top of a tablet held upright, the tab bar across the bottom of a
 // phone; each chooses the tab, its badge in the sidebar.

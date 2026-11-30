@@ -10,7 +10,7 @@ UI with [`Native::plugin()`](#native-ui), for apps that show no web page
 at all.
 
 It is built on `MyPHP\Updater`, so the app must be built with updates:
-`updates` in the [configuration](../configuration.md#updates), signed with
+`updates` in the [configuration](../configuration.md#core-fields), signed with
 the key of `myphp keygen` and published with `myphp build -upload` (see
 [publishing](../distribution.md#publishing)).
 
