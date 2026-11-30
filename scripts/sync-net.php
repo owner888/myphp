@@ -1,10 +1,11 @@
 <?php
 // Copies the pure-PHP network stack MyPHP carries in src/Net from the pig checkout it is developed in
 // (github.com/owner888/pig: packages/async, the event loop over stream_select and fibers, and packages/ai/src/Http,
-// HTTP/1.1 and HTTP/2 over it), its namespaces made MyPHP's; and, when a php-http checkout sits beside it
-// (github.com/owner888/php-http, the standalone Composer library), updates that checkout too:
+// HTTP/1.1 and HTTP/2 over it), its namespaces made MyPHP's; and updates the standalone Composer packages
+// owner888/php-async (runtime) and owner888/php-http (HTTP protocols) when their checkouts are present.
 //
-//   php scripts/sync-net.php            # copy from $PIG_HOME, else ../pig (and update ../php-http if present)
+//   php scripts/sync-net.php            # copy from $PIG_HOME, else ../pig; update sibling packages if present
+//   PHP_ASYNC_HOME / PHP_HTTP_HOME     # override the optional sibling checkout locations
 //   php scripts/sync-net.php --check    # say what differs, and exit 1 when something does (tests/net_sync_test.php)
 //
 // The copy is committed: MyPHP is installed as a checkout, which carries what it runs. It is never edited here; a
@@ -65,8 +66,25 @@ $differ = array_merge(
     array_map(fn(string $p) => "not pig's: $p", array_keys(array_diff_key($have, $wanted))),
     array_map(fn(string $p) => "differs: $p", array_keys(array_filter($wanted, fn(string $text, string $p) => isset($have[$p]) && $have[$p] !== $text, ARRAY_FILTER_USE_BOTH))),
 );
+$libWanted = wanted($pig, 'Owner888\\Async', 'Owner888\\Http');
+$standalone = [];
+foreach ([
+    'Async/' => [getenv('PHP_ASYNC_HOME') ?: ROOT . '/../php-async', 'src/', 'php-async'],
+    'Http/' => [getenv('PHP_HTTP_HOME') ?: ROOT . '/../php-http', 'src/Http/', 'php-http'],
+] as $prefix => [$root, $directory, $name]) {
+    if (!is_dir("$root/src")) { continue; }
+    foreach ($libWanted as $relative => $text) {
+        if (!str_starts_with($relative, $prefix)) { continue; }
+        $destination = $directory . substr($relative, strlen($prefix));
+        $path = "$root/$destination";
+        $standalone[$path] = $text;
+        if (!is_file($path) || file_get_contents($path) !== $text) {
+            $differ[] = "differs: $name/$destination";
+        }
+    }
+}
 if (in_array('--check', $argv, true)) {
-    echo $differ === [] ? 'src/Net is pig\'s, ' . count($wanted) . " files\n" : implode("\n", $differ) . "\n";
+    echo $differ === [] ? 'src/Net and available standalone packages match pig, ' . count($wanted) . " source files\n" : implode("\n", $differ) . "\n";
     exit($differ === [] ? 0 : 1);
 }
 foreach (array_keys(array_diff_key($have, $wanted)) as $p) {
@@ -79,13 +97,12 @@ foreach ($wanted as $p => $text) {
 }
 echo 'copied ' . count($wanted) . ' files to src/Net, ' . count($differ) . " changed\n";
 
-$standalone = getenv('PHP_HTTP_HOME') ?: ROOT . '/../php-http';
-if (is_dir("$standalone/src")) {
-    $libWanted = wanted($pig, 'Owner888\\Async', 'Owner888\\Http');
-    foreach ($libWanted as $p => $text) {
-        $path = "$standalone/src/$p";
-        is_dir(dirname($path)) || mkdir(dirname($path), 0755, true);
+foreach ($standalone as $path => $text) {
+    is_dir(dirname($path)) || mkdir(dirname($path), 0755, true);
+    if (!is_file($path) || file_get_contents($path) !== $text) {
         file_put_contents($path, $text);
     }
-    echo 'synced ' . count($libWanted) . " files to $standalone/src\n";
+}
+if ($standalone !== []) {
+    echo 'synced ' . count($standalone) . " files to the available standalone packages\n";
 }
