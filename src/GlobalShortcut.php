@@ -70,6 +70,9 @@ final class GlobalShortcut
     /** @internal the backend's hot key of $id was pressed */
     public static function pressed(int $id): void
     {
-        (self::$byId[$id] ?? null)?->__invoke();
+        if (isset(self::$byId[$id])) {
+            (self::$byId[$id])();
+            UI\Reactive\Observer::sync();
+        }
     }
 }

@@ -48,5 +48,6 @@ final class Network
         foreach (self::$onChanged as $fn) {
             $fn($s);
         }
+        UI\Reactive\Observer::sync();
     }
 }

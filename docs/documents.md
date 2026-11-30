@@ -29,7 +29,7 @@ $notes = new Documents(new DocumentsOptions(
         $s->text = $doc->content();
         $w = new Window(new WindowOptions(content: Content::view(fn() => TextEditor(text: $s->text)
             ->onChange(of: $s->text, action: fn() => $doc->set($s->text)))));
-        $doc->onReload(function () use ($doc, $s, $w) { $s->text = $doc->content(); $w->invalidate(); });
+        $doc->onReload(function () use ($doc, $s) { $s->text = $doc->content(); });
         return $w;
     },
 ));

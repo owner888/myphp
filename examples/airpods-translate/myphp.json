@@ -3,7 +3,6 @@
   "displayName": "Live Translation",
   "identifier": "com.owner888.myphp.livetranslation",
   "entry": "main.php",
-  "exclude": ["asr_engine", "asr_engine.swift"],
   "macos": {
     "infoPlist": {
       "NSMicrophoneUsageDescription": "Live Translation uses the microphone during a session you start to recognize speech.",

@@ -61,8 +61,11 @@ final class Mixer
         self::$voices = $kept;
         self::$mixed += $frames;
         self::$unheard = min(self::$unheard + $frames, self::$held);
-        foreach ($ended as $listeners) {
-            foreach ($listeners as $fn) { $fn(); }
+        if ($ended !== []) {
+            foreach ($ended as $listeners) {
+                foreach ($listeners as $fn) { $fn(); }
+            }
+            \MyPHP\UI\Reactive\Observer::sync();
         }
         foreach ($out as $i => $s) {
             if ($s > 1.0) { $out[$i] = 1.0; } elseif ($s < -1.0) { $out[$i] = -1.0; }

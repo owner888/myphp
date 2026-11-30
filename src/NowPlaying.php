@@ -210,5 +210,6 @@ final class NowPlaying
         if (($d = self::$info->duration) > 0) { $position = min($position, $d); }
         $position = max($position, 0.0);
         foreach (self::$onCommand as $fn) { $fn($cmd, $position); }
+        UI\Reactive\Observer::sync();
     }
 }

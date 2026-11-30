@@ -102,6 +102,24 @@ Append whole frames; an overflow throws rather than dropping audio. For a
 continuous session, keep appending and use `close()` when finished instead.
 
 
+### On-device streaming speech recognition (macOS)
+
+`MyPHP\Audio\SpeechRecognizer` wraps Apple's `Speech.framework` on Apple Silicon
+macOS, running callbacks on the main `NSOperationQueue` and preferring on-device
+offline recognition (`requiresOnDeviceRecognition = true`) with punctuation.
+Add `NSSpeechRecognitionUsageDescription` to `macos.infoPlist` in `myphp.json`:
+
+```php
+use MyPHP\Audio\{CapturePermission, SpeechRecognizer};
+
+SpeechRecognizer::requestPermission(); // poll SpeechRecognizer::permission() in App::go
+$rec = SpeechRecognizer::open('zh-CN', function (string $text, bool $isFinal): void {
+    // Runs on the main thread; Observer::sync() triggers reactive UI updates automatically.
+});
+$rec->appendPCM($pcm); // 16 kHz mono PCM16 from Capture::read()
+$rec->endAudio();
+$rec->close();
+```
 ### Output to an independent device (macOS)
 
 `MyPHP\Audio\DevicePcmStream` is for PCM16 addressed to a specific Core Audio

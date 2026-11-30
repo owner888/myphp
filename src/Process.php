@@ -83,6 +83,7 @@ final class Process
         $this->ended = true;
         $this->close();
         ($this->done)($this->out, $this->err, $status['exitcode']);
+        UI\Reactive\Observer::sync();
     }
 
     private function close(): void
