@@ -44,6 +44,8 @@ final class TranslationSession
 
     private int $sequence = 0, $generation = 0;
     private bool $closed = false, $connected = false, $capturing = false;
+    /** @var array<string, mixed> snapshot taken when settings sheet opens */
+    private array $settingsSnapshot = [];
     private string $model = LiveConnection::MODEL;
     private ?Capture $capture = null;
     /** @var array<string, LiveConnection> */
@@ -138,13 +140,36 @@ final class TranslationSession
         }
     }
 
+    public function openSettings(): void
+    {
+        $this->settingsSnapshot = $this->currentSettings();
+        $this->showSettings = true;
+    }
+
+    public function hasSettingsChanges(): bool
+    {
+        return $this->settingsSnapshot !== [] && $this->currentSettings() !== $this->settingsSnapshot;
+    }
+
+    /** @return array<string, mixed> */
+    private function currentSettings(): array
+    {
+        return [
+            'apiKey' => trim($this->apiKeyInput),
+            'appLocale' => $this->appLocale,
+            'myLanguage' => $this->myLanguage,
+            'partnerLanguage' => $this->partnerLanguage,
+            'autoSpeak' => $this->autoSpeak,
+            'myOutput' => $this->myOutput,
+            'partnerOutput' => $this->partnerOutput,
+        ];
+    }
+
     public function pasteKey(): void
     {
         $clip = trim(\MyPHP\Clipboard::readText());
         if ($clip !== '') {
             $this->apiKeyInput = $clip;
-            $this->persistKey();
-            $this->disconnect();
         }
     }
 
@@ -152,6 +177,8 @@ final class TranslationSession
     {
         $this->warning = '';
         $this->persistKey();
+        $this->applyLocale();
+        $this->settingsSnapshot = $this->currentSettings();
         $this->showSettings = false;
         $this->disconnect();
     }
@@ -198,7 +225,7 @@ final class TranslationSession
         $key = $this->apiKey();
         if ($key === '') {
             $this->warning = $this->t('err_missingKey');
-            $this->showSettings = true;
+            $this->openSettings();
             return;
         }
 

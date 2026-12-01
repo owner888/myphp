@@ -87,7 +87,7 @@ return fn() => NavigationStack()(
     )
     ->toolbar(
         $this->messages !== [] ? Button('', systemImage: 'trash', action: $this->clearHistory(...)) : null,
-        Button('', systemImage: 'gearshape', action: fn() => $this->showSettings = true)->disabled($this->speaker !== ''),
+        Button('', systemImage: 'gearshape', action: $this->openSettings(...))->disabled($this->speaker !== ''),
     )
     ->sheet(isPresented: $this->showSettings, content: function () use ($choices, $langChoices) {
         $keyLen = strlen(trim($this->apiKeyInput));
@@ -97,14 +97,12 @@ return fn() => NavigationStack()(
         $sheet = NavigationStack()(
             Form()(
                 Section(header: $this->t('Gemini API'), footer: $apiFooter)(
-                    SecureField($this->t('API Key'), text: $this->apiKeyInput, prompt: $this->t('Paste Gemini API Key'))
-                        ->onChange(of: $this->apiKeyInput, action: $this->persistKey(...)),
+                    SecureField($this->t('API Key'), text: $this->apiKeyInput, prompt: $this->t('Paste Gemini API Key')),
                     Button($this->t('Paste API Key from Clipboard'), systemImage: 'doc.on.doc', action: $this->pasteKey(...)),
                 ),
                 Section(header: $this->t('Languages & Audio'))(
                     Picker($this->t('App Language'), selection: $this->appLocale)($choices(TranslationSession::APP_LANGUAGES))
-                        ->pickerStyle(PickerStyle::menu)
-                        ->onChange(of: $this->appLocale, action: $this->applyLocale(...)),
+                        ->pickerStyle(PickerStyle::menu),
                     Picker($this->t('Left Language (Me)'), selection: $this->myLanguage)($langChoices())->pickerStyle(PickerStyle::menu),
                     Picker($this->t('Right Language (Partner)'), selection: $this->partnerLanguage)($langChoices())->pickerStyle(PickerStyle::menu),
                     Toggle($this->t('Auto-Speak Translation'), isOn: $this->autoSpeak)->toggleStyle(ToggleStyle::switch),
@@ -113,7 +111,9 @@ return fn() => NavigationStack()(
                 ),
             )
             ->toolbar(
-                Button('', systemImage: 'checkmark', action: $this->saveSettings(...)),
+                Button('', systemImage: 'checkmark', action: $this->saveSettings(...))
+                    ->buttonStyle($this->hasSettingsChanges() ? ButtonStyle::borderedProminent : ButtonStyle::borderless)
+                    ->disabled(!$this->hasSettingsChanges()),
             ),
         );
         return \MyPHP\Device::isDesktop()

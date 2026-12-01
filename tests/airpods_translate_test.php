@@ -33,10 +33,15 @@ $ui->frame();
 same('en', $session->appLocale, 'default app language is English');
 check($ui->byText('Chinese') !== null && $ui->byText('English') !== null, 'bottom language switcher renders in English by default');
 
+// Settings dirty tracking: checkmark disabled until a form value changes
+$session->openSettings();
+check(!$session->hasSettingsChanges(), 'checkmark starts disabled with no edits');
 $session->appLocale = 'zh-Hans';
-$session->applyLocale();
+check($session->hasSettingsChanges(), 'editing any setting enables checkmark');
+$session->saveSettings();
+check(!$session->hasSettingsChanges() && !$session->showSettings, 'saving clears dirty state and closes sheet');
 $ui->frame();
-check($ui->byText('中文') !== null && $ui->byText('英语') !== null, 'switching to zh-Hans updates labels immediately');
+check($ui->byText('中文') !== null && $ui->byText('英语') !== null, 'saved zh-Hans updates labels');
 $session->appLocale = 'en';
 $session->applyLocale();
 

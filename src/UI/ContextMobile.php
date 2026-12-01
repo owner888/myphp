@@ -333,9 +333,7 @@ trait ContextMobile
                 $pill->menuAnchor = true;
                   $leading();
                 $this->end();
-                if (count($pill->kids) === 1 && !self::hasText($pill->kids[0])) {
-                    $pill->size($button, $button)->padding(0)->justify(Node::CENTER);
-                }
+                self::fitIconOrb($pill, $button);
             }
           $this->end();
           $inline = $this->text($title, $size, $t->text)->fontWeight(600)->singleLine()->shrink(1);
@@ -349,13 +347,26 @@ trait ContextMobile
                 $pill->menuAnchor = true;
                   $trailing();
                 $this->end();
-                if (count($pill->kids) === 1 && !self::hasText($pill->kids[0])) {
-                    $pill->size($button, $button)->padding(0)->justify(Node::CENTER);
-                }
+                self::fitIconOrb($pill, $button);
             }
           $this->end();
         $this->end();
         return $n;
+    }
+
+    /** Styles a single icon-only toolbar button as an iOS 26/27 44x44 glass orb (tinted solid accent when prominent). */
+    private static function fitIconOrb(Node $pill, float $button): void
+    {
+        if (count($pill->kids) !== 1 || self::hasText($pill->kids[0])) { return; }
+        $pill->size($button, $button)->padding(0)->justify(Node::CENTER);
+        $btn = $pill->kids[0];
+        if ($btn->color !== null) {
+            $pill->color = $btn->color;
+            $pill->systemMaterial = null;
+            $pill->alpha = $btn->alpha;
+            $btn->color = null;
+            $btn->padding(0)->minWidth(0)->minHeight(0)->size($button, $button)->justify(Node::CENTER)->alignItems(Node::CENTER);
+        }
     }
 
     /** Whether $node or any of its descendants carries visible text (distinguishing an icon-only toolbar button from a text/mixed one). */
