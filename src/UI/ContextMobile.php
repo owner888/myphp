@@ -434,7 +434,11 @@ trait ContextMobile
                   if (!$dismissDisabled) { $stops[] = [0.0, $top]; } // below the window: gone
                   $this->draggable($panel, $kept->offset, new DraggableOptions(Node::VERTICAL, bounds: [0, 0, 0, $top], snap: Motion::nearest(...$stops)));
                   $down = $this->dragOffset($panel)[1];
-                  if ($kept->rest < 0 || !$this->dragging($panel)) { $kept->rest = max(0.0, min($kept->offset[1], $top)); } // at rest: where it settled
+                  $targetRest = max(0.0, min($kept->offset[1], $top));
+                  // Expand bottom viewport immediately when snapping taller; wait until the spring settles before shrinking it when snapping shorter, so rows never vanish before the sheet slides down.
+                  if ($kept->rest < 0 || (!$this->dragging($panel) && ($targetRest < $kept->rest || abs($down - $kept->offset[1]) < 1.0))) {
+                      $kept->rest = $targetRest;
+                  }
                   $rest = $kept->rest;
                   $panel->minHeight($top)->maxHeight($top); // one piece as it moves: laid out at the largest height, the drag's move its own
                   $gone = $kept->offset[1] >= $top - 0.5 && !$this->dragging($panel) && $down >= $top - 2; // let go toward below the window, and there: gone
