@@ -679,6 +679,7 @@ final class App
         foreach (self::$onNotificationClick as $fn) {
             $fn($id);
         }
+        UI\Reactive\Observer::sync();
     }
 
     /**

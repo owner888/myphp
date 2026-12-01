@@ -328,10 +328,14 @@ trait ContextMobile
                   $a->draw(static fn(Painter $p, array $r) => self::disclosure($p->displayList(), [$r[0] - 4, $r[1], 20, 20], 180, $p->theme()->accent));
                 $this->end();
                 if ($this->clicked($back)) { $router->back(); }
-            } elseif ($leading !== null) { // the items at the bar's start, in a capsule of glass as the trailing ones are
-                $this->row(0, $side)->minHeight($button)->padding(0, $side)->radius($button / 2)->systemMaterial('glass')->alignItems(Node::CENTER)->shrink(0)->menuAnchor = true;
+            } elseif ($leading !== null) { // the items at the bar's start, in a circle (single icon) or capsule of glass as the trailing ones are
+                $pill = $this->row(0, $side)->minHeight($button)->padding(0, $side)->radius($button / 2)->systemMaterial('glass')->alignItems(Node::CENTER)->shrink(0);
+                $pill->menuAnchor = true;
                   $leading();
                 $this->end();
+                if (count($pill->kids) === 1 && !self::hasText($pill->kids[0])) {
+                    $pill->size($button, $button)->padding(0)->justify(Node::CENTER);
+                }
             }
           $this->end();
           $inline = $this->text($title, $size, $t->text)->fontWeight(600)->singleLine()->shrink(1);
@@ -341,13 +345,27 @@ trait ContextMobile
           }
           $this->row(0, 0, 1)->basis(0)->alignItems(Node::CENTER)->justify(Node::END);
             if ($trailing !== null) {
-                $this->row(0, $side)->minHeight($button)->padding(0, $side)->radius($button / 2)->systemMaterial('glass')->alignItems(Node::CENTER)->shrink(0)->menuAnchor = true; // as wide as its items, each on one line ("13 frames" did not wrap in UIKit's bar either)
+                $pill = $this->row(0, $side)->minHeight($button)->padding(0, $side)->radius($button / 2)->systemMaterial('glass')->alignItems(Node::CENTER)->shrink(0); // as wide as its items, each on one line ("13 frames" did not wrap in UIKit's bar either)
+                $pill->menuAnchor = true;
                   $trailing();
                 $this->end();
+                if (count($pill->kids) === 1 && !self::hasText($pill->kids[0])) {
+                    $pill->size($button, $button)->padding(0)->justify(Node::CENTER);
+                }
             }
           $this->end();
         $this->end();
         return $n;
+    }
+
+    /** Whether $node or any of its descendants carries visible text (distinguishing an icon-only toolbar button from a text/mixed one). */
+    private static function hasText(Node $node): bool
+    {
+        if ($node->text !== null && $node->text !== '') { return true; }
+        foreach ($node->kids as $k) {
+            if (self::hasText($k)) { return true; }
+        }
+        return false;
     }
 
     /**
@@ -392,9 +410,11 @@ trait ContextMobile
                 $this->nextKey = null;
                 return;
             }
+            $kbd = !$tablet ? max(0.0, $this->keyboard) : 0.0;
             $back = $this->column(0, 0, 0, 0x000000)->at(0, 0)->size($this->width, $this->height)->justify(Node::END);
+            if ($detents === [] && $kbd > 0) { $back->padding(0, 0, $kbd, 0); }
             if ($shown) { $back->block(); } else { $back->passThrough(); } // going down, the window under it takes the pointer again
-              $large = $this->height - $this->windowSafeArea[0] - 10;
+              $large = max(120.0, $this->height - $this->windowSafeArea[0] - 10 - ($detents === [] ? $kbd : 0.0));
               $panel = $this->column(0, 0)->alignSelf(Node::STRETCH)->maxHeight($large)->role(Role::DIALOG);
               if ($tablet) { // iPadOS's page sheet: centered, as high as the window less 40 under its top
                   $page = $this->height - $this->windowSafeArea[0] - 40 - max($this->windowSafeArea[2], 20.0);
@@ -426,7 +446,8 @@ trait ContextMobile
               $h = $rt?->rectOf($panel->id)[3] ?? $this->height; // not yet laid out: the window's height, below it all the same
               if ($rt !== null && !isset($rt->motions[$back->id]['rise'])) { $this->jump($back, 'rise', 0.0); } // shown now: from below the window, not at its place
               $p = $this->animate($back, 'rise', $shown ? 1 : 0, $shown ? 0.35 : 0.3); // up as it shows, back down as it closes
-              $panel->translate(0, (1 - $p) * ($tablet ? $this->height : $h)); // rises from below the window
+              $lift = $detents !== [] ? min($down, $kbd) : 0.0; // when the software keyboard rises over a partial detent sheet, lift it clear of the keyboard
+              $panel->translate(0, (1 - $p) * ($tablet ? $this->height : $h) - $lift); // rises from below the window
               $back->alpha = 0.4 * $p; // the window dims as it rises
               $panel->draw(static fn(Painter $pt, array $r) => $pt->displayList()->box($r[0], $r[1], $r[2], $r[3], [$corner, $corner, $corner * $float, $corner * $float], $flush ? ($pt->theme()->dark ? 0x1c1c1e : 0xf2f2f7) : ($pt->theme()->dark ? $pt->theme()->surface : $pt->theme()->background), 1.0)); // in the dark UIKit's elevated background, a gray over the black
                 if ($grabber ?? !$tablet) { // a page sheet has none, unless asked for
@@ -434,12 +455,18 @@ trait ContextMobile
                       $g = $this->box(36, 5, $t->textMuted)->radius(2.5); $g->alpha = 0.5; // the grabber
                     $this->end();
                 }
-                if ($flush) { // a stack or a list: to the sheet's edges, its bottom clear of what the window cuts
-                    $this->column(0, 0, 1)->alignSelf(Node::STRETCH)->padding(0, 0, ($rest ?? 0.0), 0);
+                if ($flush) { // a stack or a list: to the sheet's edges, its bottom clear of what the window or keyboard cuts
+                    $this->column(0, 0, 1)->alignSelf(Node::STRETCH)->padding(0, 0, max($rest - $lift, $kbd), 0);
                 } else {
-                    $this->column(16, $t->space(2), 1)->alignSelf(Node::STRETCH)->padding($tablet ? 20 : 16, $tablet ? 20 : 16, $tablet ? 20 : 16 + max(0.0, $this->windowSafeArea[2] - 8 * $float), $tablet ? 20 : 16);
+                    $this->column(16, $t->space(2), 1)->alignSelf(Node::STRETCH)->padding($tablet ? 20 : 16, $tablet ? 20 : 16, $tablet ? 20 : 16 + ($kbd > 0 ? 0.0 : max(0.0, $this->windowSafeArea[2] - 8 * $float)), $tablet ? 20 : 16);
                 }
-                  $fn();
+                $savedKbd = $this->keyboard;
+                if ($kbd > 0) { $this->keyboard = 0.0; } // the sheet already lifted/padded above the keyboard: inner stacks/forms must not subtract it a second time
+                try {
+                    $fn();
+                } finally {
+                    $this->keyboard = $savedKbd;
+                }
                 $this->end();
               $this->end();
             $this->end();

@@ -80,6 +80,7 @@ final class Screen
         foreach (self::$onChanged as $fn) {
             $fn();
         }
+        UI\Reactive\Observer::sync();
     }
 
     private static function needsApp(): void

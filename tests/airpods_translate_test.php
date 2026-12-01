@@ -3,85 +3,75 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use Examples\AirPodsTranslate\{TextTranslator, TranslationSession};
-use MyPHP\Audio\{CapturePermission, DevicePcmStream, SpeechRecognizer};
+use Examples\AirPodsTranslate\{LiveConnection, TranslationSession};
 use MyPHP\UI\Content;
 use MyPHP\UI\Reactive\Observer;
 
 $root = __DIR__ . '/../examples/airpods-translate';
-require_once "$root/TextTranslator.php";
+require_once "$root/AndroidAudio.php";
+require_once "$root/LiveConnection.php";
 require_once "$root/TranslationSession.php";
 
-// Translator & speech locale checks
-check(TextTranslator::validModel(TextTranslator::DEFAULT_MODEL), 'default text translator model is valid');
-check(!TextTranslator::validModel('models/gemini-3.1-flash-lite') && !TextTranslator::validModel('bad/model'), 'only short model IDs allowed');
-same(['zh-CN', 'en-US', 'ja-JP'], [
-    TranslationSession::speechLocale('zh-Hans'),
-    TranslationSession::speechLocale('en'),
-    TranslationSession::speechLocale('ja'),
-], 'speech locales mapped for Apple Speech.framework');
+// LiveConnection protocol checks
+check(LiveConnection::validModel(LiveConnection::MODEL), 'default Live model ID is valid');
+check(!LiveConnection::validModel('models/' . LiveConnection::MODEL), 'only short model IDs allowed');
+$hinted = json_decode(LiveConnection::setup(LiveConnection::MODEL, 'en', 'zh-Hans'));
+same(['zh-Hans'], $hinted->setup->inputAudioTranscription->languageCodes, 'source hint sent');
+check(str_contains($hinted->setup->systemInstruction->parts[0]->text ?? '', 'Mandarin Chinese'), 'systemInstruction sets speaker language');
+$decoded = LiveConnection::decode('{"serverContent":{"inputTranscription":{"text":"你好","finished":false,"languageCode":"zh"},"outputTranscription":{"text":"Hello","languageCode":"en"},"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AQI="}}]}}}');
+same(3, count($decoded), 'source, translation and 24kHz PCM decoded');
 
-if (SpeechRecognizer::supported()) {
-    check(SpeechRecognizer::permission() instanceof CapturePermission, 'speech authorization readable without prompt');
-}
+// PCM routing
+$pcm = "\1\2\3\4"; $sil = "\0\0\0\0";
+same(['me' => $pcm, 'partner' => $sil], TranslationSession::routePCM($pcm, 'me'), 'only active speaker gets real mic PCM');
+same(['me' => $sil, 'partner' => $pcm], TranslationSession::routePCM($pcm, 'partner'), 'partner gets real mic PCM');
 
-// UI & validation checks
+// UI & reactive checks
 $session = new TranslationSession(false);
-$ui = new Headless(Content::file("$root/view.php", $session)->view, 640, 720);
+$ui = new Headless(Content::file("$root/view.php", $session)->view, 402, 760);
 $ui->frame();
-check(!$session->active && $ui->byText('开始') !== null && $ui->byText('设置') !== null, 'minimal toolbar rendered');
-check($ui->byText('我讲话（简体中文）') !== null && $ui->byText('对方讲话（英语）') !== null, 'bottom turn buttons rendered');
-$ui->clickText('设置');
+same('en', $session->appLocale, 'default app language is English');
+check($ui->byText('Chinese') !== null && $ui->byText('English') !== null, 'bottom language switcher renders in English by default');
+
+$session->appLocale = 'zh-Hans';
+$session->applyLocale();
 $ui->frame();
-check($session->showSettings, 'settings sheet opens');
-$session->showSettings = false;
-$ui->frame();
+check($ui->byText('中文') !== null && $ui->byText('英语') !== null, 'switching to zh-Hans updates labels immediately');
+$session->appLocale = 'en';
+$session->applyLocale();
+
+$session->swapLanguages();
+same(['en', 'zh-Hans'], [$session->myLanguage, $session->partnerLanguage], 'swapLanguages works');
+$session->swapLanguages();
 
 $key = getenv('GEMINI_API_KEY');
 putenv('GEMINI_API_KEY');
 try {
-    $ui->clickText('开始');
-    $ui->frame();
-    check(!$session->active && str_contains($session->warning, 'GEMINI_API_KEY'), 'missing key never starts capture');
-    putenv('GEMINI_API_KEY=placeholder');
-    $session->partnerLanguage = 'zh-Hans';
-    $session->toggle();
-    check(!$session->active && str_contains($session->warning, '不同'), 'same languages rejected');
-    $session->partnerLanguage = 'en';
+    $session->apiKeyInput = '';
+    $session->speak('me');
+    check($session->showSettings && str_contains($session->warning, 'API Key'), 'missing key opens settings');
+    $session->showSettings = false;
 } finally {
     putenv($key === false ? 'GEMINI_API_KEY' : "GEMINI_API_KEY=$key");
 }
 
-// Instant streaming ASR updates the same bubble immediately and wakes the window via reactive Observer::sync()
+// Reactive update + streaming continuous Live captions
 $requestedFrames = 0;
 $ui->rt->requestFrame = static function () use (&$requestedFrames): void { $requestedFrames++; };
-$session->onTranscript('me', '你好', false);
+$session->accept('me', ['type' => 'transcript', 'channel' => 'source', 'text' => '你好，医生。', 'finished' => false, 'languageCode' => 'zh']);
+$session->accept('me', ['type' => 'transcript', 'channel' => 'translation', 'text' => ' Hello, doctor.', 'finished' => false, 'languageCode' => 'en']);
 Observer::sync();
-check($requestedFrames >= 1, 'reactive Observer::sync() calls Runtime::$requestFrame without manual Window::invalidate()');
+check($requestedFrames >= 1, 'reactive Observer::sync() triggers requestFrame');
 $ui->frame();
-same(1, count($session->messages), 'first partial creates one chat bubble');
-same('你好', $session->messages[0]['source'], 'source text appears immediately');
-check($ui->byText('你好') !== null, 'partial source rendered in chat feed');
+same(['你好，医生。', 'Hello, doctor.'], [$session->messages[0]['source'], $session->messages[0]['translation']], 'source and translation paired in one bubble');
+check($ui->byText('Hello, doctor.') !== null, 'translation rendered');
 
-$session->onTranscript('me', '你好，医生。', false);
-same(1, count($session->messages), 'subsequent partials update the same bubble in place');
-same('你好，医生。', $session->messages[0]['source'], 'updated partial text');
-
-// Simulate starting a second bubble for partner
-(new \ReflectionProperty($session, 'activeMsgId'))->setValue($session, null);
-$session->onTranscript('partner', 'Hello, how can I help?', false);
-same(2, count($session->messages), 'partner utterance appends below');
+$session->accept('partner', ['type' => 'transcript', 'channel' => 'source', 'text' => 'How can I help?', 'finished' => true, 'languageCode' => 'en']);
+$session->accept('partner', ['type' => 'transcript', 'channel' => 'translation', 'text' => '我能怎么帮你？', 'finished' => true, 'languageCode' => 'zh']);
 same(['me', 'partner'], [$session->messages[0]['speaker'], $session->messages[1]['speaker']], 'chronological top-to-bottom order');
 
-$ui->frame();
-$ui->clickText('清空');
-$ui->frame();
-same([], $session->messages, 'clear empties chat history');
+$session->deleteMessage($session->messages[0]['id']);
+same(1, count($session->messages), 'deleteMessage removes one bubble');
+$session->clearHistory();
+same([], $session->messages, 'clearHistory empties chat');
 $session->close();
-check(!$session->active, 'close releases session');
-
-if (DevicePcmStream::supported()) {
-    $stream = new DevicePcmStream('unavailable-device');
-    try { $stream->play(); check(false, 'unavailable output must fail'); } catch (\RuntimeException) { check(true, 'unavailable output fails without fallback'); }
-    $stream->close();
-}

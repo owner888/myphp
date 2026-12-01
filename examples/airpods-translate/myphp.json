@@ -3,10 +3,14 @@
   "displayName": "Live Translation",
   "identifier": "com.owner888.myphp.livetranslation",
   "entry": "main.php",
+  "i18n": {
+    "dir": "locales",
+    "source": "en"
+  },
   "macos": {
     "infoPlist": {
-      "NSMicrophoneUsageDescription": "Live Translation uses the microphone during a session you start to recognize speech.",
-      "NSSpeechRecognitionUsageDescription": "Live Translation uses Apple Speech Recognition for instant local transcription."
+      "NSMicrophoneUsageDescription": "Live Translation uses the microphone during a session you start to translate speech.",
+      "NSSpeechRecognitionUsageDescription": "Live Translation uses Apple Speech Recognition for local transcription."
     }
   }
 }

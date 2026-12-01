@@ -294,6 +294,8 @@ final class Window implements Platform\Window
 
     // Keyboard state
     private bool $keyboardVisible = false;
+    /** True after the user dismissed the software keyboard while a field kept focus, cleared on the next tap. */
+    private bool $keyboardDismissed = false;
     /** What the keyboard was last told of the field it types into (TextInputTraits::key): told again when it changes. */
     private string $traitsKey = '';
 
@@ -327,7 +329,15 @@ final class Window implements Platform\Window
             $leftPx / $density,
             $rightPx / $density,
         ];
+        $wasKeyboard = $this->keyboard;
         $this->keyboard = $keyboardPx / $density;
+        if ($wasKeyboard > 0.0 && $this->keyboard <= 0.0) {
+            $this->keyboardVisible = false;
+            $this->keyboardDismissed = true;
+        } elseif ($this->keyboard > 0.0) {
+            $this->keyboardVisible = true;
+            $this->keyboardDismissed = false;
+        }
         Logger::verbose("Window insets updated (pt): top={$this->insets[0]}, bottom={$this->insets[1]}, left={$this->insets[2]}, right={$this->insets[3]}, keyboard={$this->keyboard}", 'android');
         $this->requestFrame();
     }
@@ -425,12 +435,15 @@ final class Window implements Platform\Window
             Android::ffi()->myphp_set_text_input_traits($inputType, $imeOptions);
         }
         $hasInputFocus = ($this->w->input?->focus !== null || $this->w->input?->client !== null);
-        if ($hasInputFocus && !$this->keyboardVisible) {
+        if ($hasInputFocus && !$this->keyboardVisible && !$this->keyboardDismissed) {
             $this->keyboardVisible = true;
             Android::ffi()->myphp_show_keyboard();
-        } elseif (!$hasInputFocus && $this->keyboardVisible) {
-            $this->keyboardVisible = false;
-            Android::ffi()->myphp_hide_keyboard();
+        } elseif (!$hasInputFocus) {
+            $this->keyboardDismissed = false;
+            if ($this->keyboardVisible) {
+                $this->keyboardVisible = false;
+                Android::ffi()->myphp_hide_keyboard();
+            }
         }
     }
 
@@ -659,6 +672,7 @@ final class Window implements Platform\Window
                 }
 
                 if ($this->touchInField) {
+                    $this->keyboardDismissed = false;
                     $input->mouse($ptX, $ptY);
                     $input->push(['up', $ptX, $ptY, 0, 1, 0, $time]);
                     $this->touchInField = false;
@@ -688,6 +702,7 @@ final class Window implements Platform\Window
                     }
                     $this->requestFrame();
                 } else {
+                    $this->keyboardDismissed = false;
                     // Release the press at the touch point and clear hover so all controls bounce back to their un-hovered base state
                     $input->push(['up', $this->touchStartX, $this->touchStartY, 0, 1, 0, $time]);
                     $input->mouseInside = false;

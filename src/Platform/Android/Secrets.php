@@ -19,7 +19,9 @@ final class Secrets implements Platform\Secrets
 
     private static function dir(): string
     {
-        return App::path(PathName::UserData);
+        $dir = App::path(PathName::UserData);
+        if (!is_dir($dir)) { @mkdir($dir, 0700, true); }
+        return $dir;
     }
 
     private static function key(): string

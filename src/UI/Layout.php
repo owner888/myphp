@@ -992,7 +992,13 @@ final class Layout
     /** The map from $tg's layout to the window, found under $n whose ancestors' map is $above, or null when $tg is not under it. */
     private static function worldTo(Node $n, Node $tg, Affine $above): ?Affine
     {
-        $w = $above->mul($n->transformAt());
+        $t = $n->transformAt();
+        if ($n->draggable && ($rt = $n->context?->runtime) !== null && ($d = $rt->dragRecs[$n->id] ?? null) !== null && $d->frame === $rt->frameNumber) {
+            if (($p = $d->shown()) !== [0.0, 0.0]) {
+                $t = Affine::translation($p[0], $p[1])->mul($t);
+            }
+        }
+        $w = $above->mul($t);
         if ($n === $tg) { return $w; }
         foreach ($n->kids as $k) {
             if (($found = self::worldTo($k, $tg, $w)) !== null) { return $found; }
