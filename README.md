@@ -45,7 +45,7 @@ In an app the view is a file of its own, `view.php`, returning that closure
 saved under `myphp dev` or `myphp run`, it hot reloads as Flutter's does,
 the state kept ([view files](docs/ui/views.md#view-files-and-hot-reload)).
 
-Desktop micro runtime source builds use StaticPHP 3.0.0 (Zig + glibc on Linux); app packaging still uses prebuilt runtimes by default. See [myphp micro](docs/cli.md#myphp-micro). Android ARM64 has an opt-in [JIT experiment](docs/android.md#experimental-php-jit-arm64); stable packages remain unchanged.
+Desktop micro runtime source builds use StaticPHP 3.0.0 (Zig + glibc on Linux); app packaging still uses prebuilt runtimes by default. See [myphp micro](docs/cli.md#myphp-micro). Android ARM64 has an opt-in [JIT experiment](docs/android.md#experimental-php-jit-arm64); stable packages remain unchanged. Compare both runtimes with [`examples/jit-benchmark`](docs/android.md#experimental-php-jit-arm64).
 
 ### Status
 
@@ -435,7 +435,7 @@ App::run();
 
 目前能跑的，以 macOS 为先（各行标注引入它的版本）：
 
-桌面 micro 运行时源码构建使用 StaticPHP 3.0.0（Linux 使用 Zig + glibc），应用默认仍使用预编译运行时。Android ARM64 可通过 `MYPHP_ANDROID_JIT=1` 构建独立的 JIT 实验包，稳定版默认不变。
+桌面 micro 运行时源码构建使用 StaticPHP 3.0.0（Linux 使用 Zig + glibc），应用默认仍使用预编译运行时。Android ARM64 可通过 `MYPHP_ANDROID_JIT=1` 构建独立的 JIT 实验包，稳定版默认不变；`examples/jit-benchmark` 可对比两套运行时。
 
 | 部分 | 状态 |
 |---|---|

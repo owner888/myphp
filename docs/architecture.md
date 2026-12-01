@@ -8010,6 +8010,14 @@ unchanged; both variants retain the existing debug signing identity and
 private cache directory for the OPcache lock. The experimental launcher
 reports the actual JIT status and calculation result in the log; compile
 success alone is not evidence of JIT compatibility on a stock device.
+Four independent launches on a developer's Android device returned
+OPcache=true, tracing JIT enabled/on, and the correct sum, but no buffer
+change during the eval loop. `examples/jit-benchmark/Benchmark.php` now
+runs eight checked workloads from a normal PHP file, twice warm-up and
+five measured rounds, and records script caching and buffer space before
+and after. The two APKs use the same code and OPcache; only JIT differs.
+The startup diagnostic concatenates the JSON before echo so Android logs
+it on one line.
 
 The static PHP is 8.5 since (`MICRO_PHP`), the version of the phones'
 runtimes, 2.3 MB more in the .app. A micro.sfx kept in `~/.myphp` was

@@ -344,9 +344,9 @@ static void* php_worker_thread(void *arg) {
             "(static function () { $before = opcache_get_status(false);"
             " $start = hrtime(true); $sum = 0; for ($i = 0; $i < 1000000; ++$i) { $sum += $i & 7; }"
             " $after = opcache_get_status(false);"
-            " echo '[myphp] Android JIT status: ', json_encode(['opcache' => $after['opcache_enabled'] ?? false,"
+            " echo '[myphp] Android JIT status: ' . json_encode(['opcache' => $after['opcache_enabled'] ?? false,"
             " 'jit' => $after['jit'] ?? null, 'buffer_free_before' => $before['jit']['buffer_free'] ?? null,"
-            " 'sum' => $sum, 'elapsed_ms' => (hrtime(true) - $start) / 1e6]), PHP_EOL;"
+            " 'sum' => $sum, 'elapsed_ms' => (hrtime(true) - $start) / 1e6]) . PHP_EOL;"
             " if ($sum !== 3500000) { throw new RuntimeException('Android JIT probe returned an incorrect result'); } })();",
             NULL, "myphp_jit_probe");
 #endif

@@ -1,0 +1,6 @@
+{
+  "name": "JitBenchmark",
+  "identifier": "com.example.myphp.jitbenchmark",
+  "entry": "main.php",
+  "exclude": ["dist-stable", "dist-jit"]
+}

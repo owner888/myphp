@@ -37,6 +37,23 @@ experimental APK as a production release. Omit `MYPHP_ANDROID_JIT` to build
 with the stable runtime; use different output directories for the two APKs.
 PCRE JIT and the iOS build remain unchanged.
 
+The `examples/jit-benchmark` app measures the same eight workloads in both
+runtimes (integer, floating point, arrays, objects, fibers, FFI calls and
+callbacks, and synthetic UI layout). Build from the framework checkout:
+
+```sh
+MYPHP_ANDROID_JIT=0 php bin/myphp build -platform android/arm64 -debug -o dist-stable examples/jit-benchmark
+MYPHP_ANDROID_JIT=1 php bin/myphp build -platform android/arm64 -debug -o dist-jit examples/jit-benchmark
+```
+
+Install each APK in turn on the same device, with a fresh app process,
+tap Run Benchmark, and collect `Android JIT benchmark` log lines. Each
+case has two warm-up rounds and five measured rounds (median/min/max),
+with checked results. The report includes `script_cached` and JIT buffer
+space before and after running the actual PHP file; JIT initialization
+alone does not prove that application code was compiled. Layout timing
+does not include GPU rendering or OS text shaping.
+
 ## Verify the release
 
 - Google Play requires 16 KB page-size support for applicable submissions targeting Android 15 and later. Check both ELF load-segment alignment and the packaging of the native libraries; check any separately bundled native dependencies too. See the [Android page-size guide](https://developer.android.com/guide/practices/page-sizes) for the current requirements and verification tools.
