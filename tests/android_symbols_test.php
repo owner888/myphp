@@ -27,3 +27,19 @@ check($w === 32 && $h === 32 && strlen($rgba) === 32 * 32 * 4 && $inked > 100 &&
 check($s->exists('airpods') && !$s->exists('no.such.symbol'), 'exists() tells the names it maps');
 [$w, $h, $rgba] = $s->draw('no.such.symbol', 16, 0, 0, 1);
 same([16, 16, str_repeat("\0", 16 * 16 * 4)], [$w, $h, $rgba], 'a name of no icon draws a clear square of its size');
+
+$added = [
+    'person.text.rectangle', 'mappin.and.ellipse', 'character.bubble',
+    'rectangle.portrait.and.arrow.right', 'pencil.line', 'cart', 'gift',
+    'sparkle', 'xmark', 'paperplane', 'checkmark.circle',
+    'checkmark.square.fill', 'line.3.horizontal.decrease', 'person.2.fill',
+    'icloud.and.arrow.up.fill', 'largecircle.fill.circle',
+];
+$empty = [];
+foreach ($added as $name) {
+    [$w, $h, $rgba] = $s->draw($name, 24, 0, 0xffffff, 1);
+    if (!$s->exists($name) || $w !== 24 || $h !== 24 || strspn($rgba, "\0") === strlen($rgba)) {
+        $empty[] = $name;
+    }
+}
+same([], $empty, 'all newly mapped SF Symbols rasterize to non-empty pixels on Android');
