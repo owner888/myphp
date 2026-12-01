@@ -7,7 +7,7 @@
 // Run: myphp run -d macos examples/native
 declare(strict_types=1);
 
-use MyPHP\{App, CallContext, Clipboard, Dialog, Event, GlobalShortcut, Ipc, Menu, MenuItem, MessageOptions, Notification, NotificationOptions, OpenDialogOptions, Screen, Theme, ThemeSource, Tray, TrayOptions, Window, WindowOptions};
+use MyPHP\{App, CallContext, Clipboard, Dialog, Event, GlobalShortcut, Ipc, Logger, Menu, MenuItem, MessageOptions, Notification, NotificationOptions, OpenDialogOptions, Screen, Theme, ThemeSource, Tray, TrayOptions, Window, WindowOptions};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
@@ -162,7 +162,7 @@ App::whenReady(function () use ($log) {
             new MenuItem(role: 'quit'),
         ])));
     } catch (Throwable $e) {
-        fwrite(STDERR, 'tray: ' . $e->getMessage() . "\n");
+        Logger::warn('tray: ' . $e->getMessage(), 'native-example');
     }
 
     try {
@@ -171,7 +171,7 @@ App::whenReady(function () use ($log) {
             $logf('global shortcut pressed');
         });
     } catch (Throwable $e) {
-        fwrite(STDERR, 'shortcut: ' . $e->getMessage() . "\n");
+        Logger::warn('shortcut: ' . $e->getMessage(), 'native-example');
     }
 
     Theme::onUpdated(fn() => $logf('appearance is now %s', Theme::isDark() ? 'dark' : 'light'));

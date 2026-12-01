@@ -11,8 +11,8 @@ use MyPHP\Logger;
  * window logs each frame slower than a threshold, with how long each part
  * took, how many passes built it, what the process came to hold
  * meanwhile, the text layouts made and whether PHP's collector ran.
- * Unset, frames measure nothing. MYPHP_STATS, a line a second, stays as
- * it was.
+ * Unset, frames measure nothing. MYPHP_STATS separately logs aggregated
+ * drawing statistics at the requested interval.
  */
 final class FrameStats
 {
@@ -57,6 +57,12 @@ final class FrameStats
     {
         [$threshold, $on] = self::setting((string)getenv('MYPHP_FRAME_STATS'));
         return $on ? new self($threshold) : null;
+    }
+
+    /** MYPHP_STATS=1 (or a truthy word) is one second; a larger number is seconds. */
+    public static function summaryInterval(string $value): float
+    {
+        return is_numeric($value) && is_finite((float)$value) ? max(1.0, (float)$value) : 1.0;
     }
 
     /** Starts measuring a frame; $layouts is how many layouts the text system made so far. */

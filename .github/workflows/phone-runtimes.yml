@@ -28,7 +28,7 @@ jobs:
   build-runtimes:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.targets != 'desktop' }}
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       MYPHP_PHONE_PHP_VERSION: ${{ inputs.php_version || '8.5.12' }}
       MYPHP_BUILD_FROM_SOURCE: "1"
@@ -41,7 +41,13 @@ jobs:
           coverage: none
       - name: Install build dependencies
         run: brew install autoconf automake libtool pkg-config bison re2c
-      - name: Build Android arm64 runtime
+      - name: Build Android arm64 runtime without JIT
+        env:
+          MYPHP_ANDROID_JIT: "0"
+        run: ./scripts/build-android-php.sh
+      - name: Build Android arm64 runtime with JIT
+        env:
+          MYPHP_ANDROID_JIT: "1"
         run: ./scripts/build-android-php.sh
       - name: Build iOS arm64 device runtime
         env:
@@ -66,11 +72,16 @@ jobs:
       - name: Check the Android archive has no memfd_create
         run: |
           mkdir -p check-android
-          tar -xzf dist-runtimes/myphp-runtime-android-arm64-php-${MYPHP_PHONE_PHP_VERSION}.tar.gz -C check-android
-          if ! grep -q '^/\* #undef HAVE_MEMFD_CREATE \*/' check-android/build/android/php-${MYPHP_PHONE_PHP_VERSION}/main/php_config.h; then
-            echo "error: the Android runtime is built with memfd_create" >&2
-            exit 1
-          fi
+          for target in android android-jit; do
+            tar -xzf "dist-runtimes/myphp-runtime-${target}-arm64-php-${MYPHP_PHONE_PHP_VERSION}.tar.gz" -C check-android
+            header="check-android/build/${target}/php-${MYPHP_PHONE_PHP_VERSION}/main/php_config.h"
+            grep -q '^/\* #undef HAVE_MEMFD_CREATE \*/' "$header"
+            if [ "$target" = android-jit ]; then
+              grep -q '^#define HAVE_JIT 1$' "$header"
+            else
+              grep -q '^/\* #undef HAVE_JIT \*/' "$header"
+            fi
+          done
 
       - name: Upload to GitHub Release
         env:

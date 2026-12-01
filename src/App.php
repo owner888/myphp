@@ -18,6 +18,7 @@ final class App
     /** @var list<Closure> */
     private static array $whenReady = [];
     private static bool $ready = false;
+    private static ?Closure $idleTimerRelease = null;
     private static bool $running = false;
     private static ?string $name = null;
     private static ?string $version = null;
@@ -390,7 +391,11 @@ final class App
         if (\MyPHP\Theme::source() !== ThemeSource::System) {
             \MyPHP\Theme::apply(); // the appearance setSource() asked for before
         }
-        $b->run();
+        try {
+            $b->run();
+        } finally {
+            self::setIdleTimerDisabled(false);
+        }
     }
 
     /** @internal the backend finished launching the app (mygo's handleReady) */
@@ -435,6 +440,7 @@ final class App
         foreach ($quit as $fn) {
             $fn();
         }
+        self::setIdleTimerDisabled(false);
         if (self::$relaunch) {
             self::relaunchNow(); // after onQuit, which releases what the app holds
         }
@@ -483,6 +489,27 @@ final class App
     public static function reduceMotion(): bool
     {
         return self::preferences()->reduceMotion;
+    }
+
+    /** As UIApplication.isIdleTimerDisabled: keep the display awake until enabled again or the app quits. Call when ready. */
+    public static function setIdleTimerDisabled(bool $disabled): void
+    {
+        if ($disabled === self::isIdleTimerDisabled()) { return; }
+        if ($disabled) {
+            if (!self::isReady()) {
+                throw new RuntimeException('myphp: setIdleTimerDisabled needs the ready app (App::whenReady)');
+            }
+            self::$idleTimerRelease = Power::keepAwake('Display idle timer disabled', display: true);
+        } else {
+            (self::$idleTimerRelease)();
+            self::$idleTimerRelease = null;
+        }
+    }
+
+    /** Whether the app has requested disabling its idle timer, not other power requests or system settings. */
+    public static function isIdleTimerDisabled(): bool
+    {
+        return self::$idleTimerRelease !== null;
     }
 
     /** Fixes the theme; null returns to following the system. */

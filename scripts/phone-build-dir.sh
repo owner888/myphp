@@ -14,9 +14,9 @@ else
     PHONE_BUILD="${ROOT_DIR}/build"
 fi
 
-# Android JIT is an opt-in experiment. Never mix its native libraries with the stable runtime.
+# Android ARM64 defaults to JIT. Never mix its native libraries with the non-JIT runtime.
 android_build_dir() {
-    case "${MYPHP_ANDROID_JIT:-0}" in
+    case "${MYPHP_ANDROID_JIT:-1}" in
         0) printf '%s/android\n' "$PHONE_BUILD" ;;
         1) printf '%s/android-jit\n' "$PHONE_BUILD" ;;
         *) echo 'MYPHP_ANDROID_JIT must be 0 or 1' >&2; return 1 ;;

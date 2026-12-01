@@ -7,7 +7,7 @@ declare(strict_types=1);
 
 @ini_set('memory_limit', '512M');
 const FRAMEWORK = __DIR__ . '/..';
-const VERSION = '1.209.4';
+const VERSION = '1.210.0';
 const CONFIG = 'myphp.json';
 const PHP_FLAGS = ['-d', 'ffi.enable=1', '-d', 'opcache.enable_cli=1', '-d', 'opcache.jit_buffer_size=64M', '-d', 'opcache.jit=1255', '-d', 'memory_limit=512M'];
 const USAGE = <<<'TXT'
@@ -3612,7 +3612,8 @@ function doctor(array $args): void
     // 4. The PHP runtime of each phone platform: built by the first myphp run or build for it (scripts/build-*-php.sh), again when its script changes
     $phonePhpVer = getenv('MYPHP_PHONE_PHP_VERSION') ?: '8.5.12';
     $phoneBuild = phoneBuild();
-    $androidPhp = is_file("$phoneBuild/android/php-$phonePhpVer/libs/libphp.so") ? "$phoneBuild/android/php-$phonePhpVer/libs/libphp.so" : "$phoneBuild/android/php-8.3.16/libs/libphp.so";
+    $androidRuntime = getenv('MYPHP_ANDROID_JIT') === '0' ? 'android' : 'android-jit';
+    $androidPhp = "$phoneBuild/$androidRuntime/php-$phonePhpVer/libs/libphp.so";
     $iosPhp = "$phoneBuild/ios/libs/libphp.a";
     $iosSimPhp = "$phoneBuild/ios-simulator/libs/libphp.a";
     // the script that made a runtime is kept as its SHA-256 beside it (scripts/phone-build-dir.sh); one without is taken as current. Not by the script's file time: an upgrade writes every file anew.

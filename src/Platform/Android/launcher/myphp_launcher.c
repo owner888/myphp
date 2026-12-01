@@ -199,6 +199,7 @@ static jmethodID g_mid_save_file = NULL;
 static jmethodID g_mid_finish_activity = NULL;
 static jmethodID g_mid_is_network_connected = NULL;
 static jmethodID g_mid_create_web_view = NULL;
+static jmethodID g_mid_main_web_view = NULL;
 static jmethodID g_mid_destroy_web_view = NULL;
 static jmethodID g_mid_load_url = NULL;
 static jmethodID g_mid_load_html = NULL;
@@ -287,7 +288,9 @@ static void myphp_ini_defaults(HashTable *configuration_hash)
 {
     /* opcache locks a file in the app's cache folder: a stock Android's SELinux policy denies the lock on the memfd opcache
      * uses by default (build-android-php.sh builds PHP without memfd_create), and there is no /tmp for it to fall back to */
-    const char *const ini[][2] = {{"ffi.enable", "1"}, {"opcache.enable", "1"}, {"opcache.enable_cli", "1"}, {"opcache.lockfile_path", g_cache_dir}
+    /* APK assets are extracted before PHP starts. Embed keeps one request, so the default two-second
+     * file update protection would keep freshly extracted scripts out of OPcache for the entire request. */
+    const char *const ini[][2] = {{"ffi.enable", "1"}, {"opcache.enable", "1"}, {"opcache.enable_cli", "1"}, {"opcache.lockfile_path", g_cache_dir}, {"opcache.file_update_protection", "0"}
 #if MYPHP_ANDROID_JIT
         , {"opcache.jit_buffer_size", "64M"}, {"opcache.jit", "tracing"}
 #endif
@@ -325,7 +328,7 @@ static void* php_worker_thread(void *arg) {
     int argc = 1;
 
 #if MYPHP_ANDROID_JIT
-    LOGI("Experimental Android PHP JIT: tracing, 64M requested");
+    LOGI("Android PHP JIT: tracing, 64M requested");
 #endif
     LOGI("Initializing PHP Embed SAPI...");
     if (php_embed_init(argc, argv) != SUCCESS) {
@@ -417,11 +420,12 @@ Java_com_owner888_myphp_MyphpActivity_nativeInit(JNIEnv *env, jclass clazz, jstr
     g_mid_finish_activity = (*env)->GetStaticMethodID(env, clazz, "finishActivity", "()V");
     g_mid_is_network_connected = (*env)->GetStaticMethodID(env, clazz, "isNetworkConnected", "()Z");
     g_mid_create_web_view = (*env)->GetStaticMethodID(env, clazz, "createWebView", "(I)V");
+    g_mid_main_web_view = (*env)->GetStaticMethodID(env, clazz, "setMainWebView", "(IZ)V");
     g_mid_destroy_web_view = (*env)->GetStaticMethodID(env, clazz, "destroyWebView", "(I)V");
     g_mid_load_url = (*env)->GetStaticMethodID(env, clazz, "loadUrl", "(ILjava/lang/String;)V");
     g_mid_load_html = (*env)->GetStaticMethodID(env, clazz, "loadHtml", "(ILjava/lang/String;Ljava/lang/String;)V");
     g_mid_eval_js = (*env)->GetStaticMethodID(env, clazz, "evalJs", "(ILjava/lang/String;)V");
-    g_mid_place_web_view = (*env)->GetStaticMethodID(env, clazz, "placeWebView", "(IIIIIZ)V");
+    g_mid_place_web_view = (*env)->GetStaticMethodID(env, clazz, "placeWebView", "(IIIIIIIII)V");
     g_mid_bt_req_perm = (*env)->GetStaticMethodID(env, clazz, "btRequestPermissions", "()V");
     g_mid_bt_start_pairing = (*env)->GetStaticMethodID(env, clazz, "btStartPairing", "()V");
     g_mid_bt_set_audio = (*env)->GetStaticMethodID(env, clazz, "btSetAudioConnected", "(Ljava/lang/String;Z)V");
@@ -573,13 +577,13 @@ Java_com_owner888_myphp_MyphpActivity_nativeImeDelete(JNIEnv *env, jclass clazz)
 }
 
 JNIEXPORT void JNICALL
-Java_com_owner888_myphp_MyphpActivity_nativeKeyEvent(JNIEnv *env, jclass clazz, jint keyCode, jint action, jint unicodeChar) {
+Java_com_owner888_myphp_MyphpActivity_nativeKeyEvent(JNIEnv *env, jclass clazz, jint keyCode, jint action, jint metaState) {
     if (g_event_pipe[1] < 0) return;
     MyphpEvent ev = {
         .type = MYPHP_EVENT_KEY,
         .action = action,
         .width = keyCode,
-        .height = unicodeChar
+        .height = metaState // for key events, Android KeyEvent's modifier mask
     };
     write(g_event_pipe[1], &ev, sizeof(ev));
 }
@@ -854,10 +858,16 @@ void myphp_eval_js(int page_id, const char *script) {
     (*env)->DeleteLocalRef(env, jscript);
 }
 
-void myphp_place_web_view(int page_id, int x, int y, int w, int h, int visible) {
+void myphp_main_web_view(int page_id, int visible) {
+    JNIEnv *env = get_jni_env();
+    if (!env || !g_activity_class || !g_mid_main_web_view) return;
+    (*env)->CallStaticVoidMethod(env, g_activity_class, g_mid_main_web_view, page_id, (jboolean)(visible ? JNI_TRUE : JNI_FALSE));
+}
+
+void myphp_place_web_view(int page_id, int x, int y, int w, int h, int cx, int cy, int cw, int ch) {
     JNIEnv *env = get_jni_env();
     if (!env || !g_activity_class || !g_mid_place_web_view) return;
-    (*env)->CallStaticVoidMethod(env, g_activity_class, g_mid_place_web_view, page_id, x, y, w, h, (jboolean)(visible ? JNI_TRUE : JNI_FALSE));
+    (*env)->CallStaticVoidMethod(env, g_activity_class, g_mid_place_web_view, page_id, x, y, w, h, cx, cy, cw, ch);
 }
 
 // A page's messages, whole (the event's text could not hold one): strdup'ed in a list, in order, one

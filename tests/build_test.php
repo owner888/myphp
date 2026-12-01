@@ -207,10 +207,12 @@ $p = bldDir();
 bldWrite($p, ['legal/NOTICE.txt' => 'notice', 'resources/data/words.txt' => 'hello', 'resources/bin/tool' => 'tool', 'resources/windows-icons/tray.ico' => 'not a platform directory',
     'resources/darwin/bin/helper' => 'darwin helper', 'resources/darwin-arm64/bin/server' => 'darwin arm64 server', 'resources/darwin-amd64/bin/server' => 'darwin amd64 server',
     'resources/darwin-universal/fat.txt' => 'universal apps only', 'resources/linux-amd64/bin/server' => 'linux amd64 server', 'resources/linux-amd64/.hidden' => '',
-    'resources/linux-arm64/lib/libx.so' => 'linux arm64 library', 'resources/windows/bin/.keep' => '', 'resources/windows-amd64/bin/server.exe' => 'windows amd64 server']);
+    'resources/linux-arm64/lib/libx.so' => 'linux arm64 library', 'resources/windows/bin/.keep' => '', 'resources/windows-amd64/bin/server.exe' => 'windows amd64 server',
+    'resources/android/data/android.txt' => 'android', 'resources/android-arm64/bin/helper' => 'android helper', 'resources/ios-arm64/bin/helper' => 'ios helper']);
 $shared = ['NOTICE.txt' => 'notice', 'bin/tool' => 'tool', 'data/words.txt' => 'hello', 'windows-icons/tray.ico' => 'not a platform directory'];
 foreach ([['darwin', 'arm64', ['bin/helper' => 'darwin helper', 'bin/server' => 'darwin arm64 server']], ['darwin', 'amd64', ['bin/helper' => 'darwin helper', 'bin/server' => 'darwin amd64 server']],
-    ['linux', 'amd64', ['bin/server' => 'linux amd64 server']], ['linux', 'arm64', ['lib/libx.so' => 'linux arm64 library']], ['linux', 'riscv64', []]] as [$os, $arch, $want]) {
+    ['linux', 'amd64', ['bin/server' => 'linux amd64 server']], ['linux', 'arm64', ['lib/libx.so' => 'linux arm64 library']], ['linux', 'riscv64', []],
+    ['android', 'arm64', ['data/android.txt' => 'android', 'bin/helper' => 'android helper']], ['ios', 'arm64', ['bin/helper' => 'ios helper']]] as [$os, $arch, $want]) {
     $out = bldDir();
     Resources::copy(Resources::collect($p, 'myphp.json', ['legal/NOTICE.txt'], $os, $arch), $out);
     $want += $shared;

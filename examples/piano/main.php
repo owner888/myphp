@@ -148,10 +148,10 @@ function keyRect(int $note): array
 }
 
 /** The note of the key at ($x, $y), black keys over white, or -1. */
-function keyAt(float $x, float $y): int
+function keyAt(float $x, float $y, int $first = LOWEST, int $last = HIGHEST): int
 {
     foreach ([true, false] as $blacks) {
-        for ($note = LOWEST; $note <= HIGHEST; $note++) {
+        for ($note = $first; $note <= $last; $note++) {
             if (black($note) !== $blacks) { continue; }
             [$kx, $ky, $kw, $kh] = keyRect($note);
             if ($x >= $kx && $x < $kx + $kw && $y >= $ky && $y < $ky + $kh) { return $note; }
@@ -194,7 +194,15 @@ final class Piano
     public int $pointer = -1;
     public bool $sustain = false;
     public int $octave = 4;
+    private float $keyboardScale = 1.0;
+    private float $keyboardOffset = 0.0;
+    private int $keyboardStart = LOWEST;
+    private int $keyboardEnd = HIGHEST;
     public ?int $song = null;
+    public bool $preparing = false;
+    /** @var list<int> notes required before the selected song starts */
+    private array $needed = [];
+    private int $songGeneration = 0;
     /** @var list<int> */
     public array $songHeld = [];
     /** @var array<int, int> the computer's keys held, with the note each pressed */
@@ -213,10 +221,26 @@ final class Piano
     /** Makes the keys not made yet, a partial each turn of the run loop, so that none waits once pressed. */
     public function synthesizeAhead(): void
     {
+        // Do not compete with the audio loop while a prepared tune or a held key plays.
+        if ($this->sources !== [] || (!$this->preparing && $this->song !== null)) {
+            App::after(0.05, $this->synthesizeAhead(...));
+            return;
+        }
         if ($this->steps === null || isset($this->sounds[$this->ahead])) {
             $this->steps = null;
-            for ($n = LOWEST; $n <= HIGHEST && isset($this->sounds[$n]); $n++);
-            if ($n > HIGHEST) { return; }
+            $missing = array_values(array_diff($this->needed, array_keys($this->sounds)));
+            if ($missing !== []) {
+                $n = $missing[0];
+            } else {
+                if ($this->preparing) {
+                    $this->preparing = false;
+                    $this->startSong($this->song);
+                    App::after(0.05, $this->synthesizeAhead(...));
+                    return;
+                }
+                for ($n = LOWEST; $n <= HIGHEST && isset($this->sounds[$n]); $n++);
+                if ($n > HIGHEST) { return; }
+            }
             $this->ahead = $n;
             $this->steps = synthSteps($n);
             $this->steps->current();
@@ -300,7 +324,7 @@ final class Piano
             case InputEvent::POINTER_DOWN:
             case InputEvent::POINTER_MOVE:
                 if ($ev->kind === InputEvent::POINTER_MOVE && $ev->button !== 0) { return false; }
-                $note = keyAt($ev->x, $ev->y); // dragging across the keys plays each it enters
+                $note = keyAt($ev->x / $this->keyboardScale + $this->keyboardOffset, $ev->y / $this->keyboardScale, $this->keyboardStart, $this->keyboardEnd); // dragging plays each key it enters
                 if ($note !== $this->pointer) {
                     if ($this->pointer >= 0) { $this->up($this->pointer); }
                     $this->pointer = $note;
@@ -319,12 +343,24 @@ final class Piano
     {
         $this->stop();
         $this->song = $i;
+        foreach (events(SONGS[$i][2]) as [$notes]) {
+            foreach ($notes as $note) { $this->needed[] = $note; }
+        }
+        $this->needed = array_values(array_unique($this->needed));
+        $this->preparing = array_diff($this->needed, array_keys($this->sounds)) !== [];
+        if (!$this->preparing) { $this->startSong($i); }
+        // The incremental synthesizer prioritizes the missing notes, then starts the tune.
+    }
+
+    private function startSong(int $i): void
+    {
         [, $bpm, $notes] = SONGS[$i];
-        $beat = 60 / $bpm; $at = 0.0;
+        $beat = 60 / $bpm;
         $start = microtime(true);
-        $at = function (float $t, \Closure $fn) use ($i, $start): void {
-            App::after(max(0.0, $start + $t - microtime(true)), function () use ($i, $fn): void {
-                if ($this->song === $i) { $fn(); }
+        $generation = $this->songGeneration;
+        $at = function (float $t, \Closure $fn) use ($generation, $start): void {
+            App::after(max(0.0, $start + $t - microtime(true)), function () use ($generation, $fn): void {
+                if ($this->songGeneration === $generation && $this->song !== null) { $fn(); }
             });
         };
         $t = 0.0;
@@ -334,7 +370,7 @@ final class Piano
             $at($t + $length * 0.9, fn() => $this->songNotes($ns, false)); // held for most of its length, as a pianist would
             $t += $length;
         }
-        $at($t, function (): void { $this->song = null; });
+        $at($t, $this->stop(...));
     }
 
     /** Presses or lets go of the notes a song holds. @param list<int> $notes */
@@ -355,30 +391,40 @@ final class Piano
     public function stop(): void
     {
         $this->song = null;
+        $this->songGeneration++;
+        $this->preparing = false;
+        $this->needed = [];
         foreach ($this->songHeld as $n) { $this->up($n); }
         $this->songHeld = [];
     }
 
-    public function draw(Painter $p, array $r): void
+    public function draw(Painter $p, array $r, bool $compact = false): void
     {
         $t = $p->theme();
         $labels = [];
         foreach (COMPUTER_KEYS as $i => [, $label]) { $labels[($this->octave + 1) * 12 + $i] = $label; }
-        $s = $r[2] / keyboardWidth(); // the keyboard shrinks with the window
-        $at = fn(array $k) => [$r[0] + $k[0] * $s, $r[1] + $k[1] * $s, $k[2] * $s, $k[3] * $s];
+        $first = $compact ? ($this->octave + 1) * 12 : LOWEST;
+        $last = $compact ? $first + 12 : HIGHEST;
+        $offset = keyRect($first)[0];
+        $width = keyRect($last)[0] + WHITE_WIDTH - $offset;
+        $s = $this->keyboardScale = $r[2] / $width;
+        $this->keyboardOffset = $offset;
+        $this->keyboardStart = $first;
+        $this->keyboardEnd = $last;
+        $at = fn(array $k) => [$r[0] + ($k[0] - $offset) * $s, $r[1] + $k[1] * $s, $k[2] * $s, $k[3] * $s];
         foreach ([false, true] as $blacks) {
-            for ($note = LOWEST; $note <= HIGHEST; $note++) {
+            for ($note = $first; $note <= $last; $note++) {
                 if (black($note) !== $blacks) { continue; }
                 $k = $at(keyRect($note));
                 $sounding = ($this->sources[$note] ?? 0) > 0;
                 if (!$blacks) {
                     $p->fill($k, $sounding ? Theme::mix($t->accent, 0xfbfbf8, 0.55) : 0xfbfbf8, 4 * $s);
                     $p->stroke($k, 0xa1a1aa, 4 * $s, 1);
-                    if (isset($labels[$note])) { $p->text($k[0] + $k[2] / 2 - 4 * $s, $k[1] + $k[3] - 24 * $s, $labels[$note], 11 * $s, 0x71717a); }
+                    if (!$compact && isset($labels[$note])) { $p->text($k[0] + $k[2] / 2 - 4 * $s, $k[1] + $k[3] - 24 * $s, $labels[$note], 11 * $s, 0x71717a); }
                     if ($note % 12 === 0) { $p->text($k[0] + 4 * $s, $k[1] + $k[3] - 42 * $s, 'C' . (intdiv($note, 12) - 1), 10 * $s, 0xa1a1aa); }
                 } else {
                     $p->fill($k, $sounding ? $t->accent : 0x18181b, 3 * $s);
-                    if (isset($labels[$note])) { $p->text($k[0] + $k[2] / 2 - 4 * $s, $k[1] + $k[3] - 20 * $s, $labels[$note], 10 * $s, 0xd4d4d8); }
+                    if (!$compact && isset($labels[$note])) { $p->text($k[0] + $k[2] / 2 - 4 * $s, $k[1] + $k[3] - 20 * $s, $labels[$note], 10 * $s, 0xd4d4d8); }
                 }
             }
         }

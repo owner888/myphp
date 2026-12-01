@@ -51,12 +51,7 @@ return function () use ($toolbar, $row) {
     $doc = $n->document();
     $words = count(preg_split('/\s+/u', $doc->text()->plainText(), -1, PREG_SPLIT_NO_EMPTY));
     $shown = $this->shown();
-    return NavigationSplitView(
-        sidebar: ($shown === []
-            ? ListView()(Text('No note matches.')->foregroundStyle(Color::secondary)) // inside the list, so the search field stays
-            : ListView($shown, id: 'id', selection: $this->selected)($row)
-        )->searchable(text: $this->query),
-        detail: VStack(alignment: HorizontalAlignment::leading, spacing: 10)(
+    $detail = fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 10)(
             fn() => $toolbar($doc),
             TextEditor(document: $doc, options: new EditorOptions(label: 'Note', placeholder: 'Title', onLinkCommand: fn() => $this->openLink($doc)))->id($n->id),
             fn() => Text(verbatim: sprintf('%d words · edited %s', $words, $n->updated->format('M j, H:i')))->font(Font::caption)->foregroundStyle(Color::secondary),
@@ -65,8 +60,24 @@ return function () use ($toolbar, $row) {
                 Button('Copy Markdown', systemImage: 'doc.on.doc', action: fn() => Clipboard::writeText($doc->text()->markdown())),
                 Button('New', systemImage: 'square.and.pencil', action: $this->add(...))->keyboardShortcut('n')->accessibilityLabel('New note'),
                 Button('Delete…', systemImage: 'trash', action: fn() => $this->asking = true)->keyboardShortcut(KeyEquivalent::delete)->accessibilityLabel('Delete note'),
-            ),
-    )
+            );
+    if ($this->phoneLayout) {
+        $list = ($shown === []
+            ? ListView()(Text('No note matches.')->foregroundStyle(Color::secondary))
+            : ListView($shown, id: 'id')(fn(Note $note) => Button(action: fn() => $this->open($note->id), label: $row($note))->buttonStyle(ButtonStyle::plain))
+        )->searchable(text: $this->query)->navigationTitle('Notes')->toolbar(
+            Button('New', systemImage: 'square.and.pencil', action: function (): void { $this->add(); $this->open($this->current()->id); })->accessibilityLabel('New note'),
+        );
+        $root = NavigationStack(path: $this->phonePath)($list)->navigationDestination(for: '/note', destination: fn() => $detail()->navigationTitle('Note'));
+    } else {
+        $root = NavigationSplitView(
+            sidebar: ($shown === []
+                ? ListView()(Text('No note matches.')->foregroundStyle(Color::secondary))
+                : ListView($shown, id: 'id', selection: $this->selected)($row)
+            )->searchable(text: $this->query), detail: $detail(),
+        );
+    }
+    return $root
         ->onChange(of: [$n->id, $doc->version()], action: fn(array $was, array $now) => $was[0] === $now[0] ? $this->edited($n) : null) // an edit, saved; not another note shown
         ->alert('Delete this note?', isPresented: $this->asking, actions: [
             Button('Cancel', role: ButtonRole::cancel),

@@ -9,7 +9,7 @@ source "$(dirname "$0")/phone-build-dir.sh"
 BUILD_DIR="$(android_build_dir)"
 SYSROOT="${BUILD_DIR}/sysroot"
 JIT_FLAG=--disable-opcache-jit
-if [ "${MYPHP_ANDROID_JIT:-0}" = 1 ]; then
+if [ "${MYPHP_ANDROID_JIT:-1}" = 1 ]; then
     JIT_FLAG=--enable-opcache-jit
 fi
 
@@ -54,7 +54,11 @@ mkdir -p "$BUILD_DIR" "$SYSROOT"
 
 # Fast-path: download prebuilt Android PHP runtime archive BEFORE compiling any dependencies
 PHP_DIR="${BUILD_DIR}/php-${PHP_VERSION}"
-PREBUILT_URL="${MYPHP_PREBUILT_URL:-https://github.com/owner888/myphp/releases/download/runtime-php-${PHP_VERSION}}/myphp-runtime-android-arm64-php-${PHP_VERSION}.tar.gz"
+RUNTIME_NAME=android-arm64
+if [ "${MYPHP_ANDROID_JIT:-1}" = 1 ]; then
+    RUNTIME_NAME=android-jit-arm64
+fi
+PREBUILT_URL="${MYPHP_PREBUILT_URL:-https://github.com/owner888/myphp/releases/download/runtime-php-${PHP_VERSION}}/myphp-runtime-${RUNTIME_NAME}-php-${PHP_VERSION}.tar.gz"
 ensure_php_embed_headers() {
     if [ ! -f "${PHP_DIR}/main/streams/php_stream_context.h" ] || [ ! -f "${PHP_DIR}/sapi/embed/php_embed.h" ]; then
         echo "==> Fetching missing PHP ${PHP_VERSION} embed sub-headers..."
@@ -76,20 +80,27 @@ if opcache_uses_memfd; then
     rm -f "${PHP_DIR}/libs/libphp.so" "${PHP_DIR}/libs/.build-script-sha256"
 fi
 
+# Check the actual configured mode, also for downloaded archives.
+runtime_jit_matches() {
+    [ -f "${PHP_DIR}/main/php_config.h" ] || return 1
+    if [ "${MYPHP_ANDROID_JIT:-1}" = 1 ]; then
+        grep -q '^#define HAVE_JIT 1$' "${PHP_DIR}/main/php_config.h"
+    else
+        ! grep -q '^#define HAVE_JIT 1$' "${PHP_DIR}/main/php_config.h"
+    fi
+}
+
 # Made again when this script changed since (a fix of the runtime, as memfd_create's was), by the prebuilt archive as a first run
 # gets it: in a checkout, whose script a developer edited, from source, as the archive does not have the edit yet.
 FROM_SOURCE="${MYPHP_BUILD_FROM_SOURCE:-0}"
-if [ "${MYPHP_ANDROID_JIT:-0}" = 1 ]; then
-    # No published runtime is JIT-enabled. Reuse only this experiment's own build.
-    FROM_SOURCE=1
-fi
+# The two modes use distinct archive names and directories.
 if runtime_is_stale "${PHP_DIR}/libs/libphp.so" "$0"; then
     echo "==> This script changed since the Android runtime was made: making it again"
     rm -f "${PHP_DIR}/libs/libphp.so"
     [ -d "${ROOT_DIR}/.git" ] && FROM_SOURCE=1
 fi
 if [ "$FROM_SOURCE" != "1" ]; then
-    if [ -f "${PHP_DIR}/libs/libphp.so" ]; then
+    if [ -f "${PHP_DIR}/libs/libphp.so" ] && runtime_jit_matches; then
         ensure_php_embed_headers
         exit 0
     fi
@@ -98,7 +109,7 @@ if [ "$FROM_SOURCE" != "1" ]; then
     if curl -fsSL --connect-timeout 10 --max-time 180 -o "${TMP_TAR}" "${PREBUILT_URL}" 2>/dev/null; then
         echo "==> Extracting prebuilt Android runtime..."
         tar -xzf "${TMP_TAR}" --strip-components=1 -C "${PHONE_BUILD}" && rm -f "${TMP_TAR}" # its members are build/android/...
-        if [ -f "${PHP_DIR}/libs/libphp.so" ] && ! opcache_uses_memfd; then
+        if [ -f "${PHP_DIR}/libs/libphp.so" ] && ! opcache_uses_memfd && runtime_jit_matches; then
             ensure_php_embed_headers
             touch "${PHP_DIR}/libs/libphp.so"
             runtime_stamp "${PHP_DIR}/libs/libphp.so" "$0"
@@ -109,6 +120,9 @@ if [ "$FROM_SOURCE" != "1" ]; then
     fi
     rm -f "${TMP_TAR}"
     echo "==> Prebuilt runtime not available; building from source..."
+fi
+if [ -f "${PHP_DIR}/libs/libphp.so" ] && { ! runtime_jit_matches || opcache_uses_memfd; }; then
+    rm -f "${PHP_DIR}/libs/libphp.so" "${PHP_DIR}/libs/.build-script-sha256"
 fi
 
 # Toolchain environment
@@ -310,7 +324,7 @@ if [ ! -f "${PHP_DIR}/libs/libphp.so" ]; then
     }
     '
 
-    if [ "${MYPHP_ANDROID_JIT:-0}" = 1 ] && ! grep -q '^#define HAVE_JIT 1$' main/php_config.h; then
+    if [ "${MYPHP_ANDROID_JIT:-1}" = 1 ] && ! grep -q '^#define HAVE_JIT 1$' main/php_config.h; then
         echo 'Error: PHP configure did not enable JIT for Android' >&2
         exit 1
     fi
@@ -319,8 +333,8 @@ if [ ! -f "${PHP_DIR}/libs/libphp.so" ]; then
     "$STRIP" --strip-unneeded "${PHP_DIR}/libs/libphp.so"
 fi
 
-if [ "${MYPHP_ANDROID_JIT:-0}" = 1 ] && ! grep -q '^#define HAVE_JIT 1$' "${PHP_DIR}/main/php_config.h"; then
-    echo 'Error: experimental Android runtime has no JIT support' >&2
+if ! runtime_jit_matches; then
+    echo 'Error: Android runtime JIT mode does not match the requested mode' >&2
     exit 1
 fi
 runtime_stamp "${PHP_DIR}/libs/libphp.so" "$0"

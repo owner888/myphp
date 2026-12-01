@@ -219,6 +219,7 @@ final class SceneApp
 $app = new SceneApp();
 
 App::whenReady(function () use ($app) {
+    App::setIdleTimerDisabled(true);
     new Window(new WindowOptions(
         title: 'MyPHP 3D Scene (5-Platform Native RenderPass)',
         width: 800,

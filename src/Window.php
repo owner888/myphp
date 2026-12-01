@@ -365,8 +365,8 @@ final class Window
         } elseif ($wake !== null) {
             $n->wake($wake, $this->runtime->wakeRepaints());
         }
-        if (getenv('MYPHP_STATS')) {
-            $this->stat($t0, $list);
+        if ($stats = getenv('MYPHP_STATS')) {
+            $this->stat($t0, $list, UI\FrameStats::summaryInterval($stats));
         }
         $this->readyToShow(); // it drew its first frame
     }
@@ -1360,20 +1360,26 @@ final class Window
         return null;
     }
 
-    private function stat(int $t0, DisplayList $list): void
+    private function stat(int $t0, DisplayList $list, float $interval): void
     {
         $t1 = hrtime(true);
         $s = &$this->stats;
-        if ($s['since'] === 0) {
-            $s['since'] = $t1;
-        }
+        if ($s['since'] === 0) { $s['since'] = $t0; }
         $s['frames']++; $s['ms'] += ($t1 - $t0) / 1e6;
-        if ($t1 - $s['since'] >= 1e9) {
+        $elapsed = ($t1 - $s['since']) / 1e9;
+        if ($elapsed >= $interval) {
             $text = App::text();
             $gc = gc_status();
-            printf("%3d frames this second | %5.2f ms/frame (%d pass%s) | %4d quads | %4d lines cached, %d glyphs, %d atlas resets | mem %.1f MB live, %.1f MB held | gc %d runs, %d freed | locals %d\n",
-                $s['frames'], $s['ms'] / $s['frames'], $this->runtime->passes, $this->runtime->passes > 1 ? 'es' : '',
-                $list->n, $text->lineCount(), $text->glyphCount(), $text->resets, memory_get_usage() / 1048576, memory_get_usage(true) / 1048576, $gc['runs'], $gc['collected'], $this->runtime->localCount());
+            $cache = function_exists('opcache_get_status') ? opcache_get_status(false) : false;
+            Logger::info('Frame summary: ' . json_encode([
+                'window' => $this->id, 'elapsed_s' => $elapsed, 'frames' => $s['frames'],
+                'draw_fps' => $s['frames'] / $elapsed, 'mean_draw_ms' => $s['ms'] / $s['frames'],
+                'passes' => $this->runtime->passes, 'quads' => $list->n,
+                'lines' => $text->lineCount(), 'glyphs' => $text->glyphCount(), 'atlas_resets' => $text->resets,
+                'heap_bytes' => memory_get_usage(), 'allocated_bytes' => memory_get_usage(true), 'peak_bytes' => memory_get_peak_usage(true),
+                'gc_runs' => $gc['runs'], 'gc_collected' => $gc['collected'], 'locals' => $this->runtime->localCount(),
+                'opcache' => $cache['memory_usage'] ?? null, 'jit' => $cache['jit'] ?? null,
+            ], JSON_THROW_ON_ERROR), 'frames');
             $s = ['frames' => 0, 'ms' => 0, 'since' => $t1];
         }
     }

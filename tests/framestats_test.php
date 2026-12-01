@@ -8,6 +8,10 @@ namespace MyPHP\Tests;
 
 use MyPHP\UI\FrameStats;
 
+foreach (['1' => 1.0, 'true' => 1.0, '30' => 30.0, '0.5' => 1.0, '1e999' => 1.0] as $value => $seconds) {
+    same($seconds, FrameStats::summaryInterval((string)$value), "frame summary interval $value");
+}
+
 foreach ([['', 0.0, false], ['0', 0.0, false], ['off', 0.0, false], ['1', 0.008, true], ['true', 0.008, true], ['4', 0.004, true], ['16.5', 0.0165, true], ['all', 0.0, true]] as [$v, $threshold, $on]) {
     same([$threshold, $on], FrameStats::setting($v), "MYPHP_FRAME_STATS=\"$v\"");
 }

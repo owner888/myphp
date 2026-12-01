@@ -50,4 +50,19 @@ $h->frame();
 same(['Welcome to Notes'], array_map(fn(Note $n) => $n->title(), $s->notes), 'Delete asks, then deletes the note shown');
 same(['Welcome to Notes'], array_map(fn(Note $n) => $n->title(), (new Notes("$dir/notes.json"))->notes), 'and the delete is saved');
 
+// On a phone, the list and the editor are separate navigation destinations.
+$phone = new Notes();
+$phone->phoneLayout = true;
+$h = new Headless(Content::file(__DIR__ . '/../view.php', $phone)->view, 390, 844);
+$h->frame();
+check($h->byText('Welcome to Notes') !== null && $h->byLabel('Note') === null, 'phone: list fills the screen before opening a note');
+$h->clickText('Welcome to Notes'); $h->frame(3);
+same('/note', $phone->phonePath->path(), 'phone: row opens the editor');
+check($h->byLabel('Note') !== null, 'phone: editor shown');
+$phone->phonePath->back(); $h->frame(3);
+same('/', $phone->phonePath->path(), 'phone: back returns to the list');
+$h->clickLabel('New note'); $h->frame(3);
+same('/note', $phone->phonePath->path(), 'phone: new note opens editor');
+check(count($phone->notes) === 2, 'phone: new note added');
+
 exit(empty($GLOBALS['failures']) ? 0 : 1);

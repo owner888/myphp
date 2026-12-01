@@ -315,17 +315,9 @@ else
     ls -lh "lib/arm64-v8a/libapp.so"
 fi
 
-# Non-PHP resources (images, models, audio, fonts): merged into assets/ (App::path('resources'))
-if [ -n "$PROJECT_DIR" ] && [ -d "${PROJECT_DIR}/resources" ]; then
-    mkdir -p "assets"
-    (cd "${PROJECT_DIR}/resources" && find . -mindepth 1 -maxdepth 1 -not -name '.*' -not -name 'darwin*' -not -name 'linux*' -not -name 'windows*' -not -name 'ios*') | while read -r r; do
-        cp -R "${PROJECT_DIR}/resources/${r#./}" "assets/"
-    done
-    for sub in android android-arm64; do
-        if [ -d "${PROJECT_DIR}/resources/$sub" ]; then
-            cp -R "${PROJECT_DIR}/resources/$sub/." "assets/"
-        fi
-    done
+# Resources use the same collection rules as desktop bundles, under assets/.
+if [ -n "$PROJECT_DIR" ] && [ -d "$PROJECT_DIR" ]; then
+    php "${ROOT_DIR}/scripts/copy-phone-resources.php" "${PROJECT_DIR}" "assets" android arm64
 fi
 
 # Authoritative manifest of app-owned assets so MyphpActivity copies only app files (never Android framework

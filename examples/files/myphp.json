@@ -1,0 +1,8 @@
+{
+    "name": "Files",
+    "identifier": "com.example.myphp.files",
+    "entry": "main.php",
+    "resources": [
+        "icons"
+    ]
+}

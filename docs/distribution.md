@@ -140,6 +140,8 @@ $seed = App::path(PathName::Resources) . '/seed.db';
 `myphp dev` copies them into the development app too, and rebuilds it when
 they change. Hidden files are left out.
 
+This also applies to Android APK/AAB and iOS bundles: `resources/` and configuration entries are collected by the same code on all five platforms. Use `resources/android`, `resources/android-arm64`, `resources/ios`, or `resources/ios-arm64` for platform-specific files; other platforms' folders are excluded, and conflicting installed paths are rejected. The phone's asset or bundle root is returned by `App::path(PathName::Resources)`. In release builds, app PHP remains in the native app image while these resources are ordinary files.
+
 ### Platform resources
 
 Some resources belong to one platform, such as a program built for one

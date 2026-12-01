@@ -597,6 +597,21 @@ $t->key(Key::DELETE, 'deleteBackward:'); $t->frame(2);
 same(realpath($dir), $s->path, 'Backspace goes up');
 $t->key(ord('f'), 'f', Key::COMMAND, 'f'); $t->type('a.'); $t->frame(3);
 same(['a.txt'], array_column($s->entries, 'name'), 'the find bar filters the entries');
+$phoneFiles = new \MyPHP\Examples\Files\Files($dir);
+$phoneFiles->phoneLayout = true;
+$phoneFiles->phonePath->transition = \MyPHP\UI\Router::NONE;
+$t = new Headless(Headless::view('files', $phoneFiles), 390, 844);
+$t->frame(3);
+check($t->byText('App Files') !== null && $t->byText('Macintosh HD') === null, 'phone: app locations without desktop sidebar');
+$t->clickText('App Files'); $t->frame(3);
+check($t->byText('sub') !== null && $t->byText('3 items') !== null, 'phone: folder list');
+$t->clickText('sub'); $t->frame(3);
+check($t->byText('inner') !== null, 'phone: nested folder');
+$phoneFiles->phonePath->back(); $t->frame(3);
+$t->clickText('a.txt'); $t->frame(3);
+check($t->byText('a.txt') !== null && $t->byText('1 B') !== null, 'phone: file details');
+$phoneFiles->phonePath->back(); $t->frame(3);
+check($t->byText('sub') !== null, 'phone: back to enclosing folder');
 @unlink("$dir/a.txt"); @unlink("$dir/b.txt"); @rmdir("$dir/sub/inner"); @rmdir("$dir/sub"); @rmdir($dir);
 
 // markdown-notes: notes in a list the search filters, one opened as it is chosen, the preview following the editor's scroll.
@@ -650,11 +665,23 @@ $cell = null; $walk = function (Node $n) use (&$walk, &$cell) { if ($n->tooltip 
 $t->clickOn($cell); $t->frame(2);
 same(1, $p->selected, 'a click chooses, through the binding of the index');
 $t->key(Key::SPACE, ' ', 0, ' '); $t->frame(2);
-check($p->viewing && $t->byText('2 / 3 · 0 KB') !== null, 'Space shows it: ' . json_encode($t->texts()));
+check($p->viewing && $t->byText('2 / 3 · 0 B') !== null, 'Space shows it: ' . json_encode($t->texts()));
 $t->key(Key::RIGHT, 'moveRight:'); $t->frame(2);
 check($t->byText('c.png') !== null, 'Right goes to the next');
 $t->key(Key::ESCAPE, 'cancelOperation:'); $t->frame(2);
 same([false, 2], [$p->viewing, $p->selected], 'Escape back to the grid, on it');
+$p->mobile = true;
+$p->replacePhotos(["$dir/c.png", "$dir/a.png", "$dir/c.png"]);
+same(["$dir/c.png", "$dir/a.png"], $p->files, 'phone: picker order, no adjacent unselected files or duplicate paths');
+foreach ($p->files as $f) { $p->thumbs[$f] = $p->full[$f] = \MyPHP\UI\Image::fromPixels(4, 3, str_repeat("\x80\x80\x80\xff", 12)); }
+$t = new Headless(Headless::view('photos', $p), 390, 844);
+$t->frame(3);
+check($t->byText('Choose') !== null, 'phone: chooser available from gallery');
+$cell = null; $walk = function (Node $n) use (&$walk, &$cell) { if ($n->tooltip === 'a.png') { $cell = $n; } foreach ($n->kids as $k) { $walk($k); } }; $walk($t->root); $walk = null;
+$t->clickOn($cell); $t->frame(2);
+check($p->viewing && $p->selected === 1, 'phone: one tap opens the chosen photo');
+$t->clickText('‹ Photos'); $t->frame(2);
+check(!$p->viewing, 'phone: return to gallery');
 array_map('unlink', glob("$dir/*.png")); @rmdir($dir);
 
 // shaders: every frame, the waves, the rainbow, the frost drawn by their shaders in Canvases, and the wavy text through its DistortionEffect.
@@ -1185,7 +1212,7 @@ check($t->byText('Counted 1; searching “”.') !== null, 'titlebar: the text f
 
 // glass (the declarative views): the toolbar offset in the layout (a system material placed by it moves with it), its button counting a press, and the blur
 // is as wide as the window, its frame a box around its padded text, as SwiftUI's.
-$s = (object)['photo' => \MyPHP\UI\Image::fromPixels(4, 3, str_repeat("\x80\x80\x80\xff", 12)), 'x' => 40.0, 'clear' => false, 'tinted' => true, 'presses' => 0, 'hard' => true];
+$s = (object)['photo' => \MyPHP\UI\Image::fromPixels(4, 3, str_repeat("\x80\x80\x80\xff", 12)), 'isPattern' => false, 'x' => 40.0, 'clear' => false, 'tinted' => true, 'presses' => 0, 'hard' => true];
 $t = new Headless(Headless::view('glass', $s), 820, 620);
 $t->frame(3);
 $bar = null; $find = function (Node $n) use (&$find, &$bar, $t) { foreach ($n->kids as $k) { if ($k === $t->byText('Liquid Glass')) { $bar = $n; } $find($k); } }; $find($t->root); $find = null;
@@ -1207,6 +1234,9 @@ check($s->sparks->activeCount() === 42 && count($s->scene->tweens) > 0, 'scene3d
 
 // game3d: 3D game loop builds, steps player movement, gem collection, and 3D particle bursts.
 [$view, $g] = Headless::load('game3d', 'App::whenReady');
+check(!$g->pad->enabled, 'game3d: device-dependent pad stays disabled before app readiness');
+$gameSource = (string)file_get_contents(__DIR__ . '/../examples/game3d/main.php');
+check(strpos($gameSource, 'Device::isDesktop()') > strpos($gameSource, 'App::whenReady('), 'game3d: device form factor queried only when ready');
 $t = new Headless($view, 860, 620);
 $t->frame(2);
 $t->paint();

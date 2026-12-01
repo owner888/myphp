@@ -41,20 +41,21 @@ pack_ios() {
 }
 
 pack_android() {
-    if [ ! -f "build/android/php-${PHP_VERSION}/libs/libphp.so" ]; then
-        echo "==> Skipping android-arm64 (build/android/php-${PHP_VERSION}/libs/libphp.so not built)"
+    local target="$1" base="build/$1"
+    if [ ! -f "${base}/php-${PHP_VERSION}/libs/libphp.so" ]; then
+        echo "==> Skipping ${target}-arm64 (${base}/php-${PHP_VERSION}/libs/libphp.so not built)"
         return
     fi
-    local archive="${OUT_DIR}/myphp-runtime-android-arm64-php-${PHP_VERSION}.tar.gz"
+    local archive="${OUT_DIR}/myphp-runtime-${target}-arm64-php-${PHP_VERSION}.tar.gz"
     echo "==> Packing ${archive}..."
     tar -czf "${archive}" \
-        "build/android/php-${PHP_VERSION}/libs/libphp.so" \
-        "build/android/sysroot/include" \
-        "build/android/php-${PHP_VERSION}/main" \
-        "build/android/php-${PHP_VERSION}/Zend" \
-        "build/android/php-${PHP_VERSION}/TSRM" \
-        "build/android/php-${PHP_VERSION}/sapi/embed" \
-        "build/android/php-${PHP_VERSION}/ext/standard"
+        "${base}/php-${PHP_VERSION}/libs/libphp.so" \
+        "${base}/sysroot/include" \
+        "${base}/php-${PHP_VERSION}/main" \
+        "${base}/php-${PHP_VERSION}/Zend" \
+        "${base}/php-${PHP_VERSION}/TSRM" \
+        "${base}/php-${PHP_VERSION}/sapi/embed" \
+        "${base}/php-${PHP_VERSION}/ext/standard"
     ls -lh "${archive}"
 }
 
@@ -78,5 +79,6 @@ pack_micro() {
 # - tvOS will add `pack_ios "tvos" "tvos-arm64"` and `pack_ios "tvos-simulator" "tvos-simulator-arm64"` when targeted.
 pack_ios "ios" "ios-arm64"
 pack_ios "ios-simulator" "ios-simulator-arm64"
-pack_android
+pack_android android
+pack_android android-jit
 pack_micro

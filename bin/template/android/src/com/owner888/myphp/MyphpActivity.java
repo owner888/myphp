@@ -48,6 +48,7 @@ import android.provider.OpenableColumns;
 import android.text.InputType;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Surface;
@@ -104,6 +105,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     /** TalkBack's elements of PHP's frames. */
     private MyphpAccess access;
     private FrameLayout mRootLayout;
+    private WebView mMainWebView;
     private static final Map<Integer, WebView> sWebViews = new HashMap<>();
     private static final Paint sTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     // The font each glyph was shaped in, by its style and id: Roboto is one variable font, so a glyph's id is the same in
@@ -196,12 +198,11 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
             return true;
         });
         surfaceView.getHolder().addCallback(this);
-        surfaceView.setOnApplyWindowInsetsListener((v, windowInsets) -> {
+        mRootLayout = new FrameLayout(this);
+        mRootLayout.setOnApplyWindowInsetsListener((v, windowInsets) -> {
             notifyConfiguration(windowInsets);
             return windowInsets;
         });
-
-        mRootLayout = new FrameLayout(this);
         mRootLayout.addView(surfaceView, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
@@ -234,6 +235,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     protected void onPause() {
         super.onPause();
         Log.i(TAG, "onPause");
+        if (mMainWebView != null) mMainWebView.onPause();
         nativePause();
     }
 
@@ -241,6 +243,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     protected void onResume() {
         super.onResume();
         Log.i(TAG, "onResume");
+        if (mMainWebView != null) mMainWebView.onResume();
         notifyConfiguration(null);
         nativeResume();
     }
@@ -258,7 +261,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     private void registerBack() {
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> nativeBack());
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         }
     }
 
@@ -268,11 +271,20 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
             super.onBackPressed();
             return;
         }
-        nativeBack();
+        handleBack();
+    }
+
+    private void handleBack() {
+        if (mMainWebView != null && mMainWebView.getVisibility() == View.VISIBLE && mMainWebView.canGoBack()) {
+            mMainWebView.goBack();
+        } else {
+            nativeBack();
+        }
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (mMainWebView != null && mMainWebView.getVisibility() == View.VISIBLE) return super.dispatchKeyEvent(event);
         int code = event.getKeyCode();
         int action = event.getAction();
         if (action == KeyEvent.ACTION_DOWN || action == KeyEvent.ACTION_UP) {
@@ -287,7 +299,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
                 case KeyEvent.KEYCODE_SPACE:
                 case KeyEvent.KEYCODE_TAB:
                 case KeyEvent.KEYCODE_ESCAPE:
-                    nativeKeyEvent(code, action, code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER ? '\n' : 0);
+                    nativeKeyEvent(code, action, event.getMetaState());
                     return true;
             }
         }
@@ -308,8 +320,8 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
             int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
             bars.setSystemBarsAppearance(isDark ? 0 : light, light);
         }
-        if (windowInsets == null && surfaceView != null) {
-            windowInsets = surfaceView.getRootWindowInsets();
+        if (windowInsets == null && mRootLayout != null) {
+            windowInsets = mRootLayout.getRootWindowInsets();
         }
         if (windowInsets == null && getWindow() != null && getWindow().getDecorView() != null) {
             windowInsets = getWindow().getDecorView().getRootWindowInsets();
@@ -334,6 +346,17 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         // The user's text size (Settings > Display > Font size) and "Remove animations", which sets the animator scale to 0: the theme follows them (Preferences::$textScale, $reduceMotion).
         float fontScale = getResources().getConfiguration().fontScale;
         boolean reduceMotion = android.provider.Settings.Global.getFloat(getContentResolver(), android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
+        if (mMainWebView != null) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mMainWebView.getLayoutParams();
+            int bottomInset = Math.max(bottom, keyboard);
+            if (lp.width != ViewGroup.LayoutParams.MATCH_PARENT || lp.height != ViewGroup.LayoutParams.MATCH_PARENT ||
+                    lp.leftMargin != left || lp.topMargin != top || lp.rightMargin != right || lp.bottomMargin != bottomInset) {
+                lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+                lp.setMargins(left, top, right, bottomInset);
+                mMainWebView.setLayoutParams(lp);
+            }
+        }
         nativeConfigurationChanged(isDark, top, bottom, left, right, keyboard, fontScale, reduceMotion);
     }
 
@@ -369,6 +392,19 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         }
     }
 
+    private static String readAssetText(InputStream in) throws IOException {
+        if (Build.VERSION.SDK_INT >= 33) {
+            return new String(in.readAllBytes(), "UTF-8");
+        }
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int len;
+        while ((len = in.read(buf)) != -1) {
+            out.write(buf, 0, len);
+        }
+        return out.toString("UTF-8");
+    }
+
     /**
      * The APK's PHP into the app's files, once an install: the files keep what myphp run's hot reload copied over
      * them, however the app is started again (myphp run's R, the launcher, after a crash), until the next install.
@@ -384,7 +420,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         }
         if (mark.exists()) {
             try (InputStream in = new java.io.FileInputStream(mark)) {
-                if (new String(in.readAllBytes(), "UTF-8").equals(installed)) {
+                if (readAssetText(in).equals(installed)) {
                     return;
                 }
             } catch (IOException e) {
@@ -393,7 +429,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         }
         String manifest = null;
         try (InputStream in = getAssets().open(".myphp-assets-list")) {
-            manifest = new String(in.readAllBytes(), "UTF-8");
+            manifest = readAssetText(in);
         } catch (IOException ignored) {
             // Legacy APK without .myphp-assets-list
         }
@@ -1111,6 +1147,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
                 wv.setWebViewClient(new WebViewClient() {
                     @Override
                     public void onPageFinished(WebView view, String url) {
+                        if (sInstance != null && view == sInstance.mMainWebView) return;
                         String bridgeJs = "if(!window.myphp){"
                             + "window.myphp={"
                             + "  __send:function(m){window.__myphp_native.postMessage(JSON.stringify(m));},"
@@ -1131,12 +1168,37 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         });
     }
 
+    // Main page: ordinary browser content, with no JavaScript-to-PHP interface or local file access.
+    public static void setMainWebView(int pageId, boolean visible) {
+        if (sInstance == null) return;
+        sInstance.runOnUiThread(() -> {
+            WebView wv = sWebViews.get(pageId);
+            if (wv == null) return;
+            sInstance.mMainWebView = wv;
+            wv.removeJavascriptInterface("__myphp_native");
+            wv.getSettings().setAllowFileAccess(false);
+            wv.getSettings().setAllowContentAccess(false);
+            sInstance.surfaceView.setVisibility(View.INVISIBLE);
+            wv.setVisibility(visible ? View.VISIBLE : View.GONE);
+            sInstance.notifyConfiguration(null);
+            if (visible) wv.requestFocus();
+        });
+    }
+
     public static void destroyWebView(int pageId) {
         if (sInstance == null) return;
         sInstance.runOnUiThread(() -> {
             WebView wv = sWebViews.remove(pageId);
             if (wv != null) {
-                sInstance.mRootLayout.removeView(wv);
+                if (wv == sInstance.mMainWebView) {
+                    sInstance.mMainWebView = null;
+                    sInstance.surfaceView.setVisibility(View.VISIBLE);
+                }
+                if (wv.getParent() instanceof FrameLayout) {
+                    FrameLayout parent = (FrameLayout) wv.getParent();
+                    parent.removeView(wv);
+                    if (parent != sInstance.mRootLayout) sInstance.mRootLayout.removeView(parent);
+                }
                 wv.destroy();
             }
         });
@@ -1172,26 +1234,37 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         });
     }
 
-    public static void placeWebView(int pageId, int x, int y, int w, int h, boolean visible) {
+    public static void placeWebView(int pageId, int x, int y, int w, int h, int cx, int cy, int cw, int ch) {
         if (sInstance == null) return;
         sInstance.runOnUiThread(() -> {
             WebView wv = sWebViews.get(pageId);
-            if (wv != null) {
-                if (!visible || w <= 0 || h <= 0) {
-                    wv.setVisibility(View.GONE);
-                } else {
-                    FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) wv.getLayoutParams();
-                    if (lp == null) {
-                        lp = new FrameLayout.LayoutParams(w, h);
-                    }
-                    lp.width = w;
-                    lp.height = h;
-                    lp.leftMargin = x;
-                    lp.topMargin = y;
-                    wv.setLayoutParams(lp);
-                    wv.setVisibility(View.VISIBLE);
-                }
+            if (wv == null || wv == sInstance.mMainWebView) return;
+            FrameLayout root = sInstance.mRootLayout;
+            FrameLayout parent = (FrameLayout) wv.getParent();
+            if (cw <= 0 || ch <= 0 || w <= 0 || h <= 0) {
+                (parent == root ? wv : parent).setVisibility(View.GONE);
+                return;
             }
+            // The outer frame clips both drawing and touch dispatch. Never resize the
+            // browser viewport to the intersection: that would reflow the HTML on scroll.
+            if (parent == root) {
+                int index = root.indexOfChild(wv);
+                root.removeView(wv);
+                parent = new FrameLayout(sInstance);
+                parent.setClipChildren(true);
+                root.addView(parent, index, new FrameLayout.LayoutParams(cw, ch));
+                parent.addView(wv);
+            }
+            FrameLayout.LayoutParams outer = new FrameLayout.LayoutParams(cw, ch, Gravity.TOP | Gravity.LEFT);
+            outer.leftMargin = cx;
+            outer.topMargin = cy;
+            parent.setLayoutParams(outer);
+            FrameLayout.LayoutParams inner = new FrameLayout.LayoutParams(w, h, Gravity.TOP | Gravity.LEFT);
+            inner.leftMargin = x - cx;
+            inner.topMargin = y - cy;
+            wv.setLayoutParams(inner);
+            parent.setVisibility(View.VISIBLE);
+            wv.setVisibility(View.VISIBLE);
         });
     }
 
@@ -1235,12 +1308,25 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         @Override
         public boolean sendKeyEvent(KeyEvent event) {
             Log.i(TAG, "sendKeyEvent: action=" + event.getAction() + " code=" + event.getKeyCode());
+            // IME-forwarded navigation keys may bypass Activity.dispatchKeyEvent.
+            if (event.getAction() == KeyEvent.ACTION_DOWN || event.getAction() == KeyEvent.ACTION_UP) {
+                switch (event.getKeyCode()) {
+                    case KeyEvent.KEYCODE_DPAD_UP:
+                    case KeyEvent.KEYCODE_DPAD_DOWN:
+                    case KeyEvent.KEYCODE_DPAD_LEFT:
+                    case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    case KeyEvent.KEYCODE_DPAD_CENTER:
+                    case KeyEvent.KEYCODE_ENTER:
+                    case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                    case KeyEvent.KEYCODE_TAB:
+                    case KeyEvent.KEYCODE_ESCAPE:
+                        nativeKeyEvent(event.getKeyCode(), event.getAction(), event.getMetaState());
+                        return true;
+                }
+            }
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
                 if (event.getKeyCode() == KeyEvent.KEYCODE_DEL) {
                     nativeImeDelete();
-                    return true;
-                } else if (event.getKeyCode() == KeyEvent.KEYCODE_ENTER) {
-                    nativeKeyEvent(event.getKeyCode(), event.getAction(), '\n');
                     return true;
                 }
                 int unicode = event.getUnicodeChar();
@@ -1249,9 +1335,9 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
                     return true;
                 }
             } else if (event.getAction() == KeyEvent.ACTION_UP) {
-                int unicode = event.getUnicodeChar();
-                if (unicode > 0 && event.getKeyCode() != KeyEvent.KEYCODE_DEL && event.getKeyCode() != KeyEvent.KEYCODE_ENTER) {
-                    nativeImeCommit(String.valueOf((char) unicode));
+                // The IME may already have committed text on key-down (or through commitText).
+                // Releasing a printable key never inserts another character.
+                if (event.getUnicodeChar() > 0 && event.getKeyCode() != KeyEvent.KEYCODE_DEL && event.getKeyCode() != KeyEvent.KEYCODE_ENTER) {
                     return true;
                 }
             }
@@ -1799,7 +1885,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     private static native void nativeImeCommit(String text);
     private static native void nativeImeCompose(String text);
     private static native void nativeImeDelete();
-    private static native void nativeKeyEvent(int keyCode, int action, int unicodeChar);
+    private static native void nativeKeyEvent(int keyCode, int action, int metaState);
     private static native void nativePause();
     private static native void nativeResume();
     private static native void nativeConfigurationChanged(boolean isDark, int insetTop, int insetBottom, int insetLeft, int insetRight, int keyboard, float fontScale, boolean reduceMotion);

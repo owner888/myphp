@@ -9,8 +9,8 @@
 // Run: myphp run -d macos examples/files [folder]
 declare(strict_types=1);
 
-use MyPHP\{App, Menu, MenuItem, Shell, Window, WindowOptions};
-use MyPHP\UI\{Content, Image, SVG};
+use MyPHP\{App, Device, Logger, Menu, MenuItem, PathName, Shell, Window, WindowOptions};
+use MyPHP\UI\{Content, Image, Router, SVG};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
@@ -43,10 +43,18 @@ final class Files
     public array $wanted = [];
     private bool $decoding = false;
     public string $status = '';
+    public bool $phoneLayout = false;
+    public Router $phonePath;
+    /** @var array<string, self> independent folder state for the phone navigation history */
+    private array $phoneFolders = [];
+    public ?array $phoneFile = null;
+    public ?Image $phoneImage = null;
 
     public function __construct(string $path)
     {
-        $this->icons = ['folder' => SVG::fromFile(__DIR__ . '/icons/folder.svg'), 'file' => SVG::fromFile(__DIR__ . '/icons/file.svg')];
+        $this->phonePath = new Router();
+        $root = App::isPackaged() ? App::path(PathName::Resources) : __DIR__;
+        $this->icons = ['folder' => SVG::fromFile($root . '/icons/folder.svg'), 'file' => SVG::fromFile($root . '/icons/file.svg')];
         $this->open($path);
     }
 
@@ -91,6 +99,32 @@ final class Files
         foreach (['Desktop', 'Documents', 'Downloads', 'Pictures'] as $d) { if (is_dir("$home/$d")) { $places[strtolower($d)] = "$home/$d"; } }
         $places['root'] = '/';
         return $places;
+    }
+
+    /** The phone browses its app files, not filesystem-wide desktop locations. */
+    public function phoneFolder(string $path): self
+    {
+        return $this->phoneFolders[$path] ??= new self($path);
+    }
+
+    public function pushFolder(string $path): void
+    {
+        if (!is_dir($path) || !is_readable($path)) { $this->status = "Can't open $path"; return; }
+        $this->phonePath->push('/folder/' . bin2hex($path));
+    }
+
+    public function showFile(array $entry): void
+    {
+        $this->phoneFile = $entry;
+        $this->phoneImage = null;
+        $this->phonePath->push('/file/' . bin2hex($entry['path']));
+        if (!self::isImage($entry)) { return; }
+        App::go(function () use ($entry): void {
+            try {
+                $img = Image::fromFile($entry['path'], 2048);
+                if (($this->phoneFile['path'] ?? null) === $entry['path']) { $this->phoneImage = $img; }
+            } catch (\Throwable $e) { Logger::warn($e->getMessage(), 'files'); }
+        });
     }
 
     /** The entries chosen, in order; by the choice's keys, not a pass over the entries. @return list<array> */
@@ -180,6 +214,7 @@ App::setMenu(new Menu([
     new MenuItem('Edit', submenu: [new MenuItem(role: 'selectAll')]),
 ]));
 App::whenReady(function () use ($files) {
+    $files->phoneLayout = Device::isMobile();
     $files->window = new Window(new WindowOptions(title: basename($files->path), width: 960, height: 640, stateKey: 'files',
         content: Content::file(__DIR__ . '/view.php', $files)));
 });

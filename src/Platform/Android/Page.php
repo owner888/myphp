@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform\Android;
 
 use Closure;
+use MyPHP\App;
 use MyPHP\Native\Android;
 use MyPHP\Platform;
 
@@ -18,6 +19,7 @@ final class Page implements Platform\Page
 
     public readonly int $id;
     private bool $closed = false;
+    private bool $main = false;
     private string $url = '';
 
     /** @var ?Closure(string): void */
@@ -48,7 +50,10 @@ final class Page implements Platform\Page
         $this->onMessage = $onMessage;
         self::$pages[$this->id] = $this;
 
-        Android::ffi()->myphp_create_web_view($this->id);
+        $id = $this->id;
+        // Java posts these operations to its UI thread already. Queue them in order on
+        // PHP's pthread stack too: calling JNI from a whenReady Fiber can abort ART.
+        App::later(static fn() => Android::ffi()->myphp_create_web_view($id));
         if ($scripts !== []) {
             $this->setUserScripts($scripts);
         }
@@ -57,8 +62,24 @@ final class Page implements Platform\Page
     public static function onWebMessage(int $pageId, string $message): void
     {
         $page = self::$pages[$pageId] ?? null;
-        if ($page !== null && $page->onMessage !== null) {
+        if ($page !== null && !$page->main && $page->onMessage !== null) {
             ($page->onMessage)($message);
+        }
+    }
+
+    /** Main pages are ordinary browser content, without the embedded native message bridge. */
+    public function showMain(bool $visible): void
+    {
+        if ($this->closed) { return; }
+        $this->main = true;
+        $id = $this->id;
+        App::later(static fn() => Android::ffi()->myphp_main_web_view($id, $visible ? 1 : 0));
+    }
+
+    private function checkMainURL(string $url): void
+    {
+        if ($this->main && $url !== '' && $url !== 'about:blank' && !in_array(strtolower((string)parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true)) {
+            throw new Platform\Unsupported('Android main WebView supports inline HTML and HTTP(S) URLs; local file loading is not implemented');
         }
     }
 
@@ -126,8 +147,10 @@ final class Page implements Platform\Page
     public function loadHTML(string $html, string $baseURL = ''): void
     {
         if (!$this->closed) {
+            $this->checkMainURL($baseURL);
             $this->url = $baseURL !== '' ? $baseURL : 'about:blank';
-            Android::ffi()->myphp_load_html($this->id, $html, $baseURL);
+            $id = $this->id;
+            App::later(static fn() => Android::ffi()->myphp_load_html($id, $html, $baseURL));
         }
     }
 
@@ -139,8 +162,10 @@ final class Page implements Platform\Page
     public function loadURL(string $url): void
     {
         if (!$this->closed) {
+            $this->checkMainURL($url);
             $this->url = $url;
-            Android::ffi()->myphp_load_url($this->id, $url);
+            $id = $this->id;
+            App::later(static fn() => Android::ffi()->myphp_load_url($id, $url));
         }
     }
 
@@ -158,7 +183,8 @@ final class Page implements Platform\Page
     public function evaluate(string $js, $completion = null): void
     {
         if (!$this->closed) {
-            Android::ffi()->myphp_eval_js($this->id, $js);
+            $id = $this->id;
+            App::later(static fn() => Android::ffi()->myphp_eval_js($id, $js));
         }
     }
 
@@ -176,7 +202,8 @@ final class Page implements Platform\Page
         if (!$this->closed) {
             $this->closed = true;
             unset(self::$pages[$this->id]);
-            Android::ffi()->myphp_destroy_web_view($this->id);
+            $id = $this->id;
+            App::later(static fn() => Android::ffi()->myphp_destroy_web_view($id));
         }
     }
 }

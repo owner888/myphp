@@ -1,0 +1,5 @@
+{
+    "name": "HTML Window",
+    "identifier": "com.example.myphp.htmlwindow",
+    "entry": "main.php"
+}

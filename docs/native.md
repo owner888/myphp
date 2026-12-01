@@ -196,6 +196,27 @@ for `reduceMotion`, `reduceTransparency` or `highContrast`, and the
 
 ## Power
 
+Prevent automatic display sleep for the app, using the name of UIKit's
+`isIdleTimerDisabled`:
+
+```php
+use MyPHP\App;
+
+App::whenReady(static function (): void {
+    App::setIdleTimerDisabled(true);
+    // Later, when the display may sleep again:
+    // App::setIdleTimerDisabled(false);
+});
+```
+
+`App::isIdleTimerDisabled()` reports this app's request (false by default),
+not the actual screen state or other power requests. The setter is idempotent
+and releases only its own request, including on normal app termination.
+It uses the existing `Power::keepAwake(..., display: true)` backend on all five
+platforms; desktop backends may also prevent idle system sleep, and Linux
+depends on desktop portal or screen saver support. On Android the window flag
+only applies while visible; iOS uses UIKit's idle timer. Neither changes the
+system timeout nor prevents manual locking. Use it only while needed.
 ```php
 Power::onSuspend(fn() => pauseSync());
 Power::onResume(fn() => resumeSync());

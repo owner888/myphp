@@ -1,0 +1,8 @@
+{
+    "name": "Widgets",
+    "identifier": "com.example.myphp.widgets",
+    "entry": "main.php",
+    "resources": [
+        "icons"
+    ]
+}

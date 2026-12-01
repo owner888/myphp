@@ -1,6 +1,6 @@
 # Android build and distribution
 
-MyPHP renders its native UI to an Android `SurfaceView` through EGL and OpenGL ES. It does not use a WebView for the app interface unless you explicitly embed one.
+MyPHP renders its native UI to an Android `SurfaceView` through EGL and OpenGL ES. It does not use a WebView for the app interface unless you explicitly embed one or choose an HTML-only window.
 
 ## Run and package an app
 
@@ -16,26 +16,48 @@ The command writes `<out>/<name>.aab`; the default output directory is `dist/`. 
 
 The Android runtime ships for `arm64-v8a` only. It does not support Android devices limited to 32-bit ARM. MyPHP builds with the Android SDK tools, without requiring Gradle; `bundletool validate` can separately validate the resulting AAB.
 
-## Experimental PHP JIT (ARM64)
+## Native audio output
 
-JIT is off by default. To build a local test APK with Tracing JIT:
+Android uses AAudio through FFI for the shared PHP audio mixer. Synthesized PCM, WAV and Ogg Vorbis sounds use the regular `MyPHP\Audio` API without additional permissions or a Java/Swift helper. The app loop feeds 48 kHz stereo floats with nonblocking writes. `examples/piano` demonstrates the output and a compact octave selector. Android video decoding and microphone capture are not part of this backend. See [Audio](audio.md).
+
+## Embedded web views
+
+Android supports `Window::newWebView()` in a native window and `WebView($view)` in its declarative content. Create and load the page from `App::whenReady()`; native page operations and changed placements run in order on the Android PHP thread's original stack. Embedded views are rectangular system overlays clipped to the visible native layout rectangle without resizing the browser viewport. Native popovers over them are not supported yet.
+
+### HTML-only main window
+
+`new Window(new WindowOptions(html: $html))` or `new Window(new WindowOptions(url: $httpsURL))` now shows one system WebView in the activity's safe area without an EGL render surface. Android manages WebView keyboard input, history Back, and layout changes when the keyboard appears. See `examples/html-window` for a standalone HTML/CSS/JavaScript example. This mode does **not** expose native PHP IPC to web content; the JavaScript interface and local file/content access are disabled before the first load. Inline HTML and HTTP(S) URLs are supported; bundled frontend/file URLs, native bridge/preload scripts, PHP page navigation events and evaluation callbacks are not implemented for this mode yet.
+
+## Keeping the display awake
+
+Call `App::setIdleTimerDisabled(true)` in `App::whenReady()` for games or benchmarks, and set it to false when no longer needed. The Android window's `FLAG_KEEP_SCREEN_ON` applies while visible; no extra permission or global power setting is needed. See [Power](native.md#power).
+
+## PHP JIT (ARM64)
+
+Tracing JIT is enabled by default for Android ARM64 (debug and release).
+To disable it for a build or development run:
 
 ```sh
-MYPHP_ANDROID_JIT=1 myphp build -platform android/arm64 -debug -o dist-jit
+MYPHP_ANDROID_JIT=0 myphp build -platform android/arm64
+MYPHP_ANDROID_JIT=0 myphp run -d android
 ```
 
-The first build compiles a separate Android runtime under `build/android-jit`
-(or the `MYPHP_PHONE_BUILD` / Composer cache equivalent); it never downloads
-or replaces the stable `android` runtime. The launcher requests a 64 MiB
+The default runtime uses `build/android-jit` and the separate
+`myphp-runtime-android-jit-arm64-php-<version>.tar.gz` prebuilt archive
+(or the `MYPHP_PHONE_BUILD` / Composer cache equivalent). Until that archive
+is published, the first build compiles from source. The non-JIT `android`
+runtime and its archive remain separate. The launcher requests a 64 MiB
 JIT buffer before PHP Embed starts and logs `Android JIT status:` with the
 actual OPcache/JIT status and a small calculation check. Inspect the log
 on a stock Android device, including `jit.enabled`, `jit.on`, and `sum`
 (expected 3500000). To exercise a hot PHP file, include
 `scripts/probe-opcache.php` in a test app and run it from the entry script.
-Check FFI, Fiber, UI and lifecycle behavior as well. Do not distribute the
-experimental APK as a production release. Omit `MYPHP_ANDROID_JIT` to build
-with the stable runtime; use different output directories for the two APKs.
-PCRE JIT and the iOS build remain unchanged.
+Check FFI, Fiber, UI and lifecycle behavior on the actual release as well.
+Use different output directories for the two APKs.
+PCRE JIT and the iOS build remain unchanged. Both Android variants set
+`opcache.file_update_protection=0`: APK assets are extracted before Embed
+starts, and its long-lived request would otherwise exclude fresh scripts
+from OPcache for the entire session. Timestamp validation remains enabled.
 
 The `examples/jit-benchmark` app measures the same eight workloads in both
 runtimes (integer, floating point, arrays, objects, fibers, FFI calls and
@@ -52,7 +74,20 @@ case has two warm-up rounds and five measured rounds (median/min/max),
 with checked results. The report includes `script_cached` and JIT buffer
 space before and after running the actual PHP file; JIT initialization
 alone does not prove that application code was compiled. Layout timing
-does not include GPU rendering or OS text shaping.
+does not include GPU rendering or OS text shaping. Both debug and release variants
+have passed the benchmark on Android 12 with SELinux Enforcing. The asset
+metadata reader uses buffered UTF-8 reads below API 33 to support Android 12;
+newer systems retain `InputStream.readAllBytes()`.
+
+Start Monitor (30s) repeats the same benchmark every 30 seconds after each completed run. Each `Android JIT monitor` JSON log records elapsed time, total median runtime, PHP heap/allocator/peak bytes, GC counters, OPcache memory and cached scripts, and JIT buffer status (null when unavailable). Stop Monitor cancels future samples. Only the latest report is retained by the benchmark; each monitor sample includes all eight timing rows in one log entry (rather than logging them again separately). Logger keeps its normal bounded log history, which contributes to PHP heap. Collect the logs externally for a time series. This measures PHP workloads, not FPS or process RSS.
+
+For keyboard input, printable key releases do not commit text again after
+an IME commit. Hardware arrow keys forwarded by the IME move the caret via
+the same text navigation commands used by the desktop text systems.
+Return from either hardware or the soft keyboard honors `onKeyPress` and
+single-line `onSubmit`; hardware modifier flags support Shift+Return and
+Shift+arrow selection. Query display-dependent `Device::type()` / `Device::isDesktop()`
+inside `App::whenReady()`, as `examples/game3d` does for its virtual pad.
 
 ## Verify the release
 

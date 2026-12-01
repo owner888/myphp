@@ -15,9 +15,20 @@ use MyPHP\UI\{Content, Image};
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
 
-$pictures = array_values(array_filter(glob('/System/Library/Desktop Pictures/*.heic') ?: [], fn($p) => filesize($p) < 30_000_000));
-$pictures !== [] || throw new RuntimeException('no pictures under /System/Library/Desktop Pictures');
-$s = (object)['photo' => Image::fromFile($pictures[0], 1600), 'x' => 40.0, 'clear' => false, 'tinted' => false, 'presses' => 0, 'hard' => true];
+// An explicit color test pattern on systems without the Mac's desktop pictures:
+// sharp tile boundaries make refraction and blur easy to see, without an external image.
+$pattern = static function (): Image {
+    $colors = ["\x23\x80\xdb\xff", "\xf4\xb0\x38\xff", "\x32\xb7\x88\xff", "\xe2\x50\x82\xff"];
+    $pixels = '';
+    for ($y = 0; $y < 12; ++$y) {
+        $row = '';
+        for ($x = 0; $x < 16; ++$x) { $row .= str_repeat($colors[($x + $y) % 4], 32); }
+        $pixels .= str_repeat($row, 32);
+    }
+    return Image::fromPixels(512, 384, $pixels);
+};
+$pictures = PHP_OS_FAMILY === 'Darwin' && !App::isIOS() ? array_values(array_filter(glob('/System/Library/Desktop Pictures/*.heic') ?: [], fn($p) => filesize($p) < 30_000_000)) : [];
+$s = (object)['photo' => $pictures === [] ? $pattern() : Image::fromFile($pictures[0], 1600), 'isPattern' => $pictures === [], 'x' => 40.0, 'clear' => false, 'tinted' => false, 'presses' => 0, 'hard' => true];
 
 App::setName('Glass');
 App::whenReady(function () use (&$s) {

@@ -11,3 +11,13 @@ foreach ($report['rows'] as $row) {
     check($row['min_ms'] <= $row['median_ms'] && $row['median_ms'] <= $row['max_ms'], "$row[id]: sample range contains the median");
 }
 check(array_key_exists('script_cached', $report['before']) && array_key_exists('jit', $report['after']), 'report records actual script caching and JIT status');
+$sample = \JitBenchmark::sample();
+check($sample['heap_bytes'] > 0 && $sample['allocated_bytes'] >= $sample['heap_bytes'], 'monitor reports actual PHP heap and allocator bytes');
+check($sample['peak_bytes'] >= $sample['allocated_bytes'], 'peak covers current allocation');
+check(isset($sample['gc']['runs'], $sample['gc']['collected']), 'monitor records cumulative GC counters');
+check(array_key_exists('jit', $sample) && array_key_exists('opcache', $sample) && array_key_exists('cached_scripts', $sample), 'unavailable cache counters remain explicitly null');
+// Once warmed, repeated qsort calls must reuse the same native trampoline.
+\JitBenchmark::run();
+$benchmarkHeap = memory_get_usage();
+for ($i = 0; $i < 3; ++$i) { \JitBenchmark::run(); }
+check(memory_get_usage() - $benchmarkHeap < 65536, 'repeated benchmark runs retain less than 64 KiB after warmup');

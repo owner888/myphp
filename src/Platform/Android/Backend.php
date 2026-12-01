@@ -288,7 +288,7 @@ final class Backend implements Platform\Backend
 
     public function media(): Platform\Media
     {
-        throw new Platform\Unsupported('Media not implemented on Android yet');
+        return new Media();
     }
 
     public function symbols(): Platform\Symbols

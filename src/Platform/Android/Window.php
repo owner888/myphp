@@ -7,7 +7,7 @@ use FFI;
 use MyPHP\{App, L10n, Logger, Rectangle, WindowOptions};
 use MyPHP\Native\{Android, Gl};
 use MyPHP\Platform;
-use MyPHP\UI\{AccessElements, AccessTree, DisplayList, Image, Key, Node, TextInputRange, TextInputTraits, TextState};
+use MyPHP\UI\{AccessElements, AccessTree, DisplayList, Image, Input, Key, Node, TextInputRange, TextInputTraits, TextState};
 
 /**
  * Android Window backed by Activity SurfaceView, rendered via EGL & GLES 3.2.
@@ -17,6 +17,8 @@ final class Window implements Platform\Window
     private static ?self $instance = null;
 
     private ?\Closure $frame = null;
+    private ?Page $mainPage = null;
+    private bool $mainVisible = false;
     private ?\Closure $afterPresent = null;
     private bool $asked = false;
     /** What TalkBack was last given of the frames, which it is given again only as it changes. */
@@ -70,7 +72,9 @@ final class Window implements Platform\Window
 
     public function setContent(Platform\Page $page, WindowOptions $o): void
     {
-        throw new Platform\Unsupported('WebView as main window content not supported yet on Android');
+        if (!$page instanceof Page) { throw new \InvalidArgumentException('Expected Android Page'); }
+        $this->mainPage = $page;
+        $page->showMain(false);
     }
 
     public function createSurface(WindowOptions $o, \Closure $frame, ?\Closure $afterPresent): void
@@ -89,6 +93,7 @@ final class Window implements Platform\Window
 
     public function initEgl(): bool
     {
+        if ($this->frame === null) { return false; }
         if ($this->eglSurface !== null) {
             return true;
         }
@@ -198,6 +203,7 @@ final class Window implements Platform\Window
 
     public function onSurfaceChanged(): void
     {
+        if ($this->frame === null) { return; }
         if ($this->eglDisplay === null || $this->eglContext === null) {
             $this->initEgl();
             $this->requestFrame();
@@ -255,6 +261,7 @@ final class Window implements Platform\Window
 
     public function requestFrame(int $every = 1, bool $repaint = false): void
     {
+        if ($this->frame === null) { return; }
         $this->repaintOnly = $this->asked ? ($this->repaintOnly && $repaint) : $repaint;
         $this->asked = true;
         Android::ffi()->myphp_request_frame();
@@ -403,6 +410,16 @@ final class Window implements Platform\Window
 
         try {
             ($this->frame)($list, (float)$widthPts, (float)$heightPts);
+            $views = $this->w->webViewList();
+            if ($views !== []) {
+                $rt = $this->w->runtime;
+                $places = [];
+                foreach ($rt->webPlaces as $p) { $places[spl_object_id($p['view'])] = $p; }
+                foreach ($views as $v) {
+                    $p = $places[spl_object_id($v)] ?? null;
+                    $v->place($p === null ? null : $rt->windowRect($p['frame']), $p === null ? null : $rt->windowRect($p['clip']), 0.0);
+                }
+            }
 
             $clear = [0.0, 0.0, 0.0, 1.0];
             $t0 = hrtime(true);
@@ -728,14 +745,24 @@ final class Window implements Platform\Window
         if ($input === null || $text === '') {
             return;
         }
+        self::commitText($input, $text);
+        $this->requestFrame();
+    }
+
+    /** @internal The soft keyboard may commit a lone newline instead of sending KEYCODE_ENTER. */
+    public static function commitText(Input $input, string $text): void
+    {
         if ($input->client !== null) {
             $input->client->replaceText(null, $text);
         } elseif ($input->focus !== null) {
-            $input->focus->insert($text);
+            if ($text === "\n") {
+                self::keyDown($input, Key::RETURN, "\r");
+            } else {
+                $input->focus->insert($text);
+            }
         } else {
             $input->push(['insert', $text]);
         }
-        $this->requestFrame();
     }
 
     public function onImeCompose(string $text): void
@@ -771,7 +798,7 @@ final class Window implements Platform\Window
         $this->requestFrame();
     }
 
-    public function onKeyEvent(int $keyCode, int $action, int $unicodeChar): void
+    public function onKeyEvent(int $keyCode, int $action, int $metaState): void
     {
         $input = $this->w->input;
         if ($input === null) {
@@ -792,25 +819,46 @@ final class Window implements Platform\Window
         };
         if ($mapped !== null) {
             [$k, $ch] = $mapped;
+            $mods = self::keyModifiers($metaState);
+            $input->mods = $mods;
             if ($action === 0) { // KeyEvent.ACTION_DOWN
-                if ($k === Key::RETURN && $input->focus !== null && $input->focus->multiline) {
-                    $input->focus->insert("\n");
-                } else {
-                    $input->push(['key', $ch, $k, 0, false]);
-                }
-            } else { // KeyEvent.ACTION_UP
-                $input->push(['keyUp', $ch, $k, 0]);
+                self::keyDown($input, $k, $ch, $mods);
+            } elseif ($action === 1) { // KeyEvent.ACTION_UP
+                $input->push(['keyUp', $ch, $k, $mods]);
             }
             $this->requestFrame();
+        }
+    }
+
+    /** @internal Android KeyEvent META_SHIFT_ON, META_ALT_ON, META_CTRL_ON and META_META_ON. */
+    public static function keyModifiers(int $metaState): int
+    {
+        return (($metaState & 1) ? Key::SHIFT : 0) | (($metaState & 2) ? Key::OPTION : 0)
+            | (($metaState & 0x1000) ? Key::CONTROL : 0) | (($metaState & 0x10000) ? Key::COMMAND : 0);
+    }
+
+    /** @internal Deliver a hardware key and its editing command, as the desktop text systems do. */
+    public static function keyDown(Input $input, int $key, string $text, int $mods = 0): void
+    {
+        if ($input->textKey($key, $text, $mods)) { return; }
+        if ($input->push(['key', $text, $key, $mods, false]) || $input->client !== null) { return; }
+        if ($key === Key::RETURN && $input->focus !== null && $input->focus->multiline) {
+            $input->focus->insert("\n");
             return;
         }
-        if ($unicodeChar === 10 && $action === 0) {
-            if ($input->focus !== null && $input->focus->multiline) {
-                $input->focus->insert("\n");
-            } else {
-                $input->push(['key', "\r", Key::RETURN, 0, false]);
-            }
-            $this->requestFrame();
+        $selector = match ($key) {
+            Key::LEFT => 'moveLeft:', Key::RIGHT => 'moveRight:',
+            Key::UP => 'moveUp:', Key::DOWN => 'moveDown:',
+            Key::RETURN => 'insertNewline:', Key::TAB => ($mods & Key::SHIFT) ? 'insertBacktab:' : 'insertTab:',
+            Key::ESCAPE => 'cancelOperation:',
+            default => null,
+        };
+        if ($selector === null) { return; }
+        if (($mods & Key::SHIFT) && in_array($key, [Key::LEFT, Key::RIGHT, Key::UP, Key::DOWN], true)) {
+            $selector = substr($selector, 0, -1) . 'AndModifySelection:';
+        }
+        if ($input->focus === null || !$input->focus->command($selector)) {
+            $input->push(['command', $selector]);
         }
     }
 
@@ -831,6 +879,7 @@ final class Window implements Platform\Window
     /** The system's Back (the button, the gesture): the window's chain, Window::back. */
     public function onBack(): void
     {
+        if ($this->mainPage !== null) { App::later(App::quit(...)); return; }
         $this->w->back();
     }
 
@@ -850,10 +899,19 @@ final class Window implements Platform\Window
     }
     public function contentView(): mixed { return null; }
     public function release(): void {}
-    public function show(): void {}
-    public function showInactive(): void {}
-    public function hide(): void {}
-    public function close(): void {}
+    public function show(): void
+    {
+        if ($this->mainPage !== null && !$this->mainVisible) { $this->mainVisible = true; $this->mainPage->showMain(true); }
+    }
+    public function showInactive(): void { $this->show(); }
+    public function hide(): void
+    {
+        if ($this->mainPage !== null && $this->mainVisible) { $this->mainVisible = false; $this->mainPage->showMain(false); }
+    }
+    public function close(): void
+    {
+        if ($this->mainPage !== null) { $this->w->closed(); }
+    }
     public function setTitle(string $title): void {}
     public function setRepresentedFile(string $path): void {}
     public function setDocumentEdited(bool $edited): void {}
@@ -901,7 +959,7 @@ final class Window implements Platform\Window
     public function showCursor(\MyPHP\UI\Cursor $cursor): void {}
     public function setVibrancy(string $material): void {}
     public function showing(): bool { return true; }
-    public function isVisible(): bool { return true; }
+    public function isVisible(): bool { return $this->mainPage === null || $this->mainVisible; }
     public function focus(): void {}
     public function blur(): void {}
     public function isFocused(): bool { return true; }

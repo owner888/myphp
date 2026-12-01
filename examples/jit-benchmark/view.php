@@ -7,7 +7,15 @@ return fn() => Form()(
         LabeledContent('OPcache', ($this->report['after']['opcache'] ?? false) ? 'On' : 'Not measured / off'),
         LabeledContent('JIT', ($this->report['after']['jit']['on'] ?? false) ? 'On' : 'Not measured / off'),
         Button('Run Benchmark', action: fn() => $this->run())->buttonStyle(ButtonStyle::borderedProminent),
+        Button($this->monitoring ? 'Stop Monitor' : 'Start Monitor (30s)', action: fn() => $this->toggleMonitor()),
         $this->error === '' ? null : Text(verbatim: $this->error),
+    ),
+    $this->sample === [] ? null : Section(header: 'Long-running monitor')(
+        LabeledContent('Samples', (string) $this->samples),
+        LabeledContent('Elapsed', sprintf('%.0f s', $this->sample['elapsed_s'])),
+        LabeledContent('PHP heap', sprintf('%.2f MiB', $this->sample['heap_bytes'] / 1048576)),
+        LabeledContent('JIT free', isset($this->sample['jit']['buffer_free']) ? sprintf('%.2f MiB', $this->sample['jit']['buffer_free'] / 1048576) : '—'),
+        LabeledContent('Total median', sprintf('%.3f ms', $this->sample['median_total_ms'])),
     ),
     $this->report === [] ? null : Section(header: 'Median of five rounds (ms)')(
         Each($this->report['rows'], id: 'id')(fn(array $row) => LabeledContent($row['id'], sprintf('%.3f', $row['median_ms']))),

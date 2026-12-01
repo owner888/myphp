@@ -13,10 +13,11 @@ mkdir -p "${OUT_DIR}"
 cd "${ROOT_DIR}"
 
 # 1. Android arm64 runtime archive (libphp.so + C headers required to compile libmyphp.so)
-ANDROID_PHP="build/android/php-${PHP_VERSION}"
-if [ -f "${ANDROID_PHP}/libs/libphp.so" ]; then
-    ARCHIVE="${OUT_DIR}/myphp-runtime-android-arm64-php-${PHP_VERSION}.tar.gz"
-    echo "==> Packaging Android arm64 runtime -> ${ARCHIVE}"
+for TARGET in android android-jit; do
+    ANDROID_PHP="build/${TARGET}/php-${PHP_VERSION}"
+    if [ ! -f "${ANDROID_PHP}/libs/libphp.so" ]; then continue; fi
+    ARCHIVE="${OUT_DIR}/myphp-runtime-${TARGET}-arm64-php-${PHP_VERSION}.tar.gz"
+    echo "==> Packaging ${TARGET} arm64 runtime -> ${ARCHIVE}"
     tar -czf "${ARCHIVE}" \
         "${ANDROID_PHP}/libs/libphp.so" \
         "${ANDROID_PHP}/main"/*.h \
@@ -26,9 +27,10 @@ if [ -f "${ANDROID_PHP}/libs/libphp.so" ]; then
         "${ANDROID_PHP}/TSRM"/*.h \
         "${ANDROID_PHP}/sapi/embed"/*.h \
         "${ANDROID_PHP}/ext/standard"/*.h \
-        "build/android/sysroot/include"
+        "build/${TARGET}/sysroot/include"
     ls -lh "${ARCHIVE}"
-fi
+done
+ANDROID_PHP="build/android/php-${PHP_VERSION}"
 
 # 2. iOS arm64 & iOS Simulator arm64 runtime archives. The launcher is compiled against PHP's headers: the ones the
 # iOS build made (php-build) and the PHP source's own (shared with Android, so the same list as the Android archive's):

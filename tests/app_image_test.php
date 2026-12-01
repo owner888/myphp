@@ -109,5 +109,9 @@ $androidSh = (string)file_get_contents("$root/scripts/package-android-apk.sh");
 check(str_contains($androidSh, 'lib/arm64-v8a/libapp.so') && str_contains($androidSh, 'AppImage::buildMobileBlob'), 'package-android-apk.sh builds libapp.so in release mode');
 check(str_contains($androidSh, 'if [ "${MYPHP_ANDROID_DEBUGGABLE:-}" = "1" ]; then'), 'package-android-apk.sh preserves source assets in debug mode for myphp run');
 
+$activity = (string)file_get_contents("$root/bin/template/android/src/com/owner888/myphp/MyphpActivity.java");
+check(preg_match('/if \(Build\.VERSION\.SDK_INT >= 33\)\s*\{\s*return new String\(in\.readAllBytes\(\)/', $activity) === 1 && substr_count($activity, 'in.readAllBytes()') === 1, 'Android: guard API 33 stream reader');
+check(str_contains($activity, 'readAssetText(in).equals(installed)') && str_contains($activity, 'manifest = readAssetText(in);'), 'Android: both asset metadata readers support API 31');
+
 $iosSh = (string)file_get_contents("$root/scripts/package-ios-app.sh");
 check(str_contains($iosSh, 'MYPHP_IOS_RELEASE') && str_contains($iosSh, '_myphp_app_blob'), 'package-ios-app.sh links __TEXT,__const app image in release mode');

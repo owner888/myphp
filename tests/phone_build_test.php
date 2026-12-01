@@ -30,6 +30,7 @@ foreach (['0' => '/opt/pb/android', '1' => '/opt/pb/android-jit'] as $jit => $ex
     $cmd = 'ROOT_DIR=' . escapeshellarg($root) . '; source ' . escapeshellarg("$root/scripts/phone-build-dir.sh") . '; android_build_dir';
     same($expected, trim((string)shell_exec('MYPHP_PHONE_BUILD=/opt/pb MYPHP_ANDROID_JIT=' . $jit . ' bash -c ' . escapeshellarg($cmd))), "Android JIT=$jit uses its own runtime directory");
 }
+same('/opt/pb/android-jit', trim((string)shell_exec('MYPHP_PHONE_BUILD=/opt/pb MYPHP_ANDROID_JIT= bash -c ' . escapeshellarg($cmd))), 'Android defaults to JIT');
 foreach (array_reverse($dirs) as $d) { rmdir($d); }
 foreach (["$tmp/global/vendor/owner888", "$tmp/global/vendor", "$tmp/global", "$tmp/project/vendor/owner888", "$tmp/project/vendor", "$tmp/project", $tmp] as $d) { @rmdir($d); }
 
@@ -45,13 +46,15 @@ foreach (['build-android-php', 'build-android-launcher', 'package-android-apk'] 
     check(str_contains($script, 'BUILD_DIR="$(android_build_dir)"'), "$name uses the selected Android runtime directory");
 }
 $androidBuild = (string)file_get_contents("$root/scripts/build-android-php.sh");
-check(str_contains($androidBuild, 'JIT_FLAG=--disable-opcache-jit') && str_contains($androidBuild, 'JIT_FLAG=--enable-opcache-jit') && str_contains($androidBuild, 'HAVE_JIT 1'), 'Android JIT is opt-in and checked after configure');
+check(str_contains($androidBuild, 'JIT_FLAG=--disable-opcache-jit') && str_contains($androidBuild, 'JIT_FLAG=--enable-opcache-jit') && str_contains($androidBuild, 'HAVE_JIT 1'), 'Android JIT is configurable and checked after configure');
 $androidLauncher = (string)file_get_contents("$root/src/Platform/Android/launcher/myphp_launcher.c");
-check(str_contains($androidLauncher, '#if MYPHP_ANDROID_JIT') && str_contains($androidLauncher, '{"opcache.jit", "tracing"}') && str_contains($androidLauncher, 'Android JIT status:'), 'experimental launcher configures and reports JIT');
+check(str_contains($androidLauncher, '#if MYPHP_ANDROID_JIT') && str_contains($androidLauncher, '{"opcache.jit", "tracing"}') && str_contains($androidLauncher, 'Android JIT status:'), 'Android launcher configures and reports JIT');
 
 // The iOS archive carries the PHP source's headers the launcher includes (main/php.h, sapi/embed/php_embed.h need these
 // directories); scripts/check-ios-runtime-archive.sh compiles the launcher from an archive alone, in CI.
 $package = (string)file_get_contents("$root/scripts/package-phone-runtimes.sh");
+check(str_contains($package, 'for TARGET in android android-jit'), 'publish both Android runtime variants');
+check(str_contains($androidBuild, 'RUNTIME_NAME=android-jit-arm64') && str_contains($androidBuild, 'runtime_jit_matches'), 'download and validate the selected JIT archive');
 $ios = substr($package, (int)strpos($package, 'for TARGET in ios ios-simulator'));
 foreach (['main/streams', 'Zend/Optimizer', 'sapi/embed', 'ext/standard'] as $dir) {
     check(str_contains($ios, "\${ANDROID_PHP}/$dir\"/*.h"), "the iOS archive holds $dir/*.h");

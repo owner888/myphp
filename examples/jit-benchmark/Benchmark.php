@@ -75,6 +75,21 @@ final class JitBenchmark
             'script_cached' => function_exists('opcache_is_script_cached') && opcache_is_script_cached(__FILE__)];
     }
 
+    /** Bytes and cumulative counters, without forcing a GC or retaining cached scripts. */
+    public static function sample(): array
+    {
+        $s = function_exists('opcache_get_status') ? opcache_get_status(false) : false;
+        return [
+            'heap_bytes' => memory_get_usage(),
+            'allocated_bytes' => memory_get_usage(true),
+            'peak_bytes' => memory_get_peak_usage(true),
+            'gc' => gc_status(),
+            'opcache' => $s['memory_usage'] ?? null,
+            'cached_scripts' => $s['opcache_statistics']['num_cached_scripts'] ?? null,
+            'jit' => $s['jit'] ?? null,
+        ];
+    }
+
     public static function run(): array
     {
         $before = self::status();
@@ -83,9 +98,16 @@ final class JitBenchmark
             'Linux' => getenv('MYPHP_PLATFORM') === 'android' ? 'libc.so' : 'libc.so.6',
             default => null,
         };
-        $ffi = FFI::cdef('int abs(int); void qsort(void *, size_t, size_t, int (*)(const void *, const void *));', $lib);
-        $data = $ffi->new('int[8]');
-        $compare = static fn($a, $b): int => $ffi->cast('int *', $a)[0] <=> $ffi->cast('int *', $b)[0];
+        static $ffi = null, $holder = null, $data = null;
+        if ($ffi === null) {
+            $ffi = FFI::cdef('typedef int (*compare_fn)(const void *, const void *); struct holder { compare_fn fn; }; int abs(int); void qsort(void *, size_t, size_t, compare_fn);', $lib);
+            $data = $ffi->new('int[8]');
+            // A closure passed directly to qsort creates a new native callback on every call.
+            // Keep one trampoline in a holder, as the framework's native bridges do.
+            $holder = $ffi->new('struct holder');
+            $holder->fn = static fn($a, $b): int => $ffi->cast('int *', $a)[0] <=> $ffi->cast('int *', $b)[0];
+        }
+        $compare = $holder->fn;
         $cases = [
             'Integer' => [self::integer(...), 3500000],
             'Floating point' => [self::floating(...), 109375.0],

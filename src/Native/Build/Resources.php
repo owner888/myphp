@@ -32,10 +32,10 @@ final class Resources
     public const ICON_NAME = 'AppIcon', CATALOG = 'Assets.car';
 
     // Platform directories are named after a system apps are built for, alone or with an architecture: darwin, linux-arm64, windows-amd64.
-    private const OS = ['darwin', 'linux', 'windows'];
+    private const OS = ['darwin', 'linux', 'windows', 'android', 'ios'];
     private const ARCH = ['386', 'amd64', 'arm', 'arm64', 'loong64', 'mips', 'mips64', 'mips64le', 'mipsle', 'ppc64', 'ppc64le', 'riscv64', 's390x'];
     // What other tools call systems and architectures, to catch platform directories named like theirs, which would ship to every platform.
-    private const OS_ALIASES = ['darwin' => 'darwin', 'macos' => 'darwin', 'mac' => 'darwin', 'osx' => 'darwin', 'linux' => 'linux', 'windows' => 'windows', 'win' => 'windows', 'win32' => 'windows', 'win64' => 'windows'];
+    private const OS_ALIASES = ['darwin' => 'darwin', 'macos' => 'darwin', 'mac' => 'darwin', 'osx' => 'darwin', 'linux' => 'linux', 'windows' => 'windows', 'win' => 'windows', 'win32' => 'windows', 'win64' => 'windows', 'android' => 'android', 'ios' => 'ios', 'ipados' => 'ios'];
     private const ARCH_ALIASES = ['x64' => 'amd64', 'x86_64' => 'amd64', 'aarch64' => 'arm64', 'x86' => '386', 'ia32' => '386', 'i386' => '386', 'i686' => '386'];
 
     /** @var list<array{name: string, src: string, nested: bool, lipo: string}> */
@@ -73,7 +73,7 @@ final class Resources
         if (self::platformDir($lower) !== null) {
             return $lower; // Linux, Darwin-ARM64
         }
-        if (in_array($lower, ['macos', 'osx', 'win32', 'win64'], true)) {
+        if (in_array($lower, ['macos', 'osx', 'win32', 'win64', 'ipados'], true)) {
             return self::OS_ALIASES[$lower];
         }
         $parts = explode('-', $lower, 2);

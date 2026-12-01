@@ -16,6 +16,8 @@ $music = Audio::openStream(__DIR__ . '/sounds/spring.ogg'); // decoded as it pla
 $music->setLoop(true)->setVolume(0.6)->play();
 ```
 
+Android ARM64 uses the system AAudio output through FFI (48 kHz stereo float PCM). The PHP mixer feeds it with nonblocking writes from the app loop, requests low-latency mode, and follows the actual buffer size the system grants. The usual `Audio::newSound()`, WAV/Vorbis playback, custom decoders and `PcmStream` use the same mixer. Android-specific compressed codecs, microphone capture, output-device selection and `Media\Player` video decoding are not implemented by this backend. See `examples/piano` for synthesized notes and automatic songs; narrow screens show one octave at a time.
+
 ## Live Translation on macOS
 
 The [Live Translation example](https://github.com/owner888/myphp/tree/main/examples/airpods-translate)

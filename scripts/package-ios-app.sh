@@ -238,16 +238,9 @@ if [ "${MYPHP_IOS_RELEASE:-}" != "1" ]; then
     fi
 fi
 
-# The project's resources directory, merged into the bundle's root (App::path('resources'))
-if [ "${ENTRY_DIR}" != "${ROOT_DIR}" ] && [ -d "${ENTRY_DIR}/resources" ]; then
-    (cd "${ENTRY_DIR}/resources" && find . -mindepth 1 -maxdepth 1 -not -name '.*' -not -name 'darwin*' -not -name 'linux*' -not -name 'windows*' -not -name 'android*') | while read -r r; do
-        cp -R "${ENTRY_DIR}/resources/${r#./}" "${APP_DIR}/"
-    done
-    for sub in ios ios-arm64; do
-        if [ -d "${ENTRY_DIR}/resources/$sub" ]; then
-            cp -R "${ENTRY_DIR}/resources/$sub/." "${APP_DIR}/"
-        fi
-    done
+# Resources use the same collection rules as desktop bundles.
+if [ "${ENTRY_DIR}" != "${ROOT_DIR}" ]; then
+    php "${ROOT_DIR}/scripts/copy-phone-resources.php" "${ENTRY_DIR}" "${APP_DIR}" ios arm64
 fi
 
 # 4b. AppIcon: project's resources/icon.png if present, else MyPHP's default rocket-riding ElePHPant icon

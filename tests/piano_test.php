@@ -9,7 +9,7 @@ namespace MyPHP\Tests;
 use function MyPHP\Examples\Piano\{events, keyAt, noteNumber, synthSamples, whites, keyboardWidth};
 use const MyPHP\Examples\Piano\{LOWEST, HIGHEST, SYNTH_RATE, WHITE_WIDTH, BLACK_WIDTH, KEYBOARD_HEIGHT, BLACK_HEIGHT, SONGS, COMPUTER_KEYS}; // the example's constants, in its namespace
 
-[$view] = Headless::piano();
+[$view, $piano] = Headless::piano();
 $t = new Headless($view, keyboardWidth() + 48, 330);
 $t->frame();
 foreach (SONGS as [$name]) { check($t->byText($name) !== null, "a button of $name"); }
@@ -19,6 +19,28 @@ same(49, keyAt(WHITE_WIDTH - 2, 10), 'the left half of C#3\'s black key');
 same(48, keyAt(WHITE_WIDTH - 2, BLACK_HEIGHT + 10), 'C3 below it');
 same(50, keyAt(WHITE_WIDTH + BLACK_WIDTH, 10), 'D3 right of it');
 same(-1, keyAt(keyboardWidth() + 5, 10), 'past the keyboard');
+
+$phone = new Headless($view, 390, 844);
+$phone->frame();
+foreach (SONGS as [$name]) {
+    $button = $phone->byText($name);
+    check($button !== null, "phone: $name button");
+    if ($button !== null) {
+        [$x, , $w] = $phone->rect($button);
+        check($x >= 0 && $x + $w <= 390, "phone: $name fits the screen");
+    }
+}
+$phone->clickText('›');
+same(5, $piano->octave, 'phone: next octave');
+$phone->clickText('‹');
+same(4, $piano->octave, 'phone: previous octave');
+$piano->play(0);
+check($piano->preparing && $piano->song === 0, 'a cold tune waits for its samples instead of synthesizing them during playback');
+$phone->frame();
+check($phone->byText('Preparing sounds…') !== null, 'preparation is visible');
+$piano->stop();
+check(!$piano->preparing && $piano->song === null, 'stopping cancels preparation');
+same(72, keyAt(15 * WHITE_WIDTH - 2, 10, 60, 72), 'last visible C is not covered by a hidden C sharp');
 
 $off = [];
 foreach (SONGS as [$name, , $notes]) {

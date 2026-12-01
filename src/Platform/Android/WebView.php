@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform\Android;
 
+use MyPHP\App;
 use MyPHP\Native\Android;
 use MyPHP\Platform;
 
@@ -12,6 +13,7 @@ use MyPHP\Platform;
 final class WebView implements Platform\WebView
 {
     private bool $closed = false;
+    private ?array $placement = null;
 
     public function __construct(
         public readonly Window $host,
@@ -32,19 +34,26 @@ final class WebView implements Platform\WebView
             return;
         }
 
-        $f = Android::ffi();
-        if ($frame === null || $frame[2] <= 0 || $frame[3] <= 0) {
-            $f->myphp_place_web_view($this->page->id, 0, 0, 0, 0, 0);
-            return;
-        }
+        $next = self::placement($frame, $clip, $frame === null || $clip === null ? 1.0 : max(1.0, Android::ffi()->myphp_get_density()));
+        if ($next === $this->placement) { return; }
+        $this->placement = $next;
+        // Keep placement ordered with Page's queued create/load operations.
+        $id = $this->page->id;
+        App::later(static fn() => Android::ffi()->myphp_place_web_view($id, ...$next));
+    }
 
-        $density = max(1.0, $f->myphp_get_density());
-        $x = (int)round($frame[0] * $density);
-        $y = (int)round($frame[1] * $density);
-        $w = (int)round($frame[2] * $density);
-        $h = (int)round($frame[3] * $density);
-
-        $f->myphp_place_web_view($this->page->id, $x, $y, $w, $h, 1);
+    /** @internal Frame and its visible intersection in physical pixels; round edges, not sizes. */
+    public static function placement(?array $frame, ?array $clip, float $density): array
+    {
+        if ($frame === null || $clip === null) { return array_fill(0, 8, 0); }
+        [$x, $y, $w, $h] = $frame;
+        [$cx, $cy, $cw, $ch] = $clip;
+        $pixel = static fn(float $v): int => (int)round($v * $density);
+        $l = $pixel(max($x, $cx)); $t = $pixel(max($y, $cy));
+        $r = $pixel(min($x + $w, $cx + $cw)); $b = $pixel(min($y + $h, $cy + $ch));
+        if ($r <= $l || $b <= $t) { return array_fill(0, 8, 0); }
+        $fx = $pixel($x); $fy = $pixel($y);
+        return [$fx, $fy, $pixel($x + $w) - $fx, $pixel($y + $h) - $fy, $l, $t, $r - $l, $b - $t];
     }
 
     public function setAlpha(float $alpha): void {}

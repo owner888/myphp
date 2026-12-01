@@ -45,7 +45,13 @@ In an app the view is a file of its own, `view.php`, returning that closure
 saved under `myphp dev` or `myphp run`, it hot reloads as Flutter's does,
 the state kept ([view files](docs/ui/views.md#view-files-and-hot-reload)).
 
-Desktop micro runtime source builds use StaticPHP 3.0.0 (Zig + glibc on Linux); app packaging still uses prebuilt runtimes by default. See [myphp micro](docs/cli.md#myphp-micro). Android ARM64 has an opt-in [JIT experiment](docs/android.md#experimental-php-jit-arm64); stable packages remain unchanged. Compare both runtimes with [`examples/jit-benchmark`](docs/android.md#experimental-php-jit-arm64).
+All five platforms collect `resources/` and `myphp.json`'s listed resources using the same rules, including `resources/android-arm64` and `resources/ios-arm64`. See [Resources](docs/distribution.md#resources).
+
+Android supports rectangularly clipped embedded system web views and an HTML-only main window for inline HTML or HTTP(S) pages (`examples/html-window`, no PHP IPC in this mode). Native PCM sound uses AAudio and the same PHP mixer as the desktop and iOS. See [Android](docs/android.md) and [Audio](docs/audio.md).
+
+Use `App::setIdleTimerDisabled(true)` inside `App::whenReady()` to keep the display awake on all five platforms; turn it off when no longer needed. See [Power](docs/native.md#power).
+
+Desktop micro runtime source builds use StaticPHP 3.0.0 (Zig + glibc on Linux); app packaging still uses prebuilt runtimes by default. See [myphp micro](docs/cli.md#myphp-micro). Android ARM64 enables [Tracing JIT](docs/android.md#php-jit-arm64) by default; set `MYPHP_ANDROID_JIT=0` to disable it. Compare both runtimes with [`examples/jit-benchmark`](docs/android.md#php-jit-arm64), including repeated runtime and memory samples via Start Monitor. Use `MYPHP_STATS=30` with INFO logging for real-app draw-rate and memory summaries.
 
 ### Status
 
@@ -435,7 +441,13 @@ App::run();
 
 目前能跑的，以 macOS 为先（各行标注引入它的版本）：
 
-桌面 micro 运行时源码构建使用 StaticPHP 3.0.0（Linux 使用 Zig + glibc），应用默认仍使用预编译运行时。Android ARM64 可通过 `MYPHP_ANDROID_JIT=1` 构建独立的 JIT 实验包，稳定版默认不变；`examples/jit-benchmark` 可对比两套运行时。
+五平台统一收集 `resources/` 和 `myphp.json` 的资源列表，支持 `resources/android-arm64` 和 `resources/ios-arm64`。参见 [Resources](docs/distribution.md#resources)。
+
+Android 支持按可见矩形裁剪的内嵌系统 WebView，也支持内联 HTML 或 HTTP(S) 网页的独占主窗口（`examples/html-window`，该模式暂不开放 PHP IPC）。原生 PCM 音频通过 AAudio 复用与桌面、iOS 相同的 PHP 混音器。参见 [Android](docs/android.md) 和 [Audio](docs/audio.md)。
+
+在 `App::whenReady()` 内调用 `App::setIdleTimerDisabled(true)` 可在五平台保持亮屏，不再需要时关闭。参见 [Power](docs/native.md#power)。
+
+桌面 micro 运行时源码构建使用 StaticPHP 3.0.0（Linux 使用 Zig + glibc），应用默认仍使用预编译运行时。Android ARM64 默认开启 Tracing JIT，可通过 `MYPHP_ANDROID_JIT=0` 关闭；`examples/jit-benchmark` 可对比两套独立运行时，并通过 Start Monitor 定时采集耗时和内存指标。真实应用可使用 `MYPHP_STATS=30` 和 INFO 日志记录绘制帧率及内存。
 
 | 部分 | 状态 |
 |---|---|

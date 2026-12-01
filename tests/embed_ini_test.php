@@ -24,6 +24,7 @@ check(str_contains($mainM, '{"opcache.lockfile_path", getenv("TMPDIR")}'), 'iOS:
 // Android: a stock SELinux policy denies the lock on the memfd opcache uses by default; PHP is built without memfd_create and locks a file in the app's cache folder
 $android = (string)file_get_contents("$root/src/Platform/Android/launcher/myphp_launcher.c");
 check(str_contains($android, '{"opcache.lockfile_path", g_cache_dir}'), 'Android: OPcache locks a file in the app\'s cache folder');
+check(str_contains($android, '{"opcache.file_update_protection", "0"}'), 'Android: cache freshly extracted scripts in the long-lived Embed request');
 $tmpdir = strpos($mainM, 'setenv("TMPDIR"');
 check($tmpdir !== false && $tmpdir < strpos($mainM, 'php_embed_init('), 'iOS: TMPDIR set before php_embed_init reads it');
 same(['512M'], (function () use ($root) { preg_match('/\{"memory_limit", "([^"]+)"\}/', (string)file_get_contents("$root/src/Platform/iOS/launcher/main.m"), $m); return [$m[1] ?? null]; })(), 'iOS: memory_limit 512M, as the launcher set and lost too');

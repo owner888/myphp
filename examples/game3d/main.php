@@ -88,7 +88,7 @@ final class CrystalRunner3D extends Game
     {
         $this->lastPad = new State();
         $this->viewport = new Canvas(800, 600);
-        $this->pad = new VirtualPad(enabled: !Device::isDesktop(), labelA: 'JUMP', labelB: '', labelStart: '');
+        $this->pad = new VirtualPad(enabled: false, labelA: 'JUMP', labelB: '', labelStart: '');
         $this->audio = new GameAudio();
         $this->audio->registerTone('gem', startFreq: 523.25, endFreq: 1046.5, duration: 0.14, square: false, gain: 0.28);
         $this->audio->registerTone('jump', startFreq: 260.0, endFreq: 480.0, duration: 0.10, square: false, gain: 0.20);
@@ -327,6 +327,8 @@ final class CrystalRunner3D extends Game
 $game = new CrystalRunner3D();
 
 App::whenReady(function () use ($game) {
+    App::setIdleTimerDisabled(true);
+    $game->pad->enabled = !Device::isDesktop();
     new Window(new WindowOptions(
         title: 'Crystal Runner 3D — MyPHP Native 3D Game',
         width: 860,

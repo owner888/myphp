@@ -9,7 +9,7 @@
 // Run: myphp run -d macos examples/widgets
 declare(strict_types=1);
 
-use MyPHP\{App, Window, WindowOptions};
+use MyPHP\{App, PathName, Window, WindowOptions};
 use MyPHP\UI\{Content, SVG};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
@@ -42,7 +42,8 @@ final class Widgets
     public function __construct()
     {
         $this->when = new DateTimeImmutable('today 09:30');
-        foreach (['check', 'star', 'bell', 'palette'] as $name) { $this->icons[$name] = SVG::fromFile(__DIR__ . "/icons/$name.svg"); }
+        $root = App::isPackaged() ? App::path(PathName::Resources) : __DIR__;
+        foreach (['check', 'star', 'bell', 'palette'] as $name) { $this->icons[$name] = SVG::fromFile($root . "/icons/$name.svg"); }
     }
 
     /** What the bottom line reports a change of: the values, by name. @return array<string, mixed> */

@@ -38,7 +38,7 @@ STRIP="${TOOLCHAIN}/bin/llvm-strip"
 
 echo "==> Compiling libmyphp.so..."
 $CC -shared -fPIC -Os -ffunction-sections -fdata-sections \
-    -DMYPHP_ANDROID_JIT="${MYPHP_ANDROID_JIT:-0}" \
+    -DMYPHP_ANDROID_JIT="${MYPHP_ANDROID_JIT:-1}" \
     -I"${ROOT_DIR}/src/Platform/Android/launcher" \
     -I"${PHP_DIR}" \
     -I"${PHP_DIR}/main" \

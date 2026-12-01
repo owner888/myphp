@@ -6,7 +6,7 @@
 // Run: myphp run -d macos examples/photos [folder]
 declare(strict_types=1);
 
-use MyPHP\{App, Dialog, FileDropEvent, Menu, MenuItem, OpenDialogOptions, Screen, Window, WindowOptions};
+use MyPHP\{App, Dialog, FileDropEvent, FileFilter, Logger, Menu, MenuItem, OpenDialogOptions, Screen, Window, WindowOptions};
 use MyPHP\UI\{Content, Image};
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
@@ -16,6 +16,11 @@ final class Photos
 {
     public const THUMB = 160, FULL = 2048; // pixels for FULL: an image atlas page is 2048², and a full-size image takes one
     public string $dir = '';
+    public bool $mobile = false;
+    public bool $picking = false;
+    public string $error = '';
+    /** @var array<string, true> images the system could not decode */
+    public array $failed = [];
     /** @var list<string> */
     public array $files = [];
     /** @var array<string, Image> thumbnails by path, least recently shown first, at most KEEP of them */
@@ -49,7 +54,7 @@ final class Photos
     public function thumbnail(string $f): ?Image
     {
         $img = $this->thumb($f);
-        if ($img === null && !in_array($f, $this->wanted, true)) { $this->wanted[] = $f; $this->decode(); }
+        if ($img === null && !isset($this->failed[$f]) && !in_array($f, $this->wanted, true)) { $this->wanted[] = $f; $this->decode(); }
         return $img;
     }
 
@@ -76,11 +81,42 @@ final class Photos
             }
         }
         natcasesort($files);
-        $this->dir = $path; $this->files = array_values($files);
-        $this->thumbs = []; $this->wanted = []; $this->full = []; $this->prefetched = -1;
-        $this->selected = $select === null ? 0 : max(0, (int)array_search($select, $this->files, true));
-        $this->viewing = $select !== null;
+        $this->replacePhotos(array_values($files), $path, $select);
         $this->window?->setTitle(basename($path));
+    }
+
+    /** Replace the gallery with exactly the files returned by the system picker. */
+    public function replacePhotos(array $paths, string $dir = '', ?string $select = null): void
+    {
+        $this->dir = $dir;
+        $this->files = array_values(array_unique($paths));
+        $this->thumbs = []; $this->wanted = []; $this->full = []; $this->failed = []; $this->prefetched = -1;
+        $this->selected = $select === null ? 0 : max(0, (int)array_search($select, $this->files, true));
+        $this->viewing = $select !== null && $this->files !== [];
+        $this->error = '';
+    }
+
+    public function choose(): void
+    {
+        if ($this->picking) { return; }
+        $this->picking = true;
+        // Run the native picker after the frame, on the original app thread.
+        App::later(function (): void {
+            try {
+                $paths = Dialog::open(new OpenDialogOptions(parent: $this->window, title: 'Choose photos',
+                    filters: $this->mobile ? [new FileFilter('Images', ['jpg', 'jpeg', 'png', 'gif', 'heic', 'heif', 'webp', 'bmp', 'tif', 'tiff', 'avif'])] : [],
+                    directory: !$this->mobile, multiple: $this->mobile));
+                if ($paths !== []) {
+                    if ($this->mobile) { $this->replacePhotos($paths); } else { $this->open($paths[0]); }
+                }
+            } catch (\Throwable $e) {
+                $this->error = $e->getMessage();
+                Logger::warn($this->error, 'photos');
+            } finally {
+                $this->picking = false;
+                $this->window?->invalidate();
+            }
+        });
     }
 
     public function select(int $i): void
@@ -100,7 +136,13 @@ final class Photos
                 if (isset($this->thumbs[$f])) {
                     continue;
                 }
-                $this->thumbs[$f] = Image::fromFile($f, $this->thumbPixels);
+                try {
+                    $img = Image::fromFile($f, $this->thumbPixels);
+                    if (in_array($f, $this->files, true)) { $this->thumbs[$f] = $img; }
+                } catch (\Throwable $e) {
+                    if (in_array($f, $this->files, true)) { $this->failed[$f] = true; }
+                    Logger::warn($e->getMessage(), 'photos');
+                }
                 while (count($this->thumbs) > self::KEEP) {
                     unset($this->thumbs[array_key_first($this->thumbs)]);
                 }
@@ -124,15 +166,19 @@ final class Photos
     public function fullImage(int $i): ?Image
     {
         $f = $this->files[$i];
-        if (!isset($this->full[$f]) && !isset($this->loading[$f])) {
+        if (!isset($this->full[$f]) && !isset($this->loading[$f]) && !isset($this->failed[$f])) {
             $this->loading[$f] = true;
             App::go(function () use ($f) {
-                $img = Image::fromFile($f, self::FULL);
-                unset($this->loading[$f]);
-                if (in_array($f, $this->files, true)) { // still of the folder open
-                    $this->full[$f] = $img;
-                    $this->trimFull();
-                }
+                try {
+                    $img = Image::fromFile($f, self::FULL);
+                    if (in_array($f, $this->files, true)) {
+                        $this->full[$f] = $img;
+                        $this->trimFull();
+                    }
+                } catch (\Throwable $e) {
+                    if (in_array($f, $this->files, true)) { $this->failed[$f] = true; }
+                    Logger::warn($e->getMessage(), 'photos');
+                } finally { unset($this->loading[$f]); }
             });
         }
         return $this->full[$f] ?? null;
@@ -150,10 +196,7 @@ final class Photos
 }
 
 $p = new Photos;
-$openDialog = function () use ($p) {
-    $paths = Dialog::open(new OpenDialogOptions(parent: Window::focused(), title: 'Open a folder of photos', directory: true));
-    if ($paths) { $p->open($paths[0]); }
-};
+$openDialog = $p->choose(...);
 App::setMenu(new Menu([
     new MenuItem(role: 'appMenu'),
     new MenuItem('File', submenu: [new MenuItem('Open…', $openDialog, 'CmdOrCtrl+O'), MenuItem::separator(), new MenuItem(role: 'close')]),
@@ -161,6 +204,7 @@ App::setMenu(new Menu([
 ]));
 App::setName('Photos');
 App::whenReady(function () use ($p, $argv) {
+    $p->mobile = App::isAndroid() || App::isIOS();
     $p->fitScreens();
     $p->window = new Window(new WindowOptions(title: 'Photos', width: 900, height: 640, stateKey: 'photos',
         content: Content::file(__DIR__ . '/view.php', $p)));

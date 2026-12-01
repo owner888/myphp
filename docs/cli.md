@@ -382,7 +382,7 @@ Prints the MyPHP version.
 | `MYPHP_ENV=production` | makes any run behave as a production build (`App::isDev()` false) |
 | `MYPHP_DIRECTION=rtl` | lays every window of native UI out right to left (`ltr` left to right) |
 | `MYPHP_FRAME_STATS` | logs slow frames of native UI, see [rendering](ui/rendering.md) |
-| `MYPHP_STATS=1` | logs a line of frame statistics a second |
+| `MYPHP_STATS=1` | logs JSON draw-rate and memory summaries every second of drawing (use `30` for a 30-second interval; requires INFO logging) |
 | `MYPHP_GENERATE=path` | makes `App::run()` write the TypeScript client and return |
 | `MYPHP_INSPECTOR=1` | keeps the inspector in a production build |
 | `MYPHP_UPDATER_PRIVATE_KEY` | the private key that signs updates |
