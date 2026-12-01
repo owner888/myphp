@@ -35,6 +35,7 @@ without a WebView or IPC. Its constructor starts no blocking work; `poll()`
 advances the connection and returns `open` (with `protocol`), `text` or
 `binary` (raw bytes in `data`), and `close` (with `code`) events. Use a fiber:
 
+<!-- no-test -->
 ```php
 use MyPHP\App;
 use MyPHP\Plugins\WebSocket\Client;

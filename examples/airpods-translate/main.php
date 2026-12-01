@@ -12,11 +12,11 @@ require_once __DIR__ . '/AndroidAudio.php';
 require_once __DIR__ . '/LiveConnection.php';
 require_once __DIR__ . '/TranslationSession.php';
 
-I18n::register(new Catalog(__DIR__ . '/locales', 'en'));
-App::setLocale('en');
 $session = new TranslationSession();
 App::setName('Live Translation');
 App::whenReady(static function () use ($session): void {
+    I18n::register(new Catalog(__DIR__ . '/locales', 'en'));
+    App::setLocale('en');
     [$w, $h] = Device::isDesktop() ? [460, 780] : [402, 874];
     $window = new Window(new WindowOptions(
         title: 'Live Translation', width: $w, height: $h,

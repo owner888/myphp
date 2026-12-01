@@ -51,6 +51,7 @@ same(['尋找', '3 of 12', '移除php', 'Search', '[Šéåŕçĥ one]'], [L10n::
 try { L10n::in('en')->get('noSuchString'); check(false, 'a string MyPHP has not'); } catch (\RuntimeException) { check(true, 'a key MyPHP has no string of throws'); }
 $tmp = sys_get_temp_dir() . '/myphp-l10n-' . getmypid(); @mkdir($tmp);
 file_put_contents("$tmp/en.json", '{"title": "Notes"}'); file_put_contents("$tmp/fr.json", '{"title": "Notes", "myphp.search": "Rechercher"}');
+Catalog::resetRegistry();
 I18n::register($app = new Catalog($tmp, 'en'));
 same(['Rechercher', 'Find', ['en', 'fr']], [L10n::in('fr')->get('search'), L10n::in('fr')->get('find'), I18n::languages()], 'an app\'s catalog translates a string; the rest stay English');
 Catalog::resetRegistry(); unlink("$tmp/en.json"); unlink("$tmp/fr.json"); rmdir($tmp);
