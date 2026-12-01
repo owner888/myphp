@@ -287,7 +287,11 @@ static void myphp_ini_defaults(HashTable *configuration_hash)
 {
     /* opcache locks a file in the app's cache folder: a stock Android's SELinux policy denies the lock on the memfd opcache
      * uses by default (build-android-php.sh builds PHP without memfd_create), and there is no /tmp for it to fall back to */
-    const char *const ini[][2] = {{"ffi.enable", "1"}, {"opcache.enable", "1"}, {"opcache.enable_cli", "1"}, {"opcache.lockfile_path", g_cache_dir}};
+    const char *const ini[][2] = {{"ffi.enable", "1"}, {"opcache.enable", "1"}, {"opcache.enable_cli", "1"}, {"opcache.lockfile_path", g_cache_dir}
+#if MYPHP_ANDROID_JIT
+        , {"opcache.jit_buffer_size", "64M"}, {"opcache.jit", "tracing"}
+#endif
+    };
     for (size_t i = 0; i < sizeof ini / sizeof ini[0]; i++) {
         zval v;
         ZVAL_NEW_STR(&v, zend_string_init(ini[i][1], strlen(ini[i][1]), 1));
@@ -320,6 +324,9 @@ static void* php_worker_thread(void *arg) {
     char *argv[] = {"myphp", NULL};
     int argc = 1;
 
+#if MYPHP_ANDROID_JIT
+    LOGI("Experimental Android PHP JIT: tracing, 64M requested");
+#endif
     LOGI("Initializing PHP Embed SAPI...");
     if (php_embed_init(argc, argv) != SUCCESS) {
         LOGE("Failed to initialize PHP embed");
@@ -332,6 +339,17 @@ static void* php_worker_thread(void *arg) {
     }
 
     zend_first_try {
+#if MYPHP_ANDROID_JIT
+        zend_eval_string(
+            "(static function () { $before = opcache_get_status(false);"
+            " $start = hrtime(true); $sum = 0; for ($i = 0; $i < 1000000; ++$i) { $sum += $i & 7; }"
+            " $after = opcache_get_status(false);"
+            " echo '[myphp] Android JIT status: ', json_encode(['opcache' => $after['opcache_enabled'] ?? false,"
+            " 'jit' => $after['jit'] ?? null, 'buffer_free_before' => $before['jit']['buffer_free'] ?? null,"
+            " 'sum' => $sum, 'elapsed_ms' => (hrtime(true) - $start) / 1e6]), PHP_EOL;"
+            " if ($sum !== 3500000) { throw new RuntimeException('Android JIT probe returned an incorrect result'); } })();",
+            NULL, "myphp_jit_probe");
+#endif
         char init_code[2048];
         snprintf(init_code, sizeof(init_code),
             "putenv('MYPHP_PLATFORM=android');"

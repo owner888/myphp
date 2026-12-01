@@ -163,6 +163,9 @@ same([0x3000 + 23 + (48 << 20), 'VVVV'], [filesize("$d/large"), $tail], 'all of 
 same([$payloadAt, $payloadAt + 23 + (48 << 20)], array_values(unpack('J2', (string)file_get_contents("$d/large", false, null, 0x1000, 16))), 'and the section saying so');
 @unlink("$d/big"); @unlink("$d/large");
 $cli = (string)file_get_contents(__DIR__ . '/../bin/myphp');
+check(str_contains($cli, "const SPC_VERSION = '3.0.0';") && !str_contains($cli, 'SPC_NIGHTLY'), 'source runtime builds pin the StaticPHP release');
+check(str_contains($cli, 'SPC_TARGET=native-native-gnu.2.17') && !str_contains($cli, 'SPC_LIBC=glibc'), 'v3 Linux builds use a glibc Zig target for FFI');
+check(str_contains($cli, "'build:php-micro', MICRO_EXTENSIONS") && str_contains($cli, 'patchMicro($build);'), 'v3 micro build preserves the macOS signing patch');
 foreach (['appPhar', 'buildMicroLauncher', 'buildLinuxMicroLauncher'] as $fn) {
     preg_match('/^function ' . $fn . '\(.*?^}/ms', $cli, $m);
     check(($m[0] ?? '') !== '' && !preg_match('/file_get_contents\(\$phar|microPayload\(/', $m[0]), "$fn does not read the app's phar into memory");

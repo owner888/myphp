@@ -16,6 +16,27 @@ The command writes `<out>/<name>.aab`; the default output directory is `dist/`. 
 
 The Android runtime ships for `arm64-v8a` only. It does not support Android devices limited to 32-bit ARM. MyPHP builds with the Android SDK tools, without requiring Gradle; `bundletool validate` can separately validate the resulting AAB.
 
+## Experimental PHP JIT (ARM64)
+
+JIT is off by default. To build a local test APK with Tracing JIT:
+
+```sh
+MYPHP_ANDROID_JIT=1 myphp build -platform android/arm64 -debug -o dist-jit
+```
+
+The first build compiles a separate Android runtime under `build/android-jit`
+(or the `MYPHP_PHONE_BUILD` / Composer cache equivalent); it never downloads
+or replaces the stable `android` runtime. The launcher requests a 64 MiB
+JIT buffer before PHP Embed starts and logs `Android JIT status:` with the
+actual OPcache/JIT status and a small calculation check. Inspect the log
+on a stock Android device, including `jit.enabled`, `jit.on`, and `sum`
+(expected 3500000). To exercise a hot PHP file, include
+`scripts/probe-opcache.php` in a test app and run it from the entry script.
+Check FFI, Fiber, UI and lifecycle behavior as well. Do not distribute the
+experimental APK as a production release. Omit `MYPHP_ANDROID_JIT` to build
+with the stable runtime; use different output directories for the two APKs.
+PCRE JIT and the iOS build remain unchanged.
+
 ## Verify the release
 
 - Google Play requires 16 KB page-size support for applicable submissions targeting Android 15 and later. Check both ELF load-segment alignment and the packaging of the native libraries; check any separately bundled native dependencies too. See the [Android page-size guide](https://developer.android.com/guide/practices/page-sizes) for the current requirements and verification tools.

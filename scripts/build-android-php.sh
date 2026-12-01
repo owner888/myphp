@@ -6,8 +6,12 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 source "$(dirname "$0")/phone-build-dir.sh"
-BUILD_DIR="${PHONE_BUILD}/android"
+BUILD_DIR="$(android_build_dir)"
 SYSROOT="${BUILD_DIR}/sysroot"
+JIT_FLAG=--disable-opcache-jit
+if [ "${MYPHP_ANDROID_JIT:-0}" = 1 ]; then
+    JIT_FLAG=--enable-opcache-jit
+fi
 
 PHP_VERSION="${MYPHP_PHONE_PHP_VERSION:-8.5.12}"
 LIBFFI_TAG="v3.4.6"
@@ -75,6 +79,10 @@ fi
 # Made again when this script changed since (a fix of the runtime, as memfd_create's was), by the prebuilt archive as a first run
 # gets it: in a checkout, whose script a developer edited, from source, as the archive does not have the edit yet.
 FROM_SOURCE="${MYPHP_BUILD_FROM_SOURCE:-0}"
+if [ "${MYPHP_ANDROID_JIT:-0}" = 1 ]; then
+    # No published runtime is JIT-enabled. Reuse only this experiment's own build.
+    FROM_SOURCE=1
+fi
 if runtime_is_stale "${PHP_DIR}/libs/libphp.so" "$0"; then
     echo "==> This script changed since the Android runtime was made: making it again"
     rm -f "${PHP_DIR}/libs/libphp.so"
@@ -250,7 +258,7 @@ if [ ! -f "${PHP_DIR}/libs/libphp.so" ]; then
         --without-pear \
         --with-ffi \
         --enable-opcache \
-        --disable-opcache-jit \
+        "$JIT_FLAG" \
         --enable-mbstring \
         --disable-mbregex \
         --enable-ctype \
@@ -302,11 +310,19 @@ if [ ! -f "${PHP_DIR}/libs/libphp.so" ]; then
     }
     '
 
-    echo "==> Compiling PHP..."
+    if [ "${MYPHP_ANDROID_JIT:-0}" = 1 ] && ! grep -q '^#define HAVE_JIT 1$' main/php_config.h; then
+        echo 'Error: PHP configure did not enable JIT for Android' >&2
+        exit 1
+    fi
+    echo "==> Compiling PHP ($JIT_FLAG)..."
     make -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" EXTRA_LDFLAGS="-avoid-version -module -L${SYSROOT}/lib -Wl,-rpath,'\$ORIGIN' -XCClinker -Wl,--gc-sections -XCClinker -Wl,-z,max-page-size=16384 -XCClinker -Wl,-z,common-page-size=16384 -XCClinker -Wl,--exclude-libs=libssl.a:libcrypto.a:libxml2.a:libffi.a"
     "$STRIP" --strip-unneeded "${PHP_DIR}/libs/libphp.so"
 fi
 
+if [ "${MYPHP_ANDROID_JIT:-0}" = 1 ] && ! grep -q '^#define HAVE_JIT 1$' "${PHP_DIR}/main/php_config.h"; then
+    echo 'Error: experimental Android runtime has no JIT support' >&2
+    exit 1
+fi
 runtime_stamp "${PHP_DIR}/libs/libphp.so" "$0"
-echo "==> PHP built successfully!"
+echo "==> PHP built successfully ($JIT_FLAG)!"
 ls -lh "${PHP_DIR}/libs/libphp.so"

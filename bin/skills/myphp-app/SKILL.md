@@ -7,6 +7,8 @@ description: Write PHP desktop (macOS, Windows, Linux) and mobile (iOS, iPadOS, 
 
 MyPHP renders SwiftUI-style declarative views directly on the GPU in pure PHP 8.4+/8.5 (`src/UI/Declarative/functions.php`). Use SwiftUI's view names and modifiers in **valid PHP syntax** — never invent React, HTML, or CSS APIs.
 
+Desktop micro runtime source builds use StaticPHP 3.0.0 (Zig/glibc on Linux); prebuilt runtimes remain the default. Do not assume OPcache/JIT is available in a packaged micro or mobile runtime. `MYPHP_ANDROID_JIT=1 myphp build -platform android/arm64 -debug -o dist-jit` builds an experimental ARM64 APK using a separate runtime; do not use it for production before stock-device verification.
+
 ## 1. Canonical App Shape (Copy This First)
 
 Create a project with `myphp create <dir>` (or `-template 3d` for 3D `SceneView`):

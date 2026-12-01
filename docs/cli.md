@@ -294,6 +294,9 @@ Gets the static PHP (phpmicro of static-php-cli, with the extensions MyPHP
 uses) that the apps `myphp build` makes carry: the prebuilt one of this
 machine, downloaded from MyPHP's releases, else built here once, which
 compiles PHP. `myphp build` does the same the first time it needs one.
+Source builds use pinned StaticPHP 3.0.0; Linux uses its Zig toolchain
+with `SPC_TARGET=native-native-gnu.2.17` to retain glibc FFI loading.
+Cross-platform app packaging still uses prebuilt runtimes; a direct macOS-to-Linux source build is not supported yet. `MYPHP_BUILD_FROM_SOURCE=1 myphp micro` rebuilds the host runtime even when a cached one exists. OPcache/JIT remain off in the micro launcher (the PHP 8.5.13 micro runtime still crashes when enabled).
 
 ## myphp generate
 

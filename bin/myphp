@@ -2217,45 +2217,50 @@ const MICRO_INI = ['ffi.enable=1', 'memory_limit=512M'];
 const MICRO_EXTENSIONS = 'ffi,mbstring,ctype,phar,json,xml,xmlreader,xmlwriter,dom,simplexml,curl,openssl,sockets,filter,zlib,tokenizer';
 const MICRO_PHP = '8.5'; // the phones' runtimes are 8.5 too
 /**
- * The patch spc applies to phpmicro (`spc build -P`) as `myphp micro`
+ * The patch MyPHP applies to the extracted phpmicro source as `myphp micro`
  * builds it: a __DATA,__micro_sfxsize section, which phpmicro reads for
  * where its payload starts and ends when it is set, so that the payload
  * can be inside __LINKEDIT, which codesign signs (MachO::embed). All zeros,
  * as linked, it leaves phpmicro to the end of __LINKEDIT, so spc's checks
  * of a micro.sfx with a script after it pass.
  */
-const MICRO_PATCH = <<<'PHP'
-<?php
-if (patch_point() === 'before-php-make') {
-    $f = SOURCE_PATH . '/php-src/sapi/micro/php_micro_fileinfo.c';
+function patchMicro(string $build): void
+{
+    $f = $build . '/source/php-src/sapi/micro/php_micro_fileinfo.c';
     $c = file_get_contents($f);
+    if ($c === false) { throw new RuntimeException("myphp: cannot read $f"); }
     if (!str_contains($c, 'myphp_micro_sfxsize')) {
         $find = 'if (NULL == section) {';
-        if (substr_count($c, $find) !== 1) { throw new RuntimeException("myphp: $f is not the phpmicro MICRO_PATCH knows"); }
+        if (substr_count($c, $find) !== 1) { throw new RuntimeException("myphp: $f is not the phpmicro patch knows"); }
         $c = "#include <string.h>\n" . str_replace($find, 'if (NULL == section || 0 == memcmp(section, (const char[16]){0}, 16)) {', $c);
-        file_put_contents($f, $c . "\n#ifdef __APPLE__\n__attribute__((used, section(\"__DATA,__micro_sfxsize\"))) unsigned char myphp_micro_sfxsize[16] = {0};\n#endif\n");
+        if (file_put_contents($f, $c . "\n#ifdef __APPLE__\n__attribute__((used, section(\"__DATA,__micro_sfxsize\"))) unsigned char myphp_micro_sfxsize[16] = {0};\n#endif\n") === false) {
+            throw new RuntimeException("myphp: cannot patch $f");
+        }
     }
 }
-PHP;
-const SPC_NIGHTLY = 'https://dl.static-php.dev/static-php-cli/spc-bin/nightly/';
+const SPC_VERSION = '3.0.0';
 
-/** The spc binary: on PATH, or downloaded once to ~/.myphp/spc. */
+function spcUrl(): string
+{
+    $arch = hostArch() === 'arm64' ? 'aarch64' : 'x86_64';
+    return 'https://github.com/crazywhalecc/static-php-cli/releases/download/' . SPC_VERSION . '/spc-' . (PHP_OS_FAMILY === 'Linux' ? 'linux' : 'macos') . "-$arch.tar.gz";
+}
+
+/** The pinned spc release, downloaded once to ~/.myphp/spc-<version>. */
 function ensureSpc(): string
 {
-    $found = trim((string)shell_exec('command -v spc'));
-    if ($found !== '') {
-        return $found;
-    }
-    $home = getenv('HOME') . '/.myphp';
+    $home = getenv('HOME') . '/.myphp/spc-' . SPC_VERSION;
     $spc = "$home/spc";
     if (is_file($spc)) {
         return $spc;
     }
     @mkdir($home, 0755, true);
-    $arch = hostArch() === 'arm64' ? 'aarch64' : 'x86_64';
-    $url = SPC_NIGHTLY . 'spc-' . (PHP_OS_FAMILY === 'Linux' ? 'linux' : 'macos') . "-$arch";
+    $url = spcUrl();
     echo "myphp: downloading static-php-cli from $url\n";
-    sh(['curl', '-fsSL', '-o', $spc, $url]) === 0 || fail("downloading spc failed; see `myphp micro --manual`");
+    $archive = "$home/spc.tar.gz";
+    sh(['curl', '-fsSL', '-o', $archive, $url]) === 0 || fail("downloading spc failed; see `myphp micro --manual`");
+    sh(['tar', '-xzf', $archive, '-C', $home, 'spc']) === 0 || fail('extracting spc failed');
+    unlink($archive);
     chmod($spc, 0755);
     return $spc;
 }
@@ -2277,14 +2282,15 @@ function ensureMicro(?string $phpVersion = null, ?string $os = null, ?string $ar
     $own = getenv('MYPHP_MICRO');
     $micro = $own ?: (getenv('HOME') . '/.myphp/micro.sfx');
     $lacks = is_file($micro) ? microLacks($micro, $own === false ? $php : null) : ''; // one's own micro.sfx is of the version one chose
-    if (is_file($micro) && $lacks === '') {
+    $fromSource = $own === false && getenv('MYPHP_BUILD_FROM_SOURCE') === '1';
+    if (is_file($micro) && $lacks === '' && !$fromSource) {
         return ['', $micro]; // spc is fetched when there is something to build
     }
-    if (is_file($micro)) {
+    if (is_file($micro) && $lacks !== '') {
         $own === false || fail("$micro $lacks: build micro.sfx as `myphp micro` does (`myphp micro -manual`)");
         echo "myphp: $micro $lacks, as one of an earlier myphp: getting it again\n";
     }
-    if ($own === false && getenv('MYPHP_BUILD_FROM_SOURCE') !== '1') {
+    if ($own === false && !$fromSource) {
         $osName = hostOs();
         $archName = hostArch();
         $prebuiltUrl = microUrl($osName, $archName, $php);
@@ -2299,20 +2305,21 @@ function ensureMicro(?string $phpVersion = null, ?string $os = null, ?string $ar
         }
     }
     $spc = ensureSpc();
-    $build = getenv('HOME') . '/.myphp/build';
+    $build = getenv('HOME') . '/.myphp/build-spc-' . SPC_VERSION . '-' . $php;
     @mkdir($build, 0755, true);
-    // doctor unpacks tools (pkg-config) into its working directory, which download and build must share.
+    // StaticPHP v3 uses Zig on Linux. A fully static musl PHP cannot dlopen GTK through FFI.
+    if (PHP_OS_FAMILY === 'Linux') {
+        putenv('SPC_TARGET=native-native-gnu.2.17');
+    }
     sh([$spc, 'doctor', '--auto-fix'], $build) === 0 || fail('spc doctor found problems it could not fix');
     echo "myphp: building phpmicro $php with " . MICRO_EXTENSIONS . " in $build (once; this compiles PHP and takes a while)\n";
-    sh([$spc, 'download', '--for-extensions=' . MICRO_EXTENSIONS, "--with-php=$php"], $build) === 0 || fail('spc download failed');
-    if (PHP_OS_FAMILY === 'Linux') {
-        // Against glibc, not musl: a fully static PHP cannot dlopen GTK through FFI. The patch is for macOS's signature alone.
-        putenv('SPC_LIBC=glibc');
-        sh([$spc, 'build', MICRO_EXTENSIONS, '--build-micro', '--with-upx-pack'], $build) === 0 || sh([$spc, 'build', MICRO_EXTENSIONS, '--build-micro'], $build) === 0 || fail('spc build failed');
-    } else {
-        file_put_contents("$build/myphp-micro-patch.php", MICRO_PATCH) !== false || fail("cannot write $build/myphp-micro-patch.php");
-        sh([$spc, 'build', MICRO_EXTENSIONS, '--build-micro', '-P', "$build/myphp-micro-patch.php"], $build) === 0 || fail('spc build failed');
+    if (PHP_OS_FAMILY === 'Darwin') {
+        // v3 no longer executes the legacy -P hook. Patch the extracted sources before building.
+        sh([$spc, 'download', '--for-packages=php-micro', "--with-php=$php"], $build) === 0 || fail('spc download failed');
+        sh([$spc, 'extract', 'php-src,php-micro'], $build) === 0 || fail('spc extract failed');
+        patchMicro($build);
     }
+    sh([$spc, 'build:php-micro', MICRO_EXTENSIONS, "--dl-with-php=$php"], $build) === 0 || fail('spc build failed');
     $built = "$build/buildroot/bin/micro.sfx";
     is_file($built) || fail("spc built nothing at $built");
     ($lacks = microLacks($built, $php)) === '' || fail("spc built $built, which $lacks");
@@ -2380,7 +2387,7 @@ function microLacks(string $path, ?string $php = null): string
         return 'is of PHP ' . substr($is, 3) . ", not $php";
     }
     if ($missing === [] && PHP_OS_FAMILY === 'Linux' && !in_array('dlopen', $loaded, true)) {
-        return 'cannot load libraries through FFI (a PHP linked statically with musl): build it against glibc, SPC_LIBC=glibc';
+        return 'cannot load libraries through FFI (a PHP linked statically with musl): build it against glibc, SPC_TARGET=native-native-gnu.2.17';
     }
     return $missing === [] ? '' : 'has no ' . implode(', ', $missing);
 }
@@ -2389,17 +2396,23 @@ function micro(array $args): void
 {
     help($args, "micro [-php 8.5] [-manual]\n\nGets micro.sfx once, the static PHP that the apps myphp build makes carry:\nthe prebuilt one of this machine, else static-php-cli builds it; -manual\nprints the steps of building it instead.");
     if (flag($args, 'manual')) {
-        $ext = MICRO_EXTENSIONS; $php = MICRO_PHP; $url = SPC_NIGHTLY . 'spc-macos-aarch64';
+        $ext = MICRO_EXTENSIONS; $php = MICRO_PHP; $url = spcUrl(); $version = SPC_VERSION;
         echo <<<TXT
         What `myphp micro` does, by hand:
 
-          curl -fsSL -o ~/.myphp/spc $url && chmod +x ~/.myphp/spc
-          mkdir -p ~/.myphp/build && cd ~/.myphp/build   # doctor, download and build share this directory
-          ~/.myphp/spc doctor --auto-fix
-          ~/.myphp/spc download --for-extensions=$ext --with-php=$php
-          ~/.myphp/spc build $ext --build-micro -P myphp-micro-patch.php   # MICRO_PATCH of bin/myphp, saved there
+          mkdir -p ~/.myphp/spc-$version ~/.myphp/build-spc-$version-$php
+          curl -fsSL $url | tar -xz -C ~/.myphp/spc-$version
+          cd ~/.myphp/build-spc-$version-$php
+          # On Linux: export SPC_TARGET=native-native-gnu.2.17
+          ~/.myphp/spc-$version/spc doctor --auto-fix
+          # On macOS only, run these two commands, then apply patchMicro() in bin/myphp to the extracted source:
+          ~/.myphp/spc-$version/spc download --for-packages=php-micro --with-php=$php
+          ~/.myphp/spc-$version/spc extract php-src,php-micro
+          # On both platforms:
+          ~/.myphp/spc-$version/spc build:php-micro $ext --dl-with-php=$php
           cp buildroot/bin/micro.sfx ~/.myphp/micro.sfx
 
+        MYPHP_BUILD_FROM_SOURCE=1 myphp micro runs these steps automatically, even with a cached runtime.
         \$MYPHP_MICRO points `myphp build` at another micro.sfx,
         \$MYPHP_PHP_VERSION or --php picks the PHP version to build.
 

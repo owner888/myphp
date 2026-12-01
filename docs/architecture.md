@@ -7936,7 +7936,7 @@ too: GTK and libsecret always, WebKitGTK when the app shows pages
 when it has a tray icon (`Linux::usesPages`, `usesTray`). `-launcher micro`
 on Linux appends the INI and the phar to micro.sfx, as phpmicro reads them
 on ELF (macOS's goes inside __LINKEDIT for codesign); spc must build it
-against glibc (`SPC_LIBC=glibc`), as a PHP linked statically with musl
+against glibc (v2 `SPC_LIBC=glibc`, v3 `SPC_TARGET=native-native-gnu.2.17`), as a PHP linked statically with musl
 cannot dlopen GTK, which `microLacks` checks with an FFI call.
 
 A built app carries its PHP by default (after v1.200.2). `-launcher exec`
@@ -7980,6 +7980,36 @@ prints its version. So OPcache in the micro SAPI on arm64 macOS is what
 fails, in 8.4 and 8.5 alike, and a static app stays on the interpreter;
 an app that needed the JIT would have to carry a PHP of its own beside it,
 as Windows' does.
+
+StaticPHP 3.0.0 migration: `ensureSpc` now downloads the versioned release
+archive into its own cache rather than using nightly or an arbitrary
+`spc` on PATH. The v2 `-P` hook is no longer executed; `patchMicro` edits
+the extracted macOS micro source before `build:php-micro`. Linux uses the
+v3 Zig toolchain with `SPC_TARGET=native-native-gnu.2.17`. An ARM64 Linux
+build in a Debian 12 container produced an ELF requiring only GLIBC_2.17
+and loaded GTK 3 via FFI; the previous runtime required GLIBC_2.38. The
+macOS ARM64 source build passed the SPC smoke tests and ran a signed PHAR
+with the payload in __LINKEDIT. `scripts/probe-opcache.php` reports actual
+OPcache/JIT status, a hot integer loop, Fiber and FFI; PHP 8.5.13 micro on
+both ARM64 platforms still crashes with OPcache alone, function JIT or
+tracing JIT (plain script and PHAR), while the interpreter works. Ordinary
+CLI on macOS, Linux and Windows passes with either JIT mode. Keep
+MICRO_INI unchanged; mobile builds still compile without JIT, and their
+runtime behavior needs device verification. Direct macOS-to-Linux x86_64
+cross compilation with an explicitly selected v3 Zig toolchain was tried
+separately: libffi configure failed (exit 77) with conflicting Darwin and
+Linux target/linker flags. Keep native Linux builds (including a Linux
+container on macOS) and prebuilt foreign runtimes rather than advertising
+that cross-host source build as supported.
+
+Android PHP JIT experiment: `MYPHP_ANDROID_JIT=1` selects a separate
+`android-jit` build and package staging directory, forces a source build,
+checks `HAVE_JIT`, and sets tracing JIT with a 64 MiB buffer in Embed's
+INI defaults before initialization. Stable PHP and PCRE JIT settings are
+unchanged; both variants retain the existing debug signing identity and
+private cache directory for the OPcache lock. The experimental launcher
+reports the actual JIT status and calculation result in the log; compile
+success alone is not evidence of JIT compatibility on a stock device.
 
 The static PHP is 8.5 since (`MICRO_PHP`), the version of the phones'
 runtimes, 2.3 MB more in the .app. A micro.sfx kept in `~/.myphp` was

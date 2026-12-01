@@ -6,7 +6,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 source "$(dirname "$0")/phone-build-dir.sh"
-BUILD_DIR="${PHONE_BUILD}/android"
+BUILD_DIR="$(android_build_dir)"
 TEMPLATE_DIR="${ROOT_DIR}/bin/template/android"
 
 PROJECT_DIR="${1:-}"
@@ -393,7 +393,9 @@ if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -z "${ANDROID_KEYSTORE_PATH:-}" ];
     # the release key this wrote is not left in the build folder when the script ends, however it ends
     trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
 fi
-KEYSTORE="${ANDROID_KEYSTORE_PATH:-${BUILD_DIR}/debug.keystore}"
+# Both runtime variants use the same debug signing identity.
+mkdir -p "${PHONE_BUILD}/android"
+KEYSTORE="${ANDROID_KEYSTORE_PATH:-${PHONE_BUILD}/android/debug.keystore}"
 KEYSTORE_PASS="${ANDROID_KEYSTORE_PASS:-android}"
 KEY_ALIAS="${ANDROID_KEY_ALIAS:-androiddebugkey}"
 KEY_PASS="${ANDROID_KEY_PASS:-android}"

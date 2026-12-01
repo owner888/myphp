@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 source "$(dirname "$0")/phone-build-dir.sh"
-BUILD_DIR="${PHONE_BUILD}/android"
+BUILD_DIR="$(android_build_dir)"
 SYSROOT="${BUILD_DIR}/sysroot"
 PHP_VERSION="${MYPHP_PHONE_PHP_VERSION:-8.5.12}"
 PHP_DIR="${BUILD_DIR}/php-${PHP_VERSION}"
@@ -38,6 +38,7 @@ STRIP="${TOOLCHAIN}/bin/llvm-strip"
 
 echo "==> Compiling libmyphp.so..."
 $CC -shared -fPIC -Os -ffunction-sections -fdata-sections \
+    -DMYPHP_ANDROID_JIT="${MYPHP_ANDROID_JIT:-0}" \
     -I"${ROOT_DIR}/src/Platform/Android/launcher" \
     -I"${PHP_DIR}" \
     -I"${PHP_DIR}/main" \
