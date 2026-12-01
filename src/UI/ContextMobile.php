@@ -462,8 +462,9 @@ trait ContextMobile
               $corner = $cornerRadius ?? (($rt?->touch ?? false) ? 32.0 : 10.0);
               $h = $rt?->rectOf($panel->id)[3] ?? $this->height; // not yet laid out: the window's height, below it all the same
               if ($rt !== null && !isset($rt->motions[$back->id]['rise'])) { $this->jump($back, 'rise', 0.0); } // shown now: from below the window, not at its place
-              $p = $this->animate($back, 'rise', $shown ? 1 : 0, $shown ? 0.35 : 0.3); // up as it shows, back down as it closes
-              $panel->translate(0, (1 - $p) * ($tablet ? $this->height : $h) - $lift); // rises from below the window
+              $p = $this->animate($back, 'rise', $shown ? 1 : 0, $shown ? 0.38 : 0.35); // iOS 26/27 sheet spring timing: smooth rise and dismiss
+              $slideH = $tablet ? $this->height : max(1.0, $h - $visDown); // travel only the visible height so partial-detent sheets animate over the full duration instead of flying off in ~130 ms
+              $panel->translate(0, (1 - $p) * $slideH - $lift); // rises from below the window
               $back->alpha = 0.4 * $p; // the window dims as it rises
               $panel->draw(static function (Painter $pt, array $r) use ($corner, $float, $flush): void {
                   $dl = $pt->displayList();
