@@ -918,7 +918,8 @@ final class Window implements Platform\Window
     public function setBounds(Rectangle $r): void { throw new Platform\Unsupported('window placement is not supported on Android'); }
     public function bounds(): Rectangle
     {
-        return new Rectangle(0.0, 0.0, (float)$this->surfaceWidth, (float)$this->surfaceHeight);
+        $density = max(1.0, $this->density);
+        return new Rectangle(0, 0, (int)round($this->surfaceWidth / $density), (int)round($this->surfaceHeight / $density));
     }
     public function setContentBounds(Rectangle $r): void { throw new Platform\Unsupported('window placement is not supported on Android'); }
     public function contentBounds(): Rectangle

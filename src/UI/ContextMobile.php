@@ -439,19 +439,27 @@ trait ContextMobile
                   $panel->minHeight($top)->maxHeight($top); // one piece as it moves: laid out at the largest height, the drag's move its own
                   $gone = $kept->offset[1] >= $top - 0.5 && !$this->dragging($panel) && $down >= $top - 2; // let go toward below the window, and there: gone
               }
-              // iOS 26's: short of the whole window, a sheet floats, 8 in from the window's sides and bottom, rounded all round; at the whole, it meets them
-              $float = ($rt?->touch ?? false) && !$flush ? ($detents === [] ? 1.0 : min(1.0, max(0.0, $down / 30))) : 0.0; // a sheet that fills to its edges stays as wide as the window, as it is dragged too: no gap opens beside it
+              // iOS 26's: short of the whole window, a non-flush sheet floats 8 in from the window's sides and bottom; a flush sheet (NavigationStack / Form) stays full width as it is dragged so its width never jumps.
+              $lift = $detents !== [] ? min($down, $kbd) : 0.0; // when the software keyboard rises over a partial detent sheet, lift it clear of the keyboard
+              $visDown = max(0.0, $down - $lift);
+              $float = ($rt?->touch ?? false) && !$flush && !$tablet && $kbd <= 0.0 ? ($detents === [] ? 1.0 : min(1.0, $visDown / 30.0)) : 0.0;
               if (!$tablet) { $panel->margin(0, 8 * $float, 8 * $float, 8 * $float); }
               $corner = $cornerRadius ?? (($rt?->touch ?? false) ? 32.0 : 10.0);
               $h = $rt?->rectOf($panel->id)[3] ?? $this->height; // not yet laid out: the window's height, below it all the same
               if ($rt !== null && !isset($rt->motions[$back->id]['rise'])) { $this->jump($back, 'rise', 0.0); } // shown now: from below the window, not at its place
               $p = $this->animate($back, 'rise', $shown ? 1 : 0, $shown ? 0.35 : 0.3); // up as it shows, back down as it closes
-              $lift = $detents !== [] ? min($down, $kbd) : 0.0; // when the software keyboard rises over a partial detent sheet, lift it clear of the keyboard
               $panel->translate(0, (1 - $p) * ($tablet ? $this->height : $h) - $lift); // rises from below the window
               $back->alpha = 0.4 * $p; // the window dims as it rises
-              $panel->draw(static fn(Painter $pt, array $r) => $pt->displayList()->box($r[0], $r[1], $r[2], $r[3], [$corner, $corner, $corner * $float, $corner * $float], $flush ? ($pt->theme()->dark ? 0x1c1c1e : 0xf2f2f7) : ($pt->theme()->dark ? $pt->theme()->surface : $pt->theme()->background), 1.0)); // in the dark UIKit's elevated background, a gray over the black
+              $panel->draw(static function (Painter $pt, array $r) use ($corner, $float, $flush): void {
+                  $dl = $pt->displayList();
+                  $radii = [$corner, $corner, $corner * $float, $corner * $float];
+                  $dark = $pt->theme()->dark;
+                  $bg = $flush ? ($dark ? 0x1c1c1e : 0xf2f2f7) : ($dark ? $pt->theme()->surface : $pt->theme()->background);
+                  $dl->shadow($r[0], $r[1], $r[2], $r[3], 0x000000, $dark ? 0.45 : 0.18, $corner, 28.0, 0.0, 8.0);
+                  $dl->box($r[0], $r[1], $r[2], $r[3], $radii, $bg, 1.0, [1.0, $float > 0 ? 1.0 : 0.0, $float > 0 ? 1.0 : 0.0, $float > 0 ? 1.0 : 0.0], $dark ? 0xffffff : 0x000000, $dark ? 0.12 : 0.06);
+              });
                 if ($grabber ?? !$tablet) { // a page sheet has none, unless asked for
-                    $this->column(0, 0)->alignSelf(Node::STRETCH)->alignItems(Node::CENTER)->padding(5, 0, 0, 0)->shrink(0);
+                    $this->column(0, 0)->alignSelf(Node::STRETCH)->alignItems(Node::CENTER)->padding(8, 0, 4, 0)->shrink(0);
                       $g = $this->box(36, 5, $t->textMuted)->radius(2.5); $g->alpha = 0.5; // the grabber
                     $this->end();
                 }
