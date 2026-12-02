@@ -8,8 +8,8 @@ Entry point for coding agents and contributors. `docs/architecture.md` has the r
 2. No third-party packages without asking the developer; small things are written here (`composer.json`: `php`, `ext-ffi`).
 3. Commit and push changes when the developer requests submission; no release is required. Create release tags only when the developer requests a release.
 4. Files in git never carry the developer's name: "the developer" / 「开发者」 when one is needed.
-5. GUI examples run only on the developer's Mac (ask for the output): `myphp run -d <platform>` for every platform, as Flutter's; `php -l` and pure-PHP checks run anywhere.
-6. Small and literal: no speculative abstractions, no silent fallbacks, no magic numbers that make a symptom go away. Unclear? Ask before changing.
+5. Run GUI examples with `myphp run -d <platform>` or `myphp screenshot` on the local Mac/devices (ask the developer only when no display or device is attached); `php -l` and pure-PHP checks run anywhere.
+6. Small and literal: no speculative abstractions, no silent fallbacks, no magic numbers that make a symptom go away. Ask before changing only when requirements or design are ambiguous; fix clear bugs directly.
 7. Delete dead code when you touch it; never comment it out.
 8. `bin/myphp` stays executable: `chmod 755 bin/myphp` after any change, checked with `ls -l` (file syncs drop the bit).
 9. **Declarative SwiftUI is the sole public UI paradigm** (the developer's rule): apps, examples, templates and docs use SwiftUI's view names, modifiers and Apple HIG / platform metrics (`VStack`, `HStack`, `TabView`, `NavigationStack`, `ListView`, `SceneView`, `SpriteView`); the imperative `Context` builder is `@internal` engine IR, reached by apps only inside a `Representable`.
@@ -158,7 +158,7 @@ from .myphp/dev. Work in `src/Native/Build/` (`tests/build_test.php`). Project `
 ## Working on it
 
 - PHP ≥ 8.4 (8.5 recommended) with `ext-ffi`; `myphp run` and `myphp dev` set `ffi.enable=1` and OPcache JIT. `bin/myphp` stays dependency-free PHP.
-- Before handing back: `php -l` on changed files; run only the tests of what you changed (`php tests/run.php <name>...`), never the whole suite (the developer's rule: all of it is CI's); ask the developer to run GUI examples; `php tests/bench.php` after per-frame changes. Include the tests that *read* a file you changed (`grep -l <file name> tests/*.php`: a test of a launcher's source, a script's text): `embed_ini` broke on a comment added to the Android launcher, and was seen only in CI.
+- Before handing back: `php -l` on changed files; run only the tests of what you changed (`php tests/run.php <name>...`), never the whole suite (the developer's rule: all of it is CI's); verify GUI changes with `myphp screenshot` / `myphp run -d <platform>` when a display or device is available; `php tests/bench.php` after per-frame changes. Include the tests that *read* a file you changed (`grep -l <file name> tests/*.php`: a test of a launcher's source, a script's text): `embed_ini` broke on a comment added to the Android launcher, and was seen only in CI.
 - New ObjC calls: selector/types from Apple's headers, letters in `ObjC::MAP`, structs via `ObjC::$c->new`/`ObjC::rect`, no variadics (`arrayWithObjects:`).
 - Record each solved problem in `docs/architecture.md` (one paragraph).
 - **A phone is checked on a stock one**: a permissive SELinux (a rooted or custom ROM phone) and the iOS Simulator hide what a user's device refuses (OPcache's lock, the sandbox's `/tmp`, `fork`). Use an `Enforcing` `user`-build emulator image (Android TV's arm64 one) and, for iOS, a device; the details are in `docs/architecture.md`, "What a stock phone refuses".
