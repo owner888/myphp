@@ -12,6 +12,12 @@ namespace MyPHP\Data;
  * model does to them. When $inverse is an array whose inverse is this one,
  * the two are a many-to-many, its pairs a table of their own.
  *
+ * As SwiftData's, one side says the inverse: the other is found from it as
+ * the container is made. An array no relationship names has no class for
+ * its models; one with only a delete rule says it, #[Relationship(deleteRule:
+ * DeleteRule::cascade)]. On a to-one, it names the array alone:
+ * #[Relationship(inverse: [Folder::class, 'notes'])] public ?Folder $folder.
+ *
  *     #[Model]
  *     final class Folder
  *     {
@@ -27,9 +33,12 @@ namespace MyPHP\Data;
 #[\Attribute(\Attribute::TARGET_PROPERTY)]
 final class Relationship
 {
-    /** @param array{0: class-string, 1: string} $inverse the class of the models and their to-one property, as SwiftData's \Note.folder */
+    /**
+     * @param ?DeleteRule $deleteRule nullify when none is given; none on a to-one
+     * @param array{0: class-string, 1: string}|array{} $inverse the other model's class and its property, as SwiftData's \Note.folder
+     */
     public function __construct(
-        public readonly DeleteRule $deleteRule = DeleteRule::nullify,
+        public readonly ?DeleteRule $deleteRule = null,
         public readonly array $inverse = [],
     ) {}
 }

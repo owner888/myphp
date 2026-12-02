@@ -62,22 +62,26 @@ final class Note
 A property typed as another `#[Model]` class is a to-one relationship,
 nullable as SwiftData's optional one, since the model it names can be
 deleted; it is stored as the other model's id, a key of its table, and
-indexed. An array with `#[Relationship]` is the to-many side: the models
-whose to-one `inverse` names this one (PHP's arrays have no element type, so
-the inverse says which class, as `\Note.folder` does). A container made for
-some classes keeps the classes they relate to as well.
+indexed. An array is the to-many side: the models whose to-one names this
+one. As SwiftData's, one side says the inverse, and the other is found from
+it as the container is made: the array with `#[Relationship(inverse: [Note::class,
+'folder'])]` (the class too, PHP's arrays having no element type), or the
+to-one with `#[Relationship(inverse: [Folder::class, 'notes'])]`, its array
+then saying its delete rule alone, `#[Relationship(deleteRule:
+DeleteRule::cascade)]`, or nothing. An array no relationship names throws
+as the container is made. A container made for some classes keeps the
+classes they relate to as well.
 
 | SwiftData | myphp |
 |---|---|
 | `var folder: Folder?` | `public ?Folder $folder = null;` |
 | `@Relationship(deleteRule: .cascade, inverse: \Note.folder) var notes: [Note] = []` | `#[Relationship(deleteRule: DeleteRule::cascade, inverse: [Note::class, 'folder'])] public array $notes = [];` |
 | `.nullify` (the default), `.cascade`, `.deny`, `.noAction` | `DeleteRule::nullify`, `cascade`, `deny`, `noAction` |
-| `var tags: [Tag]` and `var notes: [Note]`, many-to-many | `#[Relationship(inverse: [Tag::class, 'notes'])] public array $tags = [];` and `#[Relationship(inverse: [Note::class, 'tags'])] public array $notes = [];` |
+| `@Relationship(inverse: \Tag.notes) var tags: [Tag]` and `var notes: [Note]`, many-to-many | `#[Relationship(inverse: [Tag::class, 'notes'])] public array $tags = [];` and `public array $notes = [];` |
 
 Two arrays each the other's inverse are a many-to-many: its pairs are a
 table of their own (`Note_tags_Tag_notes`), a row deleted with either model.
-Both sides say their inverse, PHP's arrays having no element type. A
-model's many-to-many array loads with it as ghosts of the other side, which
+One side says the inverse, as for a to-many. A model's many-to-many array loads with it as ghosts of the other side, which
 load as they are read, so a fetch does not load the graph they make.
 
 How the two sides behave:

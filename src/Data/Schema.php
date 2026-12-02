@@ -37,18 +37,22 @@ final class Schema
      * @param array<string, ReflectionProperty> $props
      * @param array<string, mixed> $defaults the default of each column's property that has one, for adding the column to a table made before it
      * @param array<string, string> $originalNames the column each renamed property had (#[Attribute(originalName:)])
+     * @param array<string, DeleteRule> $pending the arrays whose inverse the other side says: their delete rule, until closure() finds their class
+     * @param array<string, array{0: class-string, 1: string}> $toOneInverse the to-ones that name their array
      */
     private function __construct(
         public readonly string $class,
         public readonly string $table,
         public readonly array $columns,
         public readonly array $toOne,
-        public readonly array $toMany,
+        public private(set) array $toMany, // closure() adds the arrays whose inverse the other side says
         public readonly array $uniques,
         public readonly array $indexes,
         private readonly array $props,
         private readonly array $defaults,
         public readonly array $originalNames,
+        private array $pending,
+        private readonly array $toOneInverse,
         public readonly ReflectionClass $reflection,
         private readonly ReflectionProperty $id,
     ) {}
@@ -73,7 +77,7 @@ final class Schema
         if (!in_array(PersistentModel::class, $traits, true)) {
             throw new InvalidArgumentException("data: $class uses no PersistentModel: its objects have no id");
         }
-        $columns = $toOne = $toMany = $uniques = $props = $defaults = $originalNames = [];
+        $columns = $toOne = $toMany = $uniques = $props = $defaults = $originalNames = $pending = $toOneInverse = [];
         foreach ($rc->getProperties(ReflectionProperty::IS_PUBLIC) as $p) {
             if ($p->isStatic() || $p->isVirtual() || $p->name === 'id' || $p->getAttributes(Transient::class) !== []) {
                 continue;
@@ -95,19 +99,24 @@ final class Schema
             }
             if ($type === 'array') {
                 $r = $rel === [] ? null : $rel[0]->newInstance();
-                if ($r === null || count($r->inverse) !== 2) {
-                    throw new InvalidArgumentException("data: $where is an array: a to-many relationship names its inverse, #[Relationship(inverse: [Other::class, 'property'])]");
-                }
                 if ($unique) {
                     throw new InvalidArgumentException("data: $where is a to-many relationship, which has no value to keep unique");
                 }
-                [$other, $back] = array_values($r->inverse);
-                $toMany[$p->name] = [$other, $back, $r->deleteRule];
+                if ($r !== null && count($r->inverse) === 2) {
+                    [$other, $back] = array_values($r->inverse);
+                    $toMany[$p->name] = [$other, $back, $r->deleteRule ?? DeleteRule::nullify];
+                } else {
+                    $pending[$p->name] = $r?->deleteRule ?? DeleteRule::nullify; // its inverse's relationship says its class
+                }
                 $props[$p->name] = $p;
                 continue;
             }
             if ($rel !== []) {
-                throw new InvalidArgumentException("data: $where: #[Relationship] goes on the to-many array, which names this one its inverse");
+                $r = $rel[0]->newInstance();
+                if (count($r->inverse) !== 2 || $r->deleteRule !== null) {
+                    throw new InvalidArgumentException("data: $where: on a to-one, #[Relationship] names its to-many inverse alone, inverse: [Other::class, 'array'], whose delete rule the array says");
+                }
+                $toOneInverse[$p->name] = array_values($r->inverse);
             }
             if (!$t->isBuiltin() && class_exists($type) && (new ReflectionClass($type))->getAttributes(Model::class) !== []) {
                 if (!$t->allowsNull()) {
@@ -152,7 +161,7 @@ final class Schema
                 throw new InvalidArgumentException("data: $class::\$$name has no column to rename");
             }
         }
-        return new self($class, $rc->getShortName(), $columns, $toOne, $toMany, $uniques, $indexes, $props, $defaults, $originalNames, $rc, $rc->getProperty('id'));
+        return new self($class, $rc->getShortName(), $columns, $toOne, $toMany, $uniques, $indexes, $props, $defaults, $originalNames, $pending, $toOneInverse, $rc, $rc->getProperty('id'));
     }
 
     /**
@@ -174,6 +183,34 @@ final class Schema
             $s = self::of($class);
             $out[$class] = true;
             foreach ($s->toOne as $other) { $queue[] = $other; }
+            foreach ($s->toMany as [$other]) { $queue[] = $other; }
+        }
+        // The arrays whose inverse the other side says, as SwiftData's: their class is the side that names them.
+        foreach (array_keys($out) as $class) {
+            $s = self::of($class);
+            $named = [];
+            foreach ($s->toMany as $name => [$other, $back]) { $named[] = [$name, $other, $back]; }
+            foreach ($s->toOneInverse as $name => [$other, $back]) {
+                if ($other !== $s->toOne[$name]) {
+                    throw new InvalidArgumentException("data: $class::\$$name relates to {$s->toOne[$name]}, but names $other::\$$back its inverse");
+                }
+                $named[] = [$name, $other, $back];
+            }
+            foreach ($named as [$name, $other, $back]) {
+                $os = self::of($other);
+                if (isset($os->pending[$back])) {
+                    $os->toMany[$back] = [$class, $name, $os->pending[$back]];
+                    unset($os->pending[$back]);
+                } elseif (isset($os->toMany[$back]) && ($os->toMany[$back][0] !== $class || $os->toMany[$back][1] !== $name) && !isset($s->toMany[$name])) {
+                    throw new InvalidArgumentException("data: $class::\$$name names $other::\$$back its inverse, whose inverse is {$os->toMany[$back][0]}::\${$os->toMany[$back][1]}");
+                }
+            }
+        }
+        foreach (array_keys($out) as $class) {
+            $s = self::of($class);
+            foreach (array_keys($s->pending) as $name) {
+                throw new InvalidArgumentException("data: $class::\$$name is an array no relationship of the container's names its inverse: give it #[Relationship(inverse: [Other::class, 'property'])], or make the container for the class whose relationship does");
+            }
             foreach ($s->toMany as $name => [$other, $back]) {
                 $os = self::of($other);
                 $manyToMany = isset($os->toMany[$back]) && $os->toMany[$back][0] === $class && $os->toMany[$back][1] === $name;
@@ -183,7 +220,6 @@ final class Schema
                 if ($manyToMany && $other === $class && $back === $name) {
                     throw new InvalidArgumentException("data: $class::\$$name is its own inverse: a many-to-many's two sides are two arrays");
                 }
-                $queue[] = $other;
             }
         }
         return array_keys($out);

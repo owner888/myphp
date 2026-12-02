@@ -112,6 +112,46 @@ final class DataArticle
     public function __construct(string $title = '', array $tags = []) { [$this->title, $this->tags] = [$title, $tags]; }
 }
 
+// The inverse said on one side, as SwiftData's: a shelf's books, said by the book's to-one; a playlist's tracks, said
+// by the playlist alone, the track's array found from it.
+#[Model]
+final class DataShelf
+{
+    use PersistentModel;
+    public string $name = '';
+    #[Relationship(deleteRule: DeleteRule::cascade)]
+    public array $books = [];
+}
+
+#[Model]
+final class DataBook
+{
+    use PersistentModel;
+    public string $title = '';
+    #[Relationship(inverse: [DataShelf::class, 'books'])]
+    public ?DataShelf $shelf = null;
+
+    public function __construct(string $title = '') { $this->title = $title; }
+}
+
+#[Model]
+final class DataPlaylist
+{
+    use PersistentModel;
+    #[Relationship(inverse: [DataTrack::class, 'playlists'])]
+    public array $tracks = [];
+}
+
+#[Model]
+final class DataTrack
+{
+    use PersistentModel;
+    public string $title = '';
+    public array $playlists = [];
+
+    public function __construct(string $title = '') { $this->title = $title; }
+}
+
 #[Model]
 final class DataTag
 {
@@ -406,6 +446,27 @@ $memory = fn(): ModelContainer => new ModelContainer(for: [DataTask::class], con
 })();
 
 (function () {
+    // An inverse said on one side: the other side's array is found from it, with its own delete rule.
+    $c = new ModelContainer(for: [DataBook::class, DataPlaylist::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true));
+    check(in_array(DataShelf::class, $c->schema, true) && in_array(DataTrack::class, $c->schema, true), 'the classes of the sides found');
+    $rule = array_column($c->db()->query('PRAGMA foreign_key_list("DataBook")')->values, 6);
+    same(['CASCADE'], $rule, 'the array\'s delete rule, said with no inverse, on the to-one naming it');
+    $ctx = new ModelContext($c);
+    $shelf = new DataShelf();
+    $shelf->books = [new DataBook('Dune')];
+    $playlist = new DataPlaylist();
+    $playlist->tracks = [new DataTrack('Intro')];
+    $ctx->insert($shelf);
+    $ctx->insert($playlist);
+    $ctx->save();
+    same([$shelf, [$playlist]], [$shelf->books[0]->shelf, $playlist->tracks[0]->playlists], 'both kept in step');
+    $ctx->delete($shelf);
+    $ctx->save();
+    same(0, $c->db()->query('SELECT count(*) FROM "DataBook"')->values[0][0], 'and the found side\'s delete rule followed');
+    $c->close();
+})();
+
+(function () {
     // Unique values, as SwiftData's: inserting a model of a value the store has updates its row, the new object taking it.
     $c = new ModelContainer(for: [DataPerson::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true));
     check(in_array('DataPerson_email_unique', array_column($c->db()->query('PRAGMA index_list("DataPerson")')->values, 1), true), 'a unique index');
@@ -438,6 +499,8 @@ $memory = fn(): ModelContainer => new ModelContainer(for: [DataTask::class], con
     check(str_contains($make('MyPHP\Tests\DataBad4\Owner'), 'nothing'), 'an index of a column the class has');
     eval('namespace MyPHP\Tests\DataBad5; #[\MyPHP\Data\Model] final class Owner { use \MyPHP\Data\PersistentModel; #[\MyPHP\Data\Relationship(inverse: [Owner::class, "friends"])] public array $friends = []; }');
     check(str_contains($make('MyPHP\Tests\DataBad5\Owner'), 'its own inverse'), 'a many-to-many\'s sides are two arrays');
+    eval('namespace MyPHP\Tests\DataBad6; #[\MyPHP\Data\Model] final class Owner { use \MyPHP\Data\PersistentModel; #[\MyPHP\Data\Relationship(inverse: [\MyPHP\Tests\DataFolder::class, "notes"])] public ?\MyPHP\Tests\DataTag $tag = null; }');
+    check(str_contains($make('MyPHP\Tests\DataBad6\Owner'), 'but names'), 'a to-one names an array of the class it relates to');
     check(dataThrows(fn() => new Attribute('externalStorage')) instanceof \InvalidArgumentException, 'an option #[Attribute] has not');
 })();
 
