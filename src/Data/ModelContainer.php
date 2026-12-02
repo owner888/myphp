@@ -5,20 +5,21 @@ namespace MyPHP\Data;
 
 use InvalidArgumentException;
 use MyPHP\{App, Logger, PathName};
-use MyPHP\Plugins\Sqlite\{DB, Sqlite, Statement};
+use MyPHP\Plugins\Sqlite\{DB, Sqlite};
 
 /**
  * The store of an app's models, as SwiftData's ModelContainer: a SQLite
  * database (Plugins\Sqlite) with a table for each #[Model] class it is made
- * for. It makes the tables, and adds the columns a class has gained since
- * (SwiftData's lightweight migration); the columns a class lost stay.
+ * for and each class they relate to. It makes the tables and their indexes,
+ * and adds the columns a class has gained since (SwiftData's lightweight
+ * migration); the columns a class lost stay.
  *
  *     $container = new ModelContainer(for: [Note::class]);
  *     $context = $container->mainContext;
  */
 final class ModelContainer
 {
-    /** @var list<class-string> */
+    /** @var list<class-string> the classes it was made for and those they relate to */
     public readonly array $schema;
 
     /** The context of the app's views, as SwiftData's mainContext: it saves its changes itself (ModelContext::$autosaveEnabled). */
@@ -35,24 +36,27 @@ final class ModelContainer
         if ($for === []) {
             throw new InvalidArgumentException('data: a container needs a #[Model] class');
         }
-        $this->schema = array_values($for);
-        $schemas = array_map(Schema::of(...), $this->schema); // each a #[Model], or it throws before a file is made
+        $this->schema = Schema::closure(array_values($for)); // each a #[Model], its relationships checked, or it throws before a file is made
+        $schemas = array_map(Schema::of(...), $this->schema);
         $this->db = Sqlite::open(match (true) {
             $configuration->isStoredInMemoryOnly => ':memory:',
             $configuration->url !== '' => $configuration->url,
             default => App::path(PathName::UserData) . '/default.store',
         });
-        $added = [];
-        foreach ($schemas as $s) {
-            $this->db->execute($s->create());
-            $info = $this->db->query('PRAGMA table_info(' . Schema::quote($s->table) . ')');
-            $have = array_column($info->values, (int)array_search('name', $info->columns, true));
-            foreach (array_diff(array_keys($s->columns), $have) as $name) {
-                $added[] = new Statement($s->addColumn($name));
-                Logger::debug("adds the column $name to {$s->table}", 'data');
+        $this->db->transaction(function (DB $db) use ($schemas): void {
+            foreach ($schemas as $s) {
+                $db->execute($s->create());
+                $info = $db->query('PRAGMA table_info(' . Schema::quote($s->table) . ')');
+                $have = array_column($info->values, (int)array_search('name', $info->columns, true));
+                foreach (array_diff(array_keys($s->columns), $have) as $name) {
+                    $db->execute($s->addColumn($name));
+                    Logger::debug("adds the column $name to {$s->table}", 'data');
+                }
+                foreach ($s->indexDefinitions() as $sql) {
+                    $db->execute($sql); // a unique set the rows there break throws: they are the app's to tell apart first
+                }
             }
-        }
-        $this->db->transaction($added);
+        });
     }
 
     /** Closes the store: the main context stops saving itself, and saving after this throws (Plugins\Sqlite\ErrClosed). */

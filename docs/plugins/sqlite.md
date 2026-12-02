@@ -55,6 +55,12 @@ waits when another connection holds a write lock (defaults to 5 seconds).
 - **`$db->transaction(array $statements): list<Result>`**: Runs a list of
   `Statement` objects inside `BEGIN IMMEDIATE ... COMMIT`. If any statement
   fails, the entire batch rolls back.
+- **`$db->transaction(fn(DB $tx) => …): mixed`**: Runs a function of the
+  connection inside one: its `execute()` and `query()` calls each see what
+  the last did (the id an `INSERT … RETURNING id` gave, for the next
+  statement), and it returns what the function returns once `COMMIT`
+  succeeded; anything it throws rolls it all back and is thrown. Transactions
+  do not nest.
 
 | SQLite storage class | PHP type |
 | --- | --- |

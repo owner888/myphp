@@ -6,8 +6,9 @@ namespace MyPHP\Data;
 use InvalidArgumentException;
 use MyPHP\App;
 use MyPHP\Native\Docs\Host;
-use MyPHP\Plugins\Sqlite\Statement;
+use MyPHP\Plugins\Sqlite\DB;
 use MyPHP\UI\Reactive\Observer;
+use RuntimeException;
 use WeakMap;
 use WeakReference;
 
@@ -17,6 +18,15 @@ use WeakReference;
  * row is one object in a context: a fetch gives the object it gave before.
  * A model's properties are plain; a save compares each loaded model with
  * what it last saved and writes the columns that differ.
+ *
+ * Relationships, as SwiftData's: a to-one property names a model, loaded the
+ * first time it is read (a lazy ghost, SwiftData's fault); a to-many array is
+ * loaded with its model, the arrays of a fetch's models in one query. A save
+ * inserts the models a saved one relates to that are in no context, and
+ * keeps the two sides in step: a model put in an array has its to-one set to
+ * the array's model, one taken out has it set to null, and a model whose
+ * to-one changed moves to the array of the model it names. Deleting a model
+ * deletes, nullifies or refuses its arrays' models by their delete rule.
  *
  *     $note = new Note();
  *     $context->insert($note);
@@ -42,25 +52,34 @@ final class ModelContext
     /** How often, in seconds, an autosaving context looks for changed properties, as Documents' autosaveDelay. */
     public float $autosaveDelay = 5.0;
 
-    /** Whether a save would write anything: a model inserted or deleted, or a loaded one's property changed. */
+    /** Whether a save would write anything: a model inserted or deleted, a loaded one's property or array changed, or one related to a model not saved yet. */
     public bool $hasChanges {
         get {
             if ($this->inserted !== [] || $this->deleted !== []) {
                 return true;
             }
             foreach ($this->saved as $m => $row) {
-                if (Schema::of($m::class)->encode($m) !== $row) {
+                $s = Schema::of($m::class);
+                if ($s->encode($m) !== $row || $this->arraysChanged($m, $s)) {
                     return true;
+                }
+                foreach ($s->toOne as $name => $_) {
+                    $v = $s->get($m, $name);
+                    if ($v !== null && Schema::of($v::class)->idOf($v) === null) {
+                        return true;
+                    }
                 }
             }
             return false;
         }
     }
 
-    /** @var array<class-string, array<int, WeakReference<object>>> the models loaded, by class and id */
+    /** @var array<class-string, array<int, WeakReference<object>>> the models loaded, or named by a loaded one's to-one, by class and id */
     private array $registered = [];
     /** @var WeakMap<object, array<string, mixed>> each loaded model's columns as the store has them */
     private WeakMap $saved;
+    /** @var WeakMap<object, array<string, list<object>>> each loaded model's to-many arrays as the store has them */
+    private WeakMap $members;
     /** @var array<int, object> by spl_object_id */
     private array $inserted = [];
     /** @var array<int, object> by spl_object_id */
@@ -73,6 +92,7 @@ final class ModelContext
     public function __construct(public readonly ModelContainer $container, bool $autosaveEnabled = false)
     {
         $this->saved = new WeakMap();
+        $this->members = new WeakMap();
         $ref = WeakReference::create($this);
         $save = static function () use ($ref): void { $ref->get()?->autosave(); };
         App::onDidResignActive($save);
@@ -80,27 +100,27 @@ final class ModelContext
         $this->autosaveEnabled = $autosaveEnabled;
     }
 
-    /** Adds $model, saved by the next save(). A model this context loaded is in it already; another context's is refused. */
+    /** Adds $model, saved by the next save(), with the models it relates to that are in no context. A model this context loaded is in it already; another context's is refused. */
     public function insert(object $model): void
     {
-        Schema::of($model::class); // a #[Model], or it throws
-        if (isset($this->saved[$model]) || isset($this->inserted[spl_object_id($model)])) {
+        $s = $this->schemaOf($model);
+        if ($this->has($model) || isset($this->inserted[spl_object_id($model)])) {
             return;
         }
-        if ($model->id !== null) {
-            throw new InvalidArgumentException('data: the ' . $model::class . " $model->id is another context's");
+        if ($s->idOf($model) !== null) {
+            throw new InvalidArgumentException('data: the ' . $model::class . ' ' . $s->idOf($model) . " is another context's");
         }
         $this->inserted[spl_object_id($model)] = $model;
         $this->changed();
     }
 
-    /** Deletes $model at the next save(); one inserted and not saved yet is forgotten. */
+    /** Deletes $model at the next save(), and its arrays' models by their delete rule; one inserted and not saved yet is forgotten. */
     public function delete(object $model): void
     {
         $key = spl_object_id($model);
         if (isset($this->inserted[$key])) {
             unset($this->inserted[$key]);
-        } elseif (isset($this->saved[$model])) {
+        } elseif ($this->has($model)) {
             $this->deleted[$key] = $model;
         } else {
             throw new InvalidArgumentException('data: the ' . $model::class . ' is not in this context');
@@ -111,49 +131,57 @@ final class ModelContext
     /** Writes the changes in one transaction: all of them, or none and it throws. */
     public function save(): void
     {
-        $statements = $inserts = $updates = $touched = [];
-        foreach ($this->inserted as $m) {
-            $s = Schema::of($m::class);
-            $row = $s->encode($m);
-            $statements[] = new Statement($s->insert(), array_values($row));
-            $inserts[] = [$m, $row];
-            $touched[$m::class] = true;
+        $this->reach();
+        $this->arraysToOne();
+        $inserts = array_values($this->inserted);
+        $deletes = array_values($this->deleted);
+        $touched = [];
+        $done = []; // [model, row] of what was written
+        try {
+            $this->container->db()->transaction(function (DB $db) use ($inserts, $deletes, &$touched, &$done): void {
+                $written = []; // each insert's row as it went in
+                foreach ($inserts as $m) { // every insert first, so that the rows they relate to have ids for the updates
+                    $s = Schema::of($m::class);
+                    $row = $written[spl_object_id($m)] = $s->encode($m);
+                    $s->setId($m, (int)$db->query($s->insert(), ...array_values($row))->values[0][0]);
+                    $touched[$m::class] = true;
+                }
+                $deleting = [];
+                foreach ($deletes as $m) { $deleting[spl_object_id($m)] = true; }
+                foreach ([...$inserts, ...$this->savedModels()] as $m) { // what changed: to-ones the inserts gave ids to, too
+                    if (isset($deleting[spl_object_id($m)])) {
+                        continue;
+                    }
+                    $s = Schema::of($m::class);
+                    $row = $s->encode($m);
+                    $was = $written[spl_object_id($m)] ?? $this->saved[$m]; // an insert's to-ones that named models inserted after it
+                    $names = array_keys(array_filter($row, fn(mixed $v, string $n) => $v !== $was[$n], ARRAY_FILTER_USE_BOTH));
+                    if ($names !== []) {
+                        $db->execute($s->update($names), ...[...array_map(fn(string $n) => $row[$n], $names), $s->idOf($m)]);
+                        $touched[$m::class] = true;
+                    }
+                    $done[] = [$m, $row];
+                }
+                foreach ($deletes as $m) {
+                    $s = Schema::of($m::class);
+                    $db->execute($s->delete(), $s->idOf($m));
+                    $touched[$m::class] = true;
+                }
+            });
+        } catch (\Throwable $e) {
+            foreach ($inserts as $m) { Schema::of($m::class)->setId($m, null); } // the rows were not made
+            throw $e;
         }
-        foreach ($this->saved as $m => $was) {
-            if (isset($this->deleted[spl_object_id($m)])) {
-                continue;
+        foreach ($done as [$m, $row]) {
+            if (Schema::of($m::class)->idOf($m) !== null) { // not one an upsert of another took the row of
+                $this->register($m, $row);
             }
-            $s = Schema::of($m::class);
-            $row = $s->encode($m);
-            $names = array_keys(array_filter($row, fn(mixed $v, string $name) => $v !== $was[$name], ARRAY_FILTER_USE_BOTH));
-            if ($names === []) {
-                continue;
-            }
-            $statements[] = new Statement($s->update($names), [...array_map(fn(string $name) => $row[$name], $names), $m->id]);
-            $updates[] = [$m, $row];
-            $touched[$m::class] = true;
-        }
-        foreach ($this->deleted as $m) {
-            $statements[] = new Statement(Schema::of($m::class)->delete(), [$m->id]);
-            $touched[$m::class] = true;
-        }
-        if ($statements === []) {
-            return;
-        }
-        $results = $this->container->db()->transaction($statements);
-        foreach ($inserts as $i => [$m, $row]) {
-            $id = $results[$i]->lastInsertId;
-            (fn() => $this->id = $id)->call($m);
-            $this->register($m, $row);
-        }
-        foreach ($updates as [$m, $row]) {
-            $this->saved[$m] = $row;
-        }
-        foreach ($this->deleted as $m) {
-            unset($this->saved[$m], $this->registered[$m::class][$m->id]);
-            (fn() => $this->id = null)->call($m);
         }
         $this->inserted = $this->deleted = [];
+        foreach ($deletes as $m) {
+            foreach ($this->forget($m) as $class) { $touched[$class] = true; }
+        }
+        $this->toOneToArrays();
         Observer::batch(function () use ($touched): void {
             foreach (array_keys($touched) as $class) {
                 $this->generations[$class] = ($this->generations[$class] ?? 0) + 1;
@@ -162,29 +190,29 @@ final class ModelContext
         });
     }
 
-    /** Drops the changes since the last save: inserted models are forgotten, deleted ones kept, loaded ones given back what the store has. */
+    /** Drops the changes since the last save: inserted models are forgotten, deleted ones kept, loaded ones given back what the store has, their arrays too. */
     public function rollback(): void
     {
         foreach ($this->saved as $m => $row) {
-            Schema::of($m::class)->decode($m, $row);
+            $s = Schema::of($m::class);
+            $s->decode($m, $row, $this->reference(...));
+            foreach ($this->members[$m] ?? [] as $name => $list) { $s->set($m, $name, $list); }
         }
         $this->inserted = $this->deleted = [];
     }
 
-    /** The models $d finds, the objects this context gave before for rows it loaded, saved values only: an insert shows once saved, a delete still does until then. @return list<object> */
+    /** The models $d finds, the objects this context gave before for rows it loaded, their to-many arrays loaded; saved values only: an insert shows once saved, a delete still does until then. @return list<object> */
     public function fetch(FetchDescriptor $d): array
     {
         $s = Schema::of($d->model);
         [$sql, $args] = $s->select($d);
-        $out = [];
+        $out = $new = [];
         foreach ($this->container->db()->query($sql, ...$args)->values as $values) {
-            $m = ($this->registered[$d->model][(int)$values[0]] ?? null)?->get();
-            if ($m === null) {
-                $m = $s->load($values);
-                $this->register($m, $s->encode($m));
-            }
+            [$m, $made] = $this->materialize($s, $values);
             $out[] = $m;
+            if ($made) { $new[] = $m; }
         }
+        $this->loadArrays($new);
         return $out;
     }
 
@@ -201,12 +229,248 @@ final class ModelContext
         return $this->generations[$class] ?? 0;
     }
 
+    /** $m's schema: a #[Model] of a class of the container's, or it throws. */
+    private function schemaOf(object $m): Schema
+    {
+        $s = Schema::of($m::class);
+        if (!in_array($m::class, $this->container->schema, true)) {
+            throw new InvalidArgumentException('data: ' . $m::class . ' is not in its container: make it for the class, or for one that relates to it');
+        }
+        return $s;
+    }
+
+    /** Whether $m is this context's: loaded, or named by a loaded model's to-one. */
+    private function has(object $m): bool
+    {
+        $id = Schema::of($m::class)->idOf($m);
+        return $id !== null && ($this->registered[$m::class][$id] ?? null)?->get() === $m;
+    }
+
+    /** The model of $class and $id: the object this context has, or a ghost loading itself the first time it is read. */
+    private function reference(string $class, int $id): object
+    {
+        $m = ($this->registered[$class][$id] ?? null)?->get();
+        if ($m !== null) {
+            return $m;
+        }
+        $s = Schema::of($class);
+        $m = $s->ghost($id, function (object $g) use ($s, $id): void {
+            $values = $this->container->db()->query($s->selectWhere('"id" = ?'), $id)->values[0]
+                ?? throw new RuntimeException("data: the {$s->class} $id is gone from the store");
+            $s->decode($g, $s->row($values), $this->reference(...));
+            $this->register($g, $s->encode($g));
+            $this->loadArrays([$g]);
+        });
+        $this->registered[$class][$id] = WeakReference::create($m);
+        return $m;
+    }
+
+    /** @return array{0: object, 1: bool} the model of select()'s row $values, and whether it was loaded now (a ghost of it too) */
+    private function materialize(Schema $s, array $values): array
+    {
+        $id = (int)$values[0];
+        $m = ($this->registered[$s->class][$id] ?? null)?->get();
+        if ($m !== null && !$s->isGhost($m)) {
+            return [$m, false];
+        }
+        if ($m !== null) {
+            $s->loaded($m); // its columns are here: no need to load them again
+        } else {
+            $m = $s->make($id);
+        }
+        $s->decode($m, $s->row($values), $this->reference(...));
+        $this->register($m, $s->encode($m));
+        return [$m, true];
+    }
+
+    /** Loads the to-many arrays of $models, newly loaded: for each relationship, one query for all of them; then those of the models that loaded. @param list<object> $models */
+    private function loadArrays(array $models): void
+    {
+        $byClass = [];
+        foreach ($models as $m) { $byClass[$m::class][] = $m; }
+        $new = [];
+        foreach ($byClass as $class => $owners) {
+            $s = Schema::of($class);
+            foreach ($s->toMany as $name => [$other, $back]) {
+                $os = Schema::of($other);
+                $lists = [];
+                foreach (array_chunk($owners, 500) as $chunk) {
+                    $ids = array_map($s->idOf(...), $chunk);
+                    $sql = $os->selectWhere(Schema::quote($back) . ' IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')') . ' ORDER BY "id"';
+                    foreach ($this->container->db()->query($sql, ...$ids)->values as $values) {
+                        [$child, $made] = $this->materialize($os, $values);
+                        if ($made) { $new[] = $child; }
+                        $owner = $os->get($child, $back);
+                        $lists[spl_object_id($owner)][] = $child;
+                    }
+                }
+                foreach ($owners as $owner) {
+                    $list = $lists[spl_object_id($owner)] ?? [];
+                    $s->set($owner, $name, $list);
+                    $this->members[$owner] = [...($this->members[$owner] ?? []), $name => $list];
+                }
+            }
+        }
+        if ($new !== []) {
+            $this->loadArrays($new);
+        }
+    }
+
     /** @param array<string, mixed> $row */
     private function register(object $m, array $row): void
     {
-        $this->registered[$m::class][$m->id] = WeakReference::create($m);
+        $s = Schema::of($m::class);
+        $id = $s->idOf($m);
+        $was = ($this->registered[$m::class][$id] ?? null)?->get();
+        if ($was !== null && $was !== $m) { // an upsert made $m the row another object of this context was: that one is no longer its
+            unset($this->saved[$was], $this->members[$was]);
+            $s->setId($was, null);
+        }
+        $this->registered[$m::class][$id] = WeakReference::create($m);
         $this->saved[$m] = $row;
+        if (!isset($this->members[$m])) {
+            $lists = [];
+            foreach ($s->toMany as $name => $_) { $lists[$name] = $s->get($m, $name); }
+            $this->members[$m] = $lists;
+        }
         $this->arm();
+    }
+
+    /** @return list<object> the models loaded, not ghosts */
+    private function savedModels(): array
+    {
+        $out = [];
+        foreach ($this->saved as $m => $_) { $out[] = $m; }
+        return $out;
+    }
+
+    /** Inserts the models the context's models relate to that are in no context and not saved, as SwiftData's insert of a model does. */
+    private function reach(): void
+    {
+        $queue = [...array_values($this->inserted), ...$this->savedModels()];
+        while ($queue !== []) {
+            $m = array_pop($queue);
+            $s = Schema::of($m::class);
+            $related = array_map(fn(string $n) => $s->get($m, $n), array_keys($s->toOne));
+            foreach (array_keys($s->toMany) as $name) { array_push($related, ...$this->array($m, $s, $name)); }
+            foreach ($related as $r) {
+                if ($r !== null && $this->schemaOf($r)->idOf($r) === null && !isset($this->inserted[spl_object_id($r)])) {
+                    $this->inserted[spl_object_id($r)] = $r;
+                    $queue[] = $r;
+                }
+            }
+        }
+    }
+
+    /** A to-many array, checked: a list of models of its class. @return list<object> */
+    private function array(object $m, Schema $s, string $name): array
+    {
+        $list = $s->get($m, $name);
+        [$other] = $s->toMany[$name];
+        foreach ($list as $e) {
+            if (!$e instanceof $other) {
+                throw new InvalidArgumentException("data: {$s->class}::\$$name holds " . get_debug_type($e) . ", not models of $other");
+            }
+        }
+        return array_values($list);
+    }
+
+    private function arraysChanged(object $m, Schema $s): bool
+    {
+        foreach (array_keys($s->toMany) as $name) {
+            if ($this->array($m, $s, $name) !== ($this->members[$m][$name] ?? [])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * What the arrays changed, into the to-ones: a model put in an array names the array's model, one taken out names
+     * none. A model the array kept keeps its to-one, which may have moved it to another model's array.
+     */
+    private function arraysToOne(): void
+    {
+        foreach ([...array_values($this->inserted), ...$this->savedModels()] as $owner) {
+            $s = Schema::of($owner::class);
+            foreach ($s->toMany as $name => [$other, $back]) {
+                $os = Schema::of($other);
+                $now = $this->array($owner, $s, $name);
+                $was = $this->members[$owner][$name] ?? [];
+                foreach ($now as $e) {
+                    if (!in_array($e, $was, true) && $os->get($e, $back) !== $owner) { $os->set($e, $back, $owner); }
+                }
+                foreach ($was as $e) {
+                    if (!in_array($e, $now, true) && $os->get($e, $back) === $owner) { $os->set($e, $back, null); }
+                }
+            }
+        }
+    }
+
+    /** What the to-ones say, into the loaded arrays: each holds, in its order, the models naming its model, the new ones at its end. */
+    private function toOneToArrays(): void
+    {
+        $owners = $this->savedModels();
+        $naming = []; // spl id of an owner => relationship => children naming it
+        foreach ($owners as $m) {
+            $s = Schema::of($m::class);
+            foreach ($s->toOne as $back => $class) {
+                $o = $s->get($m, $back);
+                if ($o !== null) { $naming[spl_object_id($o)][$m::class . '::' . $back][] = $m; }
+            }
+        }
+        foreach ($owners as $owner) {
+            $s = Schema::of($owner::class);
+            foreach ($s->toMany as $name => [$other, $back]) {
+                $children = $naming[spl_object_id($owner)]["$other::$back"] ?? [];
+                $list = array_values(array_filter($this->array($owner, $s, $name), fn(object $e) => in_array($e, $children, true)));
+                foreach ($children as $c) {
+                    if (!in_array($c, $list, true)) { $list[] = $c; }
+                }
+                $s->set($owner, $name, $list);
+                $this->members[$owner] = [...($this->members[$owner] ?? []), $name => $list];
+            }
+        }
+    }
+
+    /**
+     * Forgets $m, deleted, and does to the models of its arrays what the store did by their delete rule: cascaded,
+     * forgotten too; nullified, their to-one null.
+     *
+     * @return list<class-string> the classes whose rows the delete changed
+     */
+    private function forget(object $m): array
+    {
+        $s = Schema::of($m::class);
+        unset($this->registered[$m::class][$s->idOf($m)], $this->saved[$m], $this->members[$m]);
+        $s->setId($m, null);
+        $changed = [];
+        foreach ($this->container->schema as $class) {
+            $cs = Schema::of($class);
+            foreach ($cs->toOne as $back => $to) {
+                if ($to !== $m::class) {
+                    continue;
+                }
+                $rule = DeleteRule::nullify;
+                foreach ($s->toMany as [$c, $b, $r]) { if ($c === $class && $b === $back) { $rule = $r; } }
+                if ($rule === DeleteRule::noAction) {
+                    continue;
+                }
+                $changed[] = $class;
+                foreach ($this->savedModels() as $child) {
+                    if (!$child instanceof $class || $cs->get($child, $back) !== $m) {
+                        continue;
+                    }
+                    if ($rule === DeleteRule::cascade) {
+                        array_push($changed, ...$this->forget($child));
+                    } else {
+                        $cs->set($child, $back, null);
+                        $this->saved[$child] = [...$this->saved[$child], $back => null];
+                    }
+                }
+            }
+        }
+        return $changed;
     }
 
     /** An insert or a delete: saved on the next turn of the run loop when the context autosaves. */

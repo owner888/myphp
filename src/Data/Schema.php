@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Data;
 
 use BackedEnum;
+use Closure;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
@@ -14,9 +15,10 @@ use ReflectionNamedType;
 use ReflectionProperty;
 
 /**
- * A #[Model]'s table: its columns, read from the class once, the SQL that
- * makes and changes the table, and its objects' values as the store keeps
- * them (a date as UTC ISO 8601 text, an enum as its value, a bool as 0 or 1).
+ * A #[Model]'s table: its columns, read from the class once, its
+ * relationships, unique sets and indexes, the SQL that makes and changes the
+ * table, and its objects' values as the store keeps them (a date as UTC ISO
+ * 8601 text, an enum as its value, a bool as 0 or 1, a related model as its id).
  *
  * @internal
  */
@@ -28,6 +30,10 @@ final class Schema
     /**
      * @param class-string $class
      * @param array<string, array{0: string, 1: bool, 2: string}> $columns name => [PHP type, nullable, SQL type], in the class's order
+     * @param array<string, class-string> $toOne the columns that are to-one relationships, and the class they relate to
+     * @param array<string, array{0: class-string, 1: string, 2: DeleteRule}> $toMany the arrays that are to-many relationships: the class, its to-one back, the delete rule
+     * @param list<list<string>> $uniques
+     * @param list<list<string>> $indexes
      * @param array<string, ReflectionProperty> $props
      * @param array<string, mixed> $defaults the default of each column's property that has one, for adding the column to a table made before it
      */
@@ -35,9 +41,14 @@ final class Schema
         public readonly string $class,
         public readonly string $table,
         public readonly array $columns,
+        public readonly array $toOne,
+        public readonly array $toMany,
+        public readonly array $uniques,
+        public readonly array $indexes,
         private readonly array $props,
         private readonly array $defaults,
-        private readonly ReflectionClass $reflection,
+        public readonly ReflectionClass $reflection,
+        private readonly ReflectionProperty $id,
     ) {}
 
     /** @param class-string $class */
@@ -60,7 +71,7 @@ final class Schema
         if (!in_array(PersistentModel::class, $traits, true)) {
             throw new InvalidArgumentException("data: $class uses no PersistentModel: its objects have no id");
         }
-        $columns = $props = $defaults = [];
+        $columns = $toOne = $toMany = $uniques = $props = $defaults = [];
         foreach ($rc->getProperties(ReflectionProperty::IS_PUBLIC) as $p) {
             if ($p->isStatic() || $p->isVirtual() || $p->name === 'id' || $p->getAttributes(Transient::class) !== []) {
                 continue;
@@ -71,23 +82,94 @@ final class Schema
             }
             $t = $p->getType();
             if (!$t instanceof ReflectionNamedType) {
-                throw new InvalidArgumentException("data: $where needs a type a column keeps: int, float, string, bool, DateTimeImmutable or a backed enum, nullable or not");
+                throw new InvalidArgumentException("data: $where needs a type a column keeps: int, float, string, bool, DateTimeImmutable, a backed enum or a #[Model], nullable or not");
             }
             $type = $t->getName();
-            $sql = match (true) {
-                $type === 'int', $type === 'bool' => 'INTEGER',
-                $type === 'float' => 'REAL',
-                $type === 'string', $type === DateTimeImmutable::class => 'TEXT',
-                enum_exists($type) && (new ReflectionEnum($type))->isBacked() => (string)(new ReflectionEnum($type))->getBackingType() === 'int' ? 'INTEGER' : 'TEXT',
-                default => throw new InvalidArgumentException("data: $where is $type, which a column cannot keep: int, float, string, bool, DateTimeImmutable or a backed enum"),
-            };
-            $columns[$p->name] = [$type, $t->allowsNull(), $sql];
+            $rel = $p->getAttributes(Relationship::class);
+            $unique = array_any($p->getAttributes(Attribute::class), static fn($a) => in_array(Attribute::unique, $a->newInstance()->options, true));
+            if ($type === 'array') {
+                $r = $rel === [] ? null : $rel[0]->newInstance();
+                if ($r === null || count($r->inverse) !== 2) {
+                    throw new InvalidArgumentException("data: $where is an array: a to-many relationship names its inverse, #[Relationship(inverse: [Other::class, 'property'])]");
+                }
+                if ($unique) {
+                    throw new InvalidArgumentException("data: $where is a to-many relationship, which has no value to keep unique");
+                }
+                [$other, $back] = array_values($r->inverse);
+                $toMany[$p->name] = [$other, $back, $r->deleteRule];
+                $props[$p->name] = $p;
+                continue;
+            }
+            if ($rel !== []) {
+                throw new InvalidArgumentException("data: $where: #[Relationship] goes on the to-many array, which names this one its inverse");
+            }
+            if (!$t->isBuiltin() && class_exists($type) && (new ReflectionClass($type))->getAttributes(Model::class) !== []) {
+                if (!$t->allowsNull()) {
+                    throw new InvalidArgumentException("data: $where relates to one $type: it is nullable, as SwiftData's optional relationship, since the model it names can be deleted");
+                }
+                $columns[$p->name] = [$type, true, 'INTEGER'];
+                $toOne[$p->name] = $type;
+            } else {
+                $sql = match (true) {
+                    $type === 'int', $type === 'bool' => 'INTEGER',
+                    $type === 'float' => 'REAL',
+                    $type === 'string', $type === DateTimeImmutable::class => 'TEXT',
+                    enum_exists($type) && (new ReflectionEnum($type))->isBacked() => (string)(new ReflectionEnum($type))->getBackingType() === 'int' ? 'INTEGER' : 'TEXT',
+                    default => throw new InvalidArgumentException("data: $where is $type, which a column cannot keep: int, float, string, bool, DateTimeImmutable, a backed enum or a #[Model]"),
+                };
+                $columns[$p->name] = [$type, $t->allowsNull(), $sql];
+            }
+            if ($unique) {
+                $uniques[] = [$p->name];
+            }
             $props[$p->name] = $p;
             if ($p->hasDefaultValue()) {
                 $defaults[$p->name] = $p->getDefaultValue();
             }
         }
-        return new self($class, $rc->getShortName(), $columns, $props, $defaults, $rc);
+        foreach ($rc->getAttributes(Unique::class) as $a) {
+            array_push($uniques, ...$a->newInstance()->constraints);
+        }
+        $indexes = [];
+        foreach ($rc->getAttributes(Index::class) as $a) {
+            array_push($indexes, ...$a->newInstance()->indexes);
+        }
+        foreach ([...$uniques, ...$indexes] as $set) {
+            foreach ($set === [] ? [''] : $set as $name) {
+                if ($name !== 'id' && !isset($columns[$name])) {
+                    throw new InvalidArgumentException("data: $class has no column '$name' to make unique or index");
+                }
+            }
+        }
+        return new self($class, $rc->getShortName(), $columns, $toOne, $toMany, $uniques, $indexes, $props, $defaults, $rc, $rc->getProperty('id'));
+    }
+
+    /**
+     * The classes $classes relate to, with them, each once: a container is made for some and keeps them all, as
+     * SwiftData's takes the models a model relates to. Each to-many's inverse is checked to be a to-one of its class.
+     *
+     * @param list<class-string> $classes
+     * @return list<class-string>
+     */
+    public static function closure(array $classes): array
+    {
+        $out = [];
+        for ($queue = $classes; $queue !== [];) {
+            $class = array_shift($queue);
+            if (isset($out[$class])) {
+                continue;
+            }
+            $s = self::of($class);
+            $out[$class] = true;
+            foreach ($s->toOne as $other) { $queue[] = $other; }
+            foreach ($s->toMany as $name => [$other, $back]) {
+                if ((self::of($other)->toOne[$back] ?? null) !== $class) {
+                    throw new InvalidArgumentException("data: $class::\$$name's inverse $other::\$$back is not a nullable $class");
+                }
+                $queue[] = $other;
+            }
+        }
+        return array_keys($out);
     }
 
     /** An identifier quoted for SQL. */
@@ -96,11 +178,17 @@ final class Schema
         return '"' . str_replace('"', '""', $name) . '"';
     }
 
+    /** A date as the store keeps it: UTC ISO 8601 text, to the microsecond, which sorts as the dates do. */
+    public static function date(DateTimeInterface $d): string
+    {
+        return DateTimeImmutable::createFromInterface($d)->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.u\Z');
+    }
+
     public function create(): string
     {
         $cols = ['"id" INTEGER PRIMARY KEY'];
-        foreach ($this->columns as $name => [, $null, $sql]) {
-            $cols[] = self::quote($name) . " $sql" . ($null ? '' : ' NOT NULL');
+        foreach (array_keys($this->columns) as $name) {
+            $cols[] = $this->column($name);
         }
         return 'CREATE TABLE IF NOT EXISTS ' . self::quote($this->table) . ' (' . implode(', ', $cols) . ')';
     }
@@ -108,8 +196,8 @@ final class Schema
     /** Adds $name to a table made before the class had it: a column that is not nullable takes its property's default. */
     public function addColumn(string $name): string
     {
-        [, $null, $sql] = $this->columns[$name];
-        $add = 'ALTER TABLE ' . self::quote($this->table) . ' ADD COLUMN ' . self::quote($name) . " $sql";
+        $add = 'ALTER TABLE ' . self::quote($this->table) . ' ADD COLUMN ' . $this->column($name);
+        [, $null] = $this->columns[$name];
         if ($null) {
             return $add;
         }
@@ -117,7 +205,7 @@ final class Schema
             throw new InvalidArgumentException("data: {$this->class}::\$$name is new to the store and has no default: the rows it has need one");
         }
         $v = $this->defaults[$name] instanceof BackedEnum ? $this->defaults[$name]->value : $this->defaults[$name];
-        return "$add NOT NULL DEFAULT " . match (true) {
+        return "$add DEFAULT " . match (true) {
             is_bool($v) => $v ? '1' : '0',
             is_int($v) => (string)$v,
             is_float($v) => json_encode($v, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION),
@@ -125,11 +213,51 @@ final class Schema
         };
     }
 
+    /** A column's definition: a to-one's names the table it relates to, and what deleting a row there does, its inverse's delete rule. */
+    private function column(string $name): string
+    {
+        [, $null, $sql] = $this->columns[$name];
+        $def = self::quote($name) . " $sql" . ($null ? '' : ' NOT NULL');
+        if (!isset($this->toOne[$name])) {
+            return $def;
+        }
+        $other = self::of($this->toOne[$name]);
+        $rule = DeleteRule::nullify;
+        foreach ($other->toMany as [$class, $back, $r]) {
+            if ($class === $this->class && $back === $name) { $rule = $r; }
+        }
+        $action = match ($rule) {
+            DeleteRule::nullify => 'SET NULL', DeleteRule::cascade => 'CASCADE', DeleteRule::deny => 'RESTRICT', DeleteRule::noAction => null,
+        };
+        return $action === null ? $def : "$def REFERENCES " . self::quote($other->table) . "(\"id\") ON DELETE $action";
+    }
+
+    /** @return list<string> the indexes of the table: its unique sets, its #[Index]es, and its to-one columns, which the to-many loads and deletes look up */
+    public function indexDefinitions(): array
+    {
+        $out = [];
+        $sets = [...array_map(fn($s) => [$s, true], $this->uniques), ...array_map(fn($s) => [$s, false], $this->indexes), ...array_map(fn($n) => [[$n], false], array_keys($this->toOne))];
+        foreach ($sets as [$names, $unique]) {
+            $out[] = 'CREATE ' . ($unique ? 'UNIQUE ' : '') . 'INDEX IF NOT EXISTS ' . self::quote($this->table . '_' . implode('_', $names) . ($unique ? '_unique' : ''))
+                . ' ON ' . self::quote($this->table) . ' (' . implode(', ', array_map(self::quote(...), $names)) . ')';
+        }
+        return array_values(array_unique($out));
+    }
+
+    /** An INSERT of all the columns giving back the row's id; with unique sets, an upsert: a row of the same values is updated, as SwiftData's. */
     public function insert(): string
     {
         $names = array_keys($this->columns);
-        return 'INSERT INTO ' . self::quote($this->table) . ' (' . implode(', ', array_map(self::quote(...), $names)) . ') VALUES ('
+        if ($names === []) { // a model of relationships alone: only its id is stored
+            return 'INSERT INTO ' . self::quote($this->table) . ' DEFAULT VALUES RETURNING "id"';
+        }
+        $sql = 'INSERT INTO ' . self::quote($this->table) . ' (' . implode(', ', array_map(self::quote(...), $names)) . ') VALUES ('
             . implode(', ', array_fill(0, count($names), '?')) . ')';
+        foreach ($this->uniques as $set) {
+            $sql .= ' ON CONFLICT (' . implode(', ', array_map(self::quote(...), $set)) . ') DO UPDATE SET '
+                . implode(', ', array_map(fn(string $n) => self::quote($n) . ' = excluded.' . self::quote($n), $names));
+        }
+        return "$sql RETURNING \"id\"";
     }
 
     /** @param list<string> $names the columns that changed */
@@ -143,32 +271,25 @@ final class Schema
         return 'DELETE FROM ' . self::quote($this->table) . ' WHERE "id" = ?';
     }
 
-    /** A date as the store keeps it: UTC ISO 8601 text, to the microsecond, which sorts as the dates do. */
-    public static function date(DateTimeInterface $d): string
-    {
-        return DateTimeImmutable::createFromInterface($d)->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.u\Z');
-    }
-
     /** @return array{0: string, 1: list<mixed>} the SELECT of $d, the id first and then the columns, and its arguments */
     public function select(FetchDescriptor $d): array
     {
+        [$where, $args] = $d->predicate === null ? ['', []] : Predicate::sql($d->predicate, $this);
+        return [$this->selectWhere($where) . $this->order($d), $args];
+    }
+
+    /** The SELECT of the id and the columns of the rows $where finds, '' for all. */
+    public function selectWhere(string $where): string
+    {
         $cols = ['"id"', ...array_map(self::quote(...), array_keys($this->columns))];
-        [$where, $args] = $this->where($d);
-        return ['SELECT ' . implode(', ', $cols) . ' FROM ' . self::quote($this->table) . $where . $this->order($d), $args];
+        return 'SELECT ' . implode(', ', $cols) . ' FROM ' . self::quote($this->table) . ($where === '' ? '' : " WHERE $where");
     }
 
     /** @return array{0: string, 1: list<mixed>} */
     public function count(FetchDescriptor $d): array
     {
-        [$where, $args] = $this->where($d);
-        return ['SELECT count(*) FROM ' . self::quote($this->table) . $where, $args];
-    }
-
-    /** @return array{0: string, 1: list<mixed>} */
-    private function where(FetchDescriptor $d): array
-    {
-        [$sql, $args] = $d->predicate === null ? ['', []] : Predicate::sql($d->predicate, $this);
-        return [$sql === '' ? '' : " WHERE $sql", $args];
+        [$where, $args] = $d->predicate === null ? ['', []] : Predicate::sql($d->predicate, $this);
+        return ['SELECT count(*) FROM ' . self::quote($this->table) . ($where === '' ? '' : " WHERE $where"), $args];
     }
 
     private function order(FetchDescriptor $d): string
@@ -188,16 +309,18 @@ final class Schema
         return $sql;
     }
 
-    /** @return array<string, mixed> $m's columns as the store keeps them */
+    /** @return array<string, mixed> $m's columns as the store keeps them: a related model as its id, null while it has none */
     public function encode(object $m): array
     {
         $out = [];
-        foreach ($this->props as $name => $p) {
+        foreach ($this->columns as $name => $_) {
+            $p = $this->props[$name];
             if (!$p->isInitialized($m)) {
                 throw new InvalidArgumentException("data: {$this->class}::\$$name has no value: give it one before the model is saved");
             }
             $v = $p->getValue($m);
             $out[$name] = match (true) {
+                isset($this->toOne[$name]) => $v === null ? null : self::of($this->toOne[$name])->idOf($v),
                 $v instanceof DateTimeImmutable => self::date($v),
                 $v instanceof BackedEnum => $v->value,
                 is_bool($v) => (int)$v,
@@ -207,29 +330,91 @@ final class Schema
         return $out;
     }
 
-    /** Sets $m's columns from $row, as the store keeps them (encode()'s). @param array<string, mixed> $row */
-    public function decode(object $m, array $row): void
+    /**
+     * Sets $m's columns from $row, as the store keeps them (encode()'s): a related model is $ref($class, $id)'s.
+     *
+     * @param array<string, mixed> $row
+     * @param Closure(class-string, int): object $ref
+     */
+    public function decode(object $m, array $row, Closure $ref): void
     {
         foreach ($this->columns as $name => [$type]) {
             $v = $row[$name];
-            $this->props[$name]->setValue($m, $v === null ? null : match ($type) {
-                'int' => (int)$v,
-                'bool' => (bool)$v,
-                'float' => (float)$v,
-                'string' => (string)$v,
-                DateTimeImmutable::class => (new DateTimeImmutable($v))->setTimezone(new DateTimeZone(date_default_timezone_get())),
+            $this->props[$name]->setValue($m, $v === null ? null : match (true) {
+                isset($this->toOne[$name]) => $ref($type, (int)$v),
+                $type === 'int' => (int)$v,
+                $type === 'bool' => (bool)$v,
+                $type === 'float' => (float)$v,
+                $type === 'string' => (string)$v,
+                $type === DateTimeImmutable::class => (new DateTimeImmutable($v))->setTimezone(new DateTimeZone(date_default_timezone_get())),
                 default => $type::from($v),
             });
         }
     }
 
-    /** A model of the row $values (select()'s: the id, then the columns), made without its constructor, as loading it. @param list<mixed> $values */
-    public function load(array $values): object
+    /** The columns of select()'s row $values, by name: the id first, then the columns. @param list<mixed> $values @return array<string, mixed> */
+    public function row(array $values): array
+    {
+        return array_combine(array_keys($this->columns), array_slice($values, 1));
+    }
+
+    /** A model made without its constructor, as loading one, of the id $id. */
+    public function make(int $id): object
     {
         $m = $this->reflection->newInstanceWithoutConstructor();
-        $id = (int)$values[0];
-        (fn() => $this->id = $id)->call($m);
-        $this->decode($m, array_combine(array_keys($this->columns), array_slice($values, 1)));
+        $this->setId($m, $id);
         return $m;
+    }
+
+    /**
+     * A model not loaded yet, as SwiftData's fault: its id set, its columns loaded by $load the first time anything
+     * else of it is read or written (PHP's lazy ghost).
+     *
+     * @param Closure(object): void $load
+     */
+    public function ghost(int $id, Closure $load): object
+    {
+        $g = $this->reflection->newLazyGhost($load);
+        $this->id->setRawValueWithoutLazyInitialization($g, $id);
+        return $g;
+    }
+
+    /** Whether $m is a ghost not loaded yet. */
+    public function isGhost(object $m): bool
+    {
+        return $this->reflection->isUninitializedLazyObject($m);
+    }
+
+    /** Makes a ghost a loaded model without loading it: the caller sets its columns. */
+    public function loaded(object $m): void
+    {
+        $this->reflection->markLazyObjectAsInitialized($m);
+    }
+
+    /** $m's id, a ghost's without loading it. */
+    public function idOf(object $m): ?int
+    {
+        return $this->id->getRawValue($m);
+    }
+
+    /** Sets $m's id, a ghost's without loading it. */
+    public function setId(object $m, ?int $id): void
+    {
+        if ($this->isGhost($m)) {
+            $this->id->setRawValueWithoutLazyInitialization($m, $id);
+        } else {
+            (function (?int $id): void { $this->id = $id; })->call($m, $id); // in the model's scope: its id is private(set)
+        }
+    }
+
+    /** The value of $name, a to-one or to-many property. */
+    public function get(object $m, string $name): mixed
+    {
+        return $this->props[$name]->getValue($m);
+    }
+
+    public function set(object $m, string $name, mixed $value): void
+    {
+        $this->props[$name]->setValue($m, $value);
     }
 }

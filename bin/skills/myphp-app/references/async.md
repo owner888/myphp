@@ -124,7 +124,10 @@ stops it (`docs/native.md`, Processes).
   `Secrets::get($service, $account)`, `Secrets::delete($service, $account)`
   store credentials in the OS keychain (macOS/iOS Keychain, Windows Credential
   Manager, Linux Secret Service, Android AES-256-GCM encrypted store).
-- **Models (SwiftData)**: `#[Model]` classes using `PersistentModel`, a
+- **Models (SwiftData)**: `#[Model]` classes using `PersistentModel` (a
+  `?Other` property is a to-one, `#[Relationship(inverse: [Other::class,
+  'prop'])] array` a to-many; `#[Attribute(Attribute::unique)]`,
+  `#[Unique([...])]`, `#[Index([...])]`), a
   `ModelContainer(for: [Note::class])`, its `mainContext` (insert, delete,
   save, autosave on the timer and on leaving the active app, including Home
   on iOS and Android) and a `Query` property on the state class read as

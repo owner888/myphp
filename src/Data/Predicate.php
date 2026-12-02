@@ -22,7 +22,8 @@ use ReflectionNamedType;
  * compiler's: the closure's body is one expression of literals, captured
  * values, the model's columns, ! && || === !== == != < <= > >= + - * / % .,
  * and str_contains, str_starts_with, str_ends_with, strtolower, strtoupper,
- * mb_strtolower, mb_strtoupper, mb_strlen, abs and in_array of a column.
+ * mb_strtolower, mb_strtoupper, mb_strlen, abs and in_array of a column. A
+ * to-one relationship is compared as its id: $n->folder === $folder.
  *
  * @internal
  */
@@ -385,6 +386,8 @@ final class Predicate
             $v instanceof BackedEnum => $v->value,
             is_bool($v) => (int)$v,
             $v === null, is_int($v), is_float($v), is_string($v) => $v,
+            is_object($v) && (new \ReflectionClass($v))->getAttributes(Model::class) !== [] => Schema::of($v::class)->idOf($v)
+                ?? throw new InvalidArgumentException('data: a predicate compares a relationship with a ' . $v::class . ' not saved yet, which has no row'),
             default => throw new InvalidArgumentException('data: a predicate compares a column with ' . get_debug_type($v) . ', which the store does not keep'),
         };
     }

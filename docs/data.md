@@ -32,9 +32,99 @@ final class Note
 The table is named after the class, a column for each public typed
 property: `int`, `float`, `string`, `bool`, `DateTimeImmutable` (stored as
 UTC ISO 8601 text, loaded in the default time zone) or a backed enum (its
-value), nullable or not. Any other type, a readonly property or a class
+value), nullable or not, or another `#[Model]` (a relationship, below). Any other type, a readonly property or a class
 without `PersistentModel` is refused when the container is made. A model is
 loaded without its constructor, as SwiftData's are.
+
+## Relationships
+
+```php
+use MyPHP\Data\{DeleteRule, Model, PersistentModel, Relationship};
+
+#[Model]
+final class Folder
+{
+    use PersistentModel;
+    public string $name = '';
+    #[Relationship(deleteRule: DeleteRule::cascade, inverse: [Note::class, 'folder'])]
+    public array $notes = [];
+}
+
+#[Model]
+final class Note
+{
+    use PersistentModel;
+    public string $title = '';
+    public ?Folder $folder = null;     // to-one: nullable, a column of the folder's id
+}
+```
+
+A property typed as another `#[Model]` class is a to-one relationship,
+nullable as SwiftData's optional one, since the model it names can be
+deleted; it is stored as the other model's id, a key of its table, and
+indexed. An array with `#[Relationship]` is the to-many side: the models
+whose to-one `inverse` names this one (PHP's arrays have no element type, so
+the inverse says which class, as `\Note.folder` does). A container made for
+some classes keeps the classes they relate to as well.
+
+| SwiftData | myphp |
+|---|---|
+| `var folder: Folder?` | `public ?Folder $folder = null;` |
+| `@Relationship(deleteRule: .cascade, inverse: \Note.folder) var notes: [Note] = []` | `#[Relationship(deleteRule: DeleteRule::cascade, inverse: [Note::class, 'folder'])] public array $notes = [];` |
+| `.nullify` (the default), `.cascade`, `.deny`, `.noAction` | `DeleteRule::nullify`, `cascade`, `deny`, `noAction` |
+
+How the two sides behave:
+
+- **Loading**: a fetched model's arrays are loaded with it, those of every
+  model a fetch finds in one query each. A to-one names the model the
+  context has, or a ghost (PHP's lazy object, SwiftData's fault): its `id`
+  is there, and its columns and arrays load the first time anything else of
+  it is read.
+- **Inserting**: inserting a model, or saving one, inserts the models it
+  relates to that are in no context, as SwiftData does.
+- **In step**: a save puts what changed on either side into the other. A
+  model put in an array has its to-one set to the array's model, one taken
+  out has it set to `null`; a model whose to-one changed moves to the end of
+  the array of the model it names. SwiftData does this as you change them;
+  here it happens as the context saves, so read one side until then.
+- **Deleting**: what deleting a model does to the models of its arrays is
+  their delete rule's: `cascade` deletes them, `nullify` sets their to-one to
+  `null`, `deny` makes the save throw while it has any, and `noAction`
+  leaves them naming a row that is gone. The store does it (its key's `ON
+  DELETE`), and the context does it to the models it has.
+- **Predicates** compare a to-one with a model: `fn(Note $n) => $n->folder
+  === $folder` (its id); one is not read into (`$n->folder->name`).
+
+## Unique values and indexes
+
+```php
+use MyPHP\Data\{Attribute, Index, Model, PersistentModel, Unique};
+
+#[Model, Unique(['first', 'last']), Index(['last'], ['created', 'last'])]
+final class Person
+{
+    use PersistentModel;
+    #[Attribute(Attribute::unique)] public string $email = '';
+    public string $first = '';
+    public string $last = '';
+    public DateTimeImmutable $created;
+}
+```
+
+| SwiftData | myphp |
+|---|---|
+| `@Attribute(.unique) var email: String` | `#[Attribute(Attribute::unique)] public string $email;` |
+| `#Unique<Person>([\.first, \.last])` | `#[Unique(['first', 'last'])]` on the class |
+| `#Index<Person>([\.last], [\.created, \.last])` | `#[Index(['last'], ['created', 'last'])]` on the class |
+
+A unique value, or set of values, is a unique index of the table. As
+SwiftData's, inserting a model whose value the store has already does not
+fail: it updates that row (an upsert), and the model inserted takes it; an
+object of this context that had the row no longer has it (its `id` is
+`null`). Making a value unique on a table whose rows break it throws as the
+container is made. `#[Attribute]` takes `Attribute::unique` alone for now;
+being named as SwiftData's, it hides PHP's own `#[Attribute]` in a file
+that imports it, where attribute classes are declared with `#[\Attribute]`.
 
 ## The container and its contexts
 
@@ -140,5 +230,7 @@ it is fetched once. A Query is also iterable and countable.
 
 ## Not yet
 
-Relationships (`@Relationship`), unique attributes (`@Attribute(.unique)`)
-and contexts on other threads are not there yet.
+Many-to-many relationships (an array on both sides), the other
+`@Attribute` options (`.externalStorage`, `originalName:`), changing a
+relationship's delete rule on a store made before, and contexts on other
+threads are not there yet.

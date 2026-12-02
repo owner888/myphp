@@ -93,6 +93,20 @@ function sqlThrows(\Closure $fn): ?\Throwable
         same(2, $db->query('SELECT count(*) FROM items')->values[0][0], "the batch failing at $second rolled back");
     }
     same([], $db->transaction([]), 'an empty batch');
+    // A transaction of a function: each statement sees what the last did, all of them or none, none nested.
+    $id = $db->transaction(function (DB $tx): int {
+        $tx->execute('CREATE TABLE parent (id INTEGER PRIMARY KEY, name TEXT)');
+        $id = (int)$tx->query('INSERT INTO parent (name) VALUES (?) RETURNING id', 'a')->values[0][0];
+        $tx->execute('INSERT INTO items VALUES (?)', $id * 100);
+        return $id;
+    });
+    same([1, 3], [$id, $db->query('SELECT count(*) FROM items')->values[0][0]], 'a function\'s transaction gives what it returns, its statements done');
+    check(sqlThrows(fn() => $db->transaction(function (DB $tx): void {
+        $tx->execute('INSERT INTO items VALUES (7)');
+        throw new \RuntimeException('changed its mind');
+    }))?->getMessage() === 'changed its mind', 'what the function throws, thrown');
+    same(3, $db->query('SELECT count(*) FROM items')->values[0][0], 'and rolled back');
+    check(sqlThrows(fn() => $db->transaction(fn(DB $tx) => $tx->transaction([new Statement('SELECT 1')]))) instanceof \LogicException, 'transactions do not nest');
     $db->close();
 })();
 

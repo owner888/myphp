@@ -10,7 +10,8 @@ namespace MyPHP\Tests;
 
 use Closure;
 use DateTimeImmutable;
-use MyPHP\Data\{FetchDescriptor, Model, ModelConfiguration, ModelContainer, ModelContext, PersistentModel, Query, SortDescriptor, SortOrder, Transient};
+use MyPHP\Data\{Attribute, DeleteRule, FetchDescriptor, Index, Model, ModelConfiguration, ModelContainer, ModelContext, PersistentModel, Query, Relationship, SortDescriptor, SortOrder, Transient, Unique};
+use MyPHP\Plugins\Sqlite\Error;
 use MyPHP\Native\Docs\Host;
 use MyPHP\Plugins\Sqlite\Sqlite;
 
@@ -48,6 +49,56 @@ final class DataPlain { use PersistentModel; public string $title = ''; }
 
 #[Model]
 final class DataArrayTask { use PersistentModel; public array $tags = []; }
+
+#[Model, Index(['name'])]
+final class DataFolder
+{
+    use PersistentModel;
+    public string $name = '';
+    #[Relationship(deleteRule: DeleteRule::cascade, inverse: [DataNote::class, 'folder'])]
+    public array $notes = [];
+    #[Relationship(inverse: [DataNote::class, 'pinnedIn'])]
+    public array $pinned = [];
+
+    public function __construct(string $name = '') { $this->name = $name; }
+}
+
+#[Model]
+final class DataNote
+{
+    use PersistentModel;
+    public string $title = '';
+    public ?DataFolder $folder = null;
+    public ?DataFolder $pinnedIn = null;
+
+    public function __construct(string $title = '', ?DataFolder $folder = null) { $this->title = $title; $this->folder = $folder; }
+}
+
+#[Model, Unique(['first', 'last'])]
+final class DataPerson
+{
+    use PersistentModel;
+    #[Attribute(Attribute::unique)] public string $email = '';
+    public string $first = '';
+    public string $last = '';
+    public int $age = 0;
+
+    public function __construct(string $email = '', string $first = '', string $last = '', int $age = 0)
+    {
+        [$this->email, $this->first, $this->last, $this->age] = [$email, $first, $last, $age];
+    }
+}
+
+#[Model]
+final class DataBranch
+{
+    use PersistentModel;
+    #[Relationship(deleteRule: DeleteRule::deny, inverse: [DataLeaf::class, 'branch'])]
+    public array $leaves = [];
+}
+
+#[Model]
+final class DataLeaf { use PersistentModel; public ?DataBranch $branch = null; }
 
 /** Whether $fn throws, and what. */
 function dataThrows(Closure $fn): ?\Throwable
@@ -219,6 +270,107 @@ $memory = fn(): ModelContainer => new ModelContainer(for: [DataTask::class], con
     check(dataThrows(fn() => new ModelContainer(for: [DataPlain::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))) instanceof \InvalidArgumentException, 'a class that is not a #[Model] is refused');
     $e = dataThrows(fn() => new ModelContainer(for: [DataArrayTask::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true)));
     check($e instanceof \InvalidArgumentException && str_contains($e->getMessage(), 'array'), 'a property no column keeps is refused');
+})();
+
+(function () {
+    // Relationships, as SwiftData's: the classes a model relates to in the container; a to-one a column of the id with
+    // its inverse's delete rule; an array put in step with the to-ones as the context saves; a to-one loaded as it is read.
+    $c = new ModelContainer(for: [DataNote::class, DataBranch::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true));
+    check(in_array(DataFolder::class, $c->schema, true) && in_array(DataLeaf::class, $c->schema, true), 'a container keeps the classes its models relate to');
+    check(str_contains(dataThrows(fn() => (new ModelContext($c))->insert(new DataTask('elsewhere')))?->getMessage() ?? '', 'not in its container'), 'a model of a class the container has not is refused');
+    $keys = array_map(fn(array $r) => [$r[2], $r[3], $r[6]], $c->db()->query('PRAGMA foreign_key_list("DataNote")')->values); // table, from, on_delete
+    usort($keys, fn($a, $b) => strcmp($a[1], $b[1]));
+    same([['DataFolder', 'folder', 'CASCADE'], ['DataFolder', 'pinnedIn', 'SET NULL']], $keys, 'a to-one is a key of its class\'s table, deleting as its inverse says');
+    $indexes = array_column($c->db()->query('PRAGMA index_list("DataFolder")')->values, 1);
+    $noteIndexes = array_column($c->db()->query('PRAGMA index_list("DataNote")')->values, 1);
+    check(in_array('DataFolder_name', $indexes, true) && in_array('DataNote_folder', $noteIndexes, true), 'an #[Index], and an index of each to-one: ' . json_encode([$indexes, $noteIndexes]));
+
+    $ctx = new ModelContext($c);
+    $home = new DataFolder('Home');
+    $home->notes = [new DataNote('Milk'), new DataNote('Eggs')];
+    $ctx->insert($home);
+    $ctx->save();
+    $titles = fn(array $ms) => array_map(fn(DataNote $n) => $n->title, $ms);
+    check($home->id !== null && $home->notes[0]->id !== null && $home->notes[0]->folder === $home, 'the models of an array are inserted with it, their to-one set to it');
+    same([['Milk', $home->id], ['Eggs', $home->id]], $c->db()->query('SELECT "title", "folder" FROM "DataNote" ORDER BY "id"')->values, 'stored as the id of the folder');
+    $bread = new DataNote('Bread', $home);
+    $ctx->insert($bread);
+    $ctx->save();
+    same(['Milk', 'Eggs', 'Bread'], $titles($home->notes), 'a model whose to-one names a folder goes to the end of its array');
+    $eggs = $home->notes[1];
+    $home->notes = [$home->notes[0], $bread];
+    check($ctx->hasChanges, 'an array changed is a change');
+    $ctx->save();
+    same([null, null], [$eggs->folder, $c->db()->query('SELECT "folder" FROM "DataNote" WHERE "title" = ?', 'Eggs')->values[0][0]], 'taken out of the array, its to-one is null');
+    $work = new DataFolder('Work');
+    $bread->folder = $work;
+    $ctx->save();
+    same([['Milk'], ['Bread'], true], [$titles($home->notes), $titles($work->notes), $work->id !== null], 'a to-one naming a new folder inserts it, and moves the model to its array');
+
+    // Loaded in another context: a folder with its notes; a note's folder a ghost until it is read.
+    $other = new ModelContext($c);
+    [$h] = $other->fetch(new FetchDescriptor(DataFolder::class, predicate: fn(DataFolder $f) => $f->name === 'Home'));
+    same(['Milk'], $titles($h->notes), 'a fetched folder\'s array is loaded');
+    check($h->notes[0]->folder === $h, 'its notes name it');
+    $third = new ModelContext($c);
+    [$n] = $third->fetch(new FetchDescriptor(DataNote::class, predicate: fn(DataNote $n) => $n->title === 'Bread'));
+    $ghost = (new \ReflectionClass(DataFolder::class))->isUninitializedLazyObject($n->folder);
+    same([true, $work->id], [$ghost, $n->folder->id], 'a note\'s folder is a ghost, its id known');
+    same(['Work', true], [$n->folder->name, in_array($n, $n->folder->notes, true)], 'read, it loads, its array holding the note itself');
+    same(['Bread'], $titles($third->fetch(new FetchDescriptor(DataNote::class, predicate: fn(DataNote $x) => $x->folder === $n->folder))), 'a predicate compares a to-one with a model');
+
+    // Deleting: cascade deletes the folder's notes, nullify leaves those pinned in it with no folder.
+    $milk = $home->notes[0];
+    $bread->pinnedIn = $home;
+    $ctx->save();
+    $ctx->delete($home);
+    $ctx->save();
+    same([null, null, $work, null], [$home->id, $milk->id, $bread->folder, $bread->pinnedIn], 'cascaded and nullified in the context');
+    same([['Eggs', null], ['Bread', null]], $c->db()->query('SELECT "title", "pinnedIn" FROM "DataNote" ORDER BY "id"')->values, 'and in the store');
+
+    $branch = new DataBranch();
+    $branch->leaves = [new DataLeaf()];
+    $ctx->insert($branch);
+    $ctx->save();
+    $ctx->delete($branch);
+    check(dataThrows(fn() => $ctx->save()) instanceof Error, 'deny: a model with any cannot be deleted');
+    $ctx->rollback();
+    check($branch->id !== null && !$ctx->hasChanges, 'the delete rolled back');
+    $c->close();
+})();
+
+(function () {
+    // Unique values, as SwiftData's: inserting a model of a value the store has updates its row, the new object taking it.
+    $c = new ModelContainer(for: [DataPerson::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true));
+    check(in_array('DataPerson_email_unique', array_column($c->db()->query('PRAGMA index_list("DataPerson")')->values, 1), true), 'a unique index');
+    $ctx = new ModelContext($c);
+    $ann = new DataPerson('ann@example.com', 'Ann', 'Lee', 30);
+    $ctx->insert($ann);
+    $ctx->save();
+    $again = new DataPerson('ann@example.com', 'Ann', 'Lee', 31);
+    $ctx->insert($again);
+    $ctx->save();
+    same([[1, 31]], $c->db()->query('SELECT count(*), max("age") FROM "DataPerson"')->values, 'one row, updated');
+    same([$ann->id === null, $again->id !== null], [true, true], 'the new object has the row, the old one none');
+    $renamed = new DataPerson('lee@example.com', 'Ann', 'Lee', 32);
+    $ctx->insert($renamed);
+    $ctx->save();
+    same([[1, 'lee@example.com']], $c->db()->query('SELECT count(*), "email" FROM "DataPerson"')->values, 'a set of properties unique together, as #Unique');
+    $c->close();
+})();
+
+(function () {
+    // What a model's class cannot have is refused as the container is made.
+    $make = fn(string $class) => dataThrows(fn() => new ModelContainer(for: [$class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true)))?->getMessage() ?? '';
+    eval('namespace MyPHP\Tests\DataBad1; #[\MyPHP\Data\Model] final class Owner { use \MyPHP\Data\PersistentModel; public \MyPHP\Tests\DataFolder $folder; }');
+    eval('namespace MyPHP\Tests\DataBad2; #[\MyPHP\Data\Model] final class Owner { use \MyPHP\Data\PersistentModel; #[\MyPHP\Data\Relationship(inverse: [\MyPHP\Tests\DataNote::class, \'folder\'])] public array $notes = []; }');
+    eval('namespace MyPHP\Tests\DataBad3; #[\MyPHP\Data\Model] final class Owner { use \MyPHP\Data\PersistentModel; #[\MyPHP\Data\Relationship] public ?\MyPHP\Tests\DataFolder $folder = null; }');
+    eval('namespace MyPHP\Tests\DataBad4; #[\MyPHP\Data\Model, \MyPHP\Data\Index([\'nothing\'])] final class Owner { use \MyPHP\Data\PersistentModel; public string $name = \'\'; }');
+    check(str_contains($make('MyPHP\Tests\DataBad1\Owner'), 'nullable'), 'a to-one is nullable');
+    check(str_contains($make('MyPHP\Tests\DataBad2\Owner'), 'inverse'), 'a to-many\'s inverse is a to-one of its class');
+    check(str_contains($make('MyPHP\Tests\DataBad3\Owner'), 'to-many'), '#[Relationship] goes on the array');
+    check(str_contains($make('MyPHP\Tests\DataBad4\Owner'), 'nothing'), 'an index of a column the class has');
+    check(dataThrows(fn() => new Attribute('externalStorage')) instanceof \InvalidArgumentException, 'an option #[Attribute] has not');
 })();
 
 (function () use ($memory) {

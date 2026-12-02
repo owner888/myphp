@@ -20,6 +20,7 @@ final class DB
 
     /** The connection, null once closed. */
     private ?CData $handle;
+    private bool $inTransaction = false;
 
     /** @internal Sqlite::open() makes it */
     public function __construct(CData $handle, private readonly int $timeout)
@@ -63,27 +64,44 @@ final class DB
      * operations on this connection. Any error rolls back the batch, and
      * throws; the results come only once COMMIT succeeded.
      *
-     * @param list<Statement> $statements
-     * @return list<Result>
+     * $work may also be a function of this connection, whose execute() and
+     * query() calls make the transaction, each seeing what the last did
+     * (the id a row was given, for the next statement): what it returns is
+     * returned once COMMIT succeeded. Transactions do not nest.
+     *
+     * @template T
+     * @param list<Statement>|\Closure(self): T $work
+     * @return ($work is array ? list<Result> : T)
      */
-    public function transaction(array $statements): array
+    public function transaction(array|\Closure $work): mixed
     {
-        return $this->operation(function () use ($statements): array {
-            if ($statements === []) {
-                return [];
+        return $this->operation(function () use ($work): mixed {
+            if (is_array($work)) {
+                if ($work === []) {
+                    return [];
+                }
+                $statements = array_values($work);
+                $work = function () use ($statements): array {
+                    $results = [];
+                    foreach ($statements as $i => $s) {
+                        try {
+                            $results[] = $this->run($s->sql, array_values($s->args), false)[0];
+                        } catch (InvalidArgumentException $e) {
+                            throw new InvalidArgumentException('sqlite: statement ' . ($i + 1) . ': ' . $e->getMessage(), 0, $e); // an Error SQLite gave stays itself, with its codes
+                        }
+                    }
+                    return $results;
+                };
+            }
+            if ($this->inTransaction) {
+                throw new \LogicException('sqlite: a transaction is running on this connection already: they do not nest');
             }
             $this->control('BEGIN IMMEDIATE');
+            $this->inTransaction = true;
             try {
-                $results = [];
-                foreach (array_values($statements) as $i => $s) {
-                    try {
-                        $results[] = $this->run($s->sql, array_values($s->args), false)[0];
-                    } catch (InvalidArgumentException $e) {
-                        throw new InvalidArgumentException('sqlite: statement ' . ($i + 1) . ': ' . $e->getMessage(), 0, $e); // an Error SQLite gave stays itself, with its codes
-                    }
-                }
+                $out = $work($this);
                 $this->control('COMMIT');
-                return $results;
+                return $out;
             } catch (\Throwable $e) {
                 try {
                     $this->control('ROLLBACK');
@@ -93,6 +111,8 @@ final class DB
                     }
                 }
                 throw $e;
+            } finally {
+                $this->inTransaction = false;
             }
         });
     }
