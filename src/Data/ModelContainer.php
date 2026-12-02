@@ -11,8 +11,9 @@ use MyPHP\Plugins\Sqlite\{DB, Sqlite};
  * The store of an app's models, as SwiftData's ModelContainer: a SQLite
  * database (Plugins\Sqlite) with a table for each #[Model] class it is made
  * for and each class they relate to. It makes the tables and their indexes,
- * and adds the columns a class has gained since (SwiftData's lightweight
- * migration); the columns a class lost stay.
+ * adds the columns a class has gained since and renames those of a property
+ * renamed (#[Attribute(originalName:)]), as SwiftData's lightweight
+ * migration does; the columns a class lost stay.
  *
  *     $container = new ModelContainer(for: [Note::class]);
  *     $context = $container->mainContext;
@@ -49,8 +50,13 @@ final class ModelContainer
                 $info = $db->query('PRAGMA table_info(' . Schema::quote($s->table) . ')');
                 $have = array_column($info->values, (int)array_search('name', $info->columns, true));
                 foreach (array_diff(array_keys($s->columns), $have) as $name) {
-                    $db->execute($s->addColumn($name));
-                    Logger::debug("adds the column $name to {$s->table}", 'data');
+                    if (in_array($s->originalNames[$name] ?? null, $have, true)) { // renamed: the column keeps its values
+                        $db->execute($s->renameColumn($name));
+                        Logger::debug("renames the column {$s->originalNames[$name]} of {$s->table} $name", 'data');
+                    } else {
+                        $db->execute($s->addColumn($name));
+                        Logger::debug("adds the column $name to {$s->table}", 'data');
+                    }
                 }
                 foreach ($s->indexDefinitions() as $sql) {
                     $db->execute($sql); // a unique set the rows there break throws: they are the app's to tell apart first

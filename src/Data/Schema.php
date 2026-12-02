@@ -36,6 +36,7 @@ final class Schema
      * @param list<list<string>> $indexes
      * @param array<string, ReflectionProperty> $props
      * @param array<string, mixed> $defaults the default of each column's property that has one, for adding the column to a table made before it
+     * @param array<string, string> $originalNames the column each renamed property had (#[Attribute(originalName:)])
      */
     private function __construct(
         public readonly string $class,
@@ -47,6 +48,7 @@ final class Schema
         public readonly array $indexes,
         private readonly array $props,
         private readonly array $defaults,
+        public readonly array $originalNames,
         public readonly ReflectionClass $reflection,
         private readonly ReflectionProperty $id,
     ) {}
@@ -71,7 +73,7 @@ final class Schema
         if (!in_array(PersistentModel::class, $traits, true)) {
             throw new InvalidArgumentException("data: $class uses no PersistentModel: its objects have no id");
         }
-        $columns = $toOne = $toMany = $uniques = $props = $defaults = [];
+        $columns = $toOne = $toMany = $uniques = $props = $defaults = $originalNames = [];
         foreach ($rc->getProperties(ReflectionProperty::IS_PUBLIC) as $p) {
             if ($p->isStatic() || $p->isVirtual() || $p->name === 'id' || $p->getAttributes(Transient::class) !== []) {
                 continue;
@@ -86,7 +88,11 @@ final class Schema
             }
             $type = $t->getName();
             $rel = $p->getAttributes(Relationship::class);
-            $unique = array_any($p->getAttributes(Attribute::class), static fn($a) => in_array(Attribute::unique, $a->newInstance()->options, true));
+            $attributes = array_map(static fn($a) => $a->newInstance(), $p->getAttributes(Attribute::class));
+            $unique = array_any($attributes, static fn(Attribute $a) => in_array(Attribute::unique, $a->options, true));
+            foreach ($attributes as $a) {
+                if ($a->originalName !== null) { $originalNames[$p->name] = $a->originalName; }
+            }
             if ($type === 'array') {
                 $r = $rel === [] ? null : $rel[0]->newInstance();
                 if ($r === null || count($r->inverse) !== 2) {
@@ -141,7 +147,12 @@ final class Schema
                 }
             }
         }
-        return new self($class, $rc->getShortName(), $columns, $toOne, $toMany, $uniques, $indexes, $props, $defaults, $rc, $rc->getProperty('id'));
+        foreach (array_keys($originalNames) as $name) {
+            if (!isset($columns[$name])) {
+                throw new InvalidArgumentException("data: $class::\$$name has no column to rename");
+            }
+        }
+        return new self($class, $rc->getShortName(), $columns, $toOne, $toMany, $uniques, $indexes, $props, $defaults, $originalNames, $rc, $rc->getProperty('id'));
     }
 
     /**
@@ -191,6 +202,12 @@ final class Schema
             $cols[] = $this->column($name);
         }
         return 'CREATE TABLE IF NOT EXISTS ' . self::quote($this->table) . ' (' . implode(', ', $cols) . ')';
+    }
+
+    /** Renames the column of $name's original name to it (#[Attribute(originalName:)]), its values kept. */
+    public function renameColumn(string $name): string
+    {
+        return 'ALTER TABLE ' . self::quote($this->table) . ' RENAME COLUMN ' . self::quote($this->originalNames[$name]) . ' TO ' . self::quote($name);
     }
 
     /** Adds $name to a table made before the class had it: a column that is not nullable takes its property's default. */

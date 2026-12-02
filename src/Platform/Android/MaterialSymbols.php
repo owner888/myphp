@@ -244,6 +244,7 @@ final class MaterialSymbols
         'square.dashed.inset.filled' => 'select',
         'square.dotted' => 'select',
         'square.grid.3x1.folder.badge.plus' => 'create_new_folder',
+        'folder.badge.plus' => 'create_new_folder',
         'square.stack.3d.up' => 'stacks',
         'star.fill' => 'star.fill',
         'star.leadinghalf.fill' => 'star_half.fill',

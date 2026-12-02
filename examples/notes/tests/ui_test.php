@@ -55,15 +55,18 @@ same(['Welcome to Notes'], array_map(fn(Note $n) => $n->title(), (new Notes("$di
 $phone = new Notes();
 $h = new Headless(Content::file(__DIR__ . '/../view.php', $phone)->view, 390, 844);
 $h->rt->touch = true;
+$now = hrtime(true);
+$h->rt->clock = function () use (&$now): int { return $now; }; // the test's clock: a page slides away before the next tap
+$slid = function () use (&$now, $h): void { $now += 1_000_000_000; $h->frame(3); };
 $h->frame(3);
 check($h->byLabel('Note') !== null, 'phone: the note chosen shows');
-$h->clickLabel('Back'); $h->frame(3);
+$h->clickLabel('Back'); $slid();
 same(null, $phone->selected, 'phone: Back chooses nothing');
 check($h->byText('Welcome to Notes') !== null, 'phone: the list shows');
-$h->clickText('Welcome to Notes'); $h->frame(3);
+$h->clickText('Welcome to Notes'); $slid();
 check($phone->selected !== null && $h->byLabel('Note') !== null, 'phone: a row opens its note');
-$h->clickLabel('Back'); $h->frame(3);
-$h->clickLabel('New note'); $h->frame(3);
+$h->clickLabel('Back'); $slid();
+$h->clickLabel('New note'); $slid();
 check(count($phone->notes) === 2 && $phone->selected === $phone->notes[0]->id && $h->byLabel('Note') !== null, 'phone: New opens the new note');
 
 exit(empty($GLOBALS['failures']) ? 0 : 1);

@@ -79,7 +79,7 @@ final class Symbols implements Platform\Symbols
         'person.crop.circle' => ['avatar-default', 'system-users'], 'person.crop.circle.fill' => ['avatar-default', 'system-users'],
         'star.fill' => ['starred'], 'star.leadinghalf.fill' => ['semi-starred'], 'star.leadinghalf.filled' => ['semi-starred'],
         // Files and time
-        'doc.on.doc' => ['edit-copy'], 'doc' => ['text-x-generic'], 'doc.fill' => ['text-x-generic'], 'folder' => ['folder'], 'folder.fill' => ['folder'], 'square.grid.3x1.folder.badge.plus' => ['folder-new'],
+        'doc.on.doc' => ['edit-copy'], 'doc' => ['text-x-generic'], 'doc.fill' => ['text-x-generic'], 'folder' => ['folder'], 'folder.fill' => ['folder'], 'square.grid.3x1.folder.badge.plus' => ['folder-new'], 'folder.badge.plus' => ['folder-new'], 'note.text' => ['text-x-generic'],
         'square.and.arrow.down' => ['document-save'], 'trash' => ['user-trash'], 'trash.fill' => ['user-trash'],
         'clock' => ['preferences-system-time'], 'clock.fill' => ['preferences-system-time'], 'calendar.badge.clock' => ['x-office-calendar'],
         'clock.arrow.circlepath' => ['document-open-recent'], 'clock.arrow.trianglehead.counterclockwise.rotate.90' => ['document-open-recent'],

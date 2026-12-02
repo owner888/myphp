@@ -1,8 +1,9 @@
 <?php
 // Notes kept by MyPHP\Data, the models of SwiftData over SQLite: Note is a
-// #[Model], the container keeps it in default.store in the app's folder of
-// user data, the sidebar is a Query of the notes newest first, filtered by
-// the search field, and the main context saves the edits itself.
+// #[Model] in a Folder (a relationship: deleting a folder deletes its notes),
+// the container keeps them in default.store in the app's folder of user data,
+// the sidebar is a Query of the notes of the folder chosen, newest first,
+// filtered by the search field, and the main context saves the edits itself.
 // Run: myphp run -d macos examples/data-notes
 declare(strict_types=1);
 
@@ -12,6 +13,7 @@ use MyPHP\UI\Content;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
 class_exists(\MyPHP\App::class) || require __DIR__ . '/../../src/autoload.php';
+require __DIR__ . '/src/Folder.php';
 require __DIR__ . '/src/Note.php';
 require __DIR__ . '/src/Notes.php';
 

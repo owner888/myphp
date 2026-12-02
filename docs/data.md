@@ -122,8 +122,8 @@ SwiftData's, inserting a model whose value the store has already does not
 fail: it updates that row (an upsert), and the model inserted takes it; an
 object of this context that had the row no longer has it (its `id` is
 `null`). Making a value unique on a table whose rows break it throws as the
-container is made. `#[Attribute]` takes `Attribute::unique` alone for now;
-being named as SwiftData's, it hides PHP's own `#[Attribute]` in a file
+container is made. `#[Attribute]` takes `Attribute::unique` and
+`originalName:` for now; being named as SwiftData's, it hides PHP's own `#[Attribute]` in a file
 that imports it, where attribute classes are declared with `#[\Attribute]`.
 
 ## The container and its contexts
@@ -139,8 +139,10 @@ $context = $container->mainContext;
 The container makes the tables, and adds the columns a class has gained
 since the store was made (SwiftData's lightweight migration): a nullable one
 is null in the rows already there, one that is not nullable takes its
-property's default, and without a default the container throws. Columns a
-class lost stay in the table.
+property's default, and without a default the container throws. A property
+renamed says what it was called, as SwiftData's does, and its column is
+renamed, its values kept: `#[Attribute(originalName: 'title')] public string
+$name = '';`. Columns a class lost stay in the table.
 
 | SwiftData | myphp |
 |---|---|
@@ -231,6 +233,6 @@ it is fetched once. A Query is also iterable and countable.
 ## Not yet
 
 Many-to-many relationships (an array on both sides), the other
-`@Attribute` options (`.externalStorage`, `originalName:`), changing a
+`@Attribute` options (`.externalStorage`, `.spotlight`…), changing a
 relationship's delete rule on a store made before, and contexts on other
 threads are not there yet.

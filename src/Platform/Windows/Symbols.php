@@ -69,7 +69,7 @@ final class Symbols implements Platform\Symbols
         'person.crop.circle' => 0xE77B, 'person.crop.circle.fill' => 0xE77B,
         'star.fill' => 0xE735, 'star.leadinghalf.fill' => 0xE7C6, 'star.leadinghalf.filled' => 0xE7C6,
         // Files and time
-        'doc.on.doc' => 0xE8C8, 'doc' => 0xE8A5, 'doc.fill' => 0xE8A5, 'folder' => 0xE8B7, 'folder.fill' => 0xE8B7, 'square.grid.3x1.folder.badge.plus' => 0xE8F4,
+        'doc.on.doc' => 0xE8C8, 'doc' => 0xE8A5, 'doc.fill' => 0xE8A5, 'folder' => 0xE8B7, 'folder.fill' => 0xE8B7, 'square.grid.3x1.folder.badge.plus' => 0xE8F4, 'folder.badge.plus' => 0xE8F4, 'note.text' => 0xE8A5,
         'square.and.arrow.down' => 0xE896, 'trash' => 0xE74D, 'trash.fill' => 0xE74D,
         'clock' => 0xE917, 'clock.fill' => 0xE917, 'calendar.badge.clock' => 0xE787,
         'clock.arrow.circlepath' => 0xE81C, 'clock.arrow.trianglehead.counterclockwise.rotate.90' => 0xE81C, 'doc.badge.clock' => 0xE81C, 'document.badge.clock' => 0xE81C,

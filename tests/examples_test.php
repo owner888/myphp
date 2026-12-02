@@ -481,6 +481,11 @@ same([], array_values($missing), 'and in Chinese');
 exec(escapeshellarg(PHP_BINARY) . ' -d ffi.enable=1 ' . escapeshellarg(__DIR__ . '/../examples/notes/tests/ui_test.php') . ' 2>&1', $lines, $code);
 check($code === 0, "notes: its own test passes:\n" . implode("\n", $lines));
 
+// data-notes, laid out as notes is: notes and folders over MyPHP\Data in memory, a folder deleted with its notes.
+$lines = [];
+exec(escapeshellarg(PHP_BINARY) . ' -d ffi.enable=1 ' . escapeshellarg(__DIR__ . '/../examples/data-notes/tests/ui_test.php') . ' 2>&1', $lines, $code);
+check($code === 0, "data-notes: its own test passes:\n" . implode("\n", $lines));
+
 // inbox: mailboxes with a badge, rows chosen by a click and Cmd-click, opened by a double click, the End button scrolling.
 try { \MyPHP\UI\Image::symbol('doc', 16, 0); $symbols = true; } catch (\FFI\Exception) { $symbols = false; } // the system's symbols: on Linux, GTK's icon theme
 if (!$symbols) { echo "  inbox skipped: the system's symbols need GTK\n"; } else {
