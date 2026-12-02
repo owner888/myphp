@@ -71,8 +71,15 @@ final class JitBenchmark
     public static function status(): array
     {
         $s = function_exists('opcache_get_status') ? opcache_get_status(false) : false;
-        return ['opcache' => $s['opcache_enabled'] ?? false, 'jit' => $s['jit'] ?? null,
-            'script_cached' => function_exists('opcache_is_script_cached') && opcache_is_script_cached(__FILE__)];
+        $ini = [];
+        foreach (['opcache.enable', 'opcache.enable_cli', 'opcache.file_update_protection', 'opcache.validate_timestamps', 'opcache.jit', 'opcache.jit_buffer_size'] as $key) {
+            $value = ini_get($key);
+            $ini[$key] = $value === false ? null : $value;
+        }
+        return ['opcache_loaded' => extension_loaded('Zend OPcache'),
+            'opcache' => $s['opcache_enabled'] ?? false, 'jit' => $s['jit'] ?? null,
+            'script_cached' => function_exists('opcache_is_script_cached') && opcache_is_script_cached(__FILE__),
+            'ini' => $ini];
     }
 
     /** Bytes and cumulative counters, without forcing a GC or retaining cached scripts. */

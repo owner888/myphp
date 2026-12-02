@@ -1184,6 +1184,29 @@ $s->lang = 'es'; $s->name = 'Ada'; $t->frame(2);
 check($t->byText('Perfil') !== null && $t->byText('nombre: 3 bytes') !== null, 'form: in Spanish, its plural');
 $s->lang = 'en'; $t->frame(2);
 check($t->byText('Profile') !== null, 'form: in English again');
+// Check narrow phones as well as the wide keyboard demonstration above.
+foreach ([320, 390] as $phoneWidth) {
+    $phone = new Headless($view, $phoneWidth, 844);
+    $phone->theme = \MyPHP\UI\Theme::phone(false);
+    $phone->rt->touch = true;
+    $phone->frame(2);
+    $pending = [$phone->root];
+    $phoneFields = [];
+    while ($pending !== []) {
+        $node = array_shift($pending);
+        if (in_array($node->kind, [\MyPHP\UI\Node::INPUT, \MyPHP\UI\Node::TEXTAREA], true)) { $phoneFields[] = $phone->rect($node); }
+        array_push($pending, ...$node->kids);
+    }
+    same(6, count($phoneFields), "form {$phoneWidth}pt: six fields");
+    foreach ($phoneFields as [$x, $y, $w]) {
+        check($x >= 0 && $x + $w <= $phoneWidth && $w >= $phoneWidth - 32, "form {$phoneWidth}pt: field fills the padded width");
+    }
+    $s->draft = 'phone message';
+    $s->log = '';
+    $phone->frame(2);
+    $phone->clickText('Send'); $phone->frame();
+    check($s->draft === '' && $s->log === 'phone message', "form {$phoneWidth}pt: touch Send uses the same message handler");
+}
 \MyPHP\Catalog::resetRegistry(); // its catalogs, which requiring locales/Locales.php registered, are not the next tests'
 
 // desktop (the declarative views): the log's context menu, as SwiftUI's contextMenu, clears it.

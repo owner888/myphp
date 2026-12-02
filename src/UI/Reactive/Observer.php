@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace MyPHP\UI\Reactive;
 
 use Closure;
-use PhpToken;
 use ReflectionFunction;
 use ReflectionMethod;
 use ReflectionProperty;
@@ -37,8 +36,6 @@ final class Observer
     /** @var array<int, Scope> */
     private static array $batched = [];
 
-    /** @var array<string, list<PhpToken>> cached tokens by file path */
-    private static array $fileTokens = [];
     /** @var array<string, list<array{props: list<array{0: string, 1: string}>, methods: list<array{0: string, 1: string}>, bare: array<string, true>}>> */
     private static array $closureCache = [];
     /** @var array<string, int> cursor for disambiguating multiple closures on the same line */
@@ -247,7 +244,7 @@ final class Observer
      */
     public static function forgetFile(string $file): void
     {
-        unset(self::$fileTokens[$file]);
+        ClosureSource::forget($file);
         $prefix = "$file:";
         foreach ([&self::$closureCache, &self::$lineCursor] as &$cache) {
             foreach (array_keys($cache) as $key) {
@@ -422,33 +419,11 @@ final class Observer
     /** @return ?array{props: list<array{0: string, 1: string}>, methods: list<array{0: string, 1: string}>, bare: array<string, true>} */
     private static function parseClosureAt(string $file, int $start, int $end): ?array
     {
-        if ($file === '' || str_contains($file, "eval()'d code") || str_contains($file, 'Command line code') || !is_file($file)) {
-            return null;
-        }
         $key = "$file:$start:$end";
         if (!isset(self::$closureCache[$key])) {
-            $tokens = self::$fileTokens[$file] ??= array_values(array_filter(
-                PhpToken::tokenize((string)file_get_contents($file)),
-                static fn(PhpToken $t): bool => !$t->is([T_WHITESPACE, T_COMMENT, T_DOC_COMMENT]),
-            ));
-            $found = [];
-            $n = count($tokens);
-            for ($i = 0; $i < $n; $i++) {
-                $t = $tokens[$i];
-                if ($t->line < $start) {
-                    continue;
-                }
-                if ($t->line > $start) {
-                    break;
-                }
-                if ($t->is(T_FN) || ($t->is(T_FUNCTION) && self::isAnonymousFunction($tokens, $i))) {
-                    [$bodyStart, $bodyEnd, $endLine] = self::closureBounds($tokens, $i);
-                    if ($bodyStart !== null && ($endLine === $end || $start === $end)) {
-                        $found[] = self::scanRange($tokens, $bodyStart, $bodyEnd);
-                    }
-                }
-            }
-            self::$closureCache[$key] = $found;
+            $found = ClosureSource::at($file, $start, $end);
+            $tokens = $found === [] ? [] : ClosureSource::tokens($file);
+            self::$closureCache[$key] = array_map(static fn(array $c) => self::scanRange($tokens, $c[1], $c[2]), $found);
         }
         $list = self::$closureCache[$key];
         if ($list === []) {
@@ -480,10 +455,7 @@ final class Observer
         }
         $start = (int)$rm->getStartLine();
         $end = (int)$rm->getEndLine();
-        $tokens = self::$fileTokens[$file] ??= array_values(array_filter(
-            PhpToken::tokenize((string)file_get_contents($file)),
-            static fn(PhpToken $t): bool => !$t->is([T_WHITESPACE, T_COMMENT, T_DOC_COMMENT]),
-        ));
+        $tokens = ClosureSource::tokens($file);
         $props = [];
         $n = count($tokens);
         for ($i = 0; $i < $n; $i++) {
@@ -513,72 +485,9 @@ final class Observer
         return self::$methodCache[$key] = array_keys($props);
     }
 
-    /** @param list<PhpToken> $tokens */
-    private static function isAnonymousFunction(array $tokens, int $i): bool
-    {
-        $next = $tokens[$i + 1] ?? null;
-        if ($next?->text === '&') {
-            $next = $tokens[$i + 2] ?? null;
-        }
-        return $next?->text === '(';
-    }
-
-    /**
-     * Finds the body token range [$bodyStart, $bodyEnd, $endLine] of the closure at $i.
-     * @param list<PhpToken> $tokens
-     * @return array{0: ?int, 1: int, 2: int}
-     */
-    private static function closureBounds(array $tokens, int $i): array
-    {
-        $n = count($tokens);
-        $isArrow = $tokens[$i]->is(T_FN);
-        $j = $i + 1;
-        if ($j < $n && $tokens[$j]->text === '&') { $j++; }
-        if ($j >= $n || $tokens[$j]->text !== '(') {
-            return [null, $i, $tokens[$i]->line];
-        }
-        for ($d = 0; $j < $n; $j++) {
-            if ($tokens[$j]->text === '(') { $d++; }
-            elseif ($tokens[$j]->text === ')' && --$d === 0) { $j++; break; }
-        }
-        if ($isArrow) {
-            while ($j < $n && !$tokens[$j]->is(T_DOUBLE_ARROW)) { $j++; }
-            if ($j >= $n) { return [null, $i, $tokens[$i]->line]; }
-            $bodyStart = $j + 1;
-            $d = 0;
-            for ($k = $bodyStart; $k < $n; $k++) {
-                $tk = $tokens[$k];
-                if (in_array($tk->text, ['(', '['], true) || $tk->id === 123 || $tk->is([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) {
-                    $d++;
-                } elseif (in_array($tk->text, [')', ']'], true) || $tk->id === 125) {
-                    if ($d === 0) {
-                        return [$bodyStart, $k - 1, $tokens[max($bodyStart, $k - 1)]->line];
-                    }
-                    $d--;
-                } elseif (($tk->text === ',' || $tk->text === ';') && $d === 0) {
-                    return [$bodyStart, $k - 1, $tokens[max($bodyStart, $k - 1)]->line];
-                }
-            }
-            return [$bodyStart, $n - 1, $tokens[$n - 1]->line];
-        }
-        while ($j < $n && $tokens[$j]->id !== 123) { $j++; }
-        if ($j >= $n) { return [null, $i, $tokens[$i]->line]; }
-        $bodyStart = $j + 1;
-        $d = 1;
-        for ($k = $bodyStart; $k < $n; $k++) {
-            $tk = $tokens[$k];
-            if ($tk->id === 123 || $tk->is([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) {
-                $d++;
-            } elseif ($tk->id === 125 && --$d === 0) {
-                return [$bodyStart, $k - 1, $tk->line];
-            }
-        }
-        return [$bodyStart, $n - 1, $tokens[$n - 1]->line];
-    }
-
     /**
      * Scans tokens[$from..$to], skipping nested 0-arg closures and event handler closures.
-     * @param list<PhpToken> $tokens
+     * @param list<\PhpToken> $tokens
      * @return array{props: list<array{0: string, 1: string}>, methods: list<array{0: string, 1: string}>, bare: array<string, true>}
      */
     private static function scanRange(array $tokens, int $from, int $to): array
@@ -588,8 +497,8 @@ final class Observer
         $bare = [];
         for ($i = $from; $i <= $to; $i++) {
             $t = $tokens[$i];
-            if ($t->is(T_FN) || ($t->is(T_FUNCTION) && self::isAnonymousFunction($tokens, $i))) {
-                [, $nestedEnd] = self::closureBounds($tokens, $i);
+            if ($t->is(T_FN) || ($t->is(T_FUNCTION) && ClosureSource::isAnonymousFunction($tokens, $i))) {
+                [, $nestedEnd] = ClosureSource::bounds($tokens, $i);
                 if (self::shouldSkipNestedClosure($tokens, $i)) {
                     $i = $nestedEnd;
                     continue;
@@ -622,7 +531,7 @@ final class Observer
     /**
      * Whether nested closure at $i is a 0-arg child Computed closure or an event handler
      * (and therefore should not pollute the enclosing scope's direct dependencies).
-     * @param list<PhpToken> $tokens
+     * @param list<\PhpToken> $tokens
      */
     private static function shouldSkipNestedClosure(array $tokens, int $i): bool
     {

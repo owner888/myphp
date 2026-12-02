@@ -22,7 +22,7 @@ Android uses AAudio through FFI for the shared PHP audio mixer. Synthesized PCM,
 
 ## Embedded web views
 
-Android supports `Window::newWebView()` in a native window and `WebView($view)` in its declarative content. Create and load the page from `App::whenReady()`; native page operations and changed placements run in order on the Android PHP thread's original stack. Embedded views are rectangular system overlays clipped to the visible native layout rectangle without resizing the browser viewport. Native popovers over them are not supported yet.
+Android supports `Window::newWebView()` in a native window and `WebView($view)` in its declarative content. Create and load the page from `App::whenReady()`; native page operations and changed placements run in order on the Android PHP thread's original stack. Embedded views are rectangular system overlays clipped to the visible native layout rectangle without resizing the browser viewport. The activity pauses and resumes all of its WebViews, including embedded pages. A focused, visible browser receives hardware keys through Android's normal dispatch; touching the native surface returns focus to PHP. Native popovers over them are not supported yet.
 
 ### HTML-only main window
 

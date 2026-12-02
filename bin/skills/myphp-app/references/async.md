@@ -124,6 +124,11 @@ stops it (`docs/native.md`, Processes).
   `Secrets::get($service, $account)`, `Secrets::delete($service, $account)`
   store credentials in the OS keychain (macOS/iOS Keychain, Windows Credential
   Manager, Linux Secret Service, Android AES-256-GCM encrypted store).
+- **Models (SwiftData)**: `#[Model]` classes using `PersistentModel`, a
+  `ModelContainer(for: [Note::class])`, its `mainContext` (insert, delete,
+  save, autosave) and a `Query` property on the state class read as
+  `$this->notes->results` (`docs/data.md`, `examples/data-notes`). Prefer it
+  to hand-written SQL for an app's own records.
 - **SQLite and files**: `Sqlite::open($path)` (`docs/plugins/sqlite.md`)
   returns a `DB` whose `execute()` and `query()` run synchronously on the
   main thread: fine for the small queries of a local database, but not for

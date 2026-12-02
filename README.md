@@ -47,11 +47,11 @@ the state kept ([view files](docs/ui/views.md#view-files-and-hot-reload)).
 
 All five platforms collect `resources/` and `myphp.json`'s listed resources using the same rules, including `resources/android-arm64` and `resources/ios-arm64`. See [Resources](docs/distribution.md#resources).
 
-Android supports rectangularly clipped embedded system web views and an HTML-only main window for inline HTML or HTTP(S) pages (`examples/html-window`, no PHP IPC in this mode). Native PCM sound uses AAudio and the same PHP mixer as the desktop and iOS. See [Android](docs/android.md) and [Audio](docs/audio.md).
+Android supports rectangularly clipped embedded system web views with activity lifecycle and keyboard focus handling, and an HTML-only main window for inline HTML or HTTP(S) pages (`examples/html-window`, no PHP IPC in this mode). Native PCM sound uses AAudio and the same PHP mixer as the desktop and iOS. See [Android](docs/android.md) and [Audio](docs/audio.md).
 
 Use `App::setIdleTimerDisabled(true)` inside `App::whenReady()` to keep the display awake on all five platforms; turn it off when no longer needed. See [Power](docs/native.md#power).
 
-Desktop micro runtime source builds use StaticPHP 3.0.0 (Zig + glibc on Linux); app packaging still uses prebuilt runtimes by default. See [myphp micro](docs/cli.md#myphp-micro). Android ARM64 enables [Tracing JIT](docs/android.md#php-jit-arm64) by default; set `MYPHP_ANDROID_JIT=0` to disable it. Compare both runtimes with [`examples/jit-benchmark`](docs/android.md#php-jit-arm64), including repeated runtime and memory samples via Start Monitor. Use `MYPHP_STATS=30` with INFO logging for real-app draw-rate and memory summaries.
+Desktop micro runtime source builds use StaticPHP 3.0.0 (Zig + glibc on Linux); app packaging still uses prebuilt runtimes by default. See [myphp micro](docs/cli.md#myphp-micro). Android ARM64 enables [Tracing JIT](docs/android.md#php-jit-arm64) by default; set `MYPHP_ANDROID_JIT=0` to disable it. Compare both runtimes with [`examples/jit-benchmark`](docs/android.md#php-jit-arm64), including repeated runtime and memory samples via Start Monitor. Use `MYPHP_STATS=30` with INFO logging for real-app draw-rate and memory summaries. [iOS](docs/ios.md#opcache-and-jit) builds include OPcache but disable JIT; verify actual caching with the same benchmark.
 
 ### Status
 
@@ -234,6 +234,7 @@ What works today, macOS first (the rows name the version that brought them):
 | WebSocket (`Plugins\WebSocket`): open WebSocket connections from PHP with custom handshake headers (Authorization, Cookie, Origin), subprotocols, text and binary messages in order, driven by system libcurl through FFI | works (`examples/websocket`) |
 | fetch (`URLSession` & `Plugins\Fetch`): make non-blocking HTTP/HTTPS requests from PHP via system libcurl and fibers with no CORS restrictions and streaming bodies | works |
 | SQLite (`Plugins\Sqlite`): standard SQLite 3.53.4 C API through FFI; `Sqlite::open`, one statement at a time checked whole before it runs, parameters, `RETURNING`, atomic transactions, read-only connections, busy timeouts, FTS5, R*Tree and JSON | works |
+| Data (`MyPHP\Data`, SwiftData's models over SQLite): `#[Model]` classes and `#[Transient]` properties, `ModelContainer` (default.store, in memory, columns a class gains added), `ModelContext` (insert, delete, save in one transaction, rollback, `hasChanges`, autosave of the main context), `FetchDescriptor` and `SortDescriptor`, predicates as closures of the model turned into SQL (`#Predicate`), `Query` kept current after saves; see docs/data.md | works (`examples/data-notes`, `tests/data_test.php`) |
 | Web pages: `Ipc::bind()` a PHP service, call it from the page, events back, streaming channels, page-side window controls, preload script, generated TypeScript client | works (`examples/webview`) |
 | Menu bar with roles and accelerators, context menus, open/save/message dialogs | works (`examples/desktop`) |
 | App services (mygo's): deep links (`App::onOpenURL`, `registerURLScheme`, myphp.json's `urlSchemes`) and files opened with the app (`onOpenFile`, `fileAssociations`), a single instance (`requestSingleInstanceLock`, `onSecondInstance`), recent documents, opening at login, `Network` (online, metered), `Clipboard` (data in several formats, files, flush), `Secrets` (the Keychain), `Cookies`; pages: find in page, print, print to PDF, permissions (camera, microphone), downloads | works (`examples/services`) |
@@ -310,7 +311,7 @@ App::run();   // MYPHP_GENERATE=src/myphp.ts php app.php writes the typed client
 myphp run -d macos examples/webview          # Notes: a page calling a bound PHP service, with events
 myphp generate examples/webview       # writes examples/webview/myphp.ts, the TypeScript client
 myphp run -d macos examples/desktop          # menus and dialogs
-myphp run -d macos examples/form             # text fields, input methods
+myphp run -d macos examples/form             # text fields, input methods; narrow layouts on iOS and Android too
 myphp run -d macos examples/logview /var/log/system.log   # a log viewer: a table that follows the file, filters, highlights, Cmd+F finds
 myphp run -d macos examples/titlebar [hidden|hiddenInset] [x,y]   # a hidden title bar: the view draws its own under the traffic lights (moved to x,y) and drags the window by it
 myphp run -d macos examples/files [folder]                # a file manager: places, breadcrumbs, icons or a sortable table, Cmd+F finds, Space previews, Delete… trashes
@@ -376,7 +377,7 @@ styling, motion and drawing, with examples that run (`tests/docs_examples_test.p
 side: [the app](docs/app.md), [windows](docs/windows.md), [menus](docs/menus.md), [desktop APIs](docs/native.md),
 [bindings](docs/bindings.md), [the frontend](docs/frontend.md), [clipboard and drag data](docs/data-transfer.md),
 [languages](docs/i18n.md), [the CLI](docs/cli.md), [configuration](docs/configuration.md),
-[building and distributing](docs/distribution.md), [Android and iOS](docs/mobile.md), [coming from SwiftUI](docs/swiftui.md). Plugins: [fetch](docs/plugins/fetch.md),
+[building and distributing](docs/distribution.md), [Android and iOS](docs/mobile.md), [coming from SwiftUI](docs/swiftui.md), [data](docs/data.md). Plugins: [fetch](docs/plugins/fetch.md),
 [SQLite](docs/plugins/sqlite.md), [watch](docs/plugins/watch.md), [WebSocket](docs/plugins/websocket.md),
 [updater](docs/plugins/updater.md), [loading](docs/plugins/loading.md), [glass](docs/plugins/glass.md),
 [game](docs/plugins/game.md), [terminal](docs/plugins/terminal.md), [automation](docs/automation.md).
@@ -443,11 +444,11 @@ App::run();
 
 五平台统一收集 `resources/` 和 `myphp.json` 的资源列表，支持 `resources/android-arm64` 和 `resources/ios-arm64`。参见 [Resources](docs/distribution.md#resources)。
 
-Android 支持按可见矩形裁剪的内嵌系统 WebView，也支持内联 HTML 或 HTTP(S) 网页的独占主窗口（`examples/html-window`，该模式暂不开放 PHP IPC）。原生 PCM 音频通过 AAudio 复用与桌面、iOS 相同的 PHP 混音器。参见 [Android](docs/android.md) 和 [Audio](docs/audio.md)。
+Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦点的内嵌系统 WebView，也支持内联 HTML 或 HTTP(S) 网页的独占主窗口（`examples/html-window`，该模式暂不开放 PHP IPC）。原生 PCM 音频通过 AAudio 复用与桌面、iOS 相同的 PHP 混音器。参见 [Android](docs/android.md) 和 [Audio](docs/audio.md)。
 
 在 `App::whenReady()` 内调用 `App::setIdleTimerDisabled(true)` 可在五平台保持亮屏，不再需要时关闭。参见 [Power](docs/native.md#power)。
 
-桌面 micro 运行时源码构建使用 StaticPHP 3.0.0（Linux 使用 Zig + glibc），应用默认仍使用预编译运行时。Android ARM64 默认开启 Tracing JIT，可通过 `MYPHP_ANDROID_JIT=0` 关闭；`examples/jit-benchmark` 可对比两套独立运行时，并通过 Start Monitor 定时采集耗时和内存指标。真实应用可使用 `MYPHP_STATS=30` 和 INFO 日志记录绘制帧率及内存。
+桌面 micro 运行时源码构建使用 StaticPHP 3.0.0（Linux 使用 Zig + glibc），应用默认仍使用预编译运行时。Android ARM64 默认开启 Tracing JIT，可通过 `MYPHP_ANDROID_JIT=0` 关闭；`examples/jit-benchmark` 可对比两套独立运行时，并通过 Start Monitor 定时采集耗时和内存指标。真实应用可使用 `MYPHP_STATS=30` 和 INFO 日志记录绘制帧率及内存。iOS 已编译 OPcache、关闭 JIT，可用同一基准验证实际脚本缓存。
 
 | 部分 | 状态 |
 |---|---|
@@ -628,6 +629,7 @@ Android 支持按可见矩形裁剪的内嵌系统 WebView，也支持内联 HTM
 | WebSocket（`Plugins\WebSocket`）：从 PHP 建 WebSocket 连接，握手可带任意请求头（Authorization、Cookie、Origin），子协议，文本和二进制消息按序发送；用系统自带的 libcurl，经 FFI | 可用（`examples/websocket`） |
 | fetch（`URLSession` & `Plugins\Fetch`）：通过系统自带的 libcurl 与 Fiber 协程从 PHP 发起无阻塞 HTTP/HTTPS 请求，无 CORS 限制，支持流式响应与 multipart 上传 | 可用 |
 | SQLite（`Plugins\Sqlite`）：经 FFI 调用标准 SQLite 3.53.4 C API；`Sqlite::open`，每次一条语句、执行前整体校验，参数绑定，`RETURNING`，出错整体回滚的原子事务，只读连接，忙等超时，FTS5、R*Tree、JSON | 可用 |
+| 数据（`MyPHP\Data`，SQLite 之上的 SwiftData 模型层）：`#[Model]` 类与 `#[Transient]` 属性，`ModelContainer`（default.store、纯内存、类新增的列自动加上），`ModelContext`（insert、delete、一个事务内 save、rollback、`hasChanges`、主 context 自动保存），`FetchDescriptor` 与 `SortDescriptor`，predicate 写成模型的闭包、翻译成 SQL（`#Predicate`），保存后自动刷新的 `Query`；见 docs/data.md | 可用（`examples/data-notes`、`tests/data_test.php`） |
 | 网页：`Ipc::bind()` 绑定 PHP 服务，页面直接调用，事件回推，流式 channel，页面侧窗口控制，preload 脚本，生成 TypeScript client | 可用（`examples/webview`） |
 | 菜单栏（角色、快捷键）、右键菜单、打开/保存/消息对话框 | 可用（`examples/desktop`） |
 | App 服务（mygo 的）：深链接（`App::onOpenURL`、`registerURLScheme`、myphp.json 的 `urlSchemes`）与用本应用打开的文件（`onOpenFile`、`fileAssociations`）、单实例（`requestSingleInstanceLock`、`onSecondInstance`）、最近文档、登录时启动、`Network`（是否联网、是否按流量计费）、`Clipboard`（多格式数据、文件、flush）、`Secrets`（钥匙串）、`Cookies`；网页：页内查找、打印、打印为 PDF、权限（摄像头、麦克风）、下载 | 可用（`examples/services`） |
@@ -699,7 +701,7 @@ App::run();   // MYPHP_GENERATE=src/myphp.ts php app.php 则只生成带类型�
 myphp run -d macos examples/webview          # Notes：页面调用绑定的 PHP 服务，带事件
 myphp generate examples/webview       # 生成 examples/webview/myphp.ts（TypeScript client）
 myphp run -d macos examples/desktop          # 菜单和对话框
-myphp run -d macos examples/form             # 文本框、输入法
+myphp run -d macos examples/form             # 文本框、输入法，iOS 和 Android 也支持窄屏布局
 myphp run -d macos examples/logview /var/log/system.log   # 日志查看器：跟随文件增长、过滤、高亮、Cmd+F 查找
 myphp run -d macos examples/titlebar [hidden|hiddenInset] [x,y]   # 隐藏标题栏：视图在红绿灯下自己画标题栏（x,y 可挪红绿灯），拖它移动窗口
 myphp run -d macos examples/files [目录]                   # 文件管理器：常用位置、路径面包屑、图标或可排序表格、Cmd+F 查找、空格预览、Delete… 移到废纸篓
@@ -763,7 +765,7 @@ myphp run -d macos examples/loading          # loading.dev 的 29 个加载指�
 示例都能运行（`tests/docs_examples_test.php` 会构建它们）。应用侧：[应用](docs/app.md)、[窗口](docs/windows.md)、
 [菜单](docs/menus.md)、[桌面 API](docs/native.md)、[绑定](docs/bindings.md)、[前端](docs/frontend.md)、
 [剪贴板与拖拽数据](docs/data-transfer.md)、[多语言](docs/i18n.md)、[命令行](docs/cli.md)、[配置](docs/configuration.md)、
-[构建与分发](docs/distribution.md)、[Android 与 iOS](docs/mobile.md)、[从 SwiftUI 过来](docs/swiftui.md)。插件：[fetch](docs/plugins/fetch.md)、[SQLite](docs/plugins/sqlite.md)、
+[构建与分发](docs/distribution.md)、[Android 与 iOS](docs/mobile.md)、[从 SwiftUI 过来](docs/swiftui.md)、[数据](docs/data.md)。插件：[fetch](docs/plugins/fetch.md)、[SQLite](docs/plugins/sqlite.md)、
 [watch](docs/plugins/watch.md)、[WebSocket](docs/plugins/websocket.md)、[updater](docs/plugins/updater.md)、
 [loading](docs/plugins/loading.md)、[glass](docs/plugins/glass.md)、[game](docs/plugins/game.md)、
 [terminal](docs/plugins/terminal.md)、[automation](docs/automation.md)。

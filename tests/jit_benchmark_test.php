@@ -11,6 +11,7 @@ foreach ($report['rows'] as $row) {
     check($row['min_ms'] <= $row['median_ms'] && $row['median_ms'] <= $row['max_ms'], "$row[id]: sample range contains the median");
 }
 check(array_key_exists('script_cached', $report['before']) && array_key_exists('jit', $report['after']), 'report records actual script caching and JIT status');
+check(array_key_exists('opcache_loaded', $report['after']) && array_key_exists('opcache.file_update_protection', $report['after']['ini']) && array_key_exists('opcache.validate_timestamps', $report['after']['ini']), 'diagnostic distinguishes extension availability, caching and relevant INI values');
 $sample = \JitBenchmark::sample();
 check($sample['heap_bytes'] > 0 && $sample['allocated_bytes'] >= $sample['heap_bytes'], 'monitor reports actual PHP heap and allocator bytes');
 check($sample['peak_bytes'] >= $sample['allocated_bytes'], 'peak covers current allocation');

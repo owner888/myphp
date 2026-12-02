@@ -4,8 +4,9 @@ declare(strict_types=1);
 return fn() => Form()(
     Section(header: 'Runtime')(
         LabeledContent('PHP', PHP_VERSION),
-        LabeledContent('OPcache', ($this->report['after']['opcache'] ?? false) ? 'On' : 'Not measured / off'),
-        LabeledContent('JIT', ($this->report['after']['jit']['on'] ?? false) ? 'On' : 'Not measured / off'),
+        LabeledContent('OPcache', $this->report === [] ? 'Not measured' : ($this->report['after']['opcache'] ? 'On' : ($this->report['after']['opcache_loaded'] ? 'Off' : 'Unavailable'))),
+        LabeledContent('Script cached', $this->report === [] ? 'Not measured' : ($this->report['after']['script_cached'] ? 'Yes' : 'No')),
+        LabeledContent('JIT', $this->report === [] ? 'Not measured' : ($this->report['after']['jit'] === null ? 'Not reported' : ($this->report['after']['jit']['on'] ? 'On' : 'Off'))),
         Button('Run Benchmark', action: fn() => $this->run())->buttonStyle(ButtonStyle::borderedProminent),
         Button($this->monitoring ? 'Stop Monitor' : 'Start Monitor (30s)', action: fn() => $this->toggleMonitor()),
         $this->error === '' ? null : Text(verbatim: $this->error),

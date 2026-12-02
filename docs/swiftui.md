@@ -86,6 +86,21 @@ $view = fn() => Form()(
 );
 ```
 
+## Data (SwiftData)
+
+| SwiftData | myphp (`MyPHP\Data`, see [Data](data.md)) |
+|---|---|
+| `@Model final class Note { var title = "" }` | `#[Model] final class Note { use PersistentModel; public string $title = ''; }` |
+| `@Transient var editing = false` | `#[Transient] public bool $editing = false;` |
+| `.modelContainer(for: Note.self)` | `$container = new ModelContainer(for: [Note::class])`, made once the app's name is set |
+| `ModelConfiguration(isStoredInMemoryOnly: true)` | `new ModelConfiguration(isStoredInMemoryOnly: true)` |
+| `@Environment(\.modelContext) var context` | `$container->mainContext`, given to the state class |
+| `@Query(sort: \Note.created, order: .reverse) var notes: [Note]` | `public Query $notes;` = `new Query(Note::class, in: $context, sort: 'created', order: SortOrder::reverse)`, read as `$this->notes->results` |
+| `#Predicate<Note> { $0.title.contains(s) }` | `fn(Note $n) => str_contains($n->title, $s)`, turned into SQL (see [Data](data.md), Predicates) |
+| `FetchDescriptor<Note>(predicate:, sortBy:)` | `new FetchDescriptor(Note::class, predicate:, sortBy:)`: the generic argument is the first |
+| `context.insert`, `delete`, `save`, `rollback`, `fetch(FetchDescriptor)`, `fetchCount`, `hasChanges`, `autosaveEnabled` | The same names on `ModelContext` |
+| `ForEach(notes) { … }` (Identifiable) | `Each($this->notes->results, id: 'id')`, `PersistentModel`'s `$id` |
+
 ## Layout
 
 | SwiftUI | myphp |

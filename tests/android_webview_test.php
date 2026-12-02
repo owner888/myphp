@@ -54,3 +54,7 @@ same([1, 1, 3, 3, 1, 1, 3, 3], WebView::placement([0.4, 0.4, 1.2, 1.2], [0, 0, 2
 
 $window = file_get_contents(__DIR__ . '/../src/Platform/Android/Window.php');
 check(str_contains($window, '$rt->webPlaces') && str_contains($window, '$v->place('), 'Android: native window presents the embedded web view placements');
+$activity = file_get_contents(__DIR__ . '/../bin/template/android/src/com/owner888/myphp/MyphpActivity.java');
+check(str_contains($activity, 'for (WebView webView : sWebViews.values()) webView.onPause()') && str_contains($activity, 'for (WebView webView : sWebViews.values()) webView.onResume()'), 'Android: every embedded and main page follows activity lifecycle');
+check(str_contains($activity, 'if (!sInstance.mResumed) wv.onPause()'), 'Android: a newly queued page starts paused while activity is stopped');
+check(str_contains($activity, 'webView.isShown() && webView.hasFocus()') && str_contains($activity, 'action == MotionEvent.ACTION_DOWN && !v.hasFocus()'), 'Android: focused browser gets hardware keys, native touch restores surface focus');

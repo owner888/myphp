@@ -106,6 +106,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     private MyphpAccess access;
     private FrameLayout mRootLayout;
     private WebView mMainWebView;
+    private boolean mResumed;
     private static final Map<Integer, WebView> sWebViews = new HashMap<>();
     private static final Paint sTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     // The font each glyph was shaped in, by its style and id: Roboto is one variable font, so a glyph's id is the same in
@@ -191,6 +192,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
         surfaceView.setFocusableInTouchMode(true);
         surfaceView.setOnTouchListener((v, event) -> {
             int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN && !v.hasFocus()) v.requestFocus();
             float x = event.getX();
             float y = event.getY();
             long time = event.getEventTime();
@@ -235,7 +237,8 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     protected void onPause() {
         super.onPause();
         Log.i(TAG, "onPause");
-        if (mMainWebView != null) mMainWebView.onPause();
+        mResumed = false;
+        for (WebView webView : sWebViews.values()) webView.onPause();
         nativePause();
     }
 
@@ -243,7 +246,8 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     protected void onResume() {
         super.onResume();
         Log.i(TAG, "onResume");
-        if (mMainWebView != null) mMainWebView.onResume();
+        mResumed = true;
+        for (WebView webView : sWebViews.values()) webView.onResume();
         notifyConfiguration(null);
         nativeResume();
     }
@@ -285,6 +289,9 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (mMainWebView != null && mMainWebView.getVisibility() == View.VISIBLE) return super.dispatchKeyEvent(event);
+        for (WebView webView : sWebViews.values()) {
+            if (webView.isShown() && webView.hasFocus()) return super.dispatchKeyEvent(event);
+        }
         int code = event.getKeyCode();
         int action = event.getAction();
         if (action == KeyEvent.ACTION_DOWN || action == KeyEvent.ACTION_UP) {
@@ -1162,6 +1169,7 @@ public class MyphpActivity extends Activity implements SurfaceHolder.Callback {
                 wv.setVisibility(View.GONE);
                 sInstance.mRootLayout.addView(wv, lp);
                 sWebViews.put(pageId, wv);
+                if (!sInstance.mResumed) wv.onPause();
             } catch (Exception e) {
                 Log.e(TAG, "createWebView error", e);
             }

@@ -198,6 +198,8 @@ are folders under it.
 
 The `examples/photos` gallery uses image-only filters and `multiple: true` on phones and tablets, not the desktop folder chooser. It shows only returned copies and lets the user tap an image and return to the grid. `examples/files` uses a `NavigationStack` of app locations, folders and read-only file details on phones; the desktop grid and table stay available on wider devices. These examples do not require broad storage permissions.
 
+`examples/form` adapts to the available width with `GeometryReader`: narrow windows put each label above its full-width field, stack settings, and offer a touch Send button. Wider windows keep the side-by-side field labels, desktop controls and keyboard shortcuts. The same text bindings and submit/send handlers serve both layouts.
+
 A list's rows take swipe actions, as Mail's: `->swipeActions()` on a row,
 its buttons uncovered at its end as the finger drags the row toward the
 start, the first nearest the content, a destructive one red; let go past

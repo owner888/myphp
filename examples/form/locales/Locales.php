@@ -74,6 +74,14 @@ final class Locales
     }
 
     /**
+     * Says "Send" in the language the app shows.
+     */
+    public static function Send(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Send();
+    }
+
+    /**
      * Says "Sent" in the language the app shows.
      */
     public static function Sent(): string
@@ -205,6 +213,14 @@ final class LocalesMessages
     public function Message(): string
     {
         return Locales::$catalog->format($this->locale, 'Message', []);
+    }
+
+    /**
+     * Says "Send" in the language of these messages.
+     */
+    public function Send(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Send', []);
     }
 
     /**
