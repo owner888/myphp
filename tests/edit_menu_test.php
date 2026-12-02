@@ -118,3 +118,24 @@ $t->frame();
 $t->clickLabel('field'); $t->frame();
 $t->input->push(['edit', 'paste', "from\r\nthe menu"]); $t->frame();
 same(["from\nthe menu", 'from the menu'], [$seen, $st->text], 'a paste with its text: onPaste sees it, a single-line field takes it on one line');
+
+// Undo and Redo the focus leaves: the app's UndoManager's, as AppKit's responder chain ends at the window's.
+$undo = \MyPHP\App::undoManager();
+$undo->removeAllActions();
+$t = new Headless(function (Context $c): void { $c->column()->size(100, 20)->focusable()->label('canvas'); $c->end(); }, 300, 60);
+$t->frame();
+$t->clickLabel('canvas'); $t->frame();
+check(!$t->rt->commandEnabled('undo') && !$t->rt->commandEnabled('redo'), 'nothing to undo: Undo and Redo disabled');
+$color = 'red';
+$paint = function (string $to) use (&$paint, &$color, $undo): void {
+    $was = $color;
+    $color = $to;
+    $undo->registerUndo(fn() => $paint($was));
+};
+$undo->beginUndoGrouping(); $paint('blue'); $undo->endUndoGrouping();
+check($t->rt->commandEnabled('undo') && !$t->rt->commandEnabled('redo'), 'the app\'s UndoManager has a change: Undo enabled');
+$t->input->push(['edit', 'undo']); $t->frame();
+same(['red', true], [$color, $t->rt->commandEnabled('redo')], 'the Edit menu\'s Undo undoes it, and Redo is enabled');
+$t->input->push(['edit', 'redo']); $t->frame();
+same('blue', $color, 'Redo redoes it');
+$undo->removeAllActions();

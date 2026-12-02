@@ -7,6 +7,7 @@ use InvalidArgumentException;
 use MyPHP\App;
 use MyPHP\Native\Docs\Host;
 use MyPHP\Plugins\Sqlite\{Blob, DB};
+use MyPHP\UndoManager;
 use MyPHP\UI\Reactive\Observer;
 use RuntimeException;
 use WeakMap;
@@ -53,6 +54,29 @@ final class ModelContext
     /** How often, in seconds, an autosaving context looks for changed properties, as Documents' autosaveDelay. */
     public float $autosaveDelay = 5.0;
 
+    /**
+     * Where its changes are registered to be undone, as SwiftData's undoManager; null for nowhere. An insert and a
+     * delete register as they are made; properties are plain, so their changes register at the manager's
+     * checkpoints (a click, the focus moved, an undo, the menu asking), as Core Data's do, those since the last one
+     * undone together. A delete undone after its save inserts the model again, the models its rule deleted or
+     * nullified with it. rollback() forgets them all.
+     */
+    public ?UndoManager $undoManager = null {
+        set {
+            $this->undoManager = $value;
+            if ($value !== null && !in_array($value, $this->observed, true)) {
+                $this->observed[] = $value;
+                $ref = WeakReference::create($this);
+                $value->onCheckpoint(static function () use ($ref, $value): void {
+                    $c = $ref->get();
+                    if ($c !== null && $c->undoManager === $value) { $c->registerEdits(); }
+                });
+            }
+            $this->undoState = new WeakMap();
+            foreach ([...array_values($this->inserted), ...$this->savedModels()] as $m) { $this->undoState[$m] = Schema::of($m::class)->values($m); }
+        }
+    }
+
     /** Whether a save would write anything: a model inserted or deleted, a loaded one's property or array changed, or one related to a model not saved yet. */
     public bool $hasChanges {
         get {
@@ -85,6 +109,10 @@ final class ModelContext
     private array $inserted = [];
     /** @var array<int, object> by spl_object_id */
     private array $deleted = [];
+    /** @var WeakMap<object, array<string, mixed>> each model's stored properties as the last checkpoint saw them (Schema::values) */
+    private WeakMap $undoState;
+    /** @var list<UndoManager> the managers whose checkpoints it observes */
+    private array $observed = [];
     /** @var array<class-string, int> the changes to each class's models a fetch sees: a Query fetches again when it moved */
     private array $generations = [];
     private bool $ticking = false;
@@ -94,6 +122,7 @@ final class ModelContext
     {
         $this->saved = new WeakMap();
         $this->members = new WeakMap();
+        $this->undoState = new WeakMap();
         $ref = WeakReference::create($this);
         $save = static function () use ($ref): void { $ref->get()?->autosave(); };
         App::onDidResignActive($save);
@@ -112,6 +141,11 @@ final class ModelContext
             throw new InvalidArgumentException('data: the ' . $model::class . ' ' . $s->idOf($model) . " is another context's");
         }
         $this->inserted[spl_object_id($model)] = $model;
+        if ($this->undoManager !== null) {
+            $this->undoState[$model] = $s->values($model);
+            $ref = WeakReference::create($this);
+            $this->undoManager->registerUndo(static function () use ($ref, $model): void { $ref->get()?->delete($model); });
+        }
         $this->touch($model::class);
         $this->changed();
     }
@@ -126,6 +160,10 @@ final class ModelContext
             $this->deleted[$key] = $model;
         } else {
             throw new InvalidArgumentException('data: the ' . $model::class . ' is not in this context');
+        }
+        if ($this->undoManager !== null) {
+            $ref = WeakReference::create($this);
+            $this->undoManager->registerUndo(static function () use ($ref, $model): void { $ref->get()?->undelete($model); });
         }
         $this->touch($model::class);
         $this->changed();
@@ -242,6 +280,10 @@ final class ModelContext
             foreach ($this->members[$m] ?? [] as $name => $list) { $s->set($m, $name, $list); }
         }
         $this->inserted = $this->deleted = [];
+        if ($this->undoManager !== null) { // as Core Data's: what was undoable is no longer what the models are
+            $this->undoManager->removeAllActions();
+            foreach ($this->savedModels() as $m) { $this->undoState[$m] = Schema::of($m::class)->values($m); }
+        }
         Observer::batch(function (): void {
             foreach ($this->container->schema as $class) { $this->touch($class); }
         });
@@ -408,6 +450,77 @@ final class ModelContext
         Observer::trigger($this, $class);
     }
 
+    /**
+     * Undoes delete($m): a delete not saved yet is dropped; a model deleted since, or an insert dropped, is inserted
+     * again, the models its arrays hold with it (those its rule deleted, nullified or parted from it, which keep
+     * naming it or are still in its arrays), as a save inserts what a model relates to.
+     */
+    private function undelete(object $m): void
+    {
+        $key = spl_object_id($m);
+        if (isset($this->deleted[$key])) {
+            unset($this->deleted[$key]);
+            $ref = WeakReference::create($this);
+            $this->undoManager?->registerUndo(static function () use ($ref, $m): void { $ref->get()?->delete($m); });
+            $this->touch($m::class);
+            $this->changed();
+        } else {
+            $this->insert($m); // which registers the delete again, the redo
+        }
+    }
+
+    /**
+     * Registers the changes to its models' stored properties since the last checkpoint as one action, as Core Data's
+     * context registers its objects' changes as Foundation's checkpoint comes: an undo puts them back, and registers
+     * what it changed, the redo.
+     */
+    private function registerEdits(): void
+    {
+        if ($this->undoManager === null || !$this->undoManager->isUndoRegistrationEnabled()) {
+            return;
+        }
+        $edits = []; // [model, values before, values after]
+        foreach ([...array_values($this->inserted), ...$this->savedModels()] as $m) {
+            $now = Schema::of($m::class)->values($m);
+            $was = $this->undoState[$m] ?? null;
+            $this->undoState[$m] = $now;
+            if ($was === null || $was === $now) {
+                continue; // loaded since: as it is is where its changes start
+            }
+            $names = array_keys(array_filter($now, fn(mixed $v, string $n) => !array_key_exists($n, $was) || $was[$n] !== $v, ARRAY_FILTER_USE_BOTH));
+            if ($names !== []) {
+                $edits[] = [$m, array_intersect_key($was, array_flip($names)), array_intersect_key($now, array_flip($names))];
+            }
+        }
+        if ($edits !== []) {
+            $ref = WeakReference::create($this);
+            $this->undoManager->registerUndo(static function () use ($ref, $edits): void { $ref->get()?->putBack($edits); });
+        }
+    }
+
+    /**
+     * Puts the values before of each edit back, and registers the edits the other way round, the redo.
+     *
+     * @param list<array{0: object, 1: array<string, mixed>, 2: array<string, mixed>}> $edits
+     */
+    private function putBack(array $edits): void
+    {
+        $classes = [];
+        foreach ($edits as [$m, $before]) {
+            $s = Schema::of($m::class);
+            foreach ($before as $name => $v) { $s->set($m, $name, $v); }
+            $this->undoState[$m] = $s->values($m);
+            $classes[$m::class] = true;
+        }
+        $ref = WeakReference::create($this);
+        $back = array_map(fn(array $e) => [$e[0], $e[2], $e[1]], $edits);
+        $this->undoManager?->registerUndo(static function () use ($ref, $back): void { $ref->get()?->putBack($back); });
+        Observer::batch(function () use ($classes): void {
+            foreach (array_keys($classes) as $class) { $this->touch($class); }
+        });
+        $this->arm();
+    }
+
     /** $m's schema: a #[Model] of a class of the container's, or it throws. */
     private function schemaOf(object $m): Schema
     {
@@ -497,13 +610,27 @@ final class ModelContext
                 }
                 foreach ($owners as $owner) {
                     $list = $lists[spl_object_id($owner)] ?? [];
-                    $s->set($owner, $name, $list);
+                    $this->keep($owner, $s, $name, $list);
                     $this->members[$owner] = [...($this->members[$owner] ?? []), $name => $list];
                 }
             }
         }
         if ($new !== []) {
             $this->loadArrays($new);
+        }
+    }
+
+    /**
+     * Sets $m's $name as the context does to keep a relationship's two sides in step or to load it: not a change to
+     * undo, which the save works out again from what is undone.
+     */
+    private function keep(object $m, Schema $s, string $name, mixed $value): void
+    {
+        $s->set($m, $name, $value);
+        if (isset($this->undoState[$m])) {
+            $state = $this->undoState[$m];
+            $state[$name] = $value;
+            $this->undoState[$m] = $state;
         }
     }
 
@@ -519,6 +646,9 @@ final class ModelContext
         }
         $this->registered[$m::class][$id] = WeakReference::create($m);
         $this->saved[$m] = $row;
+        if ($this->undoManager !== null && !isset($this->undoState[$m])) {
+            $this->undoState[$m] = $s->values($m); // loaded: where its changes start (its arrays as they load, keep())
+        }
         if (!isset($this->members[$m])) {
             $lists = [];
             foreach ($s->toMany as $name => $_) { $lists[$name] = $s->get($m, $name); }
@@ -616,7 +746,7 @@ final class ModelContext
                 $now = $this->array($owner, $s, $name);
                 $was = $this->members[$owner][$name] ?? [];
                 foreach ($now as $e) {
-                    if (!in_array($e, $was, true) && $os->get($e, $back) !== $owner) { $os->set($e, $back, $owner); }
+                    if (!in_array($e, $was, true) && $os->get($e, $back) !== $owner) { $os->set($e, $back, $owner); } // a change of the array's, undone with it
                 }
                 foreach ($was as $e) {
                     if (!in_array($e, $now, true) && $os->get($e, $back) === $owner) { $os->set($e, $back, null); }
@@ -648,7 +778,7 @@ final class ModelContext
                 foreach ($children as $c) {
                     if (!in_array($c, $list, true)) { $list[] = $c; }
                 }
-                $s->set($owner, $name, $list);
+                $this->keep($owner, $s, $name, $list);
                 $this->members[$owner] = [...($this->members[$owner] ?? []), $name => $list];
             }
         }
@@ -710,7 +840,7 @@ final class ModelContext
             } elseif (!$pair) {
                 $list = array_values(array_filter($list, fn(object $x) => $x !== $m));
             }
-            $es->set($e, $back, $list);
+            $this->keep($e, $es, $back, $list);
             $this->members[$e] = [...($this->members[$e] ?? []), $back => $list];
         }
         foreach ($this->savedModels() as $m) {
@@ -744,7 +874,7 @@ final class ModelContext
                 foreach ($this->savedModels() as $x) {
                     if ($x instanceof $class && in_array($m, $list = $cs->get($x, $name), true)) {
                         $list = array_values(array_filter($list, fn(object $y) => $y !== $m));
-                        $cs->set($x, $name, $list);
+                        $this->keep($x, $cs, $name, $list);
                         $this->members[$x] = [...($this->members[$x] ?? []), $name => $list];
                         $changed[] = $class;
                     }
@@ -770,7 +900,7 @@ final class ModelContext
                     if ($rule === DeleteRule::cascade) {
                         array_push($changed, ...$this->forget($child));
                     } else {
-                        $cs->set($child, $back, null);
+                        $this->keep($child, $cs, $back, null);
                         $this->saved[$child] = [...$this->saved[$child], $back => null];
                     }
                 }

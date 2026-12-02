@@ -14,6 +14,7 @@ use DateTimeImmutable;
 use MyPHP\Data\{Attribute, DeleteRule, FetchDescriptor, FetchResultsCollection, Index, Model, ModelConfiguration, ModelContainer, ModelContext, PersistentModel, Predicate, Query, Relationship, Schema, SortDescriptor, SortOrder, Transient, Unique};
 use MyPHP\Plugins\Sqlite\{Blob, Error};
 use MyPHP\Native\Docs\Host;
+use MyPHP\UndoManager;
 use MyPHP\Plugins\Sqlite\Sqlite;
 
 try {
@@ -687,6 +688,96 @@ $memory = fn(): ModelContainer => new ModelContainer(for: [DataTask::class], con
     check(str_contains($make('MyPHP\Tests\DataBad9\Owner'), 'constructor'), 'a value object\'s public properties are its constructor\'s parameters');
     eval('namespace MyPHP\Tests\DataBad10; #[\MyPHP\Data\Model] final class Owner { use \MyPHP\Data\PersistentModel; #[\MyPHP\Data\Attribute, \MyPHP\Data\Relationship] public array $list = []; }');
     check(str_contains($make('MyPHP\Tests\DataBad10\Owner'), 'not both'), 'an array is a relationship or keeps values');
+})();
+
+(function () use ($memory) {
+    // Undo, as SwiftData's undoManager: an insert and a delete register as they are made, the properties changed at the
+    // manager's checkpoints (a click, an undo), those since the last undone together; a delete undone after its save
+    // inserts the model again, the notes its cascade deleted with it; rollback forgets them all.
+    $later = [];
+    Host::$later = function (Closure $fn) use (&$later): void { $later[] = $fn; };
+    $turn = function () use (&$later): void { while ($later !== []) { array_shift($later)(); } };
+    try {
+        $c = $memory();
+        $ctx = new ModelContext($c);
+        $undo = new UndoManager();
+        $ctx->undoManager = $undo;
+        $count = fn() => $ctx->fetchCount(new FetchDescriptor(DataTask::class));
+        $t = new DataTask('Milk', 1);
+        $ctx->insert($t);
+        $turn();
+        $undo->undo();
+        same([0, true], [$count(), $undo->canRedo], 'an insert undone');
+        $undo->redo();
+        same(1, $count(), 'and redone');
+        $ctx->save();
+        $t->title = 'Oat milk';
+        $t->rank = 2;
+        $undo->checkpoint(); // a click
+        $turn();
+        $t->title = 'Soy milk';
+        $undo->undo();
+        same('Oat milk', $t->title, 'what changed since the last checkpoint undone first');
+        $undo->undo();
+        same(['Milk', 1], [$t->title, $t->rank], 'a checkpoint\'s changes undone together');
+        $undo->redo();
+        same(['Oat milk', 2], [$t->title, $t->rank], 'and redone');
+        $ctx->save();
+        same([['Oat milk', 2]], $c->db()->query('SELECT "title", "rank" FROM "DataTask"')->values, 'a redo saved as any change');
+
+        $ctx->delete($t);
+        $ctx->save();
+        $turn();
+        same([null, 0], [$t->id, $count()], 'deleted and saved');
+        $undo->undo();
+        $ctx->save();
+        check($t->id !== null && $count() === 1 && $t->title === 'Oat milk', 'a delete undone after its save: the model inserted again, as it was');
+
+        $t->title = 'x';
+        $ctx->rollback();
+        check(!$undo->canUndo && !$undo->canRedo, 'rollback forgets what could be undone, as Core Data\'s');
+        $c->close();
+
+        // A folder deleted with its notes (cascade), undone after the save: the notes back in it.
+        $c = new ModelContainer(for: [DataNote::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true));
+        $ctx = new ModelContext($c);
+        $ctx->undoManager = $undo;
+        $home = new DataFolder('Home');
+        $home->notes = [new DataNote('Milk'), new DataNote('Eggs')];
+        $ctx->insert($home);
+        $ctx->save();
+        $turn();
+        $undo->removeAllActions();
+        $ctx->delete($home);
+        $ctx->save();
+        $turn();
+        same(0, $c->db()->query('SELECT count(*) FROM "DataNote"')->values[0][0], 'its notes deleted with it');
+        $undo->undo();
+        $ctx->save();
+        same([['Milk', $home->id], ['Eggs', $home->id]], $c->db()->query('SELECT "title", "folder" FROM "DataNote" ORDER BY "id"')->values, 'undone: the folder back, its notes in it');
+
+        // A note moved to another folder, undone: in its folder again as the context saves.
+        $work = new DataFolder('Work');
+        $ctx->insert($work);
+        $ctx->save();
+        $turn();
+        $milk = $home->notes[0];
+        $milk->folder = $work;
+        $ctx->save();
+        $undo->undo();
+        $ctx->save();
+        same([$home, ['Eggs', 'Milk'], []], [$milk->folder, array_map(fn(DataNote $n) => $n->title, $home->notes), $work->notes], 'a move undone: the note in its folder again, at the end of its array, as a move puts it');
+        $c->close();
+
+        // isUndoEnabled: the main context's in the app's UndoManager.
+        $c = new ModelContainer(for: [DataTask::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true), isUndoEnabled: true);
+        same(\MyPHP\App::undoManager(), $c->mainContext->undoManager, 'isUndoEnabled: the main context registers in App::undoManager()');
+        same(null, (new ModelContainer(for: [DataTask::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true)))->mainContext->undoManager, 'off by default');
+        $c->mainContext->autosaveEnabled = false;
+        $c->close();
+    } finally {
+        Host::$later = null;
+    }
 })();
 
 (function () use ($memory) {

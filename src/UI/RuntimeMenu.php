@@ -533,9 +533,9 @@ trait RuntimeMenu
             return $this->editCommandOn($f, $name);
         }
         if ($f !== null && isset($this->textIndex[$f])) {
-            return in_array($name, ['copy', 'selectAll'], true) ? $this->editCommandOn($f, $name) : $this->commandShortcut($name);
+            return in_array($name, ['copy', 'selectAll'], true) ? $this->editCommandOn($f, $name) : $this->undoCommand($name, false) || $this->commandShortcut($name);
         }
-        return $this->commandShortcut($name);
+        return $this->undoCommand($name, false) || $this->commandShortcut($name);
     }
 
     /** A key with modifiers written as menus take it, as "Super+Shift+z" (mygo's accelerator); "" for a key menus cannot show. */

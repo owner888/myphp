@@ -73,6 +73,7 @@ the framework): no `use` line, as SwiftUI needs no import beyond
 | `@Binding var on: Bool`, passed as `$on` | The property or `State` itself: `Toggle('Wi-Fi', isOn: $app->on)`; `Binding::of($app, 'on')` or `Binding(get:, set:)` |
 | `@StateObject`, `@Observable` | PHP 8.4 Property Hooks (`Observer::get` / `Observer::set`) + `fn() => …` child closures (or `Computed(fn() => …)`) for fine-grained retained subtrees |
 | `@Environment(\.colorScheme)` | `->preferredColorScheme()` to set it; the theme follows the system |
+| `@Environment(\.undoManager)` | `App::undoManager()`, Foundation's `UndoManager`, which the Edit menu's Undo and Redo act on outside text fields |
 | `@FocusState` | `->focused($app->editing)`, `->defaultFocus()` |
 | `onChange(of: value) { }` | `->onChange(of: $app->value, action: fn() => …)` |
 | `@AppStorage` | A file under `App::path(PathName::UserData)`, read when the state is made, written from its methods |
@@ -99,6 +100,7 @@ $view = fn() => Form()(
 | `var tags: [String]`, `var place: Place?` (`Codable`) | `#[Attribute] public array $tags = [];`, `public ?Place $place = null;`: kept as JSON |
 | `.modelContainer(for: Note.self)` | `$container = new ModelContainer(for: [Note::class])`, made once the app's name is set |
 | `ModelConfiguration(isStoredInMemoryOnly: true)` | `new ModelConfiguration(isStoredInMemoryOnly: true)` |
+| `.modelContainer(for: Note.self, isUndoEnabled: true)`, `context.undoManager` | `new ModelContainer(for: [Note::class], isUndoEnabled: true)`, the main context's `undoManager` `App::undoManager()` |
 | `@Environment(\.modelContext) var context` | `$container->mainContext`, given to the state class |
 | `@Query(sort: \Note.created, order: .reverse) var notes: [Note]` | `public Query $notes;` = `new Query(Note::class, in: $context, sort: 'created', order: SortOrder::reverse)`, read as `$this->notes->results` |
 | `#Predicate<Note> { $0.title.contains(s) }` | `fn(Note $n) => str_contains($n->title, $s)`, turned into SQL (see [Data](data.md), Predicates) |

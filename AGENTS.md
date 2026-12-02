@@ -37,7 +37,7 @@ bin/myphp          CLI, as Flutter's, the one way to run and build on every plat
                    ffigen/jnigen (C, Apple ObjC & Android JNI bindings), i18n check, run -d android|ios|macos|linux (packages, installs, starts, follows the log; builds a phone's PHP runtime the
                    first time, scripts/ are its internals, never run by hand), devices, doctor, build (.app/.dmg, .deb, APK, .ipa), micro,
                    screenshot (runs the app once: a PNG of its window, its elements; Xvfb without a display); bin/cldr-tables
-src/               App (whenReady/run/quit/theme/menu/path/later/after; onOpenURL/File, single instance, recent
+src/               App (whenReady/run/quit/theme/menu/path/later/after/undoManager; onOpenURL/File, single instance, recent
                    documents, open at login), Dock, Shell, Screen, Theme, Window (+ on(event), CloseEvent, FileDropEvent,
                    WindowState(+Store), newWebView), Page (+ PageOptions, on(event), eval, find, PDF, downloads, permissions),
                    WebView (Context::webView: a hole in the Metal view), Event, Network, Clipboard, Secrets, Cookies, WindowOptions,

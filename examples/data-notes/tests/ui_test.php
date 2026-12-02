@@ -24,6 +24,9 @@ try {
 
 $c = new ModelContainer(for: [Note::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true));
 $ctx = new MyPHP\Data\ModelContext($c); // saved by the test, not a run loop's turns
+$ctx->undoManager = MyPHP\App::undoManager(); // as main.php's isUndoEnabled
+$turns = []; // the run loop's turns, which close an undo's group: run by the test
+MyPHP\Native\Docs\Host::$later = function (Closure $fn) use (&$turns): void { $turns[] = $fn; };
 $s = new Notes($ctx);
 $h = new Headless(Content::file(__DIR__ . '/../view.php', $s)->view, 900, 640);
 $h->frame();
@@ -51,7 +54,13 @@ $milk = $s->notes->results[1];
 $s->move($milk, $s->folders->results[0]->id); $h->frame();
 same(2, count($s->folders->results[0]->notes), 'moved, the folder has both');
 $s->folderId = $s->folders->results[0]->id;
+while ($turns !== []) { array_shift($turns)(); }
 $s->deleteFolder(); $h->frame();
 same([[], [], 0], [$s->folders->results, $s->notes->results, $s->folderId], 'the folder deleted, with its notes');
+
+// The Edit menu's Undo: the folder back, its notes in it.
+$h->input->push(['edit', 'undo']); $h->frame();
+$ctx->save(); $h->frame();
+same(['Shopping', 2], [$s->folders->results[0]->name ?? null, count($s->notes->results)], 'Undo: the folder deleted back, with its notes');
 
 exit(empty($GLOBALS['failures']) ? 0 : 1);

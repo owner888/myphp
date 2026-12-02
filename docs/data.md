@@ -219,6 +219,7 @@ $name = '';`. Columns a class lost stay in the table.
 | `context.rollback()` | `$context->rollback()` |
 | `context.hasChanges` | `$context->hasChanges` |
 | `context.autosaveEnabled` | `$context->autosaveEnabled`: on in `mainContext`, off in `new ModelContext($container)` |
+| `.modelContainer(for: Note.self, isUndoEnabled: true)`, `context.undoManager` | `new ModelContainer(for: [Note::class], isUndoEnabled: true)`, `$context->undoManager` (below, "Undo") |
 | `try context.fetch(FetchDescriptor<Note>(predicate:, sortBy:))` | `$context->fetch(new FetchDescriptor(Note::class, predicate: fn(Note $n) => $n->tag === 'home', sortBy: [new SortDescriptor('created', order: SortOrder::reverse)]))` |
 | `fetchLimit`, `fetchOffset`, `fetchCount`, `includePendingChanges` | the same names |
 | `try context.fetch(descriptor, batchSize: 50)` (a `FetchResultsCollection`) | `$context->fetch($descriptor, batchSize: 50)` |
@@ -240,6 +241,27 @@ run loop, a changed property within `$autosaveDelay` seconds (5), and its
 changes as the app stops being the active one and as it quits. On iOS and
 Android this includes returning to the Home screen, without waiting for
 the autosave timer.
+
+## Undo
+
+```php
+$container = new ModelContainer(for: [Note::class], isUndoEnabled: true);
+$context = $container->mainContext;          // its undoManager is App::undoManager(): the Edit menu's Undo
+```
+
+As SwiftData's, a context with an `UndoManager` (`$undoManager`, which
+`isUndoEnabled` makes the main context's `App::undoManager()`) registers
+its changes to be undone: an insert or a delete as it is made, so Undo
+takes back a note just made or deleted, a delete saved since included,
+which inserts the model again with the models its rule deleted or
+nullified. A model's properties are plain, so a change to them is seen at
+the manager's checkpoints, as Core Data's context sees its objects' at
+Foundation's: a click, the focus moved to another field, an undo, the menu
+asking whether there is one. What changed since the last one is one undo:
+the typing in a field, a choice in a picker. An undo puts the values back
+and the context saves them as any change; the two sides of a relationship
+follow as it saves. `rollback()` forgets what could be undone, as Core
+Data's.
 
 ## Predicates
 

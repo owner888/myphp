@@ -58,7 +58,8 @@ shortcut, which `label` and `accelerator` override:
 
 - editing: `undo`, `redo`, `cut`, `copy`, `paste`, `delete`, `selectAll`,
   and on macOS `pasteAndMatchStyle`. Their keys go to the content first, as
-  in a browser;
+  in a browser; `undo` and `redo` that no text field takes go to
+  `App::undoManager()` ([undo](app.md#undo));
 - formatting: `bold`, `italic`, `underline`, `strikethrough`, `alignLeft`,
   `alignCenter` and `alignRight`, which format the selection of a [rich
   text editor](ui/rich-text-editor.md) of native UI, or of an editable page

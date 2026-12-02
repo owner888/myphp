@@ -27,9 +27,19 @@ final class ModelContainer
     /** @var list<class-string> the classes it was made for and those they relate to */
     public readonly array $schema;
 
-    /** The context of the app's views, as SwiftData's mainContext: it saves its changes itself (ModelContext::$autosaveEnabled). */
+    /**
+     * The context of the app's views, as SwiftData's mainContext: it saves its changes itself
+     * (ModelContext::$autosaveEnabled), and registers them in App::undoManager() when the container is
+     * $isUndoEnabled, as the window's of SwiftUI's modelContainer(isUndoEnabled: true).
+     */
     public ModelContext $mainContext {
-        get => $this->main ??= new ModelContext($this, autosaveEnabled: true);
+        get {
+            if ($this->main === null) {
+                $this->main = new ModelContext($this, autosaveEnabled: true);
+                if ($this->isUndoEnabled) { $this->main->undoManager = App::undoManager(); }
+            }
+            return $this->main;
+        }
     }
 
     private ?ModelContext $main = null;
@@ -40,8 +50,12 @@ final class ModelContainer
     private array $memory = [];
 
     /** @param list<class-string> $for */
-    public function __construct(array $for, public readonly ModelConfiguration $configuration = new ModelConfiguration)
-    {
+    public function __construct(
+        array $for,
+        public readonly ModelConfiguration $configuration = new ModelConfiguration,
+        /** Whether the main context's changes can be undone, in App::undoManager() (the Edit menu's Undo and Redo). */
+        public readonly bool $isUndoEnabled = false,
+    ) {
         if ($for === []) {
             throw new InvalidArgumentException('data: a container needs a #[Model] class');
         }

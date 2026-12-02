@@ -673,6 +673,16 @@ final class Schema
         }
     }
 
+    /** @return array<string, mixed> the values of $m's stored properties, its columns and to-many arrays, as PHP has them: those set */
+    public function values(object $m): array
+    {
+        $out = [];
+        foreach ($this->props as $name => $p) {
+            if ($p->isInitialized($m)) { $out[$name] = $p->getValue($m); } // a model made for an insert may set one later
+        }
+        return $out;
+    }
+
     /** The value of $name, a to-one or to-many property. */
     public function get(object $m, string $name): mixed
     {

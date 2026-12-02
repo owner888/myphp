@@ -244,6 +244,35 @@ file name; not the `identifier` of the configuration, as mygo's
 directory, for example to keep test data apart; `myphp screenshot -data`
 moves them all for a run (see [the CLI](cli.md#myphp-screenshot)).
 
+## Undo
+
+`App::undoManager()` is the app's `UndoManager`, as SwiftUI's
+`@Environment(\.undoManager)`: the Edit menu's Undo and Redo (⌘Z, ⇧⌘Z;
+Ctrl+Z, Ctrl+Y) act on it when the focus is on no text field, whose own
+undo comes first, and their items are enabled as it has something to undo
+or redo. It is Foundation's `UndoManager`: a change registers the function
+that puts it back, which registers the one that puts it again (the redo);
+what a turn of the run loop registers is one undo (`groupsByEvent`), or
+what `beginUndoGrouping()` and `endUndoGrouping()` enclose.
+
+```php
+use MyPHP\App;
+
+function setColor(Shape $s, int $color): void
+{
+    $was = $s->color;
+    $s->color = $color;
+    App::undoManager()->registerUndo(fn() => setColor($s, $was));
+    App::undoManager()->setActionName('Color');
+}
+```
+
+`canUndo`, `canRedo`, `undo()`, `redo()`, `undoActionName`,
+`levelsOfUndo`, `removeAllActions()`, `disableUndoRegistration()` and
+`enableUndoRegistration()` are Foundation's. A
+`ModelContainer(isUndoEnabled: true)` registers its main context's
+changes there ([Data](data.md#undo)).
+
 ## Name and version
 
 A packaged app knows its name and version from its configuration, which

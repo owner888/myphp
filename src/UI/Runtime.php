@@ -641,6 +641,7 @@ final class Runtime
             switch ($e[0]) {
                 case 'down':
                     $this->input->mouseDown = true;
+                    \MyPHP\App::undoManager()->checkpoint(); // a click ends what the keys changed: an undo of its own, as a field's typing is
                     if ($e[3] === 1 && $this->menuPress($e[1], $e[2])) {
                         $this->menuTook = true;
                         break; // a context menu opens: the menu takes the press
@@ -801,7 +802,7 @@ final class Runtime
                 case 'edit': // an editing command of the menus with no node taking its input: the focused field's, or Copy and Select All on selectable text
                     if ($this->focus !== null && isset($this->fields[$this->focus]) && !($this->fields[$this->focus][0]->readOnly && in_array($e[1], ['paste', 'pasteAndMatchStyle', 'cut', 'undo', 'redo'], true))) {
                         $this->editCommand($this->focus, $e[1], $e[2] ?? null);
-                    } elseif (!$this->textSelectionCommand($e[1])) {
+                    } elseif (!$this->textSelectionCommand($e[1]) && !$this->undoCommand($e[1], true)) {
                         $this->commandKey($e[1]);
                     }
                     break;
@@ -2826,6 +2827,20 @@ final class Runtime
         if ($char !== null) { $this->keys[] = [$char, $code, $mods, false, $char]; }
     }
 
+    /**
+     * Undo or Redo of the Edit menu that no field takes, on the app's UndoManager when it has something to undo or
+     * redo, as AppKit's responder chain ends at the window's; $run false only asks whether it would.
+     */
+    private function undoCommand(string $name, bool $run): bool
+    {
+        $m = \MyPHP\App::undoManager();
+        $can = match ($name) { 'undo' => $m->canUndo, 'redo' => $m->canRedo, default => false };
+        if ($can && $run) {
+            $name === 'undo' ? $m->undo() : $m->redo();
+        }
+        return $can;
+    }
+
     /** The keys of the Edit menu's commands: character, key code, modifiers (mygo's commandKeys). */
     private const COMMAND_KEYS = [
         'copy' => ['c', Key::C, Key::COMMAND], 'cut' => ['x', Key::X, Key::COMMAND], 'paste' => ['v', Key::V, Key::COMMAND],
@@ -2933,6 +2948,7 @@ final class Runtime
 
     private function moveFocus(int $dir): void
     {
+        \MyPHP\App::undoManager()->checkpoint(); // the field left: its typing an undo of its own
         if ($this->focusables === []) {
             return;
         }

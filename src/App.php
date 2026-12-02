@@ -26,6 +26,7 @@ final class App
     private static bool $relaunch = false;
     private static ?Menu $menu = null;
     private static ?Theme $theme = null;
+    private static ?UndoManager $undoManager = null;
     private static bool $themeFixed = false;
     /** The text size the app chose over the system's (setTextScale), null to follow it. */
     private static ?float $textScaleChosen = null;
@@ -458,6 +459,16 @@ final class App
         foreach (self::$onActivate as $fn) {
             $fn($hasVisibleWindows);
         }
+    }
+
+    /**
+     * The app's UndoManager, as SwiftUI's @Environment(\.undoManager): the Edit menu's Undo and Redo act on it when
+     * the focus is on no text field, whose own come first; a ModelContainer(isUndoEnabled: true)'s main context
+     * registers its changes in it.
+     */
+    public static function undoManager(): UndoManager
+    {
+        return self::$undoManager ??= new UndoManager();
     }
 
     /**
