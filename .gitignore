@@ -3,6 +3,7 @@
 /build/
 /dist/
 examples/*/dist/
+examples/*/dist-*/
 examples/*/build/
 examples/*/src/myphp.ts
 composer.lock
