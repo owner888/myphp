@@ -6,7 +6,7 @@ namespace MyPHP\Data;
 use InvalidArgumentException;
 use MyPHP\App;
 use MyPHP\Native\Docs\Host;
-use MyPHP\Plugins\Sqlite\DB;
+use MyPHP\Plugins\Sqlite\{Blob, DB};
 use MyPHP\UI\Reactive\Observer;
 use RuntimeException;
 use WeakMap;
@@ -85,7 +85,7 @@ final class ModelContext
     private array $inserted = [];
     /** @var array<int, object> by spl_object_id */
     private array $deleted = [];
-    /** @var array<class-string, int> the saves that changed each class's table: a Query fetches again when it moved */
+    /** @var array<class-string, int> the changes to each class's models a fetch sees: a Query fetches again when it moved */
     private array $generations = [];
     private bool $ticking = false;
     private bool $pending = false;
@@ -112,6 +112,7 @@ final class ModelContext
             throw new InvalidArgumentException('data: the ' . $model::class . ' ' . $s->idOf($model) . " is another context's");
         }
         $this->inserted[spl_object_id($model)] = $model;
+        $this->touch($model::class);
         $this->changed();
     }
 
@@ -126,6 +127,7 @@ final class ModelContext
         } else {
             throw new InvalidArgumentException('data: the ' . $model::class . ' is not in this context');
         }
+        $this->touch($model::class);
         $this->changed();
     }
 
@@ -140,13 +142,15 @@ final class ModelContext
         $touched = [];
         $done = []; // [model, row] of what was written
         $links = []; // [model, many-to-many, model, true to pair or false to part] of what was written
+        $wrote = []; // the files of the Blobs kept in files, written: removed if the save fails
+        $gone = []; // the files of the Blobs replaced and deleted: removed once it is done
         try {
-            $this->container->db()->transaction(function (DB $db) use ($inserts, $deletes, &$touched, &$done, &$links): void {
+            $this->container->db()->transaction(function (DB $db) use ($inserts, $deletes, &$touched, &$done, &$links, &$wrote, &$gone): void {
                 $written = []; // each insert's row as it went in
                 foreach ($inserts as $m) { // every insert first, so that the rows they relate to have ids for the updates
                     $s = Schema::of($m::class);
-                    $row = $written[spl_object_id($m)] = $s->encode($m);
-                    $s->setId($m, (int)$db->query($s->insert(), ...array_values($row))->values[0][0]);
+                    $row = $written[spl_object_id($m)] = $this->files($m, $s, $s->encode($m), $wrote);
+                    $s->setId($m, (int)$db->query($s->insert(), ...$s->bind($row))->values[0][0]);
                     $touched[$m::class] = true;
                 }
                 $deleting = [];
@@ -156,11 +160,15 @@ final class ModelContext
                         continue;
                     }
                     $s = Schema::of($m::class);
-                    $row = $s->encode($m);
+                    $row = $this->files($m, $s, $s->encode($m), $wrote);
                     $was = $written[spl_object_id($m)] ?? $this->saved[$m]; // an insert's to-ones that named models inserted after it
                     $names = array_keys(array_filter($row, fn(mixed $v, string $n) => $v !== $was[$n], ARRAY_FILTER_USE_BOTH));
                     if ($names !== []) {
-                        $db->execute($s->update($names), ...[...array_map(fn(string $n) => $row[$n], $names), $s->idOf($m)]);
+                        $bound = array_combine(array_keys($row), $s->bind($row));
+                        $db->execute($s->update($names), ...[...array_map(fn(string $n) => $bound[$n], $names), $s->idOf($m)]);
+                        foreach (array_intersect($names, $s->externals()) as $n) {
+                            if ($was[$n] !== null) { $gone[] = $was[$n]; }
+                        }
                         $touched[$m::class] = true;
                     }
                     $done[] = [$m, $row];
@@ -194,14 +202,21 @@ final class ModelContext
                 }
                 foreach ($deletes as $m) {
                     $s = Schema::of($m::class);
+                    if ($s->externals() !== []) { // its files, as the store has them: a ghost's are not loaded
+                        $names = $db->query('SELECT ' . implode(', ', array_map(Schema::quote(...), $s->externals())) . ' FROM ' . Schema::quote($s->table) . ' WHERE "id" = ?', $s->idOf($m))->values[0] ?? [];
+                        array_push($gone, ...array_filter($names, fn(mixed $f) => $f !== null));
+                    }
                     $db->execute($s->delete(), $s->idOf($m));
                     $touched[$m::class] = true;
                 }
             });
         } catch (\Throwable $e) {
             foreach ($inserts as $m) { Schema::of($m::class)->setId($m, null); } // the rows were not made
+            foreach ($wrote as [, , , $file]) { $this->container->removeExternal($file); }
             throw $e;
         }
+        foreach ($wrote as [$m, $name, $blob, $file]) { Schema::of($m::class)->kept($m, $name, $blob, $file); }
+        foreach ($gone as $file) { $this->container->removeExternal($file); }
         foreach ($done as [$m, $row]) {
             if (Schema::of($m::class)->idOf($m) !== null) { // not one an upsert of another took the row of
                 $this->register($m, $row);
@@ -214,10 +229,7 @@ final class ModelContext
         }
         $this->toOneToArrays();
         Observer::batch(function () use ($touched): void {
-            foreach (array_keys($touched) as $class) {
-                $this->generations[$class] = ($this->generations[$class] ?? 0) + 1;
-                Observer::trigger($this, $class);
-            }
+            foreach (array_keys($touched) as $class) { $this->touch($class); }
         });
     }
 
@@ -226,17 +238,30 @@ final class ModelContext
     {
         foreach ($this->saved as $m => $row) {
             $s = Schema::of($m::class);
-            $s->decode($m, $row, $this->reference(...));
+            $s->decode($m, $row, $this->reference(...), $this->container->externalData(...));
             foreach ($this->members[$m] ?? [] as $name => $list) { $s->set($m, $name, $list); }
         }
         $this->inserted = $this->deleted = [];
+        Observer::batch(function (): void {
+            foreach ($this->container->schema as $class) { $this->touch($class); }
+        });
     }
 
-    /** The models $d finds, the objects this context gave before for rows it loaded, their to-many arrays loaded; saved values only: an insert shows once saved, a delete still does until then. @return list<object> */
+    /**
+     * The models $d finds, the objects this context gave before for rows it loaded, their to-many arrays loaded. As
+     * SwiftData's, it finds the changes not saved yet ($d->includePendingChanges): a model inserted or changed is
+     * matched by running the predicate itself, and sorted among the store's; a deleted one is left out. What a
+     * delete's rule does to other models (cascade, nullify) is the save's.
+     *
+     * @return list<object>
+     */
     public function fetch(FetchDescriptor $d): array
     {
         $s = Schema::of($d->model);
-        [$sql, $args] = $s->select($d);
+        [$changed, $without] = $this->pending($d);
+        $store = $changed === [] ? $d // as many of the store's as the models changed could come before
+            : new FetchDescriptor($d->model, $d->predicate, $d->sortBy, $d->fetchLimit === null ? null : $d->fetchOffset + $d->fetchLimit);
+        [$sql, $args] = $s->select($store, $without);
         $out = $new = [];
         foreach ($this->container->db()->query($sql, ...$args)->values as $values) {
             [$m, $made] = $this->materialize($s, $values);
@@ -244,20 +269,106 @@ final class ModelContext
             if ($made) { $new[] = $m; }
         }
         $this->loadArrays($new);
-        return $out;
+        if ($store === $d) {
+            return $out;
+        }
+        return array_slice(self::sorted($s, $d->sortBy, [...$out, ...self::matching($d, $changed)]), $d->fetchOffset, $d->fetchLimit);
     }
 
-    /** How many models $d finds, its fetchLimit and fetchOffset aside. */
+    /** How many models $d finds, its fetchLimit and fetchOffset aside; the changes not saved yet too, as fetch(). */
     public function fetchCount(FetchDescriptor $d): int
     {
-        [$sql, $args] = Schema::of($d->model)->count($d);
-        return (int)$this->container->db()->query($sql, ...$args)->values[0][0];
+        [$changed, $without] = $this->pending($d);
+        [$sql, $args] = Schema::of($d->model)->count($d, $without);
+        return (int)$this->container->db()->query($sql, ...$args)->values[0][0] + count(self::matching($d, $changed));
     }
 
-    /** @internal how many saves changed $class's table, which a Query fetches again after */
+    /** @internal how many changes to $class's models a fetch sees (inserts, deletes, saves, rollbacks), which a Query fetches again after */
     public function generation(string $class): int
     {
         return $this->generations[$class] ?? 0;
+    }
+
+    /**
+     * The changes not saved yet a fetch of $d finds, as SwiftData's: the models a model relates to inserted and each
+     * relationship's two sides in step first, as a save does, which SwiftData does as they are set.
+     *
+     * @return array{0: list<object>, 1: list<int>} the models of $d's class inserted or changed, and the ids of the rows of those changed and those deleted, which the store's are not
+     */
+    private function pending(FetchDescriptor $d): array
+    {
+        if (!$d->includePendingChanges) {
+            return [[], []];
+        }
+        $this->reach();
+        $this->arraysToOne();
+        $s = Schema::of($d->model);
+        $changed = $without = [];
+        foreach ($this->inserted as $m) {
+            if ($m::class === $d->model) { $changed[] = $m; }
+        }
+        foreach ($this->deleted as $m) {
+            if ($m::class === $d->model) { $without[] = $s->idOf($m); }
+        }
+        foreach ($this->saved as $m => $row) {
+            if ($m::class === $d->model && !isset($this->deleted[spl_object_id($m)]) && $s->encode($m) !== $row) {
+                $changed[] = $m;
+                $without[] = $s->idOf($m);
+            }
+        }
+        return [$changed, $without];
+    }
+
+    /** @param list<object> $models @return list<object> those $d's predicate, run in PHP, matches */
+    private static function matching(FetchDescriptor $d, array $models): array
+    {
+        return $d->predicate === null ? $models : array_values(array_filter($models, fn(object $m): bool => (bool)($d->predicate)($m)));
+    }
+
+    /**
+     * $models in the store's order (Schema::order): by $sortBy as SQLite sorts, then by id, a model not saved yet
+     * after those saved, in the order they came.
+     *
+     * @param list<SortDescriptor> $sortBy
+     * @param list<object> $models
+     * @return list<object>
+     */
+    private static function sorted(Schema $s, array $sortBy, array $models): array
+    {
+        $keys = [];
+        foreach ($models as $i => $m) {
+            $row = $s->encode($m);
+            $id = $s->idOf($m) ?? PHP_INT_MAX; // the id it will have is larger than any the store has
+            $keys[$i] = [...array_map(fn(SortDescriptor $d) => $d->keyPath === 'id' ? $id : $row[$d->keyPath], $sortBy), $id];
+        }
+        $dirs = [...array_map(fn(SortDescriptor $d) => $d->order === SortOrder::reverse ? -1 : 1, $sortBy), 1];
+        $order = array_keys($models);
+        usort($order, function (int $a, int $b) use ($keys, $dirs): int { // stable: models alike keep the order they came in
+            foreach ($dirs as $k => $dir) {
+                if (($c = self::compare($keys[$a][$k], $keys[$b][$k])) !== 0) {
+                    return $c * $dir;
+                }
+            }
+            return 0;
+        });
+        return array_map(fn(int $i) => $models[$i], $order);
+    }
+
+    /** Two of a column's values as SQLite orders them: NULL first, then numbers, then text by its bytes. */
+    private static function compare(mixed $a, mixed $b): int
+    {
+        $rank = static fn(mixed $v): int => $v === null ? 0 : (is_string($v) ? 2 : 1);
+        if ($rank($a) !== $rank($b)) {
+            return $rank($a) <=> $rank($b);
+        }
+        return match ($rank($a)) { 0 => 0, 1 => $a <=> $b, 2 => strcmp($a, $b) <=> 0 };
+    }
+
+    /** A change a fetch of $class sees: a Query of it fetches again. */
+    private function touch(string $class): void
+    {
+        $this->generations[$class] = ($this->generations[$class] ?? 0) + 1;
+        Observer::trigger($this, $class);
     }
 
     /** $m's schema: a #[Model] of a class of the container's, or it throws. */
@@ -288,7 +399,7 @@ final class ModelContext
         $m = $s->ghost($id, function (object $g) use ($s, $id): void {
             $values = $this->container->db()->query($s->selectWhere('"id" = ?'), $id)->values[0]
                 ?? throw new RuntimeException("data: the {$s->class} $id is gone from the store");
-            $s->decode($g, $s->row($values), $this->reference(...));
+            $s->decode($g, $s->row($values), $this->reference(...), $this->container->externalData(...));
             $this->register($g, $s->encode($g));
             $this->loadArrays([$g]);
         });
@@ -309,7 +420,7 @@ final class ModelContext
         } else {
             $m = $s->make($id);
         }
-        $s->decode($m, $s->row($values), $this->reference(...));
+        $s->decode($m, $s->row($values), $this->reference(...), $this->container->externalData(...));
         $this->register($m, $s->encode($m));
         return [$m, true];
     }
@@ -385,6 +496,30 @@ final class ModelContext
         $out = [];
         foreach ($this->saved as $m => $_) { $out[] = $m; }
         return $out;
+    }
+
+    /**
+     * $row, encode()'s of $m, with each Blob kept in a file that is not in one yet written to a file of the
+     * container's, its name in its place; one this save wrote already keeps its file.
+     *
+     * @param array<string, mixed> $row
+     * @param array<string, array{0: object, 1: string, 2: Blob, 3: string}> $wrote the files this save wrote
+     * @return array<string, mixed>
+     */
+    private function files(object $m, Schema $s, array $row, array &$wrote): array
+    {
+        foreach ($s->externals() as $name) {
+            $b = $row[$name];
+            if (!$b instanceof Blob) {
+                continue;
+            }
+            $key = spl_object_id($m) . ":$name";
+            if (($wrote[$key][2] ?? null) !== $b) {
+                $wrote[$key] = [$m, $name, $b, $this->container->writeExternal($s->table, $name, $b->bytes)];
+            }
+            $row[$name] = $wrote[$key][3];
+        }
+        return $row;
     }
 
     /** Inserts the models the context's models relate to that are in no context and not saved, as SwiftData's insert of a model does. */

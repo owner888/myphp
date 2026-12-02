@@ -7,6 +7,7 @@ use BackedEnum;
 use Closure;
 use DateTimeInterface;
 use InvalidArgumentException;
+use MyPHP\Plugins\Sqlite\Blob;
 use MyPHP\UI\Reactive\ClosureSource;
 use PhpToken;
 use ReflectionFunction;
@@ -23,7 +24,9 @@ use ReflectionNamedType;
  * values, the model's columns, ! && || === !== == != < <= > >= + - * / % .,
  * and str_contains, str_starts_with, str_ends_with, strtolower, strtoupper,
  * mb_strtolower, mb_strtoupper, mb_strlen, abs and in_array of a column. A
- * to-one relationship is compared as its id: $n->folder === $folder.
+ * to-one relationship is compared as its id: $n->folder === $folder, which a
+ * folder not saved yet is of no row's. A column kept as JSON or a BLOB is
+ * compared with null alone.
  *
  * @internal
  */
@@ -41,6 +44,8 @@ final class Predicate
         'mb_strlen' => [1, 'length(%1)'],
         'abs' => [1, 'abs(%1)'],
     ];
+
+    private static ?Blob $unsaved = null;
 
     private int $pos;
 
@@ -386,8 +391,9 @@ final class Predicate
             $v instanceof BackedEnum => $v->value,
             is_bool($v) => (int)$v,
             $v === null, is_int($v), is_float($v), is_string($v) => $v,
-            is_object($v) && (new \ReflectionClass($v))->getAttributes(Model::class) !== [] => Schema::of($v::class)->idOf($v)
-                ?? throw new InvalidArgumentException('data: a predicate compares a relationship with a ' . $v::class . ' not saved yet, which has no row'),
+            // A model not saved yet has no row a key names: an empty BLOB, which no key's INTEGER or NULL is. One object,
+            // as a Query compares the arguments of its last fetch with !==.
+            is_object($v) && (new \ReflectionClass($v))->getAttributes(Model::class) !== [] => Schema::of($v::class)->idOf($v) ?? (self::$unsaved ??= new Blob('')),
             default => throw new InvalidArgumentException('data: a predicate compares a column with ' . get_debug_type($v) . ', which the store does not keep'),
         };
     }

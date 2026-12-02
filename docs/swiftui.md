@@ -95,6 +95,8 @@ $view = fn() => Form()(
 | `var folder: Folder?`, `@Relationship(deleteRule: .cascade, inverse: \Note.folder) var notes: [Note]` | `public ?Folder $folder = null;`, `#[Relationship(deleteRule: DeleteRule::cascade, inverse: [Note::class, 'folder'])] public array $notes = [];` |
 | `@Relationship(inverse: \Tag.notes) var tags: [Tag]` ↔ `var notes: [Note]` (many-to-many) | `#[Relationship(inverse: [Tag::class, 'notes'])] public array $tags = [];` ↔ `public array $notes = [];`: one side says the inverse, as SwiftData's |
 | `@Attribute(.unique)`, `#Unique<P>([\.a, \.b])`, `#Index<P>([\.a])` | `#[Attribute(Attribute::unique)]`, `#[Unique(['a', 'b'])]`, `#[Index(['a'])]` |
+| `var photo: Data?`, `@Attribute(.externalStorage)` | `public ?Blob $photo = null;`, `#[Attribute(Attribute::externalStorage)]` |
+| `var tags: [String]`, `var place: Place?` (`Codable`) | `#[Attribute] public array $tags = [];`, `public ?Place $place = null;`: kept as JSON |
 | `.modelContainer(for: Note.self)` | `$container = new ModelContainer(for: [Note::class])`, made once the app's name is set |
 | `ModelConfiguration(isStoredInMemoryOnly: true)` | `new ModelConfiguration(isStoredInMemoryOnly: true)` |
 | `@Environment(\.modelContext) var context` | `$container->mainContext`, given to the state class |

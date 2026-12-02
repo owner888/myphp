@@ -1,17 +1,18 @@
 <?php
 // MyPHP\Data (SwiftData's models over Plugins\Sqlite): a #[Model]'s table and
 // its values in and out, a context's identity of rows, saves of what changed,
-// deletes, rollback, fetches and Query, predicates turned into SQL, the
-// columns a class gains, the classes and properties refused, and the main
-// context saving itself on a test clock.
+// deletes, rollback, fetches and Query, the changes not saved yet in them,
+// predicates turned into SQL, the columns a class gains, Blobs (in files too),
+// arrays and value objects as JSON, the classes and properties refused, and
+// the main context saving itself on a test clock.
 declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
 use Closure;
 use DateTimeImmutable;
-use MyPHP\Data\{Attribute, DeleteRule, FetchDescriptor, Index, Model, ModelConfiguration, ModelContainer, ModelContext, PersistentModel, Query, Relationship, SortDescriptor, SortOrder, Transient, Unique};
-use MyPHP\Plugins\Sqlite\Error;
+use MyPHP\Data\{Attribute, DeleteRule, FetchDescriptor, Index, Model, ModelConfiguration, ModelContainer, ModelContext, PersistentModel, Predicate, Query, Relationship, Schema, SortDescriptor, SortOrder, Transient, Unique};
+use MyPHP\Plugins\Sqlite\{Blob, Error};
 use MyPHP\Native\Docs\Host;
 use MyPHP\Plugins\Sqlite\Sqlite;
 
@@ -163,6 +164,31 @@ final class DataTag
     public function __construct(string $name = '') { $this->name = $name; }
 }
 
+enum DataMood: string { case calm = 'calm'; case busy = 'busy'; }
+
+/** A value object, as a Codable struct: kept as JSON, made again by its constructor. */
+final readonly class DataPlace
+{
+    /** @param list<string> $tags */
+    public function __construct(public string $city, public ?DataMood $mood = null, public ?DateTimeImmutable $since = null, public array $tags = []) {}
+}
+
+final readonly class DataTrip
+{
+    public function __construct(public DataPlace $from, public DataPlace $to, public int $days = 1) {}
+}
+
+#[Model]
+final class DataAlbum
+{
+    use PersistentModel;
+    public string $title = '';
+    #[Attribute] public array $tags = [];
+    public ?DataTrip $trip = null;
+    public ?Blob $cover = null;
+    #[Attribute(Attribute::externalStorage)] public ?Blob $photo = null;
+}
+
 /** Whether $fn throws, and what. */
 function dataThrows(Closure $fn): ?\Throwable
 {
@@ -220,7 +246,8 @@ $memory = fn(): ModelContainer => new ModelContainer(for: [DataTask::class], con
 
     // Delete.
     $ctx->delete($a);
-    same(1, $ctx->fetchCount(new FetchDescriptor(DataTask::class)), 'a delete waits for the save');
+    same(0, $ctx->fetchCount(new FetchDescriptor(DataTask::class)), 'a fetch leaves out a delete not saved yet, as SwiftData\'s');
+    same(1, $ctx->fetchCount(new FetchDescriptor(DataTask::class, includePendingChanges: false)), 'the store has it until the save');
     $ctx->save();
     same(0, $ctx->fetchCount(new FetchDescriptor(DataTask::class)), 'the save deletes the row');
     same(null, $a->id, 'a deleted model has no id');
@@ -250,11 +277,135 @@ $memory = fn(): ModelContainer => new ModelContainer(for: [DataTask::class], con
     $first = $q->results;
     check($first === $q->results, 'a Query fetches again only after a change');
     $ctx->insert(new DataTask('d', 5));
-    same(3, count($q), 'an insert shows once saved');
+    same(['d', 'a', 'b', 'c'], $titles($q->results), 'an insert shows at once, not saved yet');
     $ctx->save();
     same(['d', 'a', 'b', 'c'], $titles($q->results), 'a save of the table fetches again');
     $q->filter = fn(DataTask $t) => $t->title === 'b';
     same(['b'], $titles(iterator_to_array($q)), 'a changed filter fetches again');
+    $c->close();
+})();
+
+(function () use ($memory) {
+    // The changes not saved yet, as SwiftData's fetch: the models inserted and changed matched by running the predicate,
+    // sorted among the store's, a limit and an offset over them all; those deleted left out.
+    $c = $memory();
+    $ctx = new ModelContext($c);
+    foreach ([['a', 1], ['b', 3], ['c', 5]] as [$t, $r]) { $ctx->insert(new DataTask($t, $r)); }
+    same(3, $ctx->fetchCount(new FetchDescriptor(DataTask::class)), 'inserts not saved are counted');
+    same(0, $ctx->fetchCount(new FetchDescriptor(DataTask::class, includePendingChanges: false)), 'but not by the store alone');
+    $ctx->save();
+    $titles = fn(array $ms) => array_map(fn(DataTask $m) => $m->title, $ms);
+    $byRank = fn(?Closure $p = null, ?int $limit = null, int $offset = 0, bool $pending = true) => $titles($ctx->fetch(new FetchDescriptor(DataTask::class, predicate: $p, sortBy: [new SortDescriptor('rank')], fetchLimit: $limit, fetchOffset: $offset, includePendingChanges: $pending)));
+    [$a] = $ctx->fetch(new FetchDescriptor(DataTask::class, predicate: fn(DataTask $t) => $t->title === 'a'));
+    $ctx->insert(new DataTask('d', 4));
+    $ctx->insert(new DataTask('e', 5));
+    $a->rank = 6;
+    same(['b', 'd', 'c', 'e', 'a'], $byRank(), 'an insert and a change sorted among the store\'s, an insert after a saved model alike');
+    same(['d', 'c'], $byRank(null, 2, 1), 'a limit and an offset over them all');
+    same(['d', 'c', 'e', 'a'], $byRank(fn(DataTask $t) => $t->rank > 3), 'the predicate matches them as they are now');
+    same(4, $ctx->fetchCount(new FetchDescriptor(DataTask::class, predicate: fn(DataTask $t) => $t->rank > 3)), 'and counts them');
+    same(['a', 'b', 'c'], $byRank(pending: false), 'the store\'s alone, in its order');
+    [$b] = $ctx->fetch(new FetchDescriptor(DataTask::class, predicate: fn(DataTask $t) => $t->title === 'b'));
+    $ctx->delete($b);
+    same(['d', 'c', 'e', 'a'], $byRank(), 'a delete left out');
+
+    $q = new Query(DataTask::class, in: $ctx, sort: 'rank');
+    same(['d', 'c', 'e', 'a'], $titles($q->results), 'a Query finds them too');
+    $ctx->rollback();
+    same(['a', 'b', 'c'], $titles($q->results), 'and fetches again after a rollback');
+    $ctx->delete($b);
+    same(['a', 'c'], $titles($q->results), 'and after a delete');
+    $c->close();
+
+    // A relationship set and nothing saved: the predicate compares a folder not saved yet, which no row names.
+    $c = new ModelContainer(for: [DataNote::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true));
+    $ctx = new ModelContext($c);
+    $home = new DataFolder('Home');
+    $ctx->insert($home);
+    $home->notes = [new DataNote('Milk')];
+    $notes = $ctx->fetch(new FetchDescriptor(DataNote::class, predicate: fn(DataNote $n) => $n->folder === $home));
+    same([['Milk'], $home], [array_map(fn(DataNote $n) => $n->title, $notes), $notes[0]->folder ?? null], 'a note put in a new folder\'s array is found by its folder, its to-one set');
+    $filter = fn(DataNote $n) => $n->folder === $home;
+    check(Predicate::sql($filter, Schema::of(DataNote::class)) === Predicate::sql($filter, Schema::of(DataNote::class)), 'a folder not saved yet is bound as one object: a Query of it fetches again only after a change');
+    $c->close();
+})();
+
+(function () {
+    // Values a column keeps beyond the scalars, as SwiftData's: a Blob as a BLOB, or in a file beside the store
+    // (Attribute::externalStorage) read the first time it is used; an array of values (#[Attribute]) and a value object,
+    // as a Codable struct, as JSON.
+    $path = sys_get_temp_dir() . '/myphp-data-values-' . getmypid() . '.store';
+    $support = dirname($path) . '/.' . pathinfo($path, PATHINFO_FILENAME) . '_SUPPORT/_EXTERNAL_DATA';
+    @unlink($path);
+    $open = fn(): ModelContainer => new ModelContainer(for: [DataAlbum::class], configuration: new ModelConfiguration(url: $path));
+    $c = $open();
+    same([['tags', 'TEXT'], ['trip', 'TEXT'], ['cover', 'BLOB'], ['photo', 'TEXT']], array_map(fn(array $r) => [$r[1], $r[2]], array_slice($c->db()->query('PRAGMA table_info("DataAlbum")')->values, 2)), 'JSON text, a BLOB, and a file\'s name');
+    $ctx = new ModelContext($c);
+    $trip = new DataTrip(new DataPlace('Tokyo', DataMood::busy, new DateTimeImmutable('2026-11-01 08:00:00', new \DateTimeZone('UTC'))), new DataPlace('Kyoto', tags: ['temples']), 3);
+    $album = new DataAlbum();
+    $album->title = 'Kyoto';
+    $album->tags = ['autumn', '紅葉'];
+    $album->trip = $trip;
+    $album->cover = new Blob("\x00\xffPNG");
+    $album->photo = new Blob(str_repeat("\x01", 1000));
+    $ctx->insert($album);
+    $ctx->save();
+    [$tags, $tripJson, $cover, $photo] = $c->db()->query('SELECT "tags", "trip", "cover", "photo" FROM "DataAlbum"')->values[0];
+    same('["autumn","紅葉"]', $tags, 'an array of values as JSON');
+    same(['Kyoto', ['temples'], 'busy', '2026-11-01T08:00:00.000000Z'], [json_decode($tripJson, true)['to']['city'], json_decode($tripJson, true)['to']['tags'], json_decode($tripJson, true)['from']['mood'], json_decode($tripJson, true)['from']['since']], 'a value object by its public properties, an enum and a date as the store keeps them');
+    check($cover instanceof Blob && $cover->bytes === "\x00\xffPNG", 'a Blob as a BLOB, its bytes as they were');
+    check(is_string($photo) && str_starts_with($photo, 'DataAlbum.photo.') && @file_get_contents("$support/$photo") === str_repeat("\x01", 1000), 'external storage: the bytes in a file beside the store, its name in the column: ' . $photo);
+    check(!$ctx->hasChanges, 'nothing to save after the save');
+    $c->close();
+
+    $c = $open();
+    $ctx = new ModelContext($c);
+    [$a] = $ctx->fetch(new FetchDescriptor(DataAlbum::class));
+    same(['autumn', '紅葉'], $a->tags, 'the array back');
+    check($a->trip == $trip && $a->trip->from->mood === DataMood::busy && $a->trip->to->mood === null, 'the value object made again by its constructor');
+    $c->db()->execute('UPDATE "DataAlbum" SET "trip" = json_remove("trip", \'$.days\')');
+    [$older] = (new ModelContext($c))->fetch(new FetchDescriptor(DataAlbum::class));
+    same(1, $older->trip->days, 'a parameter the JSON has not takes its default, as a value object gains properties');
+    same("\x00\xffPNG", $a->cover->bytes, 'the BLOB back');
+    check((new \ReflectionClass(Blob::class))->isUninitializedLazyObject($a->photo), 'a file\'s Blob is not read as the model loads');
+    check(!$ctx->hasChanges, 'nor to tell nothing changed');
+    same(1000, strlen($a->photo->bytes), 'it is read as it is used');
+    $a->photo = new Blob('new');
+    $a->tags[] = 'kyoto';
+    check($ctx->hasChanges, 'a new Blob and a changed array are changes');
+    $ctx->save();
+    $now = $c->db()->query('SELECT "photo" FROM "DataAlbum"')->values[0][0];
+    check($now !== $photo && @file_get_contents("$support/$now") === 'new' && !is_file("$support/$photo"), 'a Blob replaced: a new file, the old one removed');
+    same('["autumn","紅葉","kyoto"]', $c->db()->query('SELECT "tags" FROM "DataAlbum"')->values[0][0], 'the array saved');
+    $a->photo = new Blob('rolled back');
+    $ctx->rollback();
+    same('new', $a->photo->bytes, 'rollback gives back the file\'s Blob');
+    $a->tags = [new DataPlace('Osaka')];
+    check(str_contains(dataThrows(fn() => $ctx->save())?->getMessage() ?? '', 'plain values'), 'an array of objects is refused: JSON has no type to make them again from');
+    $ctx->rollback();
+    file_put_contents("$support/DataAlbum.photo.ORPHAN", 'x');
+    file_put_contents("$support/Other.photo.KEEP", 'x');
+    $ctx->delete($a);
+    $ctx->save();
+    check(!is_file("$support/$now"), 'a model deleted: its file removed');
+    $c->close();
+    $c = $open();
+    check(!is_file("$support/DataAlbum.photo.ORPHAN") && is_file("$support/Other.photo.KEEP"), 'opening the store removes the files of its columns no row names, and no other column\'s');
+    $c->close();
+    @unlink("$support/Other.photo.KEEP");
+    @rmdir($support);
+    @rmdir(dirname($support));
+    @unlink($path);
+
+    // In memory, the files are the container's.
+    $c = new ModelContainer(for: [DataAlbum::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true));
+    $ctx = new ModelContext($c);
+    $m = new DataAlbum();
+    $m->photo = new Blob('in memory');
+    $ctx->insert($m);
+    $ctx->save();
+    [$back] = (new ModelContext($c))->fetch(new FetchDescriptor(DataAlbum::class));
+    same('in memory', $back->photo->bytes, 'a store in memory keeps them in memory');
     $c->close();
 })();
 
@@ -501,7 +652,15 @@ $memory = fn(): ModelContainer => new ModelContainer(for: [DataTask::class], con
     check(str_contains($make('MyPHP\Tests\DataBad5\Owner'), 'its own inverse'), 'a many-to-many\'s sides are two arrays');
     eval('namespace MyPHP\Tests\DataBad6; #[\MyPHP\Data\Model] final class Owner { use \MyPHP\Data\PersistentModel; #[\MyPHP\Data\Relationship(inverse: [\MyPHP\Tests\DataFolder::class, "notes"])] public ?\MyPHP\Tests\DataTag $tag = null; }');
     check(str_contains($make('MyPHP\Tests\DataBad6\Owner'), 'but names'), 'a to-one names an array of the class it relates to');
-    check(dataThrows(fn() => new Attribute('externalStorage')) instanceof \InvalidArgumentException, 'an option #[Attribute] has not');
+    check(dataThrows(fn() => new Attribute('spotlight')) instanceof \InvalidArgumentException, 'an option #[Attribute] has not');
+    eval('namespace MyPHP\Tests\DataBad7; #[\MyPHP\Data\Model] final class Owner { use \MyPHP\Data\PersistentModel; #[\MyPHP\Data\Attribute(\MyPHP\Data\Attribute::externalStorage)] public string $text = ""; }');
+    check(str_contains($make('MyPHP\Tests\DataBad7\Owner'), 'externalStorage'), 'external storage keeps a Blob');
+    eval('namespace MyPHP\Tests\DataBad8; #[\MyPHP\Data\Model] final class Owner { use \MyPHP\Data\PersistentModel; public ?\stdClass $bag = null; }');
+    check(str_contains($make('MyPHP\Tests\DataBad8\Owner'), 'value object'), 'a class of PHP\'s is no value object');
+    eval('namespace MyPHP\Tests\DataBad9; final class Point { public int $z = 0; public function __construct(public int $x = 0) {} } #[\MyPHP\Data\Model] final class Owner { use \MyPHP\Data\PersistentModel; public ?Point $at = null; }');
+    check(str_contains($make('MyPHP\Tests\DataBad9\Owner'), 'constructor'), 'a value object\'s public properties are its constructor\'s parameters');
+    eval('namespace MyPHP\Tests\DataBad10; #[\MyPHP\Data\Model] final class Owner { use \MyPHP\Data\PersistentModel; #[\MyPHP\Data\Attribute, \MyPHP\Data\Relationship] public array $list = []; }');
+    check(str_contains($make('MyPHP\Tests\DataBad10\Owner'), 'not both'), 'an array is a relationship or keeps values');
 })();
 
 (function () use ($memory) {

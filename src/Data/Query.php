@@ -12,10 +12,12 @@ use Traversable;
 
 /**
  * The models a fetch finds, kept current, as SwiftData's @Query: a view that
- * reads $results shows them again after the context saves a change to the
- * model's table, and after what its filter reads changes (the search in
- * fn(Note $n) => str_contains($n->title, $this->search)), or its sort. A
- * state class keeps it as a property.
+ * reads $results shows them again after the context inserts or deletes one,
+ * saves or rolls back, and after what its filter reads changes (the search in
+ * fn(Note $n) => str_contains($n->title, $this->search)), or its sort. It
+ * finds the changes not saved yet, as fetch() does; a property changed moves
+ * a model in or out of it, or along its sort, at the next of those. A state
+ * class keeps it as a property.
  *
  *     $this->notes = new Query(Note::class, in: $container->mainContext, sort: 'created', order: SortOrder::reverse);
  *     ListView($this->notes->results, id: 'id')(fn(Note $n) => Text(verbatim: $n->title))

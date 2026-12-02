@@ -127,7 +127,9 @@ stops it (`docs/native.md`, Processes).
 - **Models (SwiftData)**: `#[Model]` classes using `PersistentModel` (a
   `?Other` property is a to-one, `#[Relationship(inverse: [Other::class,
   'prop'])] array` a to-many; `#[Attribute(Attribute::unique)]`,
-  `#[Unique([...])]`, `#[Index([...])]`), a
+  `#[Unique([...])]`, `#[Index([...])]`; `?Blob` for bytes,
+  `#[Attribute(Attribute::externalStorage)]` for large ones, `#[Attribute]
+  array` and value objects kept as JSON), a
   `ModelContainer(for: [Note::class])`, its `mainContext` (insert, delete,
   save, autosave on the timer and on leaving the active app, including Home
   on iOS and Android) and a `Query` property on the state class read as

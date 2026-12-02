@@ -9,16 +9,20 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use InvalidArgumentException;
+use MyPHP\Plugins\Sqlite\Blob;
 use ReflectionClass;
 use ReflectionEnum;
 use ReflectionNamedType;
 use ReflectionProperty;
+use UnitEnum;
+use WeakMap;
 
 /**
  * A #[Model]'s table: its columns, read from the class once, its
  * relationships, unique sets and indexes, the SQL that makes and changes the
  * table, and its objects' values as the store keeps them (a date as UTC ISO
- * 8601 text, an enum as its value, a bool as 0 or 1, a related model as its id).
+ * 8601 text, an enum as its value, a bool as 0 or 1, a related model as its id,
+ * a Blob as a BLOB or the name of its file, an array or a value object as JSON).
  *
  * @internal
  */
@@ -26,6 +30,8 @@ final class Schema
 {
     /** @var array<class-string, self> */
     private static array $of = [];
+    /** @var ?WeakMap<object, array<string, array{0: Blob, 1: string}>> each model's Blobs kept in files, and their files' names */
+    private static ?WeakMap $files = null;
 
     /**
      * @param class-string $class
@@ -39,6 +45,7 @@ final class Schema
      * @param array<string, string> $originalNames the column each renamed property had (#[Attribute(originalName:)])
      * @param array<string, DeleteRule> $pending the arrays whose inverse the other side says: their delete rule, until closure() finds their class
      * @param array<string, array{0: class-string, 1: string}> $toOneInverse the to-ones that name their array
+     * @param array<string, 'json'|'blob'|'external'> $encodings the columns kept as JSON, as a BLOB, or as the name of a file of their bytes
      */
     private function __construct(
         public readonly string $class,
@@ -53,6 +60,7 @@ final class Schema
         public readonly array $originalNames,
         private array $pending,
         private readonly array $toOneInverse,
+        public readonly array $encodings,
         public readonly ReflectionClass $reflection,
         private readonly ReflectionProperty $id,
     ) {}
@@ -77,7 +85,7 @@ final class Schema
         if (!in_array(PersistentModel::class, $traits, true)) {
             throw new InvalidArgumentException("data: $class uses no PersistentModel: its objects have no id");
         }
-        $columns = $toOne = $toMany = $uniques = $props = $defaults = $originalNames = $pending = $toOneInverse = [];
+        $columns = $toOne = $toMany = $uniques = $props = $defaults = $originalNames = $pending = $toOneInverse = $encodings = [];
         foreach ($rc->getProperties(ReflectionProperty::IS_PUBLIC) as $p) {
             if ($p->isStatic() || $p->isVirtual() || $p->name === 'id' || $p->getAttributes(Transient::class) !== []) {
                 continue;
@@ -88,16 +96,23 @@ final class Schema
             }
             $t = $p->getType();
             if (!$t instanceof ReflectionNamedType) {
-                throw new InvalidArgumentException("data: $where needs a type a column keeps: int, float, string, bool, DateTimeImmutable, a backed enum or a #[Model], nullable or not");
+                throw new InvalidArgumentException("data: $where needs a type a column keeps: " . self::TYPES . ', nullable or not');
             }
             $type = $t->getName();
             $rel = $p->getAttributes(Relationship::class);
             $attributes = array_map(static fn($a) => $a->newInstance(), $p->getAttributes(Attribute::class));
             $unique = array_any($attributes, static fn(Attribute $a) => in_array(Attribute::unique, $a->options, true));
+            $external = array_any($attributes, static fn(Attribute $a) => in_array(Attribute::externalStorage, $a->options, true));
+            if ($external && $type !== Blob::class) {
+                throw new InvalidArgumentException("data: $where is $type: Attribute::externalStorage keeps a " . Blob::class . "'s bytes in a file");
+            }
             foreach ($attributes as $a) {
                 if ($a->originalName !== null) { $originalNames[$p->name] = $a->originalName; }
             }
-            if ($type === 'array') {
+            if ($type === 'array' && $rel !== [] && $attributes !== []) {
+                throw new InvalidArgumentException("data: $where is a to-many relationship, #[Relationship], or keeps values, #[Attribute]: not both");
+            }
+            if ($type === 'array' && $attributes === []) {
                 $r = $rel === [] ? null : $rel[0]->newInstance();
                 if ($unique) {
                     throw new InvalidArgumentException("data: $where is a to-many relationship, which has no value to keep unique");
@@ -130,8 +145,15 @@ final class Schema
                     $type === 'float' => 'REAL',
                     $type === 'string', $type === DateTimeImmutable::class => 'TEXT',
                     enum_exists($type) && (new ReflectionEnum($type))->isBacked() => (string)(new ReflectionEnum($type))->getBackingType() === 'int' ? 'INTEGER' : 'TEXT',
-                    default => throw new InvalidArgumentException("data: $where is $type, which a column cannot keep: int, float, string, bool, DateTimeImmutable, a backed enum or a #[Model]"),
+                    $type === Blob::class => $external ? 'TEXT' : 'BLOB',
+                    $type === 'array', !enum_exists($type) && class_exists($type) && self::checkValue($type, $where) => 'TEXT',
+                    default => throw new InvalidArgumentException("data: $where is $type, which a column cannot keep: " . self::TYPES),
                 };
+                if ($type === Blob::class) {
+                    $encodings[$p->name] = $external ? 'external' : 'blob';
+                } elseif ($type === 'array' || class_exists($type) && !enum_exists($type) && $type !== DateTimeImmutable::class) {
+                    $encodings[$p->name] = 'json';
+                }
                 $columns[$p->name] = [$type, $t->allowsNull(), $sql];
             }
             if ($unique) {
@@ -161,7 +183,45 @@ final class Schema
                 throw new InvalidArgumentException("data: $class::\$$name has no column to rename");
             }
         }
-        return new self($class, $rc->getShortName(), $columns, $toOne, $toMany, $uniques, $indexes, $props, $defaults, $originalNames, $pending, $toOneInverse, $rc, $rc->getProperty('id'));
+        return new self($class, $rc->getShortName(), $columns, $toOne, $toMany, $uniques, $indexes, $props, $defaults, $originalNames, $pending, $toOneInverse, $encodings, $rc, $rc->getProperty('id'));
+    }
+
+    /** What a column keeps, for the errors that say it. */
+    private const TYPES = 'int, float, string, bool, DateTimeImmutable, a backed enum, a Blob, a #[Model], an array of values (#[Attribute]) or a value object';
+
+    /**
+     * Whether $class is a value object a column keeps as JSON, as SwiftData's Codable struct, or it throws: made again
+     * by its constructor, whose parameters are its public properties, each of a type it keeps too.
+     *
+     * @param list<class-string> $seen the value objects it is checked within, which hold themselves
+     */
+    private static function checkValue(string $class, string $where, array $seen = []): bool
+    {
+        if (in_array($class, $seen, true)) {
+            return true;
+        }
+        $rc = new ReflectionClass($class);
+        if ($rc->getAttributes(Model::class) !== [] || !$rc->isInstantiable() || $rc->isInternal() || $class === Blob::class) {
+            throw new InvalidArgumentException("data: $where is $class, which a column cannot keep: a value object is a class of the app's that its constructor makes");
+        }
+        $params = $rc->getConstructor()?->getParameters() ?? [];
+        $names = array_map(static fn($p) => $p->name, $params);
+        $public = array_map(static fn(ReflectionProperty $p) => $p->name, array_filter($rc->getProperties(ReflectionProperty::IS_PUBLIC), static fn(ReflectionProperty $p) => !$p->isStatic() && !$p->isVirtual()));
+        if (array_diff($names, $public) !== [] || array_diff($public, $names) !== []) {
+            throw new InvalidArgumentException("data: $where is $class, kept as JSON: its constructor's parameters are its public properties, which make it again, as a Codable struct's");
+        }
+        foreach ($params as $p) {
+            $t = $p->getType();
+            $type = $t instanceof ReflectionNamedType ? $t->getName() : null;
+            if ($type === null || $t->isBuiltin() && $type !== 'object' || $type === DateTimeImmutable::class || enum_exists($type) && (new ReflectionEnum($type))->isBacked()) {
+                continue;
+            }
+            if (enum_exists($type) || !class_exists($type)) {
+                throw new InvalidArgumentException("data: $where is $class, whose \${$p->name} is $type, which JSON cannot keep");
+            }
+            self::checkValue($type, "$where's \${$p->name}", [...$seen, $class]);
+        }
+        return true;
     }
 
     /**
@@ -209,7 +269,7 @@ final class Schema
         foreach (array_keys($out) as $class) {
             $s = self::of($class);
             foreach (array_keys($s->pending) as $name) {
-                throw new InvalidArgumentException("data: $class::\$$name is an array no relationship of the container's names its inverse: give it #[Relationship(inverse: [Other::class, 'property'])], or make the container for the class whose relationship does");
+                throw new InvalidArgumentException("data: $class::\$$name is an array no relationship of the container's names its inverse: give it #[Relationship(inverse: [Other::class, 'property'])], or make the container for the class whose relationship does; an array of values is #[Attribute], kept as JSON");
             }
             foreach ($s->toMany as $name => [$other, $back]) {
                 $os = self::of($other);
@@ -263,7 +323,11 @@ final class Schema
         if (($this->defaults[$name] ?? null) === null) {
             throw new InvalidArgumentException("data: {$this->class}::\$$name is new to the store and has no default: the rows it has need one");
         }
-        $v = $this->defaults[$name] instanceof BackedEnum ? $this->defaults[$name]->value : $this->defaults[$name];
+        $v = match (true) {
+            ($this->encodings[$name] ?? null) === 'json' => self::json($this->defaults[$name], "{$this->class}::\$$name"),
+            $this->defaults[$name] instanceof BackedEnum => $this->defaults[$name]->value,
+            default => $this->defaults[$name],
+        };
         return "$add DEFAULT " . match (true) {
             is_bool($v) => $v ? '1' : '0',
             is_int($v) => (string)$v,
@@ -370,10 +434,13 @@ final class Schema
         return 'DELETE FROM ' . self::quote($this->table) . ' WHERE "id" = ?';
     }
 
-    /** @return array{0: string, 1: list<mixed>} the SELECT of $d, the id first and then the columns, and its arguments */
-    public function select(FetchDescriptor $d): array
+    /**
+     * @param list<int> $without ids of rows left out: those the context deleted or changed, not saved yet
+     * @return array{0: string, 1: list<mixed>} the SELECT of $d, the id first and then the columns, and its arguments
+     */
+    public function select(FetchDescriptor $d, array $without = []): array
     {
-        [$where, $args] = $d->predicate === null ? ['', []] : Predicate::sql($d->predicate, $this);
+        [$where, $args] = $this->where($d, $without);
         return [$this->selectWhere($where) . $this->order($d), $args];
     }
 
@@ -384,24 +451,34 @@ final class Schema
         return 'SELECT ' . implode(', ', $cols) . ' FROM ' . self::quote($this->table) . ($where === '' ? '' : " WHERE $where");
     }
 
-    /** @return array{0: string, 1: list<mixed>} */
-    public function count(FetchDescriptor $d): array
+    /** @param list<int> $without @return array{0: string, 1: list<mixed>} */
+    public function count(FetchDescriptor $d, array $without = []): array
     {
-        [$where, $args] = $d->predicate === null ? ['', []] : Predicate::sql($d->predicate, $this);
+        [$where, $args] = $this->where($d, $without);
         return ['SELECT count(*) FROM ' . self::quote($this->table) . ($where === '' ? '' : " WHERE $where"), $args];
     }
 
+    /** @param list<int> $without @return array{0: string, 1: list<mixed>} */
+    private function where(FetchDescriptor $d, array $without): array
+    {
+        [$where, $args] = $d->predicate === null ? ['', []] : Predicate::sql($d->predicate, $this);
+        if ($without !== []) { // one argument however many: a JSON list
+            $not = '"id" NOT IN (SELECT "value" FROM json_each(?))';
+            $where = $where === '' ? $not : "($where) AND $not";
+            $args[] = json_encode($without, JSON_THROW_ON_ERROR);
+        }
+        return [$where, $args];
+    }
+
+    /** The order of $d's sort descriptors, then of the id, which ModelContext::fetch sorts the models not saved yet in as well. */
     private function order(FetchDescriptor $d): string
     {
-        $sql = '';
-        if ($d->sortBy !== []) {
-            $sql .= ' ORDER BY ' . implode(', ', array_map(function (SortDescriptor $s): string {
-                if ($s->keyPath !== 'id' && !isset($this->columns[$s->keyPath])) {
-                    throw new InvalidArgumentException("data: {$this->class} has no column {$s->keyPath} to sort by");
-                }
-                return self::quote($s->keyPath) . ($s->order === SortOrder::reverse ? ' DESC' : ' ASC');
-            }, $d->sortBy));
-        }
+        $sql = ' ORDER BY ' . implode(', ', [...array_map(function (SortDescriptor $s): string {
+            if ($s->keyPath !== 'id' && !isset($this->columns[$s->keyPath])) {
+                throw new InvalidArgumentException("data: {$this->class} has no column {$s->keyPath} to sort by");
+            }
+            return self::quote($s->keyPath) . ($s->order === SortOrder::reverse ? ' DESC' : ' ASC');
+        }, $d->sortBy), '"id" ASC']);
         if ($d->fetchLimit !== null || $d->fetchOffset > 0) {
             $sql .= ' LIMIT ' . ($d->fetchLimit ?? -1) . ' OFFSET ' . $d->fetchOffset;
         }
@@ -415,11 +492,15 @@ final class Schema
         foreach ($this->columns as $name => $_) {
             $p = $this->props[$name];
             if (!$p->isInitialized($m)) {
-                throw new InvalidArgumentException("data: {$this->class}::\$$name has no value: give it one before the model is saved");
+                throw new InvalidArgumentException("data: {$this->class}::\$$name has no value: give it one before the model is saved or fetched");
             }
             $v = $p->getValue($m);
             $out[$name] = match (true) {
-                isset($this->toOne[$name]) => $v === null ? null : self::of($this->toOne[$name])->idOf($v),
+                $v === null => null,
+                isset($this->toOne[$name]) => self::of($this->toOne[$name])->idOf($v),
+                ($this->encodings[$name] ?? null) === 'json' => self::json($v, "{$this->class}::\$$name"),
+                ($this->encodings[$name] ?? null) === 'blob' => $v->bytes, // compared as bytes, bound as a Blob (bind())
+                ($this->encodings[$name] ?? null) === 'external' => (($f = self::files()[$m][$name] ?? null) !== null && $f[0] === $v) ? $f[1] : $v, // a Blob not in a file yet: the save writes one
                 $v instanceof DateTimeImmutable => self::date($v),
                 $v instanceof BackedEnum => $v->value,
                 is_bool($v) => (int)$v,
@@ -430,16 +511,22 @@ final class Schema
     }
 
     /**
-     * Sets $m's columns from $row, as the store keeps them (encode()'s): a related model is $ref($class, $id)'s.
+     * Sets $m's columns from $row, as the store keeps them (encode()'s): a related model is $ref($class, $id)'s, a Blob
+     * kept in a file a ghost reading $file($name) the first time it is used.
      *
      * @param array<string, mixed> $row
      * @param Closure(class-string, int): object $ref
+     * @param Closure(string): string $file
      */
-    public function decode(object $m, array $row, Closure $ref): void
+    public function decode(object $m, array $row, Closure $ref, Closure $file): void
     {
         foreach ($this->columns as $name => [$type]) {
             $v = $row[$name];
+            $kept = $this->encodings[$name] ?? null;
             $this->props[$name]->setValue($m, $v === null ? null : match (true) {
+                $kept === 'json' => self::made($type, json_decode($v, true, flags: JSON_THROW_ON_ERROR)),
+                $kept === 'blob' => $v instanceof Blob ? $v : new Blob($v), // a row encode() made has the bytes
+                $kept === 'external' => $this->kept($m, $name, (new ReflectionClass(Blob::class))->newLazyGhost(static function (Blob $b) use ($file, $v): void { $b->__construct($file($v)); }), $v),
                 isset($this->toOne[$name]) => $ref($type, (int)$v),
                 $type === 'int' => (int)$v,
                 $type === 'bool' => (bool)$v,
@@ -449,6 +536,85 @@ final class Schema
                 default => $type::from($v),
             });
         }
+    }
+
+    /** @return list<string> the columns of Blobs kept in files */
+    public function externals(): array
+    {
+        return array_keys(array_filter($this->encodings, static fn(string $e) => $e === 'external'));
+    }
+
+    /** Says $b, $m's $name, is in the file $file: encode() gives the name while $m keeps it. */
+    public function kept(object $m, string $name, Blob $b, string $file): Blob
+    {
+        $files = self::files();
+        $files[$m] = [...($files[$m] ?? []), $name => [$b, $file]];
+        return $b;
+    }
+
+    /** @param array<string, mixed> $row an encode()'s, its Blobs kept in files named @return list<mixed> its values to bind: the BLOBs' bytes as Blobs */
+    public function bind(array $row): array
+    {
+        foreach ($this->encodings as $name => $e) {
+            if ($e === 'blob' && $row[$name] !== null) { $row[$name] = new Blob($row[$name]); }
+        }
+        return array_values($row);
+    }
+
+    /** @return WeakMap<object, array<string, array{0: Blob, 1: string}>> */
+    private static function files(): WeakMap
+    {
+        return self::$files ??= new WeakMap();
+    }
+
+    /** $v as JSON text, as Codable encodes: a value object by its public properties, a date as the store keeps dates, an enum as its value. */
+    private static function json(mixed $v, string $where): string
+    {
+        return json_encode(self::plain($v, $where), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
+    }
+
+    private static function plain(mixed $v, string $where): mixed
+    {
+        return match (true) {
+            $v === null, is_scalar($v) => $v,
+            is_array($v) => array_map(static fn(mixed $x) => is_object($x)
+                ? throw new InvalidArgumentException("data: $where keeps an array of plain values, as JSON: its " . get_debug_type($x) . ' has no type to be made again from; make it a value object\'s property')
+                : self::plain($x, $where), $v),
+            $v instanceof DateTimeInterface => self::date($v),
+            $v instanceof BackedEnum => $v->value,
+            $v instanceof UnitEnum, $v instanceof Blob, !is_object($v) => throw new InvalidArgumentException("data: $where keeps " . get_debug_type($v) . ', which JSON cannot'),
+            default => array_map(static fn(mixed $x) => self::plain($x, $where), get_object_vars($v)), // its public properties: this is not its class
+        };
+    }
+
+    /** A value of $type made again from what plain() made of it: a value object by its constructor, a parameter missing its default. */
+    private static function made(string $type, mixed $v): mixed
+    {
+        if ($v === null) {
+            return null;
+        }
+        if ($type === DateTimeImmutable::class) {
+            return (new DateTimeImmutable($v))->setTimezone(new DateTimeZone(date_default_timezone_get()));
+        }
+        if (enum_exists($type)) {
+            return $type::from($v);
+        }
+        if ($type === 'float') {
+            return (float)$v;
+        }
+        if (!class_exists($type)) {
+            return $v;
+        }
+        $args = [];
+        foreach ((new ReflectionClass($type))->getConstructor()?->getParameters() ?? [] as $p) {
+            if (array_key_exists($p->name, $v)) {
+                $t = $p->getType();
+                $args[$p->name] = self::made($t instanceof ReflectionNamedType ? $t->getName() : 'mixed', $v[$p->name]);
+            } elseif (!$p->isOptional()) {
+                throw new InvalidArgumentException("data: a $type the store keeps has no {$p->name}, which its constructor needs: give the parameter a default");
+            }
+        }
+        return new $type(...$args);
     }
 
     /** The columns of select()'s row $values, by name: the id first, then the columns. @param list<mixed> $values @return array<string, mixed> */
