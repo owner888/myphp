@@ -53,7 +53,7 @@ function sqlThrows(\Closure $fn): ?\Throwable
 (function () {
     // SQLite's features: the version, foreign keys, FTS5, R*Tree, JSON, VACUUM.
     $db = Sqlite::open(':memory:');
-    same('3.53.4', $db->query('SELECT sqlite_version()')->values[0][0], 'the version');
+    same(['3.53.4', Sqlite::version()], [Sqlite::version(), $db->query('SELECT sqlite_version()')->values[0][0]], 'the version: the plugin\'s release, on every platform');
     $db->execute('CREATE TABLE parent (id PRIMARY KEY)');
     $db->execute('CREATE TABLE child (parent REFERENCES parent(id))');
     $e = sqlThrows(fn() => $db->execute('INSERT INTO child VALUES (1)'));

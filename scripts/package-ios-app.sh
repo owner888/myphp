@@ -46,6 +46,19 @@ if [[ "${ENTRY}" != /* ]]; then
 fi
 ENTRY_DIR="$(dirname "${ENTRY}")"
 
+# The plugin's SQLite, linked into the app and exported as libcurl is (Plugins\Sqlite finds it in the process), when the
+# app uses SQLite: the same release and features as every other platform's (sqlite-amalgamation.sh), compiled once.
+source "${ROOT_DIR}/scripts/sqlite-amalgamation.sh"
+SQLITE_O=""
+if app_uses_sqlite "${ENTRY_DIR}"; then
+    SQLITE_C="$(sqlite_amalgamation "${BUILD_DIR}")"
+    SQLITE_O="${BUILD_DIR}/$(basename "$(dirname "$SQLITE_C")").o"
+    if [ ! -f "${SQLITE_O}" ]; then
+        echo "==> Compiling SQLite for iOS..."
+        xcrun --sdk "$IOS_SDK" clang -target ${IOS_TARGET} -isysroot "${SDK_PATH}" -Os "${SQLITE_DEFINES[@]}" -c "$SQLITE_C" -o "${SQLITE_O}"
+    fi
+fi
+
 # 2. Compile launcher binary (in release mode MYPHP_IOS_RELEASE=1, embed the entire PHP bundle into __TEXT,__const)
 echo "==> Compiling native iOS launcher..."
 APP_IMAGE_ASM=""
@@ -77,6 +90,9 @@ fi
 EXPORT_LIST="${BUILD_DIR}/myphp_ios_exports.txt"
 grep -oE 'myphp_ios_[a-zA-Z0-9_]+' "${ROOT_DIR}/src/Platform/iOS/launcher/main.m" | sort -u | sed 's/^/_/' > "${EXPORT_LIST}"
 echo '_curl_*' >> "${EXPORT_LIST}"
+if [ -n "${SQLITE_O}" ]; then
+    echo '_sqlite3_*' >> "${EXPORT_LIST}"
+fi
 if [ -n "${APP_IMAGE_ASM}" ]; then
     echo '_myphp_app_blob' >> "${EXPORT_LIST}"
     echo '_myphp_app_blob_end' >> "${EXPORT_LIST}"
@@ -93,6 +109,7 @@ xcrun --sdk "$IOS_SDK" clang -target ${IOS_TARGET} -isysroot "${SDK_PATH}" -Os -
     -I"${SYSROOT}/include" \
     "${ROOT_DIR}/src/Platform/iOS/launcher/main.m" \
     ${APP_IMAGE_ASM:+"${APP_IMAGE_ASM}"} \
+    ${SQLITE_O:+"${SQLITE_O}"} \
     "${BUILD_DIR}/libs/libphp.a" \
     "${SYSROOT}/lib/libffi.a" \
     -Wl,-force_load,"${SYSROOT}/lib/libcurl.a" \
@@ -105,6 +122,10 @@ xcrun --sdk "$IOS_SDK" strip -x "${APP_DIR}/${APP_NAME}"
 # (a libcurl built with symbol hiding cannot be exported, whatever the list says; build-ios-php.sh builds it again).
 if ! xcrun nm -gU "${APP_DIR}/${APP_NAME}" | grep ' _curl_easy_init$' > /dev/null; then
     echo "error: ${APP_NAME} does not export libcurl's functions (_curl_easy_init), which Native\Curl finds in the app" >&2
+    exit 1
+fi
+if [ -n "${SQLITE_O}" ] && ! xcrun nm -gU "${APP_DIR}/${APP_NAME}" | grep ' _sqlite3_open_v2$' > /dev/null; then
+    echo "error: ${APP_NAME} does not export SQLite's functions (_sqlite3_open_v2), which Plugins\Sqlite finds in the app" >&2
     exit 1
 fi
 

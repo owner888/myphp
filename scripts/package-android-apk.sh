@@ -213,22 +213,21 @@ cp "${WORK_DIR}/dex/classes.dex" .
 mkdir -p "lib/arm64-v8a"
 cp "${BUILD_DIR}/libs/arm64-v8a/"*.so "lib/arm64-v8a/"
 
-# Bundle 16KB-aligned libmyphp-sqlite3.so for both the SQLite plugin and the Data model layer.
-if [ -n "$PROJECT_DIR" ] && grep -rEq --include='*.php' --exclude-dir=vendor --exclude-dir=build --exclude-dir=dist 'Plugins\\Sqlite|MyPHP\\Data\\' "$PROJECT_DIR" 2>/dev/null; then
-    SQLITE_SO="${BUILD_DIR}/libs/libmyphp-sqlite3.so"
+# Bundle 16KB-aligned libmyphp-sqlite3.so for both the SQLite plugin and the Data model layer: the plugin's release, with
+# its features (sqlite-amalgamation.sh), built once for each release.
+source "${ROOT_DIR}/scripts/sqlite-amalgamation.sh"
+if app_uses_sqlite "$PROJECT_DIR"; then
+    SQLITE_C="$(sqlite_amalgamation "${BUILD_DIR}")"
+    SQLITE_SO="${BUILD_DIR}/libs/libmyphp-sqlite3-$(basename "$(dirname "$SQLITE_C")").so"
     if [ ! -f "$SQLITE_SO" ]; then
         echo "==> Compiling 16KB-aligned libmyphp-sqlite3.so for Android..."
         NDK_DIR="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
         [ -n "$NDK_DIR" ] || NDK_DIR="$(ls -1d "${HOME}/Library/Android/sdk/ndk/"* "${SDK_DIR}/ndk/"* 2>/dev/null | sort -V | tail -n 1)"
         NDK_TC="${NDK_DIR}/toolchains/llvm/prebuilt/darwin-x86_64"
         [ -d "$NDK_TC" ] || NDK_TC="${NDK_DIR}/toolchains/llvm/prebuilt/linux-x86_64"
-        SQLITE_ZIP="${BUILD_DIR}/sqlite-amalgamation-3490100.zip"
-        [ -f "$SQLITE_ZIP" ] || curl -fsSL -o "$SQLITE_ZIP" "https://www.sqlite.org/2025/sqlite-amalgamation-3490100.zip"
-        unzip -qo "$SQLITE_ZIP" -d "${BUILD_DIR}"
-        "${NDK_TC}/bin/aarch64-linux-android31-clang" -shared -fPIC -O2 \
-            -DSQLITE_THREADSAFE=1 -DSQLITE_ENABLE_FTS5 -DSQLITE_ENABLE_JSON1 \
+        "${NDK_TC}/bin/aarch64-linux-android31-clang" -shared -fPIC -O2 "${SQLITE_DEFINES[@]}" \
             -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 \
-            "${BUILD_DIR}/sqlite-amalgamation-3490100/sqlite3.c" -ldl -lm -o "$SQLITE_SO"
+            "$SQLITE_C" -ldl -lm -o "$SQLITE_SO"
         "${NDK_TC}/bin/llvm-strip" --strip-unneeded "$SQLITE_SO"
     fi
     cp "$SQLITE_SO" "lib/arm64-v8a/libmyphp-sqlite3.so"

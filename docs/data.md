@@ -7,7 +7,8 @@ changes in one transaction, and a `Query` keeps a view's list of models
 current. `examples/data-notes` is a notes app over it. An app that names
 `MyPHP\Data` ships the SQLite plugin's library, as one that names
 `Plugins\Sqlite` does (`myphp build`, and the Android package, 16 KB
-aligned); iOS uses the system's. The store is in the app's own data folder.
+aligned, and linked into an iOS app): the same SQLite on every platform. The
+store is in the app's own data folder.
 
 ## A model
 
@@ -139,6 +140,5 @@ it is fetched once. A Query is also iterable and countable.
 
 ## Not yet
 
-Relationships (`@Relationship`), unique attributes (`@Attribute(.unique)`),
-contexts on other threads, and the system's own SQLite on Android, Windows
-and Linux (iOS uses it already) are not there yet.
+Relationships (`@Relationship`), unique attributes (`@Attribute(.unique)`)
+and contexts on other threads are not there yet.

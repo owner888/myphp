@@ -83,17 +83,28 @@ final class Sqlite
         }
     }
 
+    /** The SQLite release of the plugin's libraries (myphp-plugin.json's source): '3.53.4'. */
+    public static function version(): string
+    {
+        $m = json_decode((string)file_get_contents(__DIR__ . '/myphp-plugin.json'), true, 32, JSON_THROW_ON_ERROR);
+        preg_match('/sqlite-amalgamation-(\d)(\d\d)(\d\d)\d\d\.zip$/', $m['libraries'][0]['source'], $v) === 1
+            || throw new \RuntimeException('sqlite: myphp-plugin.json names no amalgamation release');
+        return "$v[1]." . (int)$v[2] . '.' . (int)$v[3];
+    }
+
     /**
      * The library the plugin loads (mygo's LibraryPath): the one
-     * $MYGO_SQLITE_LIBRARY names, the app's resources, the executable's
+     * $MYPHP_SQLITE_LIBRARY names, the app's resources, the executable's
      * directory, then mygo's SHA-256-checked cache, where programs that
-     * are not packaged apps download it when it is missing.
+     * are not packaged apps download it when it is missing. Null on iOS,
+     * where the same release is linked into the app (as libcurl is) and
+     * found in its process: every platform has the plugin's SQLite.
      */
-    public static function libraryPath(): string
+    public static function libraryPath(): ?string
     {
         if ((string)getenv('MYPHP_SQLITE_LIBRARY') === '') {
             if (\MyPHP\App::isIOS()) {
-                return '/usr/lib/libsqlite3.dylib';
+                return null;
             }
             if (\MyPHP\App::isAndroid()) {
                 return 'libmyphp-sqlite3.so';

@@ -4,7 +4,11 @@
 database for PHP and native UI apps. It ships prebuilt, thread-safe SQLite
 libraries (with FTS5 full-text search, R*Tree spatial indexes, and JSON
 functions enabled) and loads them through `ext-ffi`, so apps need neither a C
-compiler nor system SQLite setup.
+compiler nor system SQLite setup. Every platform has the same release
+(`Sqlite::version()`, from `myphp-plugin.json`) with the same features: the
+desktops a library beside the app, Android `libmyphp-sqlite3.so` in the APK,
+iOS linked into the app; never the system's SQLite, whose version differs from
+one device and system update to another.
 
 ## Opening and querying a database
 

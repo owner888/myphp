@@ -14,7 +14,7 @@ $main = (string)file_get_contents("$root/src/Platform/iOS/launcher/main.m");
 // The list as the script makes it: the bridge's names grepped from main.m, then the patterns it adds.
 preg_match_all('/myphp_ios_[a-zA-Z0-9_]+/', $main, $m);
 $exported = array_map(fn(string $s) => "_$s", array_unique($m[0]));
-preg_match_all('/^echo \'(_[^\']+)\' >> "\$\{EXPORT_LIST\}"$/m', $script, $m);
+preg_match_all('/^\s*echo \'(_[^\']+)\' >> "\$\{EXPORT_LIST\}"$/m', $script, $m); // SQLite's only where the app links it
 $patterns = $m[1];
 check(str_contains($script, '-Wl,-exported_symbols_list,"${EXPORT_LIST}"'), 'the launcher is linked with the list');
 $isExported = fn(string $symbol): bool => in_array($symbol, $exported, true) || array_filter($patterns, fn(string $p) => fnmatch($p, $symbol)) !== [];
@@ -36,6 +36,9 @@ $curl = $declared((new \ReflectionClassConstant(\MyPHP\Native\Curl::class, 'CDEF
 check(in_array('curl_easy_init', $curl, true) && in_array('curl_multi_poll', $curl, true), 'libcurl\'s functions found in Curl::CDEF: ' . implode(' ', $curl));
 same([], array_values(array_filter($curl, fn(string $f) => !$isExported("_$f"))), 'every libcurl function Native\Curl declares is exported');
 same([], array_values(array_filter($patterns, fn(string $p) => fnmatch($p, '_Curl_ssl_init'))), 'libcurl\'s internal functions (Curl_*) are not');
+$sqlite = $declared((new \ReflectionClassConstant(\MyPHP\Plugins\Sqlite\Lib::class, 'CDEF'))->getValue(), 'sqlite3_');
+check(in_array('sqlite3_open_v2', $sqlite, true), 'SQLite\'s functions found in Sqlite\\Lib::CDEF');
+same([], array_values(array_filter($sqlite, fn(string $f) => !$isExported("_$f"))), 'every SQLite function Plugins\\Sqlite declares is exported when the app links it');
 
 $bridge = $declared((string)file_get_contents("$root/src/Native/iOS.php"), 'myphp_ios_');
 check(count($bridge) > 10, 'the bridge\'s functions found in Native\iOS');

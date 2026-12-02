@@ -54,18 +54,25 @@ final class Lib
     private static ?FFI $ffi = null;
     private static ?\Throwable $error = null;
 
-    /** Loads the library at $path, once; later calls report how the first went. */
-    public static function load(string $path): void
+    /** Loads the library at $path, or the SQLite linked into the app when null (iOS's), once; later calls report how the first went. */
+    public static function load(?string $path): void
     {
         if (self::$ffi === null && self::$error === null) {
             try {
-                $ffi = \MyPHP\Plugins\NativeLibrary::cdef(self::CDEF, $path); // bound to its own symbols on Linux
+                $ffi = $path === null ? FFI::cdef(self::CDEF) : \MyPHP\Plugins\NativeLibrary::cdef(self::CDEF, $path); // bound to its own symbols on Linux
             } catch (\FFI\Exception $e) {
-                self::$error = new RuntimeException("sqlite: $path is not the plugin's SQLite library: {$e->getMessage()}");
+                self::$error = new RuntimeException($path === null
+                    ? "sqlite: the app has no SQLite linked in (myphp build links it when the app names Plugins\\Sqlite or MyPHP\\Data): {$e->getMessage()}"
+                    : "sqlite: $path is not the plugin's SQLite library: {$e->getMessage()}");
                 throw self::$error;
             }
             if ($ffi->sqlite3_threadsafe() === 0) {
-                self::$error = new RuntimeException("sqlite: $path is not threadsafe");
+                self::$error = new RuntimeException('sqlite: ' . ($path ?? "the app's SQLite") . ' is not threadsafe');
+                throw self::$error;
+            }
+            if ($path === null && ($found = (string)$ffi->sqlite3_libversion()) !== Sqlite::version()) {
+                // The system's, which iOS's own frameworks load, found where the app links none of its own.
+                self::$error = new RuntimeException("sqlite: the app's process has SQLite $found, not the plugin's " . Sqlite::version() . ': link it in with myphp build');
                 throw self::$error;
             }
             self::$ffi = $ffi;

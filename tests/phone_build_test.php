@@ -45,9 +45,15 @@ foreach (['build-android-php', 'build-android-launcher', 'package-android-apk'] 
     $script = (string)file_get_contents("$root/scripts/$name.sh");
     check(str_contains($script, 'BUILD_DIR="$(android_build_dir)"'), "$name uses the selected Android runtime directory");
 }
-// An app using the model layer needs SQLite even without importing the plugin directly.
+// An app using the model layer needs SQLite even without importing the plugin directly; both phones get the plugin's
+// release and features (sqlite-amalgamation.sh), Android as libmyphp-sqlite3.so, iOS linked into the app and exported.
+$sqliteSh = (string)file_get_contents("$root/scripts/sqlite-amalgamation.sh");
+check(str_contains($sqliteSh, 'Plugins\\\\Sqlite|MyPHP\\\\Data\\\\') && str_contains($sqliteSh, 'myphp-plugin.json'), 'SQLite for the plugin and Data, of the plugin\'s release');
+check(str_contains($sqliteSh, '-DSQLITE_DEFAULT_FOREIGN_KEYS=1') && str_contains($sqliteSh, '-DSQLITE_ENABLE_FTS5') && str_contains($sqliteSh, '-DSQLITE_ENABLE_RTREE'), 'the phones\' SQLite has the plugin\'s features');
 $androidPackage = (string)file_get_contents("$root/scripts/package-android-apk.sh");
-check(str_contains($androidPackage, 'Plugins\\\\Sqlite|MyPHP\\\\Data'), 'Android bundles SQLite for both direct plugin and Data imports');
+$iosPackage = (string)file_get_contents("$root/scripts/package-ios-app.sh");
+check(str_contains($androidPackage, 'app_uses_sqlite "$PROJECT_DIR"') && !str_contains($androidPackage, 'sqlite-amalgamation-3'), 'Android builds the plugin\'s SQLite, no release of its own');
+check(str_contains($iosPackage, 'app_uses_sqlite "${ENTRY_DIR}"') && str_contains($iosPackage, "echo '_sqlite3_*'") && str_contains($iosPackage, ' _sqlite3_open_v2$'), 'iOS links the plugin\'s SQLite into the app and exports it');
 foreach ([\MyPHP\Platform\Android\Window::class, \MyPHP\Platform\iOS\Window::class] as $class) {
     $window = (new \ReflectionClass($class))->newInstanceWithoutConstructor();
     same(['height' => 0.0, 'left' => 0.0, 'right' => 0.0], $window->titleBar(), "$class returns named title bar metrics");
