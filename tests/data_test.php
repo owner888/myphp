@@ -100,6 +100,29 @@ final class DataBranch
 #[Model]
 final class DataLeaf { use PersistentModel; public ?DataBranch $branch = null; }
 
+#[Model]
+final class DataArticle
+{
+    use PersistentModel;
+    public string $title = '';
+    #[Relationship(deleteRule: DeleteRule::cascade, inverse: [DataTag::class, 'articles'])]
+    public array $tags = [];
+
+    /** @param list<DataTag> $tags */
+    public function __construct(string $title = '', array $tags = []) { [$this->title, $this->tags] = [$title, $tags]; }
+}
+
+#[Model]
+final class DataTag
+{
+    use PersistentModel;
+    public string $name = '';
+    #[Relationship(inverse: [DataArticle::class, 'tags'])]
+    public array $articles = [];
+
+    public function __construct(string $name = '') { $this->name = $name; }
+}
+
 /** Whether $fn throws, and what. */
 function dataThrows(Closure $fn): ?\Throwable
 {
@@ -346,6 +369,43 @@ $memory = fn(): ModelContainer => new ModelContainer(for: [DataTask::class], con
 })();
 
 (function () {
+    // Many-to-many: an array on both sides, the pairs in a table of their own; the other side's models ghosts until
+    // read; a change on either side in the other's array as the context saves; a delete leaving the arrays it was in.
+    $c = new ModelContainer(for: [DataArticle::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true));
+    check(in_array(DataTag::class, $c->schema, true), 'the classes of a many-to-many in the container');
+    $pairs = fn(): int => (int)$c->db()->query('SELECT count(*) FROM "DataArticle_tags_DataTag_articles"')->values[0][0];
+    $names = fn(array $tags) => array_map(fn(DataTag $t) => $t->name, $tags);
+    $ctx = new ModelContext($c);
+    [$lang, $web] = [new DataTag('lang'), new DataTag('web')];
+    $php = new DataArticle('PHP', [$lang, $web]);
+    $swift = new DataArticle('Swift', [$lang]);
+    $ctx->insert($php);
+    $ctx->insert($swift);
+    $ctx->save();
+    same([3, [$php, $swift], [$php]], [$pairs(), $lang->articles, $web->articles], 'the pairs stored, the tags\' arrays holding the articles');
+
+    $other = new ModelContext($c);
+    [$p] = $other->fetch(new FetchDescriptor(DataArticle::class, predicate: fn(DataArticle $a) => $a->title === 'PHP'));
+    $ghost = (new \ReflectionClass(DataTag::class))->isUninitializedLazyObject($p->tags[0]);
+    same([true, ['lang', 'web']], [$ghost, $names($p->tags)], 'loaded as ghosts, read as tags');
+    check(in_array($p, $p->tags[0]->articles, true), 'a tag read loads its articles, the article itself among them');
+
+    $php->tags = [$web];
+    $ctx->save();
+    same([2, [$swift]], [$pairs(), $lang->articles], 'taken out of one side, out of the other');
+    $web->articles[] = $swift;
+    $ctx->save();
+    same([3, ['lang', 'web']], [$pairs(), $names($swift->tags)], 'put in one side, in the other');
+    $ctx->delete($web);
+    $ctx->save();
+    same([1, [], ['lang']], [$pairs(), $php->tags, $names($swift->tags)], 'a tag deleted (nullify) leaves the articles\' arrays');
+    $ctx->delete($swift);
+    $ctx->save();
+    same([0, null, 0], [$pairs(), $lang->id, $c->db()->query('SELECT count(*) FROM "DataTag"')->values[0][0]], 'an article deleted (cascade) deletes its tags');
+    $c->close();
+})();
+
+(function () {
     // Unique values, as SwiftData's: inserting a model of a value the store has updates its row, the new object taking it.
     $c = new ModelContainer(for: [DataPerson::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true));
     check(in_array('DataPerson_email_unique', array_column($c->db()->query('PRAGMA index_list("DataPerson")')->values, 1), true), 'a unique index');
@@ -376,6 +436,8 @@ $memory = fn(): ModelContainer => new ModelContainer(for: [DataTask::class], con
     check(str_contains($make('MyPHP\Tests\DataBad2\Owner'), 'inverse'), 'a to-many\'s inverse is a to-one of its class');
     check(str_contains($make('MyPHP\Tests\DataBad3\Owner'), 'to-many'), '#[Relationship] goes on the array');
     check(str_contains($make('MyPHP\Tests\DataBad4\Owner'), 'nothing'), 'an index of a column the class has');
+    eval('namespace MyPHP\Tests\DataBad5; #[\MyPHP\Data\Model] final class Owner { use \MyPHP\Data\PersistentModel; #[\MyPHP\Data\Relationship(inverse: [Owner::class, "friends"])] public array $friends = []; }');
+    check(str_contains($make('MyPHP\Tests\DataBad5\Owner'), 'its own inverse'), 'a many-to-many\'s sides are two arrays');
     check(dataThrows(fn() => new Attribute('externalStorage')) instanceof \InvalidArgumentException, 'an option #[Attribute] has not');
 })();
 

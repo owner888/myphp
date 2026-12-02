@@ -62,6 +62,9 @@ final class ModelContainer
                     $db->execute($sql); // a unique set the rows there break throws: they are the app's to tell apart first
                 }
             }
+            foreach ($schemas as $s) {
+                foreach ($s->joinDefinitions() as $sql) { $db->execute($sql); } // a many-to-many's pairs: its two sides make the same table, once
+            }
         });
     }
 

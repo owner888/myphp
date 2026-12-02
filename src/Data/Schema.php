@@ -31,7 +31,7 @@ final class Schema
      * @param class-string $class
      * @param array<string, array{0: string, 1: bool, 2: string}> $columns name => [PHP type, nullable, SQL type], in the class's order
      * @param array<string, class-string> $toOne the columns that are to-one relationships, and the class they relate to
-     * @param array<string, array{0: class-string, 1: string, 2: DeleteRule}> $toMany the arrays that are to-many relationships: the class, its to-one back, the delete rule
+     * @param array<string, array{0: class-string, 1: string, 2: DeleteRule}> $toMany the arrays that are to-many relationships: the class, its property back (a to-one, or an array of a many-to-many), the delete rule
      * @param list<list<string>> $uniques
      * @param list<list<string>> $indexes
      * @param array<string, ReflectionProperty> $props
@@ -157,7 +157,8 @@ final class Schema
 
     /**
      * The classes $classes relate to, with them, each once: a container is made for some and keeps them all, as
-     * SwiftData's takes the models a model relates to. Each to-many's inverse is checked to be a to-one of its class.
+     * SwiftData's takes the models a model relates to. Each to-many's inverse is checked to be a to-one of its class,
+     * or an array whose inverse is the to-many itself (many-to-many).
      *
      * @param list<class-string> $classes
      * @return list<class-string>
@@ -174,8 +175,13 @@ final class Schema
             $out[$class] = true;
             foreach ($s->toOne as $other) { $queue[] = $other; }
             foreach ($s->toMany as $name => [$other, $back]) {
-                if ((self::of($other)->toOne[$back] ?? null) !== $class) {
-                    throw new InvalidArgumentException("data: $class::\$$name's inverse $other::\$$back is not a nullable $class");
+                $os = self::of($other);
+                $manyToMany = isset($os->toMany[$back]) && $os->toMany[$back][0] === $class && $os->toMany[$back][1] === $name;
+                if (($os->toOne[$back] ?? null) !== $class && !$manyToMany) {
+                    throw new InvalidArgumentException("data: $class::\$$name's inverse $other::\$$back is not a nullable $class, nor an array whose inverse is $class::\$$name");
+                }
+                if ($manyToMany && $other === $class && $back === $name) {
+                    throw new InvalidArgumentException("data: $class::\$$name is its own inverse: a many-to-many's two sides are two arrays");
                 }
                 $queue[] = $other;
             }
@@ -247,6 +253,46 @@ final class Schema
             DeleteRule::nullify => 'SET NULL', DeleteRule::cascade => 'CASCADE', DeleteRule::deny => 'RESTRICT', DeleteRule::noAction => null,
         };
         return $action === null ? $def : "$def REFERENCES " . self::quote($other->table) . "(\"id\") ON DELETE $action";
+    }
+
+    /** Whether the to-many $name is a many-to-many: its inverse an array too, the pairs in a table of their own. */
+    public function isManyToMany(string $name): bool
+    {
+        [$other, $back] = $this->toMany[$name];
+        return !isset(self::of($other)->toOne[$back]);
+    }
+
+    /**
+     * The table of the pairs of the many-to-many $name, the same for its two sides: named after them in order, a
+     * column for each side's model, named after its side, deleted with either model.
+     *
+     * @return array{0: string, 1: string, 2: string} the table, the column of this side's model, the column of the other's
+     */
+    public function joinTable(string $name): array
+    {
+        [$other, $back] = $this->toMany[$name];
+        $mine = $this->table . '_' . $name;
+        $theirs = self::of($other)->table . '_' . $back;
+        return [strcmp($mine, $theirs) <= 0 ? "{$mine}_$theirs" : "{$theirs}_$mine", $mine, $theirs];
+    }
+
+    /** @return list<string> the tables of the pairs of its many-to-manys, and their indexes */
+    public function joinDefinitions(): array
+    {
+        $out = [];
+        foreach (array_keys($this->toMany) as $name) {
+            if (!$this->isManyToMany($name)) {
+                continue;
+            }
+            [$table, $mine, $theirs] = $this->joinTable($name);
+            $other = self::of($this->toMany[$name][0]);
+            $out[] = 'CREATE TABLE IF NOT EXISTS ' . self::quote($table) . ' ('
+                . self::quote($mine) . ' INTEGER NOT NULL REFERENCES ' . self::quote($this->table) . '("id") ON DELETE CASCADE, '
+                . self::quote($theirs) . ' INTEGER NOT NULL REFERENCES ' . self::quote($other->table) . '("id") ON DELETE CASCADE, '
+                . 'PRIMARY KEY (' . implode(', ', array_map(self::quote(...), strcmp($mine, $theirs) <= 0 ? [$mine, $theirs] : [$theirs, $mine])) . ')) WITHOUT ROWID';
+            $out[] = 'CREATE INDEX IF NOT EXISTS ' . self::quote("{$table}_$mine") . ' ON ' . self::quote($table) . ' (' . self::quote($mine) . ')';
+        }
+        return $out;
     }
 
     /** @return list<string> the indexes of the table: its unique sets, its #[Index]es, and its to-one columns, which the to-many loads and deletes look up */

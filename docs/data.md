@@ -72,6 +72,13 @@ some classes keeps the classes they relate to as well.
 | `var folder: Folder?` | `public ?Folder $folder = null;` |
 | `@Relationship(deleteRule: .cascade, inverse: \Note.folder) var notes: [Note] = []` | `#[Relationship(deleteRule: DeleteRule::cascade, inverse: [Note::class, 'folder'])] public array $notes = [];` |
 | `.nullify` (the default), `.cascade`, `.deny`, `.noAction` | `DeleteRule::nullify`, `cascade`, `deny`, `noAction` |
+| `var tags: [Tag]` and `var notes: [Note]`, many-to-many | `#[Relationship(inverse: [Tag::class, 'notes'])] public array $tags = [];` and `#[Relationship(inverse: [Note::class, 'tags'])] public array $notes = [];` |
+
+Two arrays each the other's inverse are a many-to-many: its pairs are a
+table of their own (`Note_tags_Tag_notes`), a row deleted with either model.
+Both sides say their inverse, PHP's arrays having no element type. A
+model's many-to-many array loads with it as ghosts of the other side, which
+load as they are read, so a fetch does not load the graph they make.
 
 How the two sides behave:
 
@@ -86,12 +93,14 @@ How the two sides behave:
   model put in an array has its to-one set to the array's model, one taken
   out has it set to `null`; a model whose to-one changed moves to the end of
   the array of the model it names. SwiftData does this as you change them;
-  here it happens as the context saves, so read one side until then.
+  here it happens as the context saves, so read one side until then. A
+  pair made or parted in one array of a many-to-many is in the other then.
 - **Deleting**: what deleting a model does to the models of its arrays is
   their delete rule's: `cascade` deletes them, `nullify` sets their to-one to
   `null`, `deny` makes the save throw while it has any, and `noAction`
   leaves them naming a row that is gone. The store does it (its key's `ON
-  DELETE`), and the context does it to the models it has.
+  DELETE`), and the context does it to the models it has. A many-to-many's
+  pairs go with either model; its `cascade` and `deny` are the context's.
 - **Predicates** compare a to-one with a model: `fn(Note $n) => $n->folder
   === $folder` (its id); one is not read into (`$n->folder->name`).
 
@@ -232,7 +241,6 @@ it is fetched once. A Query is also iterable and countable.
 
 ## Not yet
 
-Many-to-many relationships (an array on both sides), the other
-`@Attribute` options (`.externalStorage`, `.spotlight`…), changing a
+The other `@Attribute` options (`.externalStorage`, `.spotlight`…), changing a
 relationship's delete rule on a store made before, and contexts on other
 threads are not there yet.

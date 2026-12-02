@@ -93,6 +93,7 @@ $view = fn() => Form()(
 | `@Model final class Note { var title = "" }` | `#[Model] final class Note { use PersistentModel; public string $title = ''; }` |
 | `@Transient var editing = false` | `#[Transient] public bool $editing = false;` |
 | `var folder: Folder?`, `@Relationship(deleteRule: .cascade, inverse: \Note.folder) var notes: [Note]` | `public ?Folder $folder = null;`, `#[Relationship(deleteRule: DeleteRule::cascade, inverse: [Note::class, 'folder'])] public array $notes = [];` |
+| `var tags: [Tag]` ↔ `var notes: [Note]` (many-to-many) | `#[Relationship(inverse: [Tag::class, 'notes'])] public array $tags = [];` on both sides |
 | `@Attribute(.unique)`, `#Unique<P>([\.a, \.b])`, `#Index<P>([\.a])` | `#[Attribute(Attribute::unique)]`, `#[Unique(['a', 'b'])]`, `#[Index(['a'])]` |
 | `.modelContainer(for: Note.self)` | `$container = new ModelContainer(for: [Note::class])`, made once the app's name is set |
 | `ModelConfiguration(isStoredInMemoryOnly: true)` | `new ModelConfiguration(isStoredInMemoryOnly: true)` |

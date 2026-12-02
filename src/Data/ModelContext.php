@@ -25,8 +25,9 @@ use WeakReference;
  * inserts the models a saved one relates to that are in no context, and
  * keeps the two sides in step: a model put in an array has its to-one set to
  * the array's model, one taken out has it set to null, and a model whose
- * to-one changed moves to the array of the model it names. Deleting a model
- * deletes, nullifies or refuses its arrays' models by their delete rule.
+ * to-one changed moves to the array of the model it names; a many-to-many's
+ * pair made or parted on one side is on the other. Deleting a model deletes,
+ * nullifies or refuses its arrays' models by their delete rule.
  *
  *     $note = new Note();
  *     $context->insert($note);
@@ -133,12 +134,14 @@ final class ModelContext
     {
         $this->reach();
         $this->arraysToOne();
+        $this->deleteRules();
         $inserts = array_values($this->inserted);
         $deletes = array_values($this->deleted);
         $touched = [];
         $done = []; // [model, row] of what was written
+        $links = []; // [model, many-to-many, model, true to pair or false to part] of what was written
         try {
-            $this->container->db()->transaction(function (DB $db) use ($inserts, $deletes, &$touched, &$done): void {
+            $this->container->db()->transaction(function (DB $db) use ($inserts, $deletes, &$touched, &$done, &$links): void {
                 $written = []; // each insert's row as it went in
                 foreach ($inserts as $m) { // every insert first, so that the rows they relate to have ids for the updates
                     $s = Schema::of($m::class);
@@ -162,6 +165,33 @@ final class ModelContext
                     }
                     $done[] = [$m, $row];
                 }
+                foreach ([...$inserts, ...$this->savedModels()] as $m) { // the many-to-manys' pairs made and parted, by the arrays' changes
+                    if (isset($deleting[spl_object_id($m)])) {
+                        continue;
+                    }
+                    $s = Schema::of($m::class);
+                    foreach (array_keys($s->toMany) as $name) {
+                        if (!$s->isManyToMany($name)) {
+                            continue;
+                        }
+                        [$table, $mine, $theirs] = $s->joinTable($name);
+                        $now = $this->array($m, $s, $name);
+                        $was = $this->members[$m][$name] ?? [];
+                        foreach ([[array_udiff($now, $was, self::cmp(...)), true], [array_udiff($was, $now, self::cmp(...)), false]] as [$changed, $pair]) {
+                            foreach ($changed as $e) {
+                                if (isset($deleting[spl_object_id($e)])) {
+                                    continue;
+                                }
+                                $ids = [$s->idOf($m), Schema::of($e::class)->idOf($e)];
+                                $db->execute($pair
+                                    ? 'INSERT OR IGNORE INTO ' . Schema::quote($table) . ' (' . Schema::quote($mine) . ', ' . Schema::quote($theirs) . ') VALUES (?, ?)'
+                                    : 'DELETE FROM ' . Schema::quote($table) . ' WHERE ' . Schema::quote($mine) . ' = ? AND ' . Schema::quote($theirs) . ' = ?', ...$ids);
+                                $links[] = [$m, $name, $e, $pair];
+                                $touched[$m::class] = $touched[$e::class] = true;
+                            }
+                        }
+                    }
+                }
                 foreach ($deletes as $m) {
                     $s = Schema::of($m::class);
                     $db->execute($s->delete(), $s->idOf($m));
@@ -178,6 +208,7 @@ final class ModelContext
             }
         }
         $this->inserted = $this->deleted = [];
+        $this->pairsToArrays($links);
         foreach ($deletes as $m) {
             foreach ($this->forget($m) as $class) { $touched[$class] = true; }
         }
@@ -294,7 +325,19 @@ final class ModelContext
             foreach ($s->toMany as $name => [$other, $back]) {
                 $os = Schema::of($other);
                 $lists = [];
-                foreach (array_chunk($owners, 500) as $chunk) {
+                if ($s->isManyToMany($name)) { // the pairs, the other side's models ghosts unless loaded: what they relate to loads as they do
+                    [$table, $mine, $theirs] = $s->joinTable($name);
+                    $byId = [];
+                    foreach ($owners as $owner) { $byId[$s->idOf($owner)] = $owner; }
+                    foreach (array_chunk(array_keys($byId), 500) as $ids) {
+                        $sql = 'SELECT ' . Schema::quote($mine) . ', ' . Schema::quote($theirs) . ' FROM ' . Schema::quote($table)
+                            . ' WHERE ' . Schema::quote($mine) . ' IN (' . implode(', ', array_fill(0, count($ids), '?')) . ') ORDER BY ' . Schema::quote($theirs);
+                        foreach ($this->container->db()->query($sql, ...$ids)->values as [$ownerId, $otherId]) {
+                            $lists[spl_object_id($byId[$ownerId])][] = $this->reference($other, (int)$otherId);
+                        }
+                    }
+                }
+                foreach ($s->isManyToMany($name) ? [] : array_chunk($owners, 500) as $chunk) {
                     $ids = array_map($s->idOf(...), $chunk);
                     $sql = $os->selectWhere(Schema::quote($back) . ' IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')') . ' ORDER BY "id"';
                     foreach ($this->container->db()->query($sql, ...$ids)->values as $values) {
@@ -394,6 +437,9 @@ final class ModelContext
         foreach ([...array_values($this->inserted), ...$this->savedModels()] as $owner) {
             $s = Schema::of($owner::class);
             foreach ($s->toMany as $name => [$other, $back]) {
+                if ($s->isManyToMany($name)) {
+                    continue;
+                }
                 $os = Schema::of($other);
                 $now = $this->array($owner, $s, $name);
                 $was = $this->members[$owner][$name] ?? [];
@@ -422,6 +468,9 @@ final class ModelContext
         foreach ($owners as $owner) {
             $s = Schema::of($owner::class);
             foreach ($s->toMany as $name => [$other, $back]) {
+                if ($s->isManyToMany($name)) {
+                    continue;
+                }
                 $children = $naming[spl_object_id($owner)]["$other::$back"] ?? [];
                 $list = array_values(array_filter($this->array($owner, $s, $name), fn(object $e) => in_array($e, $children, true)));
                 foreach ($children as $c) {
@@ -433,9 +482,78 @@ final class ModelContext
         }
     }
 
+    /** Two models compared as objects, for array_udiff. */
+    private static function cmp(object $a, object $b): int
+    {
+        return spl_object_id($a) <=> spl_object_id($b);
+    }
+
+    /**
+     * The delete rules of the many-to-manys of the models deleted, which no key of the store keeps: cascade deletes
+     * the models of the array too, deny refuses while it has any. A ghost's arrays load to be read.
+     */
+    private function deleteRules(): void
+    {
+        for ($queue = array_values($this->deleted); $queue !== [];) {
+            $m = array_pop($queue);
+            $s = Schema::of($m::class);
+            foreach ($s->toMany as $name => [, , $rule]) {
+                if (!$s->isManyToMany($name) || ($rule !== DeleteRule::cascade && $rule !== DeleteRule::deny)) {
+                    continue;
+                }
+                $list = $this->array($m, $s, $name);
+                if ($rule === DeleteRule::deny && $list !== []) {
+                    throw new RuntimeException("data: the {$s->class} " . $s->idOf($m) . " has $name: its delete rule, deny, keeps it");
+                }
+                foreach ($list as $e) {
+                    $key = spl_object_id($e);
+                    if (isset($this->inserted[$key])) {
+                        unset($this->inserted[$key]);
+                    } elseif (!isset($this->deleted[$key])) {
+                        $this->deleted[$key] = $e;
+                        $queue[] = $e;
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * What the many-to-manys' pairs made and parted, into the other side's loaded arrays (a ghost's load as it does),
+     * and every loaded array as what the store has now.
+     *
+     * @param list<array{0: object, 1: string, 2: object, 3: bool}> $links
+     */
+    private function pairsToArrays(array $links): void
+    {
+        foreach ($links as [$m, $name, $e, $pair]) {
+            $back = Schema::of($m::class)->toMany[$name][1];
+            if (!isset($this->saved[$e])) {
+                continue;
+            }
+            $es = Schema::of($e::class);
+            $list = $es->get($e, $back);
+            if ($pair && !in_array($m, $list, true)) {
+                $list[] = $m;
+            } elseif (!$pair) {
+                $list = array_values(array_filter($list, fn(object $x) => $x !== $m));
+            }
+            $es->set($e, $back, $list);
+            $this->members[$e] = [...($this->members[$e] ?? []), $back => $list];
+        }
+        foreach ($this->savedModels() as $m) {
+            $s = Schema::of($m::class);
+            foreach (array_keys($s->toMany) as $name) {
+                if ($s->isManyToMany($name)) {
+                    $this->members[$m] = [...($this->members[$m] ?? []), $name => $this->array($m, $s, $name)];
+                }
+            }
+        }
+    }
+
     /**
      * Forgets $m, deleted, and does to the models of its arrays what the store did by their delete rule: cascaded,
-     * forgotten too; nullified, their to-one null.
+     * forgotten too; nullified, their to-one null. It leaves the arrays of the many-to-manys it was in.
      *
      * @return list<class-string> the classes whose rows the delete changed
      */
@@ -445,6 +563,22 @@ final class ModelContext
         unset($this->registered[$m::class][$s->idOf($m)], $this->saved[$m], $this->members[$m]);
         $s->setId($m, null);
         $changed = [];
+        foreach ($this->container->schema as $class) {
+            $cs = Schema::of($class);
+            foreach ($cs->toMany as $name => [$other]) {
+                if ($other !== $m::class || !$cs->isManyToMany($name)) {
+                    continue;
+                }
+                foreach ($this->savedModels() as $x) {
+                    if ($x instanceof $class && in_array($m, $list = $cs->get($x, $name), true)) {
+                        $list = array_values(array_filter($list, fn(object $y) => $y !== $m));
+                        $cs->set($x, $name, $list);
+                        $this->members[$x] = [...($this->members[$x] ?? []), $name => $list];
+                        $changed[] = $class;
+                    }
+                }
+            }
+        }
         foreach ($this->container->schema as $class) {
             $cs = Schema::of($class);
             foreach ($cs->toOne as $back => $to) {

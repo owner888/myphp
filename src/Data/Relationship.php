@@ -9,7 +9,8 @@ namespace MyPHP\Data;
  * to-one, a nullable property of the other model's class, is the stored
  * side (a column of its id); the array is what the context loads of it, and
  * keeps in step with it as it saves. $deleteRule says what deleting this
- * model does to them.
+ * model does to them. When $inverse is an array whose inverse is this one,
+ * the two are a many-to-many, its pairs a table of their own.
  *
  *     #[Model]
  *     final class Folder
