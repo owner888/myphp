@@ -33,7 +33,7 @@ $added = [
     'rectangle.portrait.and.arrow.right', 'pencil.line', 'cart', 'gift',
     'sparkle', 'xmark', 'paperplane', 'checkmark.circle',
     'checkmark.square.fill', 'line.3.horizontal.decrease', 'person.2.fill',
-    'icloud.and.arrow.up.fill', 'largecircle.fill.circle',
+    'icloud.and.arrow.up.fill', 'largecircle.fill.circle', 'note.text',
 ];
 $empty = [];
 foreach ($added as $name) {

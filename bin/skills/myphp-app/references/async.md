@@ -126,9 +126,11 @@ stops it (`docs/native.md`, Processes).
   Manager, Linux Secret Service, Android AES-256-GCM encrypted store).
 - **Models (SwiftData)**: `#[Model]` classes using `PersistentModel`, a
   `ModelContainer(for: [Note::class])`, its `mainContext` (insert, delete,
-  save, autosave) and a `Query` property on the state class read as
+  save, autosave on the timer and on leaving the active app, including Home
+  on iOS and Android) and a `Query` property on the state class read as
   `$this->notes->results` (`docs/data.md`, `examples/data-notes`). Prefer it
-  to hand-written SQL for an app's own records.
+  to hand-written SQL for an app's own records. `myphp build` and the Android
+  package ship SQLite for apps that name `MyPHP\Data`, as for the plugin.
 - **SQLite and files**: `Sqlite::open($path)` (`docs/plugins/sqlite.md`)
   returns a `DB` whose `execute()` and `query()` run synchronously on the
   main thread: fine for the small queries of a local database, but not for

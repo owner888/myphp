@@ -139,8 +139,20 @@ final class Backend implements Platform\Backend
             Page::onWebMessage((int)$pageId->cdata, $msgStr);
         }
 
-        // Process frame if requested
+        // Process frame if requested (including the last edits before the app resigns active).
         $this->mainWindow?->onFrame();
+
+        while (($generation = $f->myphp_ios_poll_activity()) > 0) {
+            if ($generation & 1) {
+                $this->h->didBecomeActive();
+            } else {
+                try {
+                    $this->h->didResignActive();
+                } finally {
+                    $f->myphp_ios_finish_resign_active($generation);
+                }
+            }
+        }
 
         // Yield slightly so worker thread doesn't burn CPU
         if (\MyPHP\Native\iOS::ffi()->myphp_ios_is_app_paused() > 0) {

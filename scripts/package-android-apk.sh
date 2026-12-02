@@ -213,8 +213,8 @@ cp "${WORK_DIR}/dex/classes.dex" .
 mkdir -p "lib/arm64-v8a"
 cp "${BUILD_DIR}/libs/arm64-v8a/"*.so "lib/arm64-v8a/"
 
-# Bundle 16KB-aligned libmyphp-sqlite3.so when the app uses MyPHP\Plugins\Sqlite
-if [ -n "$PROJECT_DIR" ] && grep -rq --include='*.php' --exclude-dir=vendor --exclude-dir=build --exclude-dir=dist 'Plugins\\Sqlite' "$PROJECT_DIR" 2>/dev/null; then
+# Bundle 16KB-aligned libmyphp-sqlite3.so for both the SQLite plugin and the Data model layer.
+if [ -n "$PROJECT_DIR" ] && grep -rEq --include='*.php' --exclude-dir=vendor --exclude-dir=build --exclude-dir=dist 'Plugins\\Sqlite|MyPHP\\Data\\' "$PROJECT_DIR" 2>/dev/null; then
     SQLITE_SO="${BUILD_DIR}/libs/libmyphp-sqlite3.so"
     if [ ! -f "$SQLITE_SO" ]; then
         echo "==> Compiling 16KB-aligned libmyphp-sqlite3.so for Android..."

@@ -8,6 +8,7 @@
 #import <pthread.h>
 #import <os/log.h>
 #import <objc/message.h>
+#include <stdatomic.h>
 
 #include <main/php.h>
 #include <sapi/embed/php_embed.h>
@@ -77,6 +78,11 @@ static nw_path_monitor_t g_path_monitor = NULL;
 static volatile int g_theme_changed = 0;
 static volatile int g_locale_changed = 0;
 static volatile int g_app_paused = 0;
+// Each transition advances a generation: odd is active, even is inactive. PHP consumes them in order.
+static atomic_int g_activity_generation = 0;
+static int g_activity_seen = 0; // PHP worker only
+static UIBackgroundTaskIdentifier g_resign_task; // main thread only; initialized at launch
+static int g_resign_generation = 0;
 static volatile int g_memory_warning = 0;
 
 static UIWindow *g_window = NULL;
@@ -705,6 +711,27 @@ int myphp_ios_poll_locale_changed(void) {
 
 int myphp_ios_is_app_paused(void) {
     return g_app_paused;
+}
+
+int myphp_ios_is_app_active(void) {
+    return atomic_load(&g_activity_generation) & 1;
+}
+
+int myphp_ios_poll_activity(void) {
+    return g_activity_seen < atomic_load(&g_activity_generation) ? ++g_activity_seen : 0;
+}
+
+// Main thread: a delayed acknowledgement must not end a newer background task.
+static void finish_resign_task(int generation) {
+    if (g_resign_generation == generation && g_resign_task != UIBackgroundTaskInvalid) {
+        UIBackgroundTaskIdentifier task = g_resign_task;
+        g_resign_task = UIBackgroundTaskInvalid;
+        [[UIApplication sharedApplication] endBackgroundTask:task];
+    }
+}
+
+void myphp_ios_finish_resign_active(int generation) {
+    dispatch_async(dispatch_get_main_queue(), ^{ finish_resign_task(generation); });
 }
 
 void myphp_ios_create_web_view(int page_id) {
@@ -2093,7 +2120,21 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
     if (g_display_link) { g_display_link.paused = YES; }
 }
 
+- (void)sceneWillResignActive:(UIScene *)scene {
+    int generation = atomic_load(&g_activity_generation);
+    if (!(generation & 1)) return;
+    finish_resign_task(g_resign_generation);
+    g_resign_generation = generation + 1;
+    // Keep the PHP worker running until its resign-active listeners have saved, even if iOS suspends the scene.
+    g_resign_task = [[UIApplication sharedApplication] beginBackgroundTaskWithName:@"MyPHP resign active" expirationHandler:^{
+        finish_resign_task(generation + 1);
+    }];
+    atomic_store(&g_activity_generation, generation + 1);
+}
+
 - (void)sceneDidBecomeActive:(UIScene *)scene {
+    int generation = atomic_load(&g_activity_generation);
+    if (!(generation & 1)) atomic_store(&g_activity_generation, generation + 1);
     if (g_wants_keyboard && g_view) {
         myphp_ensure_keyboard_on_main(YES);
     }
@@ -2111,6 +2152,7 @@ int myphp_ios_poll_access_action(MyphpAccessAction *out) {
 
 @implementation MyphpAppDelegate
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
+    g_resign_task = UIBackgroundTaskInvalid;
     myphp_log_line(OS_LOG_TYPE_DEFAULT, "[myphp-ios]", "Application did finish launching");
 
     // Start network path monitor

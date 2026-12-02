@@ -71,12 +71,16 @@ PHP runs the app on one thread, the main one, which also draws the UI:
 |---|---|
 | `onReady($fn)` | the app has launched; `whenReady()` also runs its function right away when the app is already ready. Both run each function in a fiber of its own, as SwiftUI's `.task`: a request in it waits without holding up the launch |
 | `onActivate(fn(bool $hasVisibleWindows))` | the app was activated again, e.g. by a click on its Dock icon (macOS) |
-| `onDidBecomeActive($fn)`, `onDidResignActive($fn)` | the app became, or stopped being, the active app (on Android its activity resumed or paused, which another screen over it, as the system's permission dialog, also does) |
+| `onDidBecomeActive($fn)`, `onDidResignActive($fn)` | the app became, or stopped being, the active app (on iOS the scene becomes active or is about to resign active; on Android the activity resumes or pauses, including when another screen such as a permission prompt covers it) |
 | `onWindowCreated(fn(Window $w))` | a window was created |
 | `onWindowAllClosed($fn)` | the last window closed, unless the app is quitting |
 | `onBeforeQuit(fn(QuitEvent $e))` | a quit started, before the windows close; `$e->cancel()` cancels it |
 | `onWillQuit(fn(QuitEvent $e))` | every window has closed and the app is about to quit; it can still be canceled |
 | `onQuit($fn)` | the event loop stopped, right before `run()` returns |
+
+On iOS, synchronous resign-active listeners run on the PHP worker with a
+short UIKit background task to finish saving before suspension. Return
+promptly; this does not provide indefinite background execution.
 
 Each returns a function that removes the listener.
 

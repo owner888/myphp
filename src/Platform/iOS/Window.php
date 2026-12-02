@@ -887,7 +887,7 @@ final class Window implements Platform\Window
     public function frameSize(): array { return [(int)$this->width, (int)$this->height]; }
     public function startDrag(array $o): void {}
     public function cancelDrag(): void {}
-    public function titleBar(): array { return [0, 0, 0, 0]; }
+    public function titleBar(): array { return ['height' => 0.0, 'left' => 0.0, 'right' => 0.0]; }
     public function dragWindow(int $clicks): void {}
     public function refreshRate(): float { return 120.0; }
     public function showCursor(\MyPHP\UI\Cursor $cursor): void {}

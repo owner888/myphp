@@ -1959,7 +1959,7 @@ function appCatalog(string $dir, array $c): array
  * path], and for a universal app the darwin-amd64 build's path, which
  * combine into one file (mygo's natives). A plugin is used when the app's
  * PHP files name its namespace (MyPHP\Plugins\<Name>), as mygo's are the
- * packages the app imports. $goos is the system the app is for: libdav1d
+ * packages the app imports; MyPHP\Data uses the SQLite plugin's. $goos is the system the app is for: libdav1d
  * ships with macOS apps alone, as Linux has it from its packages.
  *
  * @return list<array{0: string, 1: string, 2?: string}>
@@ -1973,7 +1973,7 @@ function natives(string $appDir, string $framework, string $arch, string $goos =
     $out = []; $seen = [];
     foreach (glob("$framework/src/Plugins/*/myphp-plugin.json") ?: [] as $json) {
         $plugin = basename(dirname($json));
-        if (!str_contains($sources, "MyPHP\\Plugins\\$plugin")) {
+        if (!str_contains($sources, "MyPHP\\Plugins\\$plugin") && !($plugin === 'Sqlite' && str_contains($sources, 'MyPHP\\Data\\'))) {
             continue;
         }
         $n = json_decode(file_get_contents($json), true, 32, JSON_THROW_ON_ERROR);

@@ -284,6 +284,9 @@ use MyPHP\UI\{Content, TextState};
     check(str_contains($buildIosSh, '*darwin*'), 'build-ios-php.sh patches PHP configure for Darwin cross-compile MAP_ANON so OPcache builds from fresh tarball (#1)');
     check(strpos($appSrc, 'self::$initialized = true;') < strpos($appSrc, '$b->init('), 'App::run sets $initialized = true before $b->init() (#27)');
     check(str_contains($iosBackendSrc, 'if (!$this->readyCalled)') && !str_contains(explode('public function run()', $iosBackendSrc)[0], '$this->h->ready()'), 'iOS Backend calls ready() inside run() after event loop starts (#27)');
+    check(str_contains($mainM, 'sceneWillResignActive:') && str_contains($mainM, 'sceneDidBecomeActive:') && str_contains($mainM, '++g_activity_seen'), 'iOS delivers every scene activity transition to the worker in order');
+    check(str_contains($mainM, 'beginBackgroundTaskWithName:') && str_contains($mainM, 'endBackgroundTask:task') && str_contains($mainM, 'g_resign_generation == generation'), 'iOS holds a generation-specific background task for resign-active saves');
+    check(str_contains($iosBackendSrc, '$this->h->didBecomeActive();') && str_contains($iosBackendSrc, '$this->h->didResignActive();') && str_contains($iosBackendSrc, "finally {\n                    \$f->myphp_ios_finish_resign_active(\$generation);"), 'iOS dispatches activity callbacks and acknowledges the save even on an exception');
     check(str_contains($curlLoopSrc, '!App::isIOS()'), 'CurlLoop::driven and pump do not spin worker thread NSRunLoop on iOS (#27)');
     check(str_contains($mainM, 'k.characters') && str_contains($mainM, 'pressesEnded:'), 'main.m pressesBegan handles plain hardware keyboard characters directly without Simulator screenshot shortcut (#10)');
     // On a device: uname's machine is the model ("iPhone17,1"), not arm64, so ObjC::boot takes the launcher's word; and

@@ -295,6 +295,8 @@ $q = bldDir();
 bldWrite($q, ['natives/arm/libx.dylib' => $arm, 'natives/amd/libx.dylib' => $amd]);
 $list = Resources::collect($q, 'myphp.json', [], 'darwin', 'universal', [['libx.dylib', "$q/natives/arm/libx.dylib", "$q/natives/amd/libx.dylib"]]);
 same([['name' => 'libx.dylib', 'src' => "$q/natives/arm/libx.dylib", 'nested' => false, 'lipo' => "$q/natives/amd/libx.dylib"]], $list, 'a native library of both architectures');
+// An app of MyPHP\Data models ships the SQLite plugin's library, which they are stored through (natives()).
+check(str_contains((string)file_get_contents(__DIR__ . '/../bin/myphp'), "\$plugin === 'Sqlite' && str_contains(\$sources, 'MyPHP\\\\Data\\\\')"), 'MyPHP\Data counts as using the SQLite plugin');
 
 // The icon: the sizes macOS expects, each a PNG of its size, scaled as mygo's resize scales them.
 $px = '';

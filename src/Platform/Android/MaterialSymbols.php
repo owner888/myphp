@@ -172,6 +172,7 @@ final class MaterialSymbols
         'music.microphone' => 'mic',
         'music.note' => 'music_note',
         'music.note.list' => 'queue_music',
+        'note.text' => 'description',
         'network' => 'lan',
         'nosign' => 'block',
         'paintbrush.pointed.fill' => 'brush.fill',

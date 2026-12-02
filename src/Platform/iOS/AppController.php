@@ -15,7 +15,7 @@ final class AppController implements Platform\AppController
     public function hide(): void {}
     public function unhide(): void {}
     public function isHidden(): bool { return false; }
-    public function isActive(): bool { return \MyPHP\Native\iOS::ffi()->myphp_ios_is_app_paused() === 0; }
+    public function isActive(): bool { return \MyPHP\Native\iOS::ffi()->myphp_ios_is_app_active() > 0; }
     public function setBadge(string $label): void { throw new Platform\Unsupported('Dock is not supported on iOS'); }
     public function badge(): string { throw new Platform\Unsupported('Dock is not supported on iOS'); }
     public function bounce(bool $critical): int { throw new Platform\Unsupported('Dock is not supported on iOS'); }

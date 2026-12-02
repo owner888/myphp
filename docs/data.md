@@ -4,7 +4,10 @@
 class marked `#[Model]` is a table, a `ModelContainer` is the store, a
 `ModelContext` fetches, inserts, changes and deletes models and saves the
 changes in one transaction, and a `Query` keeps a view's list of models
-current. `examples/data-notes` is a notes app over it.
+current. `examples/data-notes` is a notes app over it. An app that names
+`MyPHP\Data` ships the SQLite plugin's library, as one that names
+`Plugins\Sqlite` does (`myphp build`, and the Android package, 16 KB
+aligned); iOS uses the system's. The store is in the app's own data folder.
 
 ## A model
 
@@ -68,7 +71,9 @@ still there until then.
 
 An autosaving context saves an insert or a delete on the next turn of the
 run loop, a changed property within `$autosaveDelay` seconds (5), and its
-changes as the app stops being the active one and as it quits.
+changes as the app stops being the active one and as it quits. On iOS and
+Android this includes returning to the Home screen, without waiting for
+the autosave timer.
 
 ## Predicates
 

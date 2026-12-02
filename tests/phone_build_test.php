@@ -45,6 +45,13 @@ foreach (['build-android-php', 'build-android-launcher', 'package-android-apk'] 
     $script = (string)file_get_contents("$root/scripts/$name.sh");
     check(str_contains($script, 'BUILD_DIR="$(android_build_dir)"'), "$name uses the selected Android runtime directory");
 }
+// An app using the model layer needs SQLite even without importing the plugin directly.
+$androidPackage = (string)file_get_contents("$root/scripts/package-android-apk.sh");
+check(str_contains($androidPackage, 'Plugins\\\\Sqlite|MyPHP\\\\Data'), 'Android bundles SQLite for both direct plugin and Data imports');
+foreach ([\MyPHP\Platform\Android\Window::class, \MyPHP\Platform\iOS\Window::class] as $class) {
+    $window = (new \ReflectionClass($class))->newInstanceWithoutConstructor();
+    same(['height' => 0.0, 'left' => 0.0, 'right' => 0.0], $window->titleBar(), "$class returns named title bar metrics");
+}
 $androidBuild = (string)file_get_contents("$root/scripts/build-android-php.sh");
 check(str_contains($androidBuild, 'JIT_FLAG=--disable-opcache-jit') && str_contains($androidBuild, 'JIT_FLAG=--enable-opcache-jit') && str_contains($androidBuild, 'HAVE_JIT 1'), 'Android JIT is configurable and checked after configure');
 $androidLauncher = (string)file_get_contents("$root/src/Platform/Android/launcher/myphp_launcher.c");
