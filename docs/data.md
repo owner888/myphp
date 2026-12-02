@@ -221,6 +221,7 @@ $name = '';`. Columns a class lost stay in the table.
 | `context.autosaveEnabled` | `$context->autosaveEnabled`: on in `mainContext`, off in `new ModelContext($container)` |
 | `try context.fetch(FetchDescriptor<Note>(predicate:, sortBy:))` | `$context->fetch(new FetchDescriptor(Note::class, predicate: fn(Note $n) => $n->tag === 'home', sortBy: [new SortDescriptor('created', order: SortOrder::reverse)]))` |
 | `fetchLimit`, `fetchOffset`, `fetchCount`, `includePendingChanges` | the same names |
+| `try context.fetch(descriptor, batchSize: 50)` (a `FetchResultsCollection`) | `$context->fetch($descriptor, batchSize: 50)` |
 
 A context has one object for each row it loaded: a fetch gives the objects
 it gave before. A model's properties are plain, so a control binds to them
@@ -303,6 +304,25 @@ needs no `onChange`), and after `$filter`, `$sort` or `$fetchLimit` are set;
 otherwise it is fetched once. A model whose property changed shows its new
 value at once (it is the same object), and moves in or out of the list, or
 along its sort, at the next of those. A Query is also iterable and countable.
+
+### Long lists
+
+```php
+$this->notes = new Query(Note::class, in: $context, sort: 'created', order: SortOrder::reverse, batchSize: 50);
+ListView($this->notes->results, id: 'id')(fn(Note $n) => Text(verbatim: $n->title)); // a screenful made
+```
+
+With a `batchSize`, a Query's `$results`, as `$context->fetch($d,
+batchSize: 50)`'s (SwiftData's `fetch(_:batchSize:)`), are a
+`FetchResultsCollection`: the fetch reads the models' ids alone (and the
+columns of the sort when it sorts changes not saved yet among them), and
+reading a model makes those of its batch in one query, which it keeps, as
+Core Data's batched fetch does. It is counted, read by offset, iterated
+(each batch made as it is reached) and read-only; `idAt($i, 'id')` gives an
+id without making the model. A `ListView` of it makes the rows in view and
+finds the row chosen by the ids, so a hundred thousand notes cost their ids
+and a screenful of models. Read it by offset, not by `foreach`, where only a
+few are needed: going through it makes them all.
 
 ## Not yet
 

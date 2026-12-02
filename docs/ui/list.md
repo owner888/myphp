@@ -19,7 +19,13 @@ $view = fn() => ListView($app->files, id: 'id')(fn(array $f) => HStack()(
 ```
 
 The row closure gets the item and its index. `ListView(3)(fn(int $i) => …)`
-is rows 0 to 2, as SwiftUI's `List(0..<3)`. Of views, `ListView()(Section('A')
+is rows 0 to 2, as SwiftUI's `List(0..<3)`. The items may be a
+`RandomAccessCollection` instead of an array, as SwiftUI's `List` takes
+one: the list counts it and reads the items of the rows in view by their
+offsets, and the ids of the others by `idAt()` without making them (the
+row chosen, `scrollTo`'s). A `Query` with a `batchSize` gives one
+(`Data\FetchResultsCollection`, [Data](../data.md)), so a list of a
+hundred thousand saved notes loads a screenful. Of views, `ListView()(Section('A')
 ( … ), …)` is an inset grouped list, as iOS's Settings, and
 `NavigationLink`s in it are rows with a chevron.
 

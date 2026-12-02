@@ -11,7 +11,7 @@ namespace MyPHP\Tests;
 
 use Closure;
 use DateTimeImmutable;
-use MyPHP\Data\{Attribute, DeleteRule, FetchDescriptor, Index, Model, ModelConfiguration, ModelContainer, ModelContext, PersistentModel, Predicate, Query, Relationship, Schema, SortDescriptor, SortOrder, Transient, Unique};
+use MyPHP\Data\{Attribute, DeleteRule, FetchDescriptor, FetchResultsCollection, Index, Model, ModelConfiguration, ModelContainer, ModelContext, PersistentModel, Predicate, Query, Relationship, Schema, SortDescriptor, SortOrder, Transient, Unique};
 use MyPHP\Plugins\Sqlite\{Blob, Error};
 use MyPHP\Native\Docs\Host;
 use MyPHP\Plugins\Sqlite\Sqlite;
@@ -406,6 +406,32 @@ $memory = fn(): ModelContainer => new ModelContainer(for: [DataTask::class], con
     $ctx->save();
     [$back] = (new ModelContext($c))->fetch(new FetchDescriptor(DataAlbum::class));
     same('in memory', $back->photo->bytes, 'a store in memory keeps them in memory');
+    $c->close();
+})();
+
+(function () use ($memory) {
+    // A fetch in batches, as SwiftData's fetch(_:batchSize:): the ids alone, a model's batch made as it is read.
+    $c = $memory();
+    $ctx = new ModelContext($c);
+    for ($i = 1; $i <= 25; $i++) { $ctx->insert(new DataTask("t$i", $i)); }
+    $ctx->save();
+    $titles = fn(iterable $ms) => array_map(fn(DataTask $m) => $m->title, is_array($ms) ? $ms : iterator_to_array($ms));
+    $col = (new ModelContext($c))->fetch(new FetchDescriptor(DataTask::class, sortBy: [new SortDescriptor('rank', order: SortOrder::reverse)]), batchSize: 10);
+    $made = fn(FetchResultsCollection $col) => count(array_filter((fn() => $this->entries)->call($col), 'is_object'));
+    same([25, 0], [count($col), $made($col)], 'the ids alone fetched');
+    same([25, 0], [$col->idAt(0, 'id'), $made($col)], 'an id read without making its model');
+    same(['t13', 10], [$col[12]->title, $made($col)], 'a model read makes its batch, in one query');
+    check($col[12] === $col[12] && $col[12] !== $col[13], 'one object a row');
+    same(array_map(fn(int $i) => "t$i", range(25, 1)), $titles($col), 'iterated in order, a batch made as it is reached');
+    check(isset($col[24]) && !isset($col[25]), 'its offsets');
+    check(dataThrows(function () use ($col) { $col[0] = new DataTask(); }) instanceof \LogicException, 'read-only: models are inserted into the context');
+
+    $ctx->insert(new DataTask('new', 30));
+    $col = $ctx->fetch(new FetchDescriptor(DataTask::class, sortBy: [new SortDescriptor('rank', order: SortOrder::reverse)], fetchLimit: 3), batchSize: 2);
+    same([['new', 't25', 't24'], null], [$titles($col), $col->idAt(0, 'id')], 'a model not saved yet sorted among the ids, the limit over them all; its id null');
+
+    $q = new Query(DataTask::class, in: $ctx, sort: 'rank', batchSize: 5);
+    check($q->results instanceof FetchResultsCollection && count($q) === 26 && $titles($q)[25] === 'new', 'a Query of a batchSize: its results a FetchResultsCollection');
     $c->close();
 })();
 

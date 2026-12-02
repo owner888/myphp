@@ -537,6 +537,24 @@ $h->frame(2);
 $fg = fn(string $s) => [$h->byText($s)->ts?->color ?? $h->byText($s)->fg, $h->byText($s)->ts?->alpha ?? 1.0];
 same([[$h->theme->accentText, 0.75], [$h->theme->textMuted, 1.0]], [$fg('where b'), $fg('where a')], 'secondary on the accent of the chosen row, muted elsewhere');
 
+// A ListView of a RandomAccessCollection, as SwiftUI's List of one: the elements of the rows in view are made, and the
+// ids of the others read without them, as the choice looks for its row.
+$rows = new class implements \MyPHP\UI\Declarative\RandomAccessCollection {
+    /** @var array<int, true> */
+    public array $made = [];
+    public function count(): int { return 100000; }
+    public function offsetExists(mixed $offset): bool { return $offset >= 0 && $offset < 100000; }
+    public function offsetGet(mixed $offset): mixed { $this->made[$offset] = true; return (object)['id' => $offset + 1, 'name' => "row $offset"]; }
+    public function offsetSet(mixed $offset, mixed $value): void { throw new \LogicException('read-only'); }
+    public function offsetUnset(mixed $offset): void { throw new \LogicException('read-only'); }
+    public function getIterator(): \Iterator { throw new \LogicException('a list reads its rows by their offsets'); }
+    public function idAt(int $offset, string $keyPath): int|string|null { return $offset + 1; }
+};
+$chosenRow = 99990;
+$h = new Headless(fn(Context $c) => Content::render(fn() => ListView($rows, id: 'id', selection: $chosenRow)(fn(object $r) => Text(verbatim: $r->name))->listStyle(ListStyle::plain), $c), 300, 200);
+$h->frame(2);
+check(count($rows->made) > 0 && count($rows->made) < 100, 'a hundred thousand rows, a screenful made, the chosen one found by its id: ' . count($rows->made));
+
 // Modifiers in their order, as SwiftUI's: a background after searchable() is behind the search field too; before it, the view's alone.
 $q = '';
 foreach ([true, false] as $after) {

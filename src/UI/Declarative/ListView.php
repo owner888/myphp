@@ -11,7 +11,9 @@ use MyPHP\UI\{Context, ListState, Node, Selection};
  * scrolled, filling the room it is given. Of data —
  * ListView($items, id: 'id')(fn($item) => …) — only the rows in view are
  * built, so it holds a hundred thousand, each a row with a separator under
- * it, keeping its identity by its id. Of views — ListView()(Section(…)(…),
+ * it, keeping its identity by its id. $items is an array, or a
+ * RandomAccessCollection whose elements only those rows make (a Query's of
+ * a batchSize, Data\FetchResultsCollection). Of views — ListView()(Section(…)(…),
  * …) — the sections of an inset grouped list, as iOS's Settings; rows
  * outside a section go in one of their own. NavigationLinks in it are rows
  * with a chevron.
@@ -22,7 +24,6 @@ final class ListView extends View
     private array $content = [];
     private ?Closure $row = null;
 
-    /** @param array<mixed>|int|null $items an int $n for the rows 0 to $n - 1, as SwiftUI's List(0..<n) */
     private mixed $selection = null;
     private bool $selects = false;
     private ?Binding $binding = null;
@@ -41,8 +42,11 @@ final class ListView extends View
      */
     public function onMove(Closure $perform): static { $this->move = $perform; return $this; }
 
-    /** $selection: the id of the row chosen, or an array of the ids chosen, bound; the tag chosen in a NavigationSplitView's sidebar. */
-    public function __construct(public readonly array|int|null $items = null, public readonly string|Closure|null $id = null, mixed &$selection = null, bool $selects = false)
+    /**
+     * @param array<mixed>|int|RandomAccessCollection<mixed>|null $items an int $n for the rows 0 to $n - 1, as SwiftUI's List(0..<n)
+     * @param mixed $selection the id of the row chosen, or an array of the ids chosen, bound; the tag chosen in a NavigationSplitView's sidebar
+     */
+    public function __construct(public readonly array|int|RandomAccessCollection|null $items = null, public readonly string|Closure|null $id = null, mixed &$selection = null, bool $selects = false)
     {
         if ($selects) { if ($selection instanceof Binding) { $this->binding = $selection; $this->selection = $selection->get(); } else { $this->selection = &$selection; } $this->selects = true; } // a variable, or a Binding(get:set:)
     }
@@ -101,9 +105,12 @@ final class ListView extends View
         $rt = $c->runtime;
         $state = $rt === null ? new ListState() : $rt->local($c->upcomingId(), static fn() => new ListState(), ListState::class);
         $count = is_int($this->items) ? $this->items : count($this->items);
-        $items = is_int($this->items) ? null : array_values($this->items);
-        $keys = is_int($this->items) ? null : array_keys($this->items);
+        $items = match (true) { is_int($this->items) => null, is_array($this->items) => array_values($this->items), default => $this->items }; // a collection read by its offsets: those of the rows built
+        $keys = is_array($this->items) ? array_keys($this->items) : null;
         $idOf = function (int $i) use ($items, $keys): int|string|null {
+            if ($items instanceof RandomAccessCollection && is_string($this->id)) {
+                return $items->idAt($i, $this->id); // without making the element: the choice and scrollTo look through every row's
+            }
             $item = $items === null ? $i : $items[$i];
             return match (true) {
                 $this->id instanceof Closure => ($this->id)($item, $keys === null ? $i : $keys[$i]),

@@ -436,18 +436,19 @@ final class Schema
 
     /**
      * @param list<int> $without ids of rows left out: those the context deleted or changed, not saved yet
+     * @param ?list<string> $columns the columns after the id, null for all of them
      * @return array{0: string, 1: list<mixed>} the SELECT of $d, the id first and then the columns, and its arguments
      */
-    public function select(FetchDescriptor $d, array $without = []): array
+    public function select(FetchDescriptor $d, array $without = [], ?array $columns = null): array
     {
         [$where, $args] = $this->where($d, $without);
-        return [$this->selectWhere($where) . $this->order($d), $args];
+        return [$this->selectWhere($where, $columns) . $this->order($d), $args];
     }
 
-    /** The SELECT of the id and the columns of the rows $where finds, '' for all. */
-    public function selectWhere(string $where): string
+    /** The SELECT of the id and the columns (null for all of them) of the rows $where finds, '' for all. @param ?list<string> $columns */
+    public function selectWhere(string $where, ?array $columns = null): string
     {
-        $cols = ['"id"', ...array_map(self::quote(...), array_keys($this->columns))];
+        $cols = ['"id"', ...array_map(self::quote(...), $columns ?? array_keys($this->columns))];
         return 'SELECT ' . implode(', ', $cols) . ' FROM ' . self::quote($this->table) . ($where === '' ? '' : " WHERE $where");
     }
 

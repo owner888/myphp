@@ -480,9 +480,10 @@ function ScrollView(Axis $axes = Axis::vertical): D\ScrollView { return new D\Sc
  * SwiftUI's List (list is PHP's): of data, ListView($this->notes, id: 'id')(fn(Note $n) => Text($n->title)), only the
  * rows in view built; of views, ListView()( Section(header: 'A')( … ), … ), an inset grouped list. $selection, bound: the id
  * of the row chosen, or, an array, the ids of the rows chosen (Cmd-click, Shift-click, Cmd+A), as SwiftUI's List(selection:)
- * of an ID? or a Set; a NavigationSplitView's sidebar binds the tag chosen. @param array<mixed>|null $items
+ * of an ID? or a Set; a NavigationSplitView's sidebar binds the tag chosen. $items may be a RandomAccessCollection (a Query's
+ * of a batchSize), only its rows in view made. @param array<mixed>|int|D\RandomAccessCollection<mixed>|null $items
  */
-function ListView(array|int|null $items = null, string|Closure|null $id = null, mixed &$selection = null): D\ListView
+function ListView(array|int|D\RandomAccessCollection|null $items = null, string|Closure|null $id = null, mixed &$selection = null): D\ListView
 {
     return new D\ListView($items, $id, $selection, func_num_args() >= 3); // selection given: it binds it
 }

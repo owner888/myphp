@@ -104,6 +104,7 @@ $view = fn() => Form()(
 | `#Predicate<Note> { $0.title.contains(s) }` | `fn(Note $n) => str_contains($n->title, $s)`, turned into SQL (see [Data](data.md), Predicates) |
 | `FetchDescriptor<Note>(predicate:, sortBy:)` | `new FetchDescriptor(Note::class, predicate:, sortBy:)`: the generic argument is the first |
 | `context.insert`, `delete`, `save`, `rollback`, `fetch(FetchDescriptor)`, `fetchCount`, `hasChanges`, `autosaveEnabled` | The same names on `ModelContext` |
+| `context.fetch(descriptor, batchSize: 50)`, `FetchResultsCollection` | `$context->fetch($descriptor, batchSize: 50)`, `FetchResultsCollection`; `new Query(…, batchSize: 50)`, a `ListView` of it making the rows in view |
 | `ForEach(notes) { … }` (Identifiable) | `Each($this->notes->results, id: 'id')`, `PersistentModel`'s `$id` |
 
 ## Layout

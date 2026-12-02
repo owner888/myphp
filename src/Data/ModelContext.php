@@ -253,14 +253,28 @@ final class ModelContext
      * matched by running the predicate itself, and sorted among the store's; a deleted one is left out. What a
      * delete's rule does to other models (cascade, nullify) is the save's.
      *
-     * @return list<object>
+     * With a $batchSize, as SwiftData's fetch(_:batchSize:), they are a FetchResultsCollection: the fetch reads the
+     * ids alone (and the sort's columns, when it sorts changes among them), and a model's batch is made as it is read.
+     *
+     * @return ($batchSize is null ? list<object> : FetchResultsCollection)
      */
-    public function fetch(FetchDescriptor $d): array
+    public function fetch(FetchDescriptor $d, ?int $batchSize = null): array|FetchResultsCollection
     {
         $s = Schema::of($d->model);
         [$changed, $without] = $this->pending($d);
         $store = $changed === [] ? $d // as many of the store's as the models changed could come before
             : new FetchDescriptor($d->model, $d->predicate, $d->sortBy, $d->fetchLimit === null ? null : $d->fetchOffset + $d->fetchLimit);
+        if ($batchSize !== null) {
+            $sorts = array_values(array_unique(array_filter(array_map(fn(SortDescriptor $x) => $x->keyPath, $d->sortBy), fn(string $k) => $k !== 'id')));
+            [$sql, $args] = $s->select($store, $without, $store === $d ? [] : $sorts);
+            $rows = $this->container->db()->query($sql, ...$args)->values;
+            if ($store === $d) {
+                return new FetchResultsCollection($this, $d->model, array_map(fn(array $r) => (int)$r[0], $rows), $batchSize);
+            }
+            $entries = array_map(fn(array $r) => [(int)$r[0], array_combine($sorts, array_slice($r, 1)), (int)$r[0]], $rows);
+            foreach (self::matching($d, $changed) as $m) { $entries[] = [$m, $s->encode($m), $s->idOf($m)]; }
+            return new FetchResultsCollection($this, $d->model, array_slice(self::sorted($d->sortBy, $entries), $d->fetchOffset, $d->fetchLimit), $batchSize);
+        }
         [$sql, $args] = $s->select($store, $without);
         $out = $new = [];
         foreach ($this->container->db()->query($sql, ...$args)->values as $values) {
@@ -272,7 +286,8 @@ final class ModelContext
         if ($store === $d) {
             return $out;
         }
-        return array_slice(self::sorted($s, $d->sortBy, [...$out, ...self::matching($d, $changed)]), $d->fetchOffset, $d->fetchLimit);
+        $entries = array_map(fn(object $m) => [$m, $s->encode($m), $s->idOf($m)], [...$out, ...self::matching($d, $changed)]);
+        return array_slice(self::sorted($d->sortBy, $entries), $d->fetchOffset, $d->fetchLimit);
     }
 
     /** How many models $d finds, its fetchLimit and fetchOffset aside; the changes not saved yet too, as fetch(). */
@@ -281,6 +296,29 @@ final class ModelContext
         [$changed, $without] = $this->pending($d);
         [$sql, $args] = Schema::of($d->model)->count($d, $without);
         return (int)$this->container->db()->query($sql, ...$args)->values[0][0] + count(self::matching($d, $changed));
+    }
+
+    /**
+     * @internal the models of $class of the ids $ids, by id, as a FetchResultsCollection makes a batch: those this
+     * context has, the others loaded in one query, their arrays too; an id the store has not is left out
+     *
+     * @param list<int> $ids
+     * @return array<int, object>
+     */
+    public function models(string $class, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $s = Schema::of($class);
+        $out = $new = [];
+        foreach ($this->container->db()->query($s->selectWhere('"id" IN (SELECT "value" FROM json_each(?))'), json_encode($ids, JSON_THROW_ON_ERROR))->values as $values) {
+            [$m, $made] = $this->materialize($s, $values);
+            $out[(int)$values[0]] = $m;
+            if ($made) { $new[] = $m; }
+        }
+        $this->loadArrays($new);
+        return $out;
     }
 
     /** @internal how many changes to $class's models a fetch sees (inserts, deletes, saves, rollbacks), which a Query fetches again after */
@@ -326,24 +364,23 @@ final class ModelContext
     }
 
     /**
-     * $models in the store's order (Schema::order): by $sortBy as SQLite sorts, then by id, a model not saved yet
-     * after those saved, in the order they came.
+     * Items in the store's order (Schema::order): by $sortBy as SQLite sorts, then by id, a model not saved yet after
+     * those saved, in the order they came.
      *
      * @param list<SortDescriptor> $sortBy
-     * @param list<object> $models
-     * @return list<object>
+     * @param list<array{0: mixed, 1: array<string, mixed>, 2: ?int}> $entries each item, its columns as the store keeps them (those sorted by, at least), its id
+     * @return list<mixed> the items
      */
-    private static function sorted(Schema $s, array $sortBy, array $models): array
+    private static function sorted(array $sortBy, array $entries): array
     {
         $keys = [];
-        foreach ($models as $i => $m) {
-            $row = $s->encode($m);
-            $id = $s->idOf($m) ?? PHP_INT_MAX; // the id it will have is larger than any the store has
+        foreach ($entries as $i => [, $row, $id]) {
+            $id ??= PHP_INT_MAX; // the id it will have is larger than any the store has
             $keys[$i] = [...array_map(fn(SortDescriptor $d) => $d->keyPath === 'id' ? $id : $row[$d->keyPath], $sortBy), $id];
         }
         $dirs = [...array_map(fn(SortDescriptor $d) => $d->order === SortOrder::reverse ? -1 : 1, $sortBy), 1];
-        $order = array_keys($models);
-        usort($order, function (int $a, int $b) use ($keys, $dirs): int { // stable: models alike keep the order they came in
+        $order = array_keys($entries);
+        usort($order, function (int $a, int $b) use ($keys, $dirs): int { // stable: items alike keep the order they came in
             foreach ($dirs as $k => $dir) {
                 if (($c = self::compare($keys[$a][$k], $keys[$b][$k])) !== 0) {
                     return $c * $dir;
@@ -351,7 +388,7 @@ final class ModelContext
             }
             return 0;
         });
-        return array_map(fn(int $i) => $models[$i], $order);
+        return array_map(fn(int $i) => $entries[$i][0], $order);
     }
 
     /** Two of a column's values as SQLite orders them: NULL first, then numbers, then text by its bytes. */
