@@ -8,7 +8,7 @@
 // Run: myphp run -d macos examples/notes
 declare(strict_types=1);
 
-use MyPHP\{App, Device, Menu, MenuItem, PathName, Window, WindowOptions};
+use MyPHP\{App, Menu, MenuItem, PathName, Window, WindowOptions};
 use MyPHP\UI\Content;
 
 // MyPHP, and its declarative views (VStack, Text…): loaded already in a phone's app, whose launcher loads them
@@ -19,7 +19,6 @@ require __DIR__ . '/src/Notes.php';
 App::setName('Notes'); // before App::path(), which is named after the app
 $s = new Notes(App::path(PathName::UserData) . '/notes.json');
 App::whenReady(function () use ($s) {
-    $s->phoneLayout = Device::isMobile();
     App::setMenu(new Menu([
         new MenuItem(role: 'appMenu'),
         new MenuItem(role: 'fileMenu'),

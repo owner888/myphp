@@ -47,6 +47,12 @@ final class ListView extends View
         if ($selects) { if ($selection instanceof Binding) { $this->binding = $selection; $this->selection = $selection->get(); } else { $this->selection = &$selection; } $this->selects = true; } // a variable, or a Binding(get:set:)
     }
 
+    /** Whether it was given a selection to bind. @internal */
+    public function selects(): bool
+    {
+        return $this->selects;
+    }
+
     /** The binding of the row chosen, which a sidebar writes. @internal */
     public function &selection(): mixed
     {

@@ -23,6 +23,14 @@ groups, their headers muted. It is for a sidebar of the app's data; an
 app's top-level pages are a `TabView(.sidebarAdaptable)` ([tabs](tabs.md)),
 which a phone shows as its tab bar.
 
+On a phone, or any screen too narrow for two columns (where a `TabView`
+puts its tabs at the bottom), it collapses as SwiftUI's does on an iPhone:
+the sidebar fills the screen as a `NavigationStack`'s root, under its
+`navigationTitle` and `toolbar`; choosing a row pushes the detail; Back
+chooses nothing, and so does the app setting the selection to `null` (the
+note shown was deleted). Put what makes a new item in the sidebar's
+toolbar, where a phone shows it.
+
 ## A list of the app's data
 
 The sidebar can be any list, as SwiftUI's takes any `List`: rows of the

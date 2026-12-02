@@ -2,7 +2,7 @@
 // The state of examples/notes and its actions: the view (view.php) reads it and calls them.
 declare(strict_types=1);
 
-use MyPHP\UI\{Painter, Router, Span};
+use MyPHP\UI\{Painter, Span};
 use MyPHP\UI\RichText\{Attachment, Attributes, Document, ListKind, Paragraph, ParagraphStyle, Run, Text};
 
 /** The notes and what the window shows of them: the view reads it and calls its actions, and changes it nowhere else. */
@@ -12,8 +12,6 @@ final class Notes
     public array $notes = [];
     /** The id of the note shown. */
     public ?int $selected = null;
-    public bool $phoneLayout = false;
-    public Router $phonePath;
     /** The sidebar's search. */
     public string $query = '';
     /** The alert asking before a note is deleted. */
@@ -26,7 +24,6 @@ final class Notes
     /** $path is where the notes are saved, '' for nowhere (a test's). */
     public function __construct(private string $path = '')
     {
-        $this->phonePath = new Router();
         $json = $path === '' ? false : @file_get_contents($path);
         if ($json !== false) {
             foreach (json_decode($json, true, 64, JSON_THROW_ON_ERROR) as $n) {
@@ -54,12 +51,6 @@ final class Notes
     {
         $q = trim($this->query);
         return $q === '' ? $this->notes : array_values(array_filter($this->notes, fn(Note $n) => mb_stripos($n->current()->plainText(), $q) !== false));
-    }
-
-    public function open(int $id): void
-    {
-        $this->selected = $id;
-        $this->phonePath->push('/note');
     }
 
     /** Adds an empty note at the top, and shows it. */

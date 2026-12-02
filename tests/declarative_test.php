@@ -1075,6 +1075,25 @@ $shownIdeas = in_array('Showing 2', $h->texts(), true);
 $splitApp->query = 'gro'; $h->frame(2);
 same([2, true, true, false], [$splitApp->chosen, $shownIdeas, in_array('Groceries', $h->texts(), true), in_array('A notepad', $h->texts(), true)], 'a sidebar of data rows: two-line rows chosen, the detail following, the search filtering');
 
+// On a phone a NavigationSplitView collapses, as SwiftUI's on an iPhone: the sidebar alone, a choice pushing the detail,
+// Back choosing nothing; and the app choosing nothing (it deleted the note) goes back too.
+$splitApp->query = ''; $splitApp->chosen = null;
+$h = new Headless(fn() => NavigationSplitView(
+    ListView($splitApp->notes, id: 'id', selection: $splitApp->chosen)(fn(array $n) => Text(verbatim: $n['title']))->navigationTitle('Notes'),
+    $splitApp->chosen === null ? Text('No note') : Text(verbatim: 'Showing ' . $splitApp->chosen),
+), 390, 844);
+$h->rt->touch = true;
+$h->frame(3);
+$collapse = ['list alone' => $h->byText('Groceries') !== null && $h->byText('No note') === null];
+$h->clickText('Ideas'); $h->frame(3);
+$collapse['pushed'] = [$splitApp->chosen, $h->byText('Showing 2') !== null];
+$h->clickLabel('Back'); $h->frame(3);
+$collapse['back'] = [$splitApp->chosen, $h->byText('Groceries') !== null];
+$h->clickText('Groceries'); $h->frame(3);
+$splitApp->chosen = null; $h->frame(3);
+$collapse['app chose nothing'] = $h->byText('Showing 1') === null && $h->byText('Groceries') !== null;
+same(['list alone' => true, 'pushed' => [2, true], 'back' => [null, true], 'app chose nothing' => true], $collapse, 'a phone\'s NavigationSplitView is a stack');
+
 // A toolbar outside a NavigationStack and a split view's detail is a bar of its own over the view, as a Mac window's,
 // not dropped.
 $barApp = new class { public int $n = 0; };

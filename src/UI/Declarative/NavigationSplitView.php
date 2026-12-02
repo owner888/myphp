@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Declarative;
 
-use MyPHP\UI\{Context, Image, Node, Role};
+use MyPHP\UI\{Context, Image, Node, Role, Router};
 
 /**
  * NavigationSplitView, as SwiftUI's: a sidebar beside the detail. The
@@ -12,7 +12,10 @@ use MyPHP\UI\{Context, Image, Node, Role};
  * (ListView($items, id:, selection:)), with a search field over it; the
  * detail the view of the choice,
  * taking the rest of the room. Up, Down and typing choose in the sidebar
- * while it has the focus.
+ * while it has the focus. On a phone, or any screen too narrow for two
+ * columns, it collapses as SwiftUI's does on an iPhone: the sidebar is a
+ * NavigationStack's root, choosing pushes the detail, and going back
+ * chooses nothing.
  */
 final class NavigationSplitView extends View
 {
@@ -37,6 +40,9 @@ final class NavigationSplitView extends View
 
     protected function build(Context $c, Env $env): ?Node
     {
+        if ($c->tabsPlacement() === Context::TABS_BOTTOM) { // a compact width, where TabView puts its tabs at the bottom
+            return $this->collapsed($c, $env);
+        }
         $t = $env->theme;
         $asList = $this->asList(); // a list keeps its own selection, if it has one: a list of a search finding nothing has none
         if (!$asList) { $selection = &$this->sidebar->selection(); }
@@ -159,6 +165,32 @@ final class NavigationSplitView extends View
         }
         View::takeRoom($n, $env->axis, View::FLEX_X | View::FLEX_Y);
         return $n;
+    }
+
+    /** One column, as SwiftUI's on an iPhone: a NavigationStack of the sidebar, the detail pushed while something is chosen. */
+    private function collapsed(Context $c, Env $env): ?Node
+    {
+        $make = static fn() => new class { public Router $path; public bool $pushed = false; public function __construct() { $this->path = new Router('/'); } };
+        $kept = $c->runtime?->local($c->upcomingId(), $make, null, 'pushed') ?? $make();
+        if ($this->sidebar->selects()) {
+            $selection = &$this->sidebar->selection();
+            $chosen = $selection !== null && $selection !== [];
+            if ($kept->pushed && $kept->path->isEmpty()) { // gone back: the detail went, and the choice with it
+                $selection = is_array($selection) ? [] : null;
+                $this->sidebar->commitBinding();
+                $kept->pushed = false;
+            } elseif ($chosen && !$kept->pushed) {
+                $kept->path->append('/detail');
+                $kept->pushed = true;
+            } elseif (!$chosen && $kept->pushed) { // the app chose nothing (it deleted what was shown)
+                $kept->path->removeLast();
+                $kept->pushed = false;
+            }
+        }
+        $detail = is_array($this->detail) ? (new Group())(...array_values($this->detail)) : $this->detail;
+        return (new NavigationStack($kept->path))($this->sidebar)
+            ->navigationDestination(for: '/detail', destination: static fn() => $detail)
+            ->render($c, $env);
     }
 
     /** The sidebar's rows of $content: Sections fold, Labels and Texts are items choosing their tags. @param array<mixed> $content */

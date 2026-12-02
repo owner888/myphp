@@ -58,25 +58,17 @@ return function () use ($toolbar, $row) {
         )->padding(Edge::vertical, 12)->padding(Edge::horizontal, 20)
             ->toolbar(
                 Button('Copy Markdown', systemImage: 'doc.on.doc', action: fn() => Clipboard::writeText($doc->text()->markdown())),
-                Button('New', systemImage: 'square.and.pencil', action: $this->add(...))->keyboardShortcut('n')->accessibilityLabel('New note'),
                 Button('Delete…', systemImage: 'trash', action: fn() => $this->asking = true)->keyboardShortcut(KeyEquivalent::delete)->accessibilityLabel('Delete note'),
             );
-    if ($this->phoneLayout) {
-        $list = ($shown === []
+    $root = NavigationSplitView( // on a phone it collapses: the list, and the note pushed over it
+        sidebar: ($shown === []
             ? ListView()(Text('No note matches.')->foregroundStyle(Color::secondary))
-            : ListView($shown, id: 'id')(fn(Note $note) => Button(action: fn() => $this->open($note->id), label: $row($note))->buttonStyle(ButtonStyle::plain))
+            : ListView($shown, id: 'id', selection: $this->selected)($row)
         )->searchable(text: $this->query)->navigationTitle('Notes')->toolbar(
-            Button('New', systemImage: 'square.and.pencil', action: function (): void { $this->add(); $this->open($this->current()->id); })->accessibilityLabel('New note'),
-        );
-        $root = NavigationStack(path: $this->phonePath)($list)->navigationDestination(for: '/note', destination: fn() => $detail()->navigationTitle('Note'));
-    } else {
-        $root = NavigationSplitView(
-            sidebar: ($shown === []
-                ? ListView()(Text('No note matches.')->foregroundStyle(Color::secondary))
-                : ListView($shown, id: 'id', selection: $this->selected)($row)
-            )->searchable(text: $this->query), detail: $detail(),
-        );
-    }
+            Button('New', systemImage: 'square.and.pencil', action: $this->add(...))->keyboardShortcut('n')->accessibilityLabel('New note'),
+        ),
+        detail: $detail(),
+    );
     return $root
         ->onChange(of: [$n->id, $doc->version()], action: fn(array $was, array $now) => $was[0] === $now[0] ? $this->edited($n) : null) // an edit, saved; not another note shown
         ->alert('Delete this note?', isPresented: $this->asking, actions: [
