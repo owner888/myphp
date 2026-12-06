@@ -72,7 +72,7 @@ App::go(function () use ($app, $query, $seq) {
         [$data, $error] = [null, $e->getMessage()];
     }
     if ($seq !== $app->seq) { return; } // a newer query was sent: drop this answer
-    [$app->results, $app->error, $app->loading] = [$data['items'] ?? [], $error, false]; // reactive Property Hooks or State<T> automatically schedule a frame!
+    [$app->results, $app->error, $app->loading] = [$data['items'] ?? [], $error, false]; // ordinary observed properties automatically schedule a frame
 });
 ```
 
@@ -86,7 +86,7 @@ App::go(function () use ($app, $query, $seq) {
 - For remote images (avatars, covers, photos), always use the declarative
   `AsyncImage($url, content: fn($img) => $img->resizable()->scaledToFill(), placeholder: fn() => ...)`
   view rather than manually downloading bytes into `Image::fromBytes()`.
-- Reactive properties defined with PHP 8.4 Property Hooks (`get => Observer::get($this, 'prop', $this->prop); set => Observer::set($this, 'prop', $this->prop, $value);`) or `State<T>` (`State(initial)`) automatically notify subscribed `Computed` scopes and wake the window when mutated inside `App::go()` fibers or `App::after()` timers.
+- Automatic Observation (SwiftUI `@Observable`) detects changes to ordinary view-bound PHP state properties inside `App::go()` fibers or `App::after()` timers, with no hooks or manual refresh. For precise tracking of deeper state, PHP 8.4 Property Hooks (`get => Observer::get($this, 'prop', $this->prop); set => Observer::set($this, 'prop', $this->prop, $value);`) or `State<T>` (`State(initial)`) directly notify subscribed scopes.
 
 ## Stale answers, debouncing, states
 

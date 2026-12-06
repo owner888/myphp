@@ -64,8 +64,10 @@ scratch, or `q` to quit.
 
 ## Reactive State & Actions
 
-Views read `$this` (your state object) and mutate properties directly in action
-closures or `App::go()` fibers:
+MyPHP provides **Automatic Observation**, like SwiftUI's `@Observable`, without
+annotations, inheritance or Property Hooks. Views read ordinary PHP state objects
+(`$this` in view files), and mutations in action closures or `App::go()` fibers
+are detected automatically. See [state observation](ui/views.md#change-the-state-from-outside-the-view):
 
 ```php
 $app = new class {

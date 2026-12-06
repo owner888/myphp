@@ -9516,8 +9516,12 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
 - **Native PHP 8.4+ fine-grained reactivity & retained subtrees (`UI\Reactive`)**:
   `Observer` tracks dependencies via `WeakMap<object, array<string|int, array<int, WeakReference<Scope>>>>`
   so state objects and `Scope` instances never form reference cycles (`gc_collect_cycles() === 0`).
-  State properties use PHP 8.4 native Property Hooks (`Observer::get` / `Observer::set`) or `State<T>`
-  (`State(initial)`). Note two PHP 8.4/8.5 Zend Engine rules: (1) a short-arrow `set => expr` assigns
+  Automatic Observation is the counterpart of SwiftUI's `@Observable`: ordinary view-bound PHP
+  properties are tracked by cached closure token analysis and compared at synchronization points,
+  without annotations, inheritance or hooks. This is not interception of every plain property write;
+  deeply nested mutations or state reached through globals/statics need explicit tracking. For these,
+  use PHP 8.4 native Property Hooks (`Observer::get` / `Observer::set`) or `State<T>` (`State(initial)`).
+  Note two PHP 8.4/8.5 Zend Engine rules: (1) a short-arrow `set => expr` assigns
   the return value of `expr` to the backing store, so `Observer::set($this, 'prop', $this->prop, $value)`
   takes the old backing value by value and returns `$value`; (2) a property with a `set` hook cannot be
   taken by reference (`&$obj->prop`), so controls bind to hooked properties via `Binding::of($this, 'prop')`

@@ -23,6 +23,8 @@ Each window shows one of two kinds of interface:
   ([Coming from SwiftUI](docs/swiftui.md)), built from the app's state every
   frame.
 
+**Automatic Observation** (SwiftUI-style `@Observable`): ordinary PHP state objects are automatically observed by the view system — no annotations, base class, Property Hooks or manual refresh required. Closure children (`fn() => …`) retain their subtrees and track the properties they read. Use `State<T>` or explicit PHP 8.4 Property Hooks for precise tracking of deeper state. See [state observation](docs/ui/views.md#change-the-state-from-outside-the-view).
+
 A window with native UI, its view built from the app's state:
 
 ```php
@@ -418,6 +420,8 @@ MyPHP 把 [mygo](https://github.com/egoist/mygo) 的思路搬到 PHP 8 上：
 - **网页**：用系统自带的 webview（macOS 上是 WKWebView），页面通过类型化的桥接调用 PHP 服务。
 - **原生 UI**：纯 PHP 编写，由 MyPHP 自己画到 GPU 上，没有 HTML、JavaScript 和 webview。
   视图按 SwiftUI 的写法用 PHP 语法声明（见 [从 SwiftUI 过来](docs/swiftui.md)），每帧由应用状态构建。
+
+**自动状态观察（Automatic Observation）**：对应 SwiftUI 的 `@Observable`，普通 PHP 状态对象由视图系统自动观察，无需注解、继承基类、属性钩子或手动刷新。闭包子项（`fn() => …`）保留子树并追踪读取的属性；深层状态可用 `State<T>` 或 PHP 8.4 属性钩子精确追踪。参见[状态观察](docs/ui/views.md#change-the-state-from-outside-the-view)。
 
 一个原生 UI 窗口，视图由应用状态构建：
 

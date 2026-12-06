@@ -18,10 +18,10 @@ A node costs about 4 µs to build, 0.5 µs to lay out and 0.7 µs to record; 9,0
 
 ## Fine-grained PHP 8.4+ reactivity (`State`, Property Hooks & `Computed`)
 
-MyPHP combines immediate-mode GPU rendering with fine-grained reactive subtree retention (`MyPHP\UI\Reactive\Observer`):
+MyPHP combines immediate-mode GPU rendering with **Automatic Observation** (SwiftUI `@Observable`) and fine-grained reactive subtree retention (`MyPHP\UI\Reactive\Observer`). Ordinary view-bound PHP objects need no annotation, base class or hooks:
 
 1. **Zero-boilerplate plain properties**: Any state object bound with `Content::file(__DIR__ . '/view.php', $app)` is automatically tracked via cached closure token analysis. Mutating `$this->count++` in a button action, an `App::go()` fiber, or a timer wakes the window and invalidates only the scopes that read `$this->count`.
-2. **PHP 8.4+ Property Hooks & `State<T>`**: Wrap a value with `$count = State(0)` (or use `Observer::get` / `Observer::set` in PHP 8.4 property hooks) for zero-polling push invalidation.
+2. **PHP 8.4+ Property Hooks & `State<T>`**: For deeper nested mutations or state reached via globals/statics, wrap a value with `$count = State(0)` (or use `Observer::get` / `Observer::set` in PHP 8.4 property hooks) for precise, direct push invalidation. See [tracking limits](views.md#change-the-state-from-outside-the-view).
 3. **Retained subtrees (`Computed` & closure children)**: Passing a closure child `fn() => ...` or `Computed(fn() => ...)` inside `VStack`, `HStack`, `ZStack`, or `ListView` creates an isolated reactive `Scope`. When its tracked dependencies have not changed, MyPHP reuses the exact retained `Node` subtree from the previous frame with **0 rebuilds**.
 
 ```php

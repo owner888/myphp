@@ -67,11 +67,16 @@ the framework): no `use` line, as SwiftUI needs no import beyond
 
 ## State and data flow
 
+MyPHP's **Automatic Observation** is the counterpart of SwiftUI's `@Observable`. An ordinary PHP object read by a view is observable without opt-in boilerplate; updates in actions, fibers and timers are detected automatically. For tracking limits and fine-grained retained views, see [views](ui/views.md#change-the-state-from-outside-the-view) and [performance](ui/performance.md).
+
 | SwiftUI | myphp |
 |---|---|
 | `@State var on = false` | `$on = State(false)` or a PHP 8.4 hooked property (`Observer::get` / `Observer::set`), or `public bool $on = false;` |
 | `@Binding var on: Bool`, passed as `$on` | The property or `State` itself: `Toggle('Wi-Fi', isOn: $app->on)`; `Binding::of($app, 'on')` or `Binding(get:, set:)` |
-| `@StateObject`, `@Observable` | PHP 8.4 Property Hooks (`Observer::get` / `Observer::set`) + `fn() => …` child closures (or `Computed(fn() => …)`) for fine-grained retained subtrees |
+| `@Observable` | Automatic Observation of ordinary PHP state objects bound to views, without annotations, inheritance or hooks |
+| `@StateObject` | A state object created once and passed to the view (e.g. `Content::file(__DIR__ . '/view.php', $app)`) |
+| Observation Framework | `Observer` tracks closure dependencies and compares ordinary properties; `Scope` retains unchanged closure children (`fn() => …` or `Computed(fn() => …)`) |
+| Explicit observation of deeper state | `State<T>` or PHP 8.4 Property Hooks (`Observer::get` / `Observer::set`) |
 | `@Environment(\.colorScheme)` | `->preferredColorScheme()` to set it; the theme follows the system |
 | `@Environment(\.undoManager)` | `App::undoManager()`, Foundation's `UndoManager`, which the Edit menu's Undo and Redo act on outside text fields |
 | `@FocusState` | `->focused($app->editing)`, `->defaultFocus()` |

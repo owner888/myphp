@@ -83,9 +83,11 @@ while the fiber waits: an HTTP request with `URLSession::shared()` (see
 `App::sleep()`, `App::wait()`. `->task(fn() => …)` starts one as a view
 appears, as SwiftUI's.
 
-Any state object bound with `Content::file(__DIR__ . '/view.php', $app)` is
-**automatically observed** across fibers and timers (like SwiftUI's
-`@Observable`): simply assign to `$app`'s properties and the window redraws
+**Automatic Observation** is MyPHP's counterpart of SwiftUI's `@Observable`.
+Ordinary PHP state objects read by views, including objects bound with
+`Content::file(__DIR__ . '/view.php', $app)`, are automatically observed — no
+annotation, base class, Property Hooks or manual refresh required. Simply
+assign to `$app`'s properties across fibers and timers and the window redraws
 on the next frame automatically:
 
 <!-- no-test -->
