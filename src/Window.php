@@ -505,6 +505,9 @@ final class Window
         self::$closingParents--;
         foreach ($this->runtime?->windowListeners ?? [] as $listen) { $listen('closed'); } // the view's own (a player's plugins unloaded)
         if ($this->runtime !== null) { $this->cancelDataDrag(); }
+        // The Chromium child closes asynchronously and must finish before its
+        // native host is released. Existing system WebViews keep their order.
+        foreach ($this->webViews as $v) { if ($v->engine() === WebEngine::Chromium) { $v->destroy(); } }
         $this->native->release();
         $this->page?->destroy(); // the page goes with the window, its web views' too
         foreach ($this->webViews as $v) { $v->destroy(); }

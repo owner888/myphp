@@ -49,6 +49,8 @@ the state kept ([view files](docs/ui/views.md#view-files-and-hot-reload)).
 
 All five platforms collect `resources/` and `myphp.json`'s listed resources using the same rules, including `resources/android-arm64` and `resources/ios-arm64`. See [Resources](docs/distribution.md#resources).
 
+The optional Chromium engine is currently an experimental macOS arm64 local-document preview (`WebEngine::Chromium`), not a general browser or automatic CEF packager. System WebViews remain the default. See [WebView](docs/ui/web-view.md) and the [browser roadmap](docs/browser-roadmap.md).
+
 Android supports rectangularly clipped embedded system web views with activity lifecycle and keyboard focus handling, and an HTML-only main window for inline HTML or HTTP(S) pages (`examples/html-window`, no PHP IPC in this mode). Native PCM sound uses AAudio and the same PHP mixer as the desktop and iOS. See [Android](docs/android.md) and [Audio](docs/audio.md).
 
 Use `App::setIdleTimerDisabled(true)` inside `App::whenReady()` to keep the display awake on all five platforms; turn it off when no longer needed. See [Power](docs/native.md#power).
@@ -450,6 +452,8 @@ App::run();
 目前能跑的，以 macOS 为先（各行标注引入它的版本）：
 
 五平台统一收集 `resources/` 和 `myphp.json` 的资源列表，支持 `resources/android-arm64` 和 `resources/ios-arm64`。参见 [Resources](docs/distribution.md#resources)。
+
+可选 Chromium 内核目前仅为 macOS arm64 实验性本地文档预览（`WebEngine::Chromium`），尚不是通用浏览器或自动 CEF 打包器，系统 WebView 仍为默认。见 [WebView](docs/ui/web-view.md) 与[浏览器路线图](docs/browser-roadmap.md)。
 
 Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦点的内嵌系统 WebView，也支持内联 HTML 或 HTTP(S) 网页的独占主窗口（`examples/html-window`，该模式暂不开放 PHP IPC）。原生 PCM 音频通过 AAudio 复用与桌面、iOS 相同的 PHP 混音器。参见 [Android](docs/android.md) 和 [Audio](docs/audio.md)。
 

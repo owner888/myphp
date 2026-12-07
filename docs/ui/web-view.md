@@ -15,6 +15,22 @@ $view = fn() => VStack(spacing: 0)(
 );
 ```
 
+## Engine selection (experimental Chromium local preview)
+
+`WebViewOptions::$engine` defaults to `WebEngine::System`, so existing system
+WebViews and their bridge behave as before. The experimental
+`WebEngine::Chromium` selection currently supports an explicitly initialized
+bundled macOS arm64 CEF development runtime and **untrusted local fixture
+documents** (`about:blank` or `data:text/html;charset=utf-8,` URLs).
+It is not a general browser backend or an automatic CEF packager yet.
+The test host uses the existing `Window::newWebView()`, `WebView($web)` layout
+and `Page::on('pageTitleUpdated' / 'didNavigate' / 'didFinishLoad' / 'didFailLoad')`
+with navigation/history and explicit destruction. No PHP bridge or preload,
+HTTP(S)/file navigation, external resource requests, popups or downloads are
+permitted in this preview; unsupported options/operations throw. No silent
+fallback to the system engine. See the [browser roadmap](../browser-roadmap.md)
+and `scripts/cef-sdk.php smoke-api` for the in-progress integration test.
+
 ## Creating and controlling a `WebView`
 
 Create the `MyPHP\WebView` instance once in your state or `App::whenReady` callback (not inside the per-frame view closure) with `$window->newWebView(new WebViewOptions(url: 'https://…'))`.

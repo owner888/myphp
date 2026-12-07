@@ -28,6 +28,7 @@ namespace MyPHP;
 final class WebView
 {
     private Page $page;
+    private WebEngine $engine = WebEngine::System;
     /** The backend's web view, which the window places. */
     private Platform\WebView $native;
     private bool $destroyed = false;
@@ -39,13 +40,21 @@ final class WebView
     /** @internal Window::newWebView makes it */
     public function __construct(private readonly Window $host, WebViewOptions $o)
     {
-        $this->page = new Page($host, $this, 0, 0, $o->page);
-        $this->native = $host->native()->newWebView($this->page->web, $o->scrollToContainer, $o->transparent);
+        $this->engine = $o->engine;
+        if ($o->engine === WebEngine::Chromium) {
+            [$backendPage, $this->native] = Plugins\Chromium\Preview::make($host, $o);
+            $this->page = new Page($host, $this, 0, 0, $o->page, backendPage: $backendPage);
+        } else {
+            $this->page = new Page($host, $this, 0, 0, $o->page);
+            $this->native = $host->native()->newWebView($this->page->web, $o->scrollToContainer, $o->transparent);
+        }
         if (!$o->transparent && $o->backgroundColor !== '') {
             $this->setBackgroundColor($o->backgroundColor);
         }
         $this->page->loadFirst($o->page->sessionState, $o->url);
     }
+
+    public function engine(): WebEngine { return $this->engine; }
 
     /** The web view's page (mygo's Page). */
     public function page(): Page

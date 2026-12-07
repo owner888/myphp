@@ -3,7 +3,7 @@
 // development bundle built by scripts/cef-sdk.php smoke. No external sites.
 declare(strict_types=1);
 
-use MyPHP\{App, CloseEvent, Logger, PathName, QuitEvent, Window, WindowOptions};
+use MyPHP\{App, CloseEvent, Logger, PathName, PageOptions, QuitEvent, TitleEvent, WebEngine, WebView as AppWebView, WebViewOptions, Window, WindowOptions};
 use MyPHP\Native\{Bundle, ObjC};
 use MyPHP\Plugins\Chromium\{Runtime as ChromiumRuntime, PageHandle, PageEvent, PageEventKind};
 use MyPHP\Platform\Darwin\Window as DarwinWindow;
@@ -469,6 +469,120 @@ final class CefMultiSmoke
     public function passed(): bool { return $this->finished && !$this->failed; }
 }
 
+// M1.6: exercise the existing public Page/WebView layout and events, with
+// the explicitly restricted local-document Chromium backend.
+final class CefApiSmoke
+{
+    private ?Window $window = null;
+    public ?AppWebView $left = null, $right = null;
+    private array $titles = [], $commits = [], $finishedLoads = [];
+    private int $phase = 0;
+    private float $started = 0;
+    private bool $finished = false, $failed = false;
+
+    public function __construct(private readonly ChromiumRuntime $runtime) {}
+
+    private static function url(string $title): string
+    {
+        return 'data:text/html;charset=utf-8,' . rawurlencode('<!doctype html><meta charset="utf-8"><title>' . $title . '</title><h1>' . $title . '</h1><input placeholder="CEF input">');
+    }
+
+    public function start(): void
+    {
+        $this->started = microtime(true);
+        $this->window = new Window(new WindowOptions(title: 'MyPHP Chromium WebView preview', width: 1000, height: 600,
+            content: Content::view(fn() => HStack(spacing: 0)(
+                VStack(alignment: HorizontalAlignment::leading)(Text('MyPHP')->font(Font::title2), Text('WebView API'), Spacer())->padding(16)->frame(width: 220, maxHeight: INF),
+                Divider(),
+                $this->left !== null ? WebView($this->left)->id('left') : null,
+                $this->right !== null ? WebView($this->right)->id('right') : Spacer(),
+            ))));
+        $this->window->on('close', function (CloseEvent $e): void { if (!$this->finished) { $e->cancel(); $this->fail('closed early'); } });
+        App::onBeforeQuit(function (QuitEvent $e): void { if (!$this->finished) { $e->cancel(); $this->fail('quit early'); } });
+        $this->left = $this->create('A');
+        $this->right = $this->create('B');
+        $this->window->invalidate();
+        $this->tick();
+    }
+
+    private function create(string $key): AppWebView
+    {
+        $view = $this->window->newWebView(new WebViewOptions(url: self::url('Page ' . $key), page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
+        if ($view->engine() !== WebEngine::Chromium || !$view->page()->isUntrusted()) { throw new RuntimeException('CEF public preview selected wrong engine or trust mode'); }
+        $weak = WeakReference::create($this);
+        $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $key): void { $weak->get()?->titled($key, $e->title); });
+        $view->page()->on('didNavigate', static function (string $url) use ($weak, $key): void { $weak->get()?->committed($key, $url); });
+        $weakView = WeakReference::create($view);
+        $view->page()->on('didFinishLoad', static function () use ($weak, $weakView, $key): void {
+            $v = $weakView->get();
+            if ($v !== null) { $weak->get()?->loaded($key, $v->page()->url()); }
+        });
+        return $view;
+    }
+
+    private function titled(string $key, string $title): void { $this->titles[$key] = $title; }
+    private function committed(string $key, string $url): void { $this->commits[$key] = $url; }
+    private function loaded(string $key, string $url): void { $this->finishedLoads[$key] = $url; }
+
+    private function ready(string $key, string $title): bool
+    {
+        return ($this->titles[$key] ?? '') === $title
+            && rawurldecode($this->commits[$key] ?? '') === rawurldecode(self::url($title))
+            && rawurldecode($this->finishedLoads[$key] ?? '') === rawurldecode(self::url($title));
+    }
+
+    private function fail(string $reason): void
+    {
+        if ($this->failed) { return; }
+        $this->failed = true;
+        Logger::error('CEF public preview failed: ' . $reason, 'chromium');
+    }
+
+    private function tick(): void
+    {
+        if (microtime(true) - $this->started > 20) { $this->fail('timed out at phase ' . $this->phase); }
+        if (!$this->failed && $this->phase === 0 && $this->ready('A', 'Page A') && $this->ready('B', 'Page B')) {
+            $blocked = false;
+            try { $this->left->page()->loadURL('https://example.invalid/'); }
+            catch (RuntimeException $e) { $blocked = str_contains($e->getMessage(), 'local fixture'); }
+            if (!$blocked || $this->runtime->pageCount() !== 2) { $this->fail('external URL not explicitly refused or page count wrong'); }
+            else {
+                Logger::info('CEF public WebView created two Chromium pages; Page::on events and local-only guard passed', 'chromium');
+                $this->phase = 1;
+                $this->left->page()->loadURL(self::url('Page A2'));
+            }
+        } elseif (!$this->failed && $this->phase === 1 && $this->ready('A', 'Page A2')) {
+            if (!$this->left->page()->canGoBack() || $this->right->page()->canGoBack() || !$this->ready('B', 'Page B')) { $this->fail('public page history crossed'); }
+            else {
+                $this->left->destroy(); $this->left = null;
+                $this->window->invalidate();
+                if ($this->runtime->pageCount() !== 1) { $this->fail('public destroy did not release handle'); }
+                else { $this->phase = 2; $this->right->page()->loadURL(self::url('Page B2')); }
+            }
+        } elseif (!$this->failed && $this->phase === 2 && $this->ready('B', 'Page B2')) {
+            Logger::info('CEF public WebView surviving page navigates after sibling destroy', 'chromium');
+            $this->phase = 3;
+        }
+        if ($this->failed || $this->phase === 3) {
+            $this->left?->destroy(); $this->right?->destroy();
+            $this->left = $this->right = null;
+            if ($this->runtime->pageCount() !== 0) { throw new RuntimeException('CEF public preview has outstanding pages'); }
+            Logger::info('CEF shutdown requested; public preview zero page handles', 'chromium');
+            $this->runtime->shutdown();
+            Logger::info('CEF shutdown returned; live page/runtime handler objects ' . $this->runtime->livePageHandlers() . '/' . $this->runtime->liveRuntimeHandlers(), 'chromium');
+            $this->finished = true;
+            if (!$this->failed && $this->runtime->livePageHandlers() === 0 && $this->runtime->liveRuntimeHandlers() === 0) {
+                Logger::info('CEF public WebView API smoke passed', 'chromium');
+            } else { $this->failed = true; }
+            App::quit();
+            return;
+        }
+        App::after(0.01, $this->tick(...));
+    }
+
+    public function passed(): bool { return $this->finished && !$this->failed; }
+}
+
 $bundle = Bundle::path() ?? throw new RuntimeException('CEF smoke must run in a MyPHP app bundle');
 $cache = $argv[1] ?? App::path(PathName::Cache) . '/smoke-' . bin2hex(random_bytes(6));
 $idle = ($argv[2] ?? '') === '--idle';
@@ -482,7 +596,11 @@ $library = "$bundle/Contents/Frameworks/Chromium Embedded Framework.framework/Ch
 Logger::info('Initializing CEF and its Cocoa application', 'chromium');
 $cef = ChromiumRuntime::start("$bundle/Contents/Frameworks/myphp-cef-host.dylib", $library, $bundle, $cache, Bundle::executable(), $fixtureKeychain);
 Logger::info('CEF initialized', 'chromium');
-$smoke = ($argv[2] ?? '') === '--multi' ? new CefMultiSmoke($cef) : new CefSmoke($cef, $interactive, $composition, $idle, $navigation);
+$smoke = match ($argv[2] ?? '') {
+    '--multi' => new CefMultiSmoke($cef),
+    '--api' => new CefApiSmoke($cef),
+    default => new CefSmoke($cef, $interactive, $composition, $idle, $navigation),
+};
 App::whenReady($smoke->start(...));
 App::run();
 exit($smoke->passed() ? 0 : 1);

@@ -6,7 +6,8 @@ namespace MyPHP\Tests;
 use MyPHP\Native\Build\AppImage;
 use MyPHP\Native\Build\CefSdk;
 use MyPHP\UI\{Content, Context, Node};
-use MyPHP\Plugins\Chromium\{Runtime as ChromiumRuntime, PageHandle, PageEventKind};
+use MyPHP\Plugins\Chromium\{Runtime as ChromiumRuntime, PageHandle, PageEventKind, Preview, LocalPage, LocalSurface};
+use MyPHP\{PageOptions, WebEngine, WebViewOptions};
 
 // Ordinary CI runs no download or Chromium initialization.
 same('cef_binary_' . CefSdk::VERSION . '_macosarm64_minimal.tar.bz2', CefSdk::ARCHIVE, 'CEF: archive identifies the exact platform and release');
@@ -69,6 +70,17 @@ check(str_contains($host, 'if (eventsPending && eventWakeup)') && str_contains($
 check(str_contains($host, '#if !defined(MYPHP_CEF_SMOKE)') && str_contains($host, 'if (fixtureKeychain) return 0;')
     && str_contains($host, '#if defined(MYPHP_CEF_SMOKE)'), 'CEF: fixture keychain is not a production native build capability');
 check(!str_contains($smoke, '->nextEvent()') && str_contains($smoke, '->onEvent('), 'CEF: smoke consumes scheduled PHP events without polling native event queues');
+same(WebEngine::System, (new WebViewOptions())->engine, 'CEF: system WebView stays the default');
+check(is_subclass_of(LocalPage::class, \MyPHP\Platform\Page::class) && is_subclass_of(LocalSurface::class, \MyPHP\Platform\WebView::class), 'CEF: preview implements existing backend contracts');
+$local = new WebViewOptions(url: 'data:text/html;charset=utf-8,fixture', page: new PageOptions(untrusted: true), engine: WebEngine::Chromium);
+Preview::validate($local);
+foreach ([new WebViewOptions(engine: WebEngine::Chromium), new WebViewOptions(url: 'https://example.invalid/', page: new PageOptions(untrusted: true), engine: WebEngine::Chromium), new WebViewOptions(page: new PageOptions(untrusted: true, preloadScript: 'fixture'), engine: WebEngine::Chromium)] as $invalid) {
+    $rejected = false;
+    try { Preview::validate($invalid); } catch (\MyPHP\Platform\Unsupported) { $rejected = true; }
+    check($rejected, 'CEF: preview rejects trusted/remote/preload options explicitly');
+}
+check(!ChromiumRuntime::allowsFixtureURL('file:///tmp/page.html') && !ChromiumRuntime::allowsFixtureURL('https://example.invalid/'), 'CEF: native preview URL policy excludes files and remote documents');
+check(str_contains($host, 'client->get_request_handler = requestHandler;') && str_contains($host, 'handler->on_before_popup'), 'CEF: native preview blocks external request handling and popups');
 $bad = tempnam(sys_get_temp_dir(), 'myphp-cef');
 try {
     file_put_contents($bad, 'invalid archive');

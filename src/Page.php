@@ -115,11 +115,12 @@ final class Page
     /** @var array<int, CaptureState> */
     private array $capture = [];
     private bool $devTools;
+    private bool $bridgeEnabled = true;
     /** The zoom the page was made with, which its first scripts tell the title bar's room in. */
     private float $zoom;
 
     /** @internal a window's page, or a web view's ($webView); $configuration the one WebKit hands over for window.open() */
-    public function __construct(private readonly Window $window, private readonly ?WebView $webView, int $width, int $height, PageOptions $o, $configuration = null)
+    public function __construct(private readonly Window $window, private readonly ?WebView $webView, int $width, int $height, PageOptions $o, $configuration = null, ?Platform\Page $backendPage = null)
     {
         $this->secret = bin2hex(random_bytes(16));
         $this->trustedOrigins = $o->trustedOrigins;
@@ -130,7 +131,8 @@ final class Page
         $this->zoom = $o->zoomFactor > 0 ? $o->zoomFactor : 1.0;
         $this->preloadAllFrames = $o->preloadAllFrames;
         $this->session = $configuration === null ? $o->session : null;
-        $this->web = App::backend()->newPage($width, $height, $this->scripts(), $this->message(...), $this->devTools, $configuration, $o->userAgent, $o->zoomFactor, trim($o->userAgentSuffix), $o->swipeNavigation, $o->pinchZoom,
+        $this->bridgeEnabled = $backendPage === null;
+        $this->web = $backendPage ?? App::backend()->newPage($width, $height, $this->scripts(), $this->message(...), $this->devTools, $configuration, $o->userAgent, $o->zoomFactor, trim($o->userAgentSuffix), $o->swipeNavigation, $o->pinchZoom,
             $o->autoplay === Autoplay::Allow, $o->backgroundThrottling === BackgroundThrottling::On, $o->pictureInPicture, $this->session?->attach());
         if ($o->contentRules !== []) { $this->setContentRules(...$o->contentRules); }
         $this->wire();
@@ -667,6 +669,7 @@ final class Page
     /** @internal sends an event to the page, held until its DOM is ready (mygo's enqueue) */
     public function event(string $name, mixed $payload): void
     {
+        if (!$this->bridgeEnabled) { return; } // the restricted alternate backend has no document bridge
         $msg = ['t' => 'event', 'n' => $name, 'p' => $payload];
         if (!$this->domReady) {
             if (count($this->held) === self::MAX_HELD) {
@@ -773,7 +776,7 @@ final class Page
 
     private function refreshScripts(): void
     {
-        if (!$this->destroyed) {
+        if ($this->bridgeEnabled && !$this->destroyed) {
             $this->web->setUserScripts($this->scripts());
         }
     }

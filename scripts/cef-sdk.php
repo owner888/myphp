@@ -12,10 +12,10 @@ Logger::setLevel(Logger::INFO);
 try {
     $mode = $argv[1] ?? '';
     $flags = array_slice($argv, 2);
-    $runModes = ['smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi'];
+    $runModes = ['smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi', 'smoke-api'];
     if (array_diff($flags, ['--diagnostic', '--fixture-keychain']) !== [] || count(array_unique($flags)) !== count($flags)
         || ($flags !== [] && !in_array($mode, $runModes, true)) || !in_array($mode, ['probe', 'helper', 'smoke-build', 'smoke-package', ...$runModes], true)) {
-        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle|smoke-navigation|smoke-multi [--diagnostic] [--fixture-keychain]');
+        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle|smoke-navigation|smoke-multi|smoke-api [--diagnostic] [--fixture-keychain]');
     }
     $diagnosticFlag = in_array('--diagnostic', $flags, true);
     $fixtureKeychain = in_array('--fixture-keychain', $flags, true);
@@ -29,7 +29,7 @@ try {
         $output = "$cache/" . CefSdk::DIRECTORY . '-helper';
         CefSdk::buildHelper($sdk, $output);
         Logger::info('Built native macOS helper; not launched by this command', 'chromium');
-    } elseif (in_array($argv[1], ['smoke-build', 'smoke-package', 'smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi'], true)) {
+    } elseif (in_array($argv[1], ['smoke-build', 'smoke-package', ...$runModes], true)) {
         // SDK cache is for development inputs, not application bundles. Launch
         // from a fresh ordinary temporary directory, with an isolated profile.
         $dir = rtrim(sys_get_temp_dir(), '/') . '/myphp-cef-smoke-' . bin2hex(random_bytes(6));
@@ -59,6 +59,8 @@ try {
         $idle = $argv[1] === 'smoke-idle';
         $navigation = $argv[1] === 'smoke-navigation';
         $multi = $argv[1] === 'smoke-multi';
+        $api = $argv[1] === 'smoke-api';
+        if ($api) { Logger::info('Testing public WebView/Page local Chromium preview', 'chromium'); }
         if ($diagnostic) { Logger::info('Shutdown diagnostics enabled (native watchdog remains unchanged)', 'chromium'); }
         if ($fixtureKeychain) { Logger::info('Isolated fixture keychain: synthetic local test only; no real credentials', 'chromium'); }
         if ($multi) { Logger::info('Testing independent simultaneous pages and closing one without affecting the other', 'chromium'); }
@@ -66,7 +68,7 @@ try {
         if ($idle) { Logger::info('Leave page untouched for the 15 second loaded interval; dismiss test keychain prompt promptly', 'chromium'); }
         if ($interactive) { Logger::info('Try resize and keyboard/IME, then close the window (3 minute test limit)', 'chromium'); }
         if ($composition) { Logger::info('Open the native sheet, check it covers Chromium and accepts input, then dismiss it', 'chromium'); }
-        $process = proc_open(["$bundle/Contents/MacOS/MyPHP CEF Probe", $profile, ...($multi ? ['--multi'] : ($navigation ? ['--navigation'] : ($idle ? ['--idle'] : ($composition ? ['--composition'] : ($interactive ? ['--interactive'] : []))))), ...($fixtureKeychain ? ['--fixture-keychain'] : [])],
+        $process = proc_open(["$bundle/Contents/MacOS/MyPHP CEF Probe", $profile, ...($api ? ['--api'] : ($multi ? ['--multi'] : ($navigation ? ['--navigation'] : ($idle ? ['--idle'] : ($composition ? ['--composition'] : ($interactive ? ['--interactive'] : [])))))), ...($fixtureKeychain ? ['--fixture-keychain'] : [])],
             [0 => ['file', Cmd::NULL, 'r'], 1 => ['file', $log, 'w'], 2 => ['redirect', 1]], $pipes);
         if ($process === false) { throw new RuntimeException('CEF: could not launch smoke bundle'); }
         // Also bound startup: AppKit/CEF can block before PHP's GUI timers run.
@@ -135,10 +137,11 @@ try {
             }
         }
         $cycles = $interactive || $idle || $navigation ? 1 : 3;
-        $passed = $multi ? str_contains($output, 'CEF multi-page smoke passed; runtime shutdown complete')
+        $passed = $api ? str_contains($output, 'CEF public WebView API smoke passed')
+            : ($multi ? str_contains($output, 'CEF multi-page smoke passed; runtime shutdown complete')
             : (substr_count($output, 'CEF real page title and load event received (cycle ') === $cycles
                 && substr_count($output, 'CEF browser closed (cycle ') === $cycles && str_contains($output, 'CEF close callback and shutdown completed')
-                && (!$navigation || str_contains($output, 'CEF navigation reload B and history smoke passed')));
+                && (!$navigation || str_contains($output, 'CEF navigation reload B and history smoke passed'))));
         if ($timedOut || $code !== 0 || !$passed) {
             throw new RuntimeException('CEF GUI smoke ' . ($timedOut ? 'timed out' : "failed ($termination)") . "; bundle and log retained in $dir for diagnosis");
         }

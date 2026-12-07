@@ -53,6 +53,8 @@ final class Runtime
             int myphp_cef_ready(void);
             uint64_t myphp_cef_open(void*, void*, int, const char*);
             int myphp_cef_place(uint64_t, double, double, double, double);
+            int myphp_cef_place_clipped(uint64_t, double, double, double, double, double, double, double, double);
+            void* myphp_cef_clip_view(uint64_t);
             void myphp_cef_focus(uint64_t);
             const char* myphp_cef_title(uint64_t);
             int myphp_cef_load_status(uint64_t);
@@ -79,6 +81,16 @@ final class Runtime
         return self::$active = new self($ffi);
     }
 
+    public static function current(): self
+    {
+        return self::$active ?? throw new RuntimeException('Chromium preview needs an explicitly initialized bundled runtime before App::run');
+    }
+
+    public static function allowsFixtureURL(string $url): bool
+    {
+        return $url === 'about:blank' || str_starts_with($url, 'data:text/html;charset=utf-8,');
+    }
+
     public function ready(): bool { return !$this->stopped && (bool)$this->ffi->myphp_cef_ready(); }
     public function pumpCount(): int { return $this->ffi->myphp_cef_pump_count(); }
     public function pageCount(): int { return $this->ffi->myphp_cef_page_count(); }
@@ -89,6 +101,7 @@ final class Runtime
     public function open(mixed $container, mixed $below, int $sidebarWidth, string $url): PageHandle
     {
         if (!$this->ready()) { throw new RuntimeException('Chromium is not ready'); }
+        if (!self::allowsFixtureURL($url)) { throw new RuntimeException('Chromium preview only supports local fixture documents'); }
         $parent = $this->ffi->cast('void*', Mem::addr($container));
         $under = $below !== null ? $this->ffi->cast('void*', Mem::addr($below)) : null;
         $id = $this->ffi->myphp_cef_open($parent, $under, $sidebarWidth, $url);

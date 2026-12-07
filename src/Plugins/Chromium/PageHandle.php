@@ -34,6 +34,14 @@ final class PageHandle
         return (bool)$this->ffi->myphp_cef_place($this->activeId(), $x, $y, $width, $height);
     }
 
+    /** @param array{float,float,float,float} $frame @param array{float,float,float,float} $clip */
+    public function placeClipped(array $frame, array $clip): bool
+    {
+        return (bool)$this->ffi->myphp_cef_place_clipped($this->activeId(), ...$frame, ...$clip);
+    }
+
+    public function nativeClipView(): mixed { return $this->ffi->myphp_cef_clip_view($this->activeId()); }
+
     public function focus(): void { $this->ffi->myphp_cef_focus($this->activeId()); }
     public function title(): string { return $this->ffi->myphp_cef_title($this->activeId()); }
     public function url(): string { return $this->ffi->myphp_cef_url($this->activeId()); }
@@ -42,7 +50,11 @@ final class PageHandle
     public function isLoading(): bool { return (bool)$this->ffi->myphp_cef_is_loading($this->activeId()); }
     public function canGoBack(): bool { return (bool)$this->ffi->myphp_cef_can_go_back($this->activeId()); }
     public function canGoForward(): bool { return (bool)$this->ffi->myphp_cef_can_go_forward($this->activeId()); }
-    public function load(string $url): bool { return (bool)$this->ffi->myphp_cef_load($this->activeId(), $url); }
+    public function load(string $url): bool
+    {
+        if (!Runtime::allowsFixtureURL($url)) { throw new RuntimeException('Chromium preview only supports local fixture documents'); }
+        return (bool)$this->ffi->myphp_cef_load($this->activeId(), $url);
+    }
     public function goBack(): bool { return (bool)$this->ffi->myphp_cef_go_back($this->activeId()); }
     public function goForward(): bool { return (bool)$this->ffi->myphp_cef_go_forward($this->activeId()); }
     public function reload(): bool { return (bool)$this->ffi->myphp_cef_reload($this->activeId()); }

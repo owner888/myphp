@@ -102,6 +102,19 @@ std::string utf8(const cef_string_t* s) {
     cef_string_utf8_clear(&text);
     return result;
 }
+// The initial Page/WebView adapter is deliberately local-fixture-only.
+// Do not accidentally expose external browsing, file URLs or downloads
+// before the production permission/navigation policy is implemented.
+bool fixtureDocument(const std::string& url) {
+    return url == "about:blank" || url.rfind("data:text/html;charset=utf-8,", 0) == 0;
+}
+std::string requestURL(cef_request_t* request) {
+    if (!request) return {};
+    cef_string_userfree_t value = request->get_url(request);
+    std::string result = utf8(value);
+    if (value) cef_string_userfree_utf16_free(value);
+    return result;
+}
 std::string frameURL(cef_frame_t* frame) {
     if (!frame) return {};
     cef_string_userfree_t value = frame->get_url(frame);
@@ -229,8 +242,30 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
     };
     return handler;
 }
+cef_request_handler_t* requestHandler(cef_client_t*) {
+    auto* handler = Ref<cef_request_handler_t>::make();
+    handler->on_before_browse = [](cef_request_handler_t*, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request, int, int) -> int {
+        const bool allowed = fixtureDocument(requestURL(request));
+        release(request); release(frame); release(source);
+        return !allowed;
+    };
+    handler->get_resource_request_handler = [](cef_request_handler_t*, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request,
+        int, int isDownload, const cef_string_t*, int* disableDefault) -> cef_resource_request_handler_t* {
+        const std::string url = requestURL(request);
+        if (isDownload || (url != "about:blank" && url.rfind("data:", 0) != 0)) { *disableDefault = 1; }
+        release(request); release(frame); release(source);
+        return nullptr;
+    };
+    return handler;
+}
 cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
     auto* handler = Ref<cef_life_span_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
+    handler->on_before_popup = [](cef_life_span_handler_t*, cef_browser_t* source, cef_frame_t* frame, int,
+        const cef_string_t*, const cef_string_t*, cef_window_open_disposition_t, int, const cef_popup_features_t*,
+        cef_window_info_t*, cef_client_t**, cef_browser_settings_t*, cef_dictionary_value_t**, int*) -> int {
+        release(frame); release(source);
+        return 1; // no popup windows in the restricted preview
+    };
     // Close only this page's native child, never another page or the window.
     handler->do_close = [](cef_life_span_handler_t* self, cef_browser_t* source) -> int {
         auto page = Ref<cef_life_span_handler_t>::fromApi(self)->page;
@@ -313,13 +348,14 @@ void myphp_cef_set_event_wakeup(void (*wake)()) {
 }
 int myphp_cef_ready() { return ready; }
 uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const char* url) {
-    if (!ready || ![NSThread isMainThread]) return 0;
+    if (!ready || ![NSThread isMainThread] || !url || !fixtureDocument(url)) return 0;
     NativeCall call;
     auto page = std::make_shared<PageState>();
     NSView* host = (__bridge NSView*)container;
     NSRect bounds = host.bounds;
     page->parent = [[NSView alloc] initWithFrame:NSMakeRect(sidebarWidth, 0, bounds.size.width - sidebarWidth, bounds.size.height)];
     page->parent.autoresizingMask = below ? NSViewNotSizable : (NSViewWidthSizable | NSViewHeightSizable);
+    if (below) { page->parent.wantsLayer = YES; page->parent.layer.masksToBounds = YES; page->parent.hidden = YES; }
     [host addSubview:page->parent positioned:below ? NSWindowBelow : NSWindowAbove relativeTo:(__bridge NSView*)below];
     cef_window_info_t info{};
     info.size = sizeof(info);
@@ -331,6 +367,7 @@ uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const ch
     client->get_display_handler = displayHandler;
     client->get_load_handler = loadHandler;
     client->get_life_span_handler = lifeHandler;
+    client->get_request_handler = requestHandler;
     String address(url);
     // CEF receives the client reference; each handler retains its page state.
     page->browser = cef_browser_host_create_browser_sync(&info, client, &address.value, &settings, nullptr, nullptr);
@@ -344,19 +381,29 @@ uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const ch
     return id;
 }
 // The test's hole is laid out in MyPHP's flipped window coordinates.
-int myphp_cef_place(uint64_t id, double x, double y, double width, double height) {
+void* myphp_cef_clip_view(uint64_t id) {
+    auto page = findPage(id);
+    return page ? (__bridge void*)page->parent : nullptr;
+}
+int myphp_cef_place_clipped(uint64_t id, double x, double y, double width, double height, double cx, double cy, double cw, double ch) {
     auto page = findPage(id);
     if (!page || !page->parent || !page->browser || page->closing) return 0;
     NativeCall call;
-    page->parent.hidden = width <= 0 || height <= 0;
+    page->parent.hidden = width <= 0 || height <= 0 || cw <= 0 || ch <= 0;
     if (page->parent.hidden) return 1;
-    page->parent.frame = NSMakeRect(x, page->parent.superview.bounds.size.height - y - height, width, height);
+    page->parent.frame = NSMakeRect(cx, page->parent.superview.bounds.size.height - cy - ch, cw, ch);
     auto* host = page->browser->get_host(page->browser);
     NSView* view = (__bridge NSView*)host->get_window_handle(host);
-    if (view) view.frame = page->parent.bounds;
-    const bool matches = view && NSEqualRects(view.frame, page->parent.bounds);
+    // Parent clips the visible intersection; the browser keeps its full
+    // viewport size and does not reflow when the clip changes.
+    NSRect frame = NSMakeRect(x - cx, cy + ch - y - height, width, height);
+    if (view) view.frame = frame;
+    const bool matches = view && NSEqualRects(view.frame, frame);
     release(host);
     return matches;
+}
+int myphp_cef_place(uint64_t id, double x, double y, double width, double height) {
+    return myphp_cef_place_clipped(id, x, y, width, height, x, y, width, height);
 }
 void myphp_cef_focus(uint64_t id) {
     auto page = findPage(id);
@@ -383,7 +430,7 @@ const char* myphp_cef_url(uint64_t id) {
 }
 int myphp_cef_load(uint64_t id, const char* url) {
     auto page = findPage(id);
-    if (!page || !page->browser || page->closing) return 0;
+    if (!page || !page->browser || page->closing || !url || !fixtureDocument(url)) return 0;
     NativeCall call;
     auto* frame = page->browser->get_main_frame(page->browser);
     if (!frame) return 0;
@@ -450,7 +497,7 @@ int myphp_cef_take_event(uint64_t id, myphp_cef_event_t* out) {
 // Diagnostic only: count our allocated client/handler objects, not CEF's
 // internal references, which may remain alive until its own shutdown.
 int myphp_cef_live_page_handlers() {
-    return Ref<cef_client_t>::live + Ref<cef_display_handler_t>::live + Ref<cef_load_handler_t>::live + Ref<cef_life_span_handler_t>::live;
+    return Ref<cef_client_t>::live + Ref<cef_display_handler_t>::live + Ref<cef_load_handler_t>::live + Ref<cef_life_span_handler_t>::live + Ref<cef_request_handler_t>::live;
 }
 int myphp_cef_live_runtime_handlers() {
     return Ref<cef_app_t>::live + Ref<cef_browser_process_handler_t>::live;

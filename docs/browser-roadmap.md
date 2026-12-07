@@ -1,6 +1,6 @@
 # Roadmap: Native Chromium browser
 
-**Status: M0 and M1.1–M1.4 measured interactive event/lifecycle gates passed after prompt dismissal. Explicit synthetic fixture keychain experiment built; public adapter and production credential verification remain open.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
+**Status: M0 and M1.1–M1.5 measured regression passed (including prompt-free local fixtures). M1.6 experimental public WebView local-document adapter built, interactive verification pending. General browsing/production qualification remain open.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
 
 ## Scope and decisions
 
@@ -157,7 +157,13 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 #### M1.5 — Explicit local-fixture keychain option
 
 - Repeated ad-hoc signing can trigger authorization for the app's own Safe Storage item. The test runner should not depend on the person reacting before CEF's watchdog; real app credential handling must use stable signing, app-specific identity and normal OS consent. For only these synthetic local-page smoke tests add optional `--fixture-keychain`, which selects Chromium's test-double keychain in the smoke-only native host. It does not access or change the person's real Chromium/login keychain; the PHP runtime refuses a nonempty profile and the runner always creates a new one. Real keychain remains the default. No sandbox/settings weakening or credential access; never use the fixture option for real sites or credentials.
-- The switch code is compiled only with `MYPHP_CEF_SMOKE`; a non-smoke native build rejects fixture mode and was compiled with no switch string present. Static smoke bundle and headless guards pass; interactive fixture-keychain run pending. If it works, automated local fixture regressions can use it without prompt timing, while M1 production credentials remain a separate real-signing test. Next: `smoke-navigation --fixture-keychain --diagnostic` and public Page/WebView adapter work. No mock-keychain option in a production public API.
+- The switch code is compiled only with `MYPHP_CEF_SMOKE`; a non-smoke native build rejects fixture mode and was compiled with no switch string present. Developer ran `524d0130 smoke-navigation --fixture-keychain --diagnostic`: confirmed no prompt, all navigation events passed, shutdown returned `0/0` and final smoke passed. M1.5 synthetic fixture regression passes; production credentials remain separate real-signing tests.
+
+#### M1.6 — Existing Page/WebView local preview
+
+- Add `WebEngine::System` (default, unchanged) / `Chromium` to `WebViewOptions`. Chromium preview explicitly selects the already initialized bundled runtime, requires untrusted data/about:blank local documents and rejects preload, trusted origins, session, unsupported view options. `LocalPage` implements existing `Platform/Page` with real commit/title/finish/fail, navigation/history/load and explicit close/release; other operations throw unsupported rather than silently falling back. Core Page skips document bridge scripts/events for the injected non-bridge backend; native CEF never receives PHP IPC. `LocalSurface` implements existing `Platform/WebView`, supplies actual clip view and clipped frame placement, focus/hit-test and visibility. Window uses existing layout and closes CEF children before native release.
+- Native preview request handler restricts document URLs to local fixtures, disables default handling of external subresources/downloads, cancels popup creation. This is a restricted development adapter, not general website browsing or verified full permission policy. Public initialization/automatic packaging and real HTTP(S) permission/navigation/session features remain M1 tasks.
+- New `smoke-api` uses existing public Window/WebView/Page operations: two views with `WebEngine::Chromium`, real public `Page::on` title/commit/finish, explicit external URL rejection, independent navigation/history, destroy one view and continue other, zero handles and orderly runtime shutdown. Static bundle compiles/signs, headless option/interface and ordinary system-view tests pass; interactive verification pending. Next run `smoke-api --fixture-keychain`, then regression `smoke-navigation --fixture-keychain` if needed.
 
 - [ ] Opt-in engine selection with existing system webview behavior unchanged; explicit capability/errors for unsupported operations.
 - [ ] Page creation/destruction, navigation, redirects, title/URL/loading state, back/forward, stop/reload, zoom, find, context menus and DevTools.
@@ -226,4 +232,5 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 - [x] M1.3 ordered native page events multi/navigation interactive regression passed.
 - [x] M1.4 event-driven listener delivery, multi-page clean shutdown observed.
 - [x] M1.4 diagnostic navigation retest passed after prompt denial; historical watchdog failure retained.
-- [ ] M1.5 fixture-keychain interactive retest; public adapter, focus/accessibility/clipboard/menus, sandbox policy and production credential lifecycle. No public Chromium backend or browser application has been implemented yet.
+- [x] M1.5 prompt-free synthetic fixture navigation passed.
+- [ ] M1.6 restricted public WebView adapter interactive verification; general HTTP(S), focus/accessibility/clipboard/menus, sandbox policy, production credential lifecycle and packaging. No general browser backend or product application yet.
