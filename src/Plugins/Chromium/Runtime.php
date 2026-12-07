@@ -45,6 +45,8 @@ final class Runtime
             int myphp_cef_closed(uint64_t);
             int myphp_cef_release_page(uint64_t);
             int myphp_cef_page_count(void);
+            typedef struct { int kind, code, flags; const char* url; const char* text; } myphp_cef_event_t;
+            int myphp_cef_take_event(uint64_t, myphp_cef_event_t*);
             int myphp_cef_live_page_handlers(void);
             int myphp_cef_live_runtime_handlers(void);
             int myphp_cef_shutdown(void);

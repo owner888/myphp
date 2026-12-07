@@ -10,11 +10,13 @@ use RuntimeException;
 final class PageHandle
 {
     private bool $released = false;
+    private readonly \FFI\CData $event;
 
     /** @internal Runtime::open() creates the native entry. */
     public function __construct(private readonly FFI $ffi, public readonly int $id)
     {
         if ($id <= 0) { throw new RuntimeException('Invalid Chromium page handle'); }
+        $this->event = $this->ffi->new('myphp_cef_event_t');
     }
 
     private function activeId(): int
@@ -43,6 +45,21 @@ final class PageHandle
     public function reload(): bool { return (bool)$this->ffi->myphp_cef_reload($this->activeId()); }
     public function close(): void { $this->ffi->myphp_cef_close($this->activeId()); }
     public function closed(): bool { return (bool)$this->ffi->myphp_cef_closed($this->activeId()); }
+
+    /** Ordered native events; copies strings before the next drain invalidates them. */
+    public function nextEvent(): ?PageEvent
+    {
+        $result = $this->ffi->myphp_cef_take_event($this->activeId(), FFI::addr($this->event));
+        if ($result === 0) { return null; }
+        if ($result !== 1) { throw new RuntimeException($result === -2 ? 'Chromium page event queue overflow' : 'Chromium page event drain refused'); }
+        return new PageEvent(PageEventKind::from($this->event->kind), $this->event->code, $this->event->flags,
+            self::copyString($this->event->url), self::copyString($this->event->text));
+    }
+
+    private static function copyString(mixed $value): string
+    {
+        return is_string($value) ? $value : ($value === null || FFI::isNull($value) ? '' : FFI::string($value));
+    }
 
     /** Close is asynchronous: release only after CEF delivers on_before_close. */
     public function release(): void

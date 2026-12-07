@@ -1,0 +1,16 @@
+<?php
+declare(strict_types=1);
+
+namespace MyPHP\Plugins\Chromium;
+
+/** @internal Native CEF event ABI; committed and same-document address events remain distinct. */
+enum PageEventKind: int
+{
+    case Address = 1;
+    case Title = 2;
+    case Commit = 3;
+    case Finish = 4;
+    case Fail = 5;
+    case Loading = 6;
+    case Closed = 7;
+}

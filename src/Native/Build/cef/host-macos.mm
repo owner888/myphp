@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <deque>
 #include <memory>
 #include <string>
 #include <type_traits>
@@ -29,6 +30,11 @@
 @end
 
 namespace {
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed };
+struct Event {
+    int kind = 0, code = 0, flags = 0;
+    std::string url, text;
+};
 struct PageState {
     cef_browser_t* browser = nullptr; // owned until on_before_close
     NSView* parent = nil;
@@ -36,6 +42,17 @@ struct PageState {
     int loadStatus = 0;
     uint64_t loadCount = 0;
     bool closing = false, closed = false;
+    // Bound page-originated title/address churn. Overflow is an explicit
+    // error when the consumer next drains, not an unnoticed loss of events.
+    static constexpr size_t maxPending = 256;
+    std::deque<Event> events;
+    Event delivered;
+    bool overflow = false;
+    void post(Event event) {
+        if (overflow) return;
+        if (events.size() >= maxPending) { overflow = true; return; }
+        events.push_back(std::move(event));
+    }
 };
 
 // CEF C API callback objects are ref counted, including calls from foreign threads.
@@ -75,6 +92,13 @@ std::string utf8(const cef_string_t* s) {
     cef_string_utf16_to_utf8(s->str, s->length, &text);
     std::string result(text.str ? text.str : "", text.length);
     cef_string_utf8_clear(&text);
+    return result;
+}
+std::string frameURL(cef_frame_t* frame) {
+    if (!frame) return {};
+    cef_string_userfree_t value = frame->get_url(frame);
+    std::string result = utf8(value);
+    if (value) cef_string_userfree_utf16_free(value);
     return result;
 }
 // CEF transfers one reference with each refptr argument/result crossing
@@ -150,22 +174,45 @@ cef_browser_process_handler_t* processHandler(cef_app_t*) {
 }
 cef_display_handler_t* displayHandler(cef_client_t* client) {
     auto* handler = Ref<cef_display_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
+    handler->on_address_change = [](cef_display_handler_t* self, cef_browser_t* source, cef_frame_t* frame, const cef_string_t* url) {
+        if (frame->is_main(frame)) Ref<cef_display_handler_t>::fromApi(self)->page->post({Address, 0, 0, utf8(url), {}});
+        release(frame);
+        release(source);
+    };
     handler->on_title_change = [](cef_display_handler_t* self, cef_browser_t* source, const cef_string_t* value) {
-        Ref<cef_display_handler_t>::fromApi(self)->page->title = utf8(value);
+        auto& page = Ref<cef_display_handler_t>::fromApi(self)->page;
+        page->title = utf8(value);
+        page->post({Title, 0, 0, {}, page->title});
         release(source);
     };
     return handler;
 }
 cef_load_handler_t* loadHandler(cef_client_t* client) {
     auto* handler = Ref<cef_load_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
-    handler->on_load_end = [](cef_load_handler_t* self, cef_browser_t* source, cef_frame_t* frame, int status) {
-        auto& page = Ref<cef_load_handler_t>::fromApi(self)->page;
-        if (frame->is_main(frame)) { page->loadStatus = status; ++page->loadCount; }
+    handler->on_loading_state_change = [](cef_load_handler_t* self, cef_browser_t* source, int loading, int back, int forward) {
+        Ref<cef_load_handler_t>::fromApi(self)->page->post({Loading, loading, (back ? 1 : 0) | (forward ? 2 : 0), {}, {}});
+        release(source);
+    };
+    handler->on_load_start = [](cef_load_handler_t* self, cef_browser_t* source, cef_frame_t* frame, cef_transition_type_t transition) {
+        if (frame->is_main(frame)) Ref<cef_load_handler_t>::fromApi(self)->page->post({Commit, static_cast<int>(transition), 0, frameURL(frame), {}});
         release(frame);
         release(source);
     };
-    handler->on_load_error = [](cef_load_handler_t* self, cef_browser_t* source, cef_frame_t* frame, cef_errorcode_t error, const cef_string_t*, const cef_string_t*) {
-        if (frame->is_main(frame)) Ref<cef_load_handler_t>::fromApi(self)->page->loadStatus = error;
+    handler->on_load_end = [](cef_load_handler_t* self, cef_browser_t* source, cef_frame_t* frame, int status) {
+        auto& page = Ref<cef_load_handler_t>::fromApi(self)->page;
+        if (frame->is_main(frame)) {
+            page->loadStatus = status; ++page->loadCount;
+            page->post({Finish, status, 0, frameURL(frame), {}});
+        }
+        release(frame);
+        release(source);
+    };
+    handler->on_load_error = [](cef_load_handler_t* self, cef_browser_t* source, cef_frame_t* frame, cef_errorcode_t error, const cef_string_t* text, const cef_string_t* url) {
+        if (frame->is_main(frame)) {
+            auto& page = Ref<cef_load_handler_t>::fromApi(self)->page;
+            page->loadStatus = error;
+            page->post({Fail, static_cast<int>(error), 0, utf8(url), utf8(text)});
+        }
         release(frame);
         release(source);
     };
@@ -196,6 +243,7 @@ cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
         [removing removeFromSuperview];
         release(source); // the callback's separate transferred reference
         page->closed = true;
+        page->post({Closed, 0, 0, {}, {}});
     };
     return handler;
 }
@@ -295,12 +343,7 @@ const char* myphp_cef_url(uint64_t id) {
     page->url.clear();
     if (!page->browser) return page->url.c_str();
     auto* frame = page->browser->get_main_frame(page->browser);
-    if (frame) {
-        cef_string_userfree_t value = frame->get_url(frame);
-        page->url = utf8(value);
-        if (value) cef_string_userfree_utf16_free(value);
-        release(frame);
-    }
+    if (frame) { page->url = frameURL(frame); release(frame); }
     return page->url.c_str();
 }
 int myphp_cef_load(uint64_t id, const char* url) {
@@ -351,6 +394,19 @@ int myphp_cef_release_page(uint64_t id) {
     return 1;
 }
 int myphp_cef_page_count() { return [NSThread isMainThread] ? static_cast<int>(pages.size()) : -1; }
+// Strings remain valid until the next take on this page or page release.
+typedef struct { int kind, code, flags; const char* url; const char* text; } myphp_cef_event_t;
+int myphp_cef_take_event(uint64_t id, myphp_cef_event_t* out) {
+    auto page = findPage(id);
+    if (!page || !out) return -1;
+    if (page->overflow) return -2;
+    if (page->events.empty()) return 0;
+    page->delivered = std::move(page->events.front());
+    page->events.pop_front();
+    const Event& event = page->delivered;
+    *out = {event.kind, event.code, event.flags, event.url.c_str(), event.text.c_str()};
+    return 1;
+}
 // Diagnostic only: count our allocated client/handler objects, not CEF's
 // internal references, which may remain alive until its own shutdown.
 int myphp_cef_live_page_handlers() {
