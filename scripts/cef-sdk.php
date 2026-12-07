@@ -10,8 +10,8 @@ require __DIR__ . '/../src/autoload.php';
 Logger::console(true);
 Logger::setLevel(Logger::INFO);
 try {
-    if (count($argv) > 2 || !in_array($argv[1] ?? '', ['probe', 'helper', 'smoke-build', 'smoke-package', 'smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic'], true)) {
-        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic');
+    if (count($argv) > 2 || !in_array($argv[1] ?? '', ['probe', 'helper', 'smoke-build', 'smoke-package', 'smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle'], true)) {
+        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle');
     }
     $home = getenv('HOME');
     if (!is_string($home) || $home === '') { throw new RuntimeException('CEF: HOME is required for the SDK cache'); }
@@ -23,7 +23,7 @@ try {
         $output = "$cache/" . CefSdk::DIRECTORY . '-helper';
         CefSdk::buildHelper($sdk, $output);
         Logger::info('Built native macOS helper; not launched by this command', 'chromium');
-    } elseif (in_array($argv[1], ['smoke-build', 'smoke-package', 'smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic'], true)) {
+    } elseif (in_array($argv[1], ['smoke-build', 'smoke-package', 'smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle'], true)) {
         // SDK cache is for development inputs, not application bundles. Launch
         // from a fresh ordinary temporary directory, with an isolated profile.
         $dir = rtrim(sys_get_temp_dir(), '/') . '/myphp-cef-smoke-' . bin2hex(random_bytes(6));
@@ -50,9 +50,11 @@ try {
         $composition = $argv[1] === 'smoke-composition';
         $interactive = $composition || $argv[1] === 'smoke-ui';
         $diagnostic = $argv[1] === 'smoke-diagnostic';
+        $idle = $argv[1] === 'smoke-idle';
+        if ($idle) { Logger::info('Leave page untouched for the 15 second loaded interval; dismiss test keychain prompt promptly', 'chromium'); }
         if ($interactive) { Logger::info('Try resize and keyboard/IME, then close the window (3 minute test limit)', 'chromium'); }
         if ($composition) { Logger::info('Open the native sheet, check it covers Chromium and accepts input, then dismiss it', 'chromium'); }
-        $process = proc_open(["$bundle/Contents/MacOS/MyPHP CEF Probe", $profile, ...($composition ? ['--composition'] : ($interactive ? ['--interactive'] : []))],
+        $process = proc_open(["$bundle/Contents/MacOS/MyPHP CEF Probe", $profile, ...($idle ? ['--idle'] : ($composition ? ['--composition'] : ($interactive ? ['--interactive'] : [])))],
             [0 => ['file', Cmd::NULL, 'r'], 1 => ['file', $log, 'w'], 2 => ['redirect', 1]], $pipes);
         if ($process === false) { throw new RuntimeException('CEF: could not launch smoke bundle'); }
         // Also bound startup: AppKit/CEF can block before PHP's GUI timers run.
@@ -60,7 +62,22 @@ try {
         $timedOut = false;
         $shutdownSeen = null;
         $sampled = false;
+        $observedHelpers = [];
+        $rssSamples = $cpuSamples = [];
+        $nextTreeSample = 0;
         while (($status = proc_get_status($process))['running']) {
+            if ($idle && hrtime(true) >= $nextTreeSample) {
+                $nextTreeSample = hrtime(true) + 1_000_000_000;
+                $tree = CefSdk::processTree(Cmd::run(['ps', '-axo', 'pid=,ppid=,rss=,%cpu=,comm=']), $status['pid']);
+                foreach ($tree as $pid => $row) {
+                    if ($pid !== $status['pid'] && str_contains($row['command'], 'MyPHP CEF Probe Helper')) { $observedHelpers[$pid] = $row['command']; }
+                }
+                $progress = (string)file_get_contents($log);
+                if ($tree !== [] && str_contains($progress, 'CEF real page title and load event received') && !str_contains($progress, 'CEF shutdown requested')) {
+                    $rssSamples[] = array_sum(array_column($tree, 'rss')) / 1024;
+                    $cpuSamples[] = array_sum(array_column($tree, 'cpu'));
+                }
+            }
             if ($diagnostic && !$sampled) {
                 $progress = (string)file_get_contents($log);
                 if (str_contains($progress, 'CEF shutdown requested') && !str_contains($progress, 'CEF shutdown returned')) {
@@ -89,7 +106,23 @@ try {
         $termination = !$timedOut && $status['signaled'] ? 'signal ' . $status['termsig'] : "exit $code";
         $output = (string)file_get_contents($log);
         Logger::info(trim($output), 'chromium');
-        $cycles = $interactive ? 1 : 3;
+        if ($idle) {
+            if ($rssSamples !== []) {
+                Logger::info(sprintf('CEF process-tree %d loaded samples: RSS sum mean %.1f MiB, peak %.1f MiB (shared memory may be counted twice); ps CPU mean %.2f%% (rolling estimate)',
+                    count($rssSamples), array_sum($rssSamples) / count($rssSamples), max($rssSamples), array_sum($cpuSamples) / count($cpuSamples)), 'chromium');
+            } else { Logger::warn('No loaded process-tree samples captured', 'chromium'); }
+            $remaining = [];
+            foreach ($observedHelpers as $pid => $command) {
+                [$psCode, $psOut] = Cmd::output(['ps', '-p', (string)$pid, '-o', 'comm=']);
+                if ($psCode === 0 && trim($psOut) === $command) { $remaining[] = $pid; }
+            }
+            Logger::info('CEF observed helper processes ' . count($observedHelpers) . ', still visible after browser exit ' . count($remaining), 'chromium');
+            if ($remaining !== []) { Logger::warn('Observed helper cleanup incomplete (no helper was killed)', 'chromium'); }
+            if (!str_contains($output, 'CEF helper sandbox initializer succeeded: renderer')) {
+                Logger::warn('Renderer sandbox initializer evidence was not captured; sandbox verification remains open', 'chromium');
+            }
+        }
+        $cycles = $interactive || $idle ? 1 : 3;
         if ($timedOut || $code !== 0 || substr_count($output, 'CEF real page title and load event received (cycle ') !== $cycles
             || substr_count($output, 'CEF browser closed (cycle ') !== $cycles || !str_contains($output, 'CEF close callback and shutdown completed')) {
             throw new RuntimeException('CEF GUI smoke ' . ($timedOut ? 'timed out' : "failed ($termination)") . "; bundle and log retained in $dir for diagnosis");

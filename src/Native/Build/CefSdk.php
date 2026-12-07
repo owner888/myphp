@@ -161,6 +161,29 @@ final class CefSdk
         return $bundle;
     }
 
+    /** @return array<int, array{rss: int, cpu: float, command: string}> snapshot of a test process and descendants */
+    public static function processTree(string $output, int $root): array
+    {
+        $rows = [];
+        foreach (explode("\n", $output) as $line) {
+            if (preg_match('/^\s*(\d+)\s+(\d+)\s+(\d+)\s+([0-9.]+)\s+(.+)$/D', $line, $m) === 1) {
+                $rows[(int)$m[1]] = ['parent' => (int)$m[2], 'rss' => (int)$m[3], 'cpu' => (float)$m[4], 'command' => trim($m[5])];
+            }
+        }
+        $tree = [];
+        $pending = [$root];
+        for ($i = 0; $i < count($pending); $i++) {
+            $pid = $pending[$i];
+            if (!isset($rows[$pid]) || isset($tree[$pid])) { continue; }
+            $r = $rows[$pid];
+            $tree[$pid] = ['rss' => $r['rss'], 'cpu' => $r['cpu'], 'command' => $r['command']];
+            foreach ($rows as $child => $row) {
+                if ($row['parent'] === $pid && $child !== $pid) { $pending[] = $child; }
+            }
+        }
+        return $tree;
+    }
+
     /** Build the native test host; the production public WebView backend is not part of M0. */
     public static function buildHost(string $sdk, string $output): void
     {
