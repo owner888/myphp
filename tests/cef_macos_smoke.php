@@ -87,7 +87,9 @@ final class CefSmoke
             $this->close();
         }
         if ($this->closing && (!$this->opened || $this->cef->myphp_cef_closed())) {
-            if ($this->opened) { Logger::info('CEF browser closed (cycle ' . $this->cycle . ')', 'chromium'); }
+            if ($this->opened) {
+                Logger::info('CEF browser closed (cycle ' . $this->cycle . '), live page handler objects ' . $this->cef->myphp_cef_live_page_handlers(), 'chromium');
+            }
             if ($this->cyclePassed && !$this->stopRequested && !$this->interactive && $this->cycle < self::CYCLES) {
                 // Create the next view on a later Cocoa turn, after before_close.
                 $this->opened = $this->closing = $this->cyclePassed = false;
@@ -96,7 +98,9 @@ final class CefSmoke
                 return;
             }
             $this->passed = $this->cyclePassed && ($this->interactive || $this->cycle === self::CYCLES);
+            Logger::info('CEF shutdown requested; live page/runtime handler objects ' . $this->cef->myphp_cef_live_page_handlers() . '/' . $this->cef->myphp_cef_live_runtime_handlers(), 'chromium');
             if (!$this->cef->myphp_cef_shutdown()) { throw new RuntimeException('CEF shutdown failed'); }
+            Logger::info('CEF shutdown returned; live page/runtime handler objects ' . $this->cef->myphp_cef_live_page_handlers() . '/' . $this->cef->myphp_cef_live_runtime_handlers(), 'chromium');
             $this->finished = true;
             Logger::info('CEF close callback and shutdown completed', 'chromium');
             App::quit();
@@ -120,7 +124,7 @@ $cache = $argv[1] ?? App::path(PathName::Cache) . '/smoke-' . bin2hex(random_byt
 $interactive = ($argv[2] ?? '') === '--interactive';
 if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('CEF smoke cannot create profile'); }
 $_SERVER['argv'] = [$argv[0]]; // smoke profile is not a document to open
-$cef = FFI::cdef('int myphp_cef_init(const char*, const char*, const char*, const char*); void myphp_cef_pump(void); int myphp_cef_ready(void); int myphp_cef_open(void*, int, const char*); const char* myphp_cef_title(void); int myphp_cef_load_status(void); void myphp_cef_close(void); int myphp_cef_closed(void); int myphp_cef_shutdown(void);', "$bundle/Contents/Frameworks/myphp-cef-host.dylib");
+$cef = FFI::cdef('int myphp_cef_init(const char*, const char*, const char*, const char*); void myphp_cef_pump(void); int myphp_cef_ready(void); int myphp_cef_open(void*, int, const char*); const char* myphp_cef_title(void); int myphp_cef_load_status(void); void myphp_cef_close(void); int myphp_cef_closed(void); int myphp_cef_live_page_handlers(void); int myphp_cef_live_runtime_handlers(void); int myphp_cef_shutdown(void);', "$bundle/Contents/Frameworks/myphp-cef-host.dylib");
 $library = "$bundle/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework";
 Logger::info('Initializing CEF and its Cocoa application', 'chromium');
 if (!$cef->myphp_cef_init($library, $bundle, $cache, Bundle::executable())) { throw new RuntimeException('CEF initialization failed'); }

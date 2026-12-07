@@ -1,6 +1,6 @@
 # Roadmap: Native Chromium browser
 
-**Status: M0 in progress — the corrected static bundle passed its first interactive CEF initialization, real page title/load and clean shutdown smoke; repeated lifecycle and UI input/composition remain to be verified.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
+**Status: M0 in progress — three sequential browser create/load/close callbacks passed on an interactive Mac; final CEF teardown watchdog fired. Shutdown diagnosis and UI testing remain open.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
 
 ## Scope and decisions
 
@@ -79,7 +79,14 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 
 - On an Apple Silicon MacBook Air, the developer tested commit `7063e0bc` in a clean worktree. Logs: `CEF initialized`, `CEF browser created in native window`, `CEF real page title and load event received`, `CEF close callback and shutdown completed`, `CEF GUI smoke passed`. This is observed evidence of a real local CEF document's title and load events and clean CEF lifecycle in a MyPHP static bundle. It confirms the previous early-exit symptom is resolved for that test. The OS also logged `sandbox_extension_issue_file_to_process ... Operation not permitted` but the test succeeded; this is not proof of the full renderer sandbox policy. No visual screenshot, keyboard, IME, resize or long-running memory measurement has been provided yet.
 - Extend `smoke` to run three create/load/close cycles sequentially in one CEF runtime, verifying a unique document title and a close callback for each before final shutdown. The runner requires all three markers rather than a single successful load; the updated bundle compiles/signs, interactive runtime validation pending. `smoke-ui` creates one browser, holds the window for manual resize and keyboard/IME verification until the user closes it (three-minute watchdog), then checks shutdown; manual results are separate from the automated title/load check.
-- Next: run the new repeat smoke and manual interaction mode on the interactive Mac. Verify actual native/CEF input and resize, sandbox, clean child cleanup, native overlay composition, and idle scheduling before closing M0.
+- The repeat smoke reached all three close callbacks but failed final shutdown; see M0.6.
+
+#### M0.6 — Repeated pages pass, teardown watchdog failure retained
+
+- On an interactive Mac at `fa1869ff`, the developer observed all three browser create/title/load/close markers. Final `cef_shutdown` did not return: Chromium's own `Teardown watchdog expired; recording dump and terminating` exited with status 2 about ten seconds after cycle 3 close. This is an adverse run, not a passed repeat test.
+- The screenshot showed a permission prompt for the test's own `MyPHP CEF Probe Safe Storage` item, confirming the separate service name is used. Fresh ad-hoc builds can prompt again for their own item. The prompt may be a contributor to shutdown waiting, but is not an established causal finding. Do not enter or collect credentials for this fixture, disable encryption or sandbox, force a healthy helper to exit, or extend Chromium's teardown watchdog.
+- Add native live-object counts for the smoke's C API page/runtime handler wrappers and log counts after each close, immediately before and after shutdown. These count our allocated handler objects, not all CEF references or tasks; they are not a leak proof. `smoke-diagnostic` is opt-in and runs the same three cycles; if shutdown has started and not returned for two seconds, it captures a two-second `sample` of the browser process into `shutdown.sample.txt` beside the retained bundle/log. Sampling can perturb timing and is reported separately; no runtime fix claimed. Native compile/signature and headless checks pass.
+- Next interactive test: dismiss the test-only keychain prompt promptly (deny access, no password needed), run diagnostic smoke and collect actual exit and sample if it still stalls; separately run manual input/resize/overlay checks. Preserve all failures; do not mark final shutdown or sandbox gate complete until measured evidence passes.
 
 ### M1 — Reusable Chromium plugin
 

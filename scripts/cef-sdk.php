@@ -10,8 +10,8 @@ require __DIR__ . '/../src/autoload.php';
 Logger::console(true);
 Logger::setLevel(Logger::INFO);
 try {
-    if (count($argv) > 2 || !in_array($argv[1] ?? '', ['probe', 'helper', 'smoke-build', 'smoke-package', 'smoke', 'smoke-ui'], true)) {
-        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui');
+    if (count($argv) > 2 || !in_array($argv[1] ?? '', ['probe', 'helper', 'smoke-build', 'smoke-package', 'smoke', 'smoke-ui', 'smoke-diagnostic'], true)) {
+        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-diagnostic');
     }
     $home = getenv('HOME');
     if (!is_string($home) || $home === '') { throw new RuntimeException('CEF: HOME is required for the SDK cache'); }
@@ -23,7 +23,7 @@ try {
         $output = "$cache/" . CefSdk::DIRECTORY . '-helper';
         CefSdk::buildHelper($sdk, $output);
         Logger::info('Built native macOS helper; not launched by this command', 'chromium');
-    } elseif (in_array($argv[1], ['smoke-build', 'smoke-package', 'smoke', 'smoke-ui'], true)) {
+    } elseif (in_array($argv[1], ['smoke-build', 'smoke-package', 'smoke', 'smoke-ui', 'smoke-diagnostic'], true)) {
         // SDK cache is for development inputs, not application bundles. Launch
         // from a fresh ordinary temporary directory, with an isolated profile.
         $dir = rtrim(sys_get_temp_dir(), '/') . '/myphp-cef-smoke-' . bin2hex(random_bytes(6));
@@ -48,6 +48,7 @@ try {
         Logger::info('Starting a local ad-hoc signed MyPHP micro bundle', 'chromium');
         $log = "$dir/smoke.log";
         $interactive = $argv[1] === 'smoke-ui';
+        $diagnostic = $argv[1] === 'smoke-diagnostic';
         if ($interactive) { Logger::info('Try resize and keyboard/IME, then close the window (3 minute test limit)', 'chromium'); }
         $process = proc_open(["$bundle/Contents/MacOS/MyPHP CEF Probe", $profile, ...($interactive ? ['--interactive'] : [])],
             [0 => ['file', Cmd::NULL, 'r'], 1 => ['file', $log, 'w'], 2 => ['redirect', 1]], $pipes);
@@ -55,7 +56,23 @@ try {
         // Also bound startup: AppKit/CEF can block before PHP's GUI timers run.
         $deadline = hrtime(true) + ($interactive ? 180 : 90) * 1_000_000_000; // three automated cycles or a manual test window
         $timedOut = false;
+        $shutdownSeen = null;
+        $sampled = false;
         while (($status = proc_get_status($process))['running']) {
+            if ($diagnostic && !$sampled) {
+                $progress = (string)file_get_contents($log);
+                if (str_contains($progress, 'CEF shutdown requested') && !str_contains($progress, 'CEF shutdown returned')) {
+                    $shutdownSeen ??= hrtime(true);
+                    if (hrtime(true) - $shutdownSeen >= 2_000_000_000) {
+                        $sampled = true;
+                        // Explicit diagnostic mode only: capture the stalled browser
+                        // process before CEF's own watchdog. Never alter its timeout.
+                        [$sampleCode, $sampleOutput] = Cmd::output(['/usr/bin/sample', (string)$status['pid'], '2', '10', '-file', "$dir/shutdown.sample.txt"]);
+                        if ($sampleCode === 0) { Logger::info("Shutdown sample: $dir/shutdown.sample.txt", 'chromium'); }
+                        else { Logger::warn('Shutdown sample unavailable: ' . trim($sampleOutput), 'chromium'); }
+                    }
+                }
+            }
             if (hrtime(true) >= $deadline) {
                 $timedOut = true;
                 proc_terminate($process);

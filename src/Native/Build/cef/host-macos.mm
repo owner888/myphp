@@ -28,7 +28,9 @@ namespace {
 template<class T> struct Ref {
     T api{};
     std::atomic<int> refs{1};
+    static inline std::atomic<int> live{0};
     Ref() {
+        ++live;
         api.base.size = sizeof(T);
         api.base.add_ref = [](cef_base_ref_counted_t* b) { ++from(b)->refs; };
         api.base.release = [](cef_base_ref_counted_t* b) -> int {
@@ -39,6 +41,7 @@ template<class T> struct Ref {
         api.base.has_one_ref = [](cef_base_ref_counted_t* b) -> int { return from(b)->refs == 1; };
         api.base.has_at_least_one_ref = [](cef_base_ref_counted_t* b) -> int { return from(b)->refs > 0; };
     }
+    ~Ref() { --live; }
     static Ref* from(cef_base_ref_counted_t* b) { return reinterpret_cast<Ref*>(b); }
     static T* make() { return &(new Ref)->api; }
 };
@@ -190,6 +193,14 @@ void myphp_cef_close() {
     host->base.release(&host->base);
 }
 int myphp_cef_closed() { return closed; }
+// Diagnostic only: count our allocated client/handler objects, not CEF's
+// internal references, which may remain alive until its own shutdown.
+int myphp_cef_live_page_handlers() {
+    return Ref<cef_client_t>::live + Ref<cef_display_handler_t>::live + Ref<cef_load_handler_t>::live + Ref<cef_life_span_handler_t>::live;
+}
+int myphp_cef_live_runtime_handlers() {
+    return Ref<cef_app_t>::live + Ref<cef_browser_process_handler_t>::live;
+}
 int myphp_cef_shutdown() {
     if (!initialized || browser || ![NSThread isMainThread]) return 0;
     [parent removeFromSuperview];
