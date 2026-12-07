@@ -1,6 +1,6 @@
 # Roadmap: Native Chromium browser
 
-**Status: M0 in progress — interactive lifecycle and basic native/Chromium visual and English/Chinese input checks passed; overlay composition, controlled resize, sandbox and credential lifecycle remain open.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
+**Status: M0 in progress — interactive native/Chromium visual, basic English/Chinese input and native sheet overlay observed; live resize failed in the prototype, frame-synchronized correction built and awaiting retest.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
 
 ## Scope and decisions
 
@@ -98,7 +98,13 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 
 - Developer-provided screenshot from interactive `1207f8e1` shows the genuine MyPHP-rendered dark sidebar alongside the CEF local document and a focused HTML field with committed Chinese and English text. The manual session ran about one minute and normal close/shutdown returned with own handler objects `0/0` in about 65 ms. The log contains TSM and IMK warnings; the visible field evidence shows basic input worked despite these messages. This verifies the original side-by-side native child and basic keyboard/IME, not controlled resize measurements, native overlays, all input methods or Tab traversal.
 - The original host places CEF above Metal, which cannot support an in-app sheet over the page. Add explicit test-only `smoke-composition`: a `Representable` surface marker reuses the engine's native-hole `webPlaces` and `webViewAt` hit testing, places the CEF child below the Metal view, uses the laid-out frame to move it when resized, sets the Metal layer nonopaque and preserves input for painted native UI. A native sheet with a text input and Done button is shown from the sidebar. This is an internal M0 prototype, not a public `Page`/`WebView` adapter; clipping and full keyboard traversal still need M1. The new static bundle compiles and signs; visual/runtime test pending.
-- Next: run `php -d ffi.enable=1 scripts/cef-sdk.php smoke-composition` on the interactive Mac, deny the test-only keychain prompt if shown, resize, open the sheet, verify it covers actual Chromium and accepts input instead of the page, dismiss, use the HTML field again and close. Report screenshots/logs. Verify idle scheduler, sandbox and child cleanup separately before M0 closes.
+- The developer's composition screenshot verified the native overlay and input but reported a resize defect; see M0.9.
+
+#### M0.9 — Overlay observed, live-resize correction
+
+- Developer screenshot at `45ca1164` shows the native sheet visibly above a dimmed Chromium page and text entered in the native sheet field. This establishes basic under-Metal overlay composition and native input. The developer reported the white webpage region shrinking into the lower-right corner during window resize; resize acceptance fails. Sheet layout styling is not product UI.
+- The prototype placed its NSView in the CEF polling `App::after` timer and let the child autoresize. AppKit's live resize instead synchronously draws the new Metal frame in the window delegate, while default-mode timers may pause; the hole and actual page frame can therefore diverge. Move test placement onto `Runtime::afterFrame` (same turn as native frame presentation), re-arm a retained weak callback without asking continuous frames, and apply the initial frame immediately. In under-Metal mode explicitly set the host frame from layout and the CEF NSView to its parent's bounds, rather than allowing independent autoresizing. Include host height in the flipped-coordinate placement key. Report mismatches and expose the local page's actual CSS viewport dimensions. This is a targeted correction to the prototype; the exact original rendering symptom still needs interactive re-verification.
+- Revised host compiles and signs; headless webview/declarative tests pass. Next: run `smoke-composition` on interactive Mac and resize repeatedly with and without the sheet, compare screenshot viewport and `native frame matched` logs; test focus after dismiss and clean exit. Then verify idle scheduling, sandbox and child cleanup separately before M0 closes.
 
 ### M1 — Reusable Chromium plugin
 
@@ -159,4 +165,5 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 - [x] First corrected static-bundle interactive page title/load and shutdown smoke passed.
 - [x] Three-cycle interactive repeat lifecycle and final shutdown passed with test keychain denial; all own handler allocations returned to zero.
 - [x] Real side-by-side screenshot and basic English/Chinese page input, manual close/shutdown passed.
-- [ ] Controlled resize, overlay composition, idle scheduling, sandbox and production credential lifecycle tests. No public Chromium backend or browser application has been implemented yet.
+- [x] Native sheet visually overlays real CEF page and receives typed text in the under-Metal prototype.
+- [ ] Controlled live resize (reported defect; frame-synchronized correction built), focus traversal, idle scheduling, sandbox and production credential lifecycle tests. No public Chromium backend or browser application has been implemented yet.

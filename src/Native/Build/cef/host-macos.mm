@@ -180,17 +180,26 @@ int myphp_cef_open(void* container, void* below, int sidebarWidth, const char* u
     if (!browser) { [parent removeFromSuperview]; parent = nil; return 0; }
     auto* browserHost = browser->get_host(browser);
     NSView* view = (__bridge NSView*)browserHost->get_window_handle(browserHost);
-    view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    // In the under-Metal experiment, layout owns both frames. Do not let
+    // autoresizing move the CEF view independently during live resize.
+    view.autoresizingMask = below ? NSViewNotSizable : (NSViewWidthSizable | NSViewHeightSizable);
     browserHost->base.release(&browserHost->base);
     return 1;
 }
 // The test's hole is laid out in MyPHP's flipped window coordinates.
-void myphp_cef_place(double x, double y, double width, double height) {
-    if (!parent || ![NSThread isMainThread]) return;
+int myphp_cef_place(double x, double y, double width, double height) {
+    if (!parent || !browser || ![NSThread isMainThread]) return 0;
     parent.hidden = width <= 0 || height <= 0;
-    if (!parent.hidden) {
-        parent.frame = NSMakeRect(x, parent.superview.bounds.size.height - y - height, width, height);
-    }
+    if (parent.hidden) return 1;
+    parent.frame = NSMakeRect(x, parent.superview.bounds.size.height - y - height, width, height);
+    // The native browser's own NSView must fill its parent, not inherit a
+    // stale size or offset from the NSView autoresizing step.
+    auto* host = browser->get_host(browser);
+    NSView* view = (__bridge NSView*)host->get_window_handle(host);
+    if (view) view.frame = parent.bounds;
+    const bool matches = view && NSEqualRects(view.frame, parent.bounds);
+    release(host);
+    return matches;
 }
 void myphp_cef_focus() {
     if (!browser || ![NSThread isMainThread]) return;
