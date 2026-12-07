@@ -26,7 +26,7 @@ check(!str_contains($host, 'app->base.release') && !str_contains($host, 'client-
 check(str_contains($host, 'settings.external_message_pump = 1;') && str_contains($host, 'on_schedule_message_pump_work')
     && str_contains($host, 'NSEventTrackingRunLoopMode') && str_contains($host, 'NSModalPanelRunLoopMode'), 'CEF: native scheduler runs during live resize and modal loops');
 $smoke = (string)file_get_contents(__DIR__ . '/cef_macos_smoke.php');
-check(!str_contains($smoke, 'myphp_cef_pump()') && str_contains($smoke, 'if (!$this->cyclePassed || $this->closing) { $this->scheduleTick(); }'), 'CEF: PHP does not drive the engine or poll a loaded page');
+check(!str_contains($smoke, 'myphp_cef_pump()') && str_contains($smoke, 'if (!$this->cyclePassed || $this->closing || ($this->navigation && !$this->navPassed)) { $this->scheduleTick(); }'), 'CEF: PHP does not drive the engine or poll a loaded page');
 $tree = CefSdk::processTree("1 0 4096 0.0 launchd\n30 1 10240 1.2 /Probe.app\n31 30 20480 0.5 /Probe Helper.app\n32 31 4096 0.1 /Probe Helper (Renderer).app\n40 1 99999 9.9 unrelated\n", 30);
 same([30, 31, 32], array_keys($tree), 'CEF: process snapshot includes only the test browser and descendants');
 same([20480, 0.5, '/Probe Helper.app'], [$tree[31]['rss'], $tree[31]['cpu'], $tree[31]['command']], 'CEF: process snapshot preserves size, CPU and command with spaces');

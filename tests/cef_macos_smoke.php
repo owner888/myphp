@@ -39,6 +39,9 @@ final class CefSmoke
     private bool $opened = false, $closing = false, $finished = false, $passed = false, $cyclePassed = false, $stopRequested = false;
     private int $cycle = 0, $statePolls = 0, $idlePumpStart = 0, $idlePollStart = 0;
     private bool $tickPending = false;
+    private int $navStep = 0, $reloadCount = 0;
+    private bool $navPassed = false;
+    private float $navStarted = 0.0;
     private float $idleStarted = 0.0, $cpuStarted = 0.0;
     private float $started, $closeStarted = 0;
     public string $status = 'Starting Chromium…', $nativeText = '';
@@ -49,7 +52,7 @@ final class CefSmoke
     private int $placedFrames = 0, $placementMismatches = 0;
     private ?Closure $placementCallback = null;
 
-    public function __construct(private readonly FFI $cef, private readonly bool $interactive, private readonly bool $composition, private readonly bool $idle)
+    public function __construct(private readonly FFI $cef, private readonly bool $interactive, private readonly bool $composition, private readonly bool $idle, private readonly bool $navigation)
     {
         $this->surface = new CefSmokeSurface($cef);
         $this->started = microtime(true);
@@ -132,8 +135,7 @@ final class CefSmoke
             if (!$native instanceof DarwinWindow) { throw new RuntimeException('CEF smoke requires Darwin'); }
             $parent = $this->cef->cast('void*', Mem::addr($native->container));
             $below = $this->composition ? $this->cef->cast('void*', Mem::addr($native->contentView())) : null;
-            $html = '<!doctype html><meta charset="utf-8"><title>' . $this->title() . '</title><h1>Chromium is running</h1><p>This page is rendered by CEF next to MyPHP native UI.</p><label>Keyboard / IME: <input placeholder="Type here"></label><p>Resize the native window to check the page viewport.</p><p id="viewport"></p><script>function size(){document.getElementById("viewport").textContent="Viewport: "+innerWidth+" × "+innerHeight}window.addEventListener("resize",size);size()</script>';
-            if (!$this->cef->myphp_cef_open($parent, $below, 220, 'data:text/html;charset=utf-8,' . rawurlencode($html))) {
+            if (!$this->cef->myphp_cef_open($parent, $below, 220, self::fixtureUrl($this->title()))) {
                 Logger::error('CEF browser creation failed', 'chromium');
                 $this->close();
             } else {
@@ -150,8 +152,14 @@ final class CefSmoke
             $this->idlePumpStart = $this->cef->myphp_cef_pump_count();
             $this->idlePollStart = $this->statePolls;
             $this->cpuStarted = self::cpuSeconds();
-            if (!$this->interactive) { App::after($this->idle ? 15.0 : 1.0, $this->close(...)); }
+            if ($this->navigation) {
+                Logger::info('CEF navigation A loaded', 'chromium');
+                $this->navStarted = microtime(true);
+                $this->navStep = 1;
+                if (!$this->cef->myphp_cef_load(self::fixtureUrl('MyPHP Chromium navigation B'))) { $this->navFail('load B refused'); }
+            } elseif (!$this->interactive) { App::after($this->idle ? 15.0 : 1.0, $this->close(...)); }
         }
+        if (!$this->closing && $this->navigation && $this->navStep !== 0 && !$this->navPassed) { $this->advanceNavigation(); }
         if (!$this->closing && !$this->cyclePassed && microtime(true) - $this->started > 20) {
             Logger::error('CEF page timed out, status ' . $this->cef->myphp_cef_load_status(), 'chromium');
             $this->close();
@@ -160,14 +168,14 @@ final class CefSmoke
             if ($this->opened) {
                 Logger::info('CEF browser closed (cycle ' . $this->cycle . '), live page handler objects ' . $this->cef->myphp_cef_live_page_handlers(), 'chromium');
             }
-            if ($this->cyclePassed && !$this->stopRequested && !$this->interactive && !$this->idle && $this->cycle < self::CYCLES) {
+            if ($this->cyclePassed && !$this->stopRequested && !$this->interactive && !$this->idle && !$this->navigation && $this->cycle < self::CYCLES) {
                 // Create the next view on a later Cocoa turn, after before_close.
                 $this->opened = $this->closing = $this->cyclePassed = false;
                 $this->started = microtime(true);
                 $this->scheduleTick();
                 return;
             }
-            $this->passed = $this->cyclePassed && ($this->interactive || $this->idle || $this->cycle === self::CYCLES);
+            $this->passed = $this->cyclePassed && ($this->navigation ? $this->navPassed : ($this->interactive || $this->idle || $this->cycle === self::CYCLES));
             Logger::info('CEF shutdown requested; live page/runtime handler objects ' . $this->cef->myphp_cef_live_page_handlers() . '/' . $this->cef->myphp_cef_live_runtime_handlers(), 'chromium');
             if (!$this->cef->myphp_cef_shutdown()) { throw new RuntimeException('CEF shutdown failed'); }
             Logger::info('CEF shutdown returned; live page/runtime handler objects ' . $this->cef->myphp_cef_live_page_handlers() . '/' . $this->cef->myphp_cef_live_runtime_handlers(), 'chromium');
@@ -182,7 +190,7 @@ final class CefSmoke
         }
         // Once loaded, native CEF drives its own message pump. Do not keep
         // polling PHP while the user reads the page; close() resumes polling.
-        if (!$this->cyclePassed || $this->closing) { $this->scheduleTick(); }
+        if (!$this->cyclePassed || $this->closing || ($this->navigation && !$this->navPassed)) { $this->scheduleTick(); }
     }
 
     private function framePlaced(): void
@@ -221,6 +229,46 @@ final class CefSmoke
         return null;
     }
 
+    private static function fixtureUrl(string $title): string
+    {
+        $html = '<!doctype html><meta charset="utf-8"><title>' . htmlspecialchars($title) . '</title><h1>Chromium is running</h1><p>This page is rendered by CEF next to MyPHP native UI.</p><label>Keyboard / IME: <input placeholder="Type here"></label><p>Resize the native window to check the page viewport.</p><p id="viewport"></p><script>function size(){document.getElementById("viewport").textContent="Viewport: "+innerWidth+" × "+innerHeight}window.addEventListener("resize",size);size()</script>';
+        return 'data:text/html;charset=utf-8,' . rawurlencode($html);
+    }
+
+    private function navFail(string $reason): void
+    {
+        Logger::error('CEF navigation failed: ' . $reason, 'chromium');
+        $this->close();
+    }
+
+    private function advanceNavigation(): void
+    {
+        if (microtime(true) - $this->navStarted > 20) { $this->navFail('timed out at step ' . $this->navStep); return; }
+        if ($this->cef->myphp_cef_is_loading()) { return; }
+        $expected = $this->navStep === 2 ? $this->title() : 'MyPHP Chromium navigation B';
+        if ($this->cef->myphp_cef_title() !== $expected || rawurldecode($this->cef->myphp_cef_url()) !== rawurldecode(self::fixtureUrl($expected))) { return; }
+        if ($this->navStep === 1) {
+            if (!$this->cef->myphp_cef_can_go_back()) { $this->navFail('no back history after B'); return; }
+            Logger::info('CEF navigation B loaded, back available', 'chromium');
+            $this->navStep = 2;
+            if (!$this->cef->myphp_cef_go_back()) { $this->navFail('back refused'); }
+        } elseif ($this->navStep === 2) {
+            if (!$this->cef->myphp_cef_can_go_forward()) { $this->navFail('no forward history after back'); return; }
+            Logger::info('CEF navigation back to A, forward available', 'chromium');
+            $this->navStep = 3;
+            if (!$this->cef->myphp_cef_go_forward()) { $this->navFail('forward refused'); }
+        } elseif ($this->navStep === 3) {
+            Logger::info('CEF navigation forward to B', 'chromium');
+            $this->reloadCount = $this->cef->myphp_cef_load_count();
+            $this->navStep = 4;
+            if (!$this->cef->myphp_cef_reload()) { $this->navFail('reload refused'); }
+        } elseif ($this->navStep === 4 && $this->cef->myphp_cef_load_count() > $this->reloadCount && $this->cef->myphp_cef_load_status() === 200) {
+            $this->navPassed = true;
+            Logger::info('CEF navigation reload B and history smoke passed', 'chromium');
+            $this->close();
+        }
+    }
+
     private static function cpuSeconds(): float
     {
         $r = getrusage();
@@ -235,16 +283,17 @@ final class CefSmoke
 $bundle = Bundle::path() ?? throw new RuntimeException('CEF smoke must run in a MyPHP app bundle');
 $cache = $argv[1] ?? App::path(PathName::Cache) . '/smoke-' . bin2hex(random_bytes(6));
 $idle = ($argv[2] ?? '') === '--idle';
-$composition = $idle || ($argv[2] ?? '') === '--composition';
-$interactive = !$idle && ($composition || ($argv[2] ?? '') === '--interactive');
+$navigation = ($argv[2] ?? '') === '--navigation';
+$composition = $idle || $navigation || ($argv[2] ?? '') === '--composition';
+$interactive = !$idle && !$navigation && ($composition || ($argv[2] ?? '') === '--interactive');
 if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('CEF smoke cannot create profile'); }
 $_SERVER['argv'] = [$argv[0]]; // smoke profile is not a document to open
-$cef = FFI::cdef('int myphp_cef_init(const char*, const char*, const char*, const char*); uint64_t myphp_cef_pump_count(void); int myphp_cef_ready(void); int myphp_cef_open(void*, void*, int, const char*); int myphp_cef_place(double, double, double, double); void myphp_cef_focus(void); const char* myphp_cef_title(void); int myphp_cef_load_status(void); void myphp_cef_close(void); int myphp_cef_closed(void); int myphp_cef_live_page_handlers(void); int myphp_cef_live_runtime_handlers(void); int myphp_cef_shutdown(void);', "$bundle/Contents/Frameworks/myphp-cef-host.dylib");
+$cef = FFI::cdef('int myphp_cef_init(const char*, const char*, const char*, const char*); uint64_t myphp_cef_pump_count(void); int myphp_cef_ready(void); int myphp_cef_open(void*, void*, int, const char*); int myphp_cef_place(double, double, double, double); void myphp_cef_focus(void); const char* myphp_cef_title(void); int myphp_cef_load_status(void); uint64_t myphp_cef_load_count(void); int myphp_cef_is_loading(void); int myphp_cef_can_go_back(void); int myphp_cef_can_go_forward(void); const char* myphp_cef_url(void); int myphp_cef_load(const char*); int myphp_cef_go_back(void); int myphp_cef_go_forward(void); int myphp_cef_reload(void); void myphp_cef_close(void); int myphp_cef_closed(void); int myphp_cef_live_page_handlers(void); int myphp_cef_live_runtime_handlers(void); int myphp_cef_shutdown(void);', "$bundle/Contents/Frameworks/myphp-cef-host.dylib");
 $library = "$bundle/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework";
 Logger::info('Initializing CEF and its Cocoa application', 'chromium');
 if (!$cef->myphp_cef_init($library, $bundle, $cache, Bundle::executable())) { throw new RuntimeException('CEF initialization failed'); }
 Logger::info('CEF initialized', 'chromium');
-$smoke = new CefSmoke($cef, $interactive, $composition, $idle);
+$smoke = new CefSmoke($cef, $interactive, $composition, $idle, $navigation);
 App::whenReady($smoke->start(...));
 App::run();
 exit($smoke->passed() ? 0 : 1);

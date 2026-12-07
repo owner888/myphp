@@ -71,6 +71,8 @@ cef_browser_t* browser = nullptr;
 NSView* parent = nil;
 std::string title;
 int loadStatus = 0;
+uint64_t loadCount = 0;
+std::string currentURL;
 bool closed = false;
 
 // CEF 158 documents a maximum interval of approximately 33 ms even with
@@ -138,7 +140,7 @@ cef_display_handler_t* displayHandler(cef_client_t*) {
 cef_load_handler_t* loadHandler(cef_client_t*) {
     auto* handler = Ref<cef_load_handler_t>::make();
     handler->on_load_end = [](cef_load_handler_t*, cef_browser_t* source, cef_frame_t* frame, int status) {
-        if (frame->is_main(frame)) loadStatus = status;
+        if (frame->is_main(frame)) { loadStatus = status; ++loadCount; }
         release(frame);
         release(source);
     };
@@ -220,6 +222,7 @@ int myphp_cef_open(void* container, void* below, int sidebarWidth, const char* u
     String address(url);
     closed = false;
     loadStatus = 0;
+    loadCount = 0;
     title.clear();
     // The client reference is transferred to CEF; the returned browser
     // reference belongs to this host until on_before_close.
@@ -256,6 +259,50 @@ void myphp_cef_focus() {
 }
 const char* myphp_cef_title() { return title.c_str(); }
 int myphp_cef_load_status() { return loadStatus; }
+uint64_t myphp_cef_load_count() { return loadCount; }
+int myphp_cef_is_loading() { return browser && browser->is_loading(browser); }
+int myphp_cef_can_go_back() { return browser && browser->can_go_back(browser); }
+int myphp_cef_can_go_forward() { return browser && browser->can_go_forward(browser); }
+const char* myphp_cef_url() {
+    currentURL.clear();
+    if (!browser || ![NSThread isMainThread]) return currentURL.c_str();
+    auto* frame = browser->get_main_frame(browser);
+    if (frame) {
+        cef_string_userfree_t value = frame->get_url(frame);
+        currentURL = utf8(value);
+        if (value) cef_string_userfree_utf16_free(value);
+        release(frame);
+    }
+    return currentURL.c_str();
+}
+int myphp_cef_load(const char* url) {
+    if (!browser || ![NSThread isMainThread]) return 0;
+    auto* frame = browser->get_main_frame(browser);
+    if (!frame) return 0;
+    String address(url);
+    loadStatus = 0;
+    frame->load_url(frame, &address.value);
+    release(frame);
+    return 1;
+}
+int myphp_cef_go_back() {
+    if (![NSThread isMainThread] || !myphp_cef_can_go_back()) return 0;
+    loadStatus = 0;
+    browser->go_back(browser);
+    return 1;
+}
+int myphp_cef_go_forward() {
+    if (![NSThread isMainThread] || !myphp_cef_can_go_forward()) return 0;
+    loadStatus = 0;
+    browser->go_forward(browser);
+    return 1;
+}
+int myphp_cef_reload() {
+    if (!browser || ![NSThread isMainThread]) return 0;
+    loadStatus = 0;
+    browser->reload(browser);
+    return 1;
+}
 void myphp_cef_close() {
     if (!browser || ![NSThread isMainThread]) return;
     auto* host = browser->get_host(browser);
