@@ -8,6 +8,7 @@
 #include <deque>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <unordered_map>
 #include "include/cef_application_mac.h"
@@ -102,11 +103,21 @@ std::string utf8(const cef_string_t* s) {
     cef_string_utf8_clear(&text);
     return result;
 }
-// The initial Page/WebView adapter is deliberately local-fixture-only.
-// Do not accidentally expose external browsing, file URLs or downloads
-// before the production permission/navigation policy is implemented.
-bool fixtureDocument(const std::string& url) {
-    return url == "about:blank" || url.rfind("data:text/html;charset=utf-8,", 0) == 0;
+// Runtime explicitly selects local fixtures or restricted HTTP(S). File,
+// custom protocols, credential URLs and downloads are not enabled.
+bool remoteEnabled = false; // set once before CEF starts; read-only to IO callbacks
+bool httpURL(const std::string& url) {
+    const size_t start = url.rfind("https://", 0) == 0 ? 8 : (url.rfind("http://", 0) == 0 ? 7 : 0);
+    if (!start) return false;
+    const auto end = url.find_first_of("/?#", start);
+    const std::string_view authority = std::string_view(url).substr(start, end == std::string::npos ? end : end - start);
+    return !authority.empty() && authority.find('@') == std::string::npos;
+}
+bool allowedDocument(const std::string& url) {
+    return url == "about:blank" || url.rfind("data:text/html;charset=utf-8,", 0) == 0 || (remoteEnabled && httpURL(url));
+}
+bool allowedResource(const std::string& url) {
+    return url == "about:blank" || url.rfind("data:", 0) == 0 || (remoteEnabled && (httpURL(url) || url.rfind("blob:", 0) == 0));
 }
 std::string requestURL(cef_request_t* request) {
     if (!request) return {};
@@ -245,16 +256,37 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
 cef_request_handler_t* requestHandler(cef_client_t*) {
     auto* handler = Ref<cef_request_handler_t>::make();
     handler->on_before_browse = [](cef_request_handler_t*, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request, int, int) -> int {
-        const bool allowed = fixtureDocument(requestURL(request));
+        const bool allowed = allowedDocument(requestURL(request));
         release(request); release(frame); release(source);
         return !allowed;
+    };
+    handler->on_open_urlfrom_tab = [](cef_request_handler_t*, cef_browser_t* source, cef_frame_t* frame, const cef_string_t*, cef_window_open_disposition_t, int) -> int {
+        release(frame); release(source);
+        return 1; // new/different browser disposition is not supported yet
     };
     handler->get_resource_request_handler = [](cef_request_handler_t*, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request,
         int, int isDownload, const cef_string_t*, int* disableDefault) -> cef_resource_request_handler_t* {
         const std::string url = requestURL(request);
-        if (isDownload || (url != "about:blank" && url.rfind("data:", 0) != 0)) { *disableDefault = 1; }
+        if (isDownload || !allowedResource(url)) { *disableDefault = 1; }
         release(request); release(frame); release(source);
         return nullptr;
+    };
+    return handler;
+}
+cef_permission_handler_t* permissionHandler(cef_client_t*) {
+    auto* handler = Ref<cef_permission_handler_t>::make();
+    handler->on_request_media_access_permission = [](cef_permission_handler_t*, cef_browser_t* source, cef_frame_t* frame, const cef_string_t*, uint32_t, cef_media_access_callback_t* callback) -> int {
+        callback->cancel(callback); release(callback); release(frame); release(source); return 1;
+    };
+    handler->on_show_permission_prompt = [](cef_permission_handler_t*, cef_browser_t* source, uint64_t, const cef_string_t*, uint32_t, cef_permission_prompt_callback_t* callback) -> int {
+        callback->cont(callback, CEF_PERMISSION_RESULT_DENY); release(callback); release(source); return 1;
+    };
+    return handler;
+}
+cef_dialog_handler_t* dialogHandler(cef_client_t*) {
+    auto* handler = Ref<cef_dialog_handler_t>::make();
+    handler->on_file_dialog = [](cef_dialog_handler_t*, cef_browser_t* source, cef_file_dialog_mode_t, const cef_string_t*, const cef_string_t*, cef_string_list_t, cef_string_list_t, cef_string_list_t, cef_file_dialog_callback_t* callback) -> int {
+        callback->cancel(callback); release(callback); release(source); return 1;
     };
     return handler;
 }
@@ -296,11 +328,13 @@ cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
 } // namespace
 
 extern "C" {
-int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* cachePath, const char* executable, int fixtureKeychain) {
+int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* cachePath, const char* executable, int fixtureKeychain, int remote) {
+    if (fixtureKeychain && remote) return 0; // never use synthetic credentials for real browsing
 #if !defined(MYPHP_CEF_SMOKE)
     if (fixtureKeychain) return 0; // production native runtime must never use the fixture keychain
 #endif
     if (![NSThread isMainThread] || initialized || NSApp) return 0;
+    remoteEnabled = remote != 0;
     if (!cef_load_library(libraryPath)) return 0;
     const char* hash = cef_api_hash(CEF_API_VERSION, 0);
     if (!hash || std::strcmp(hash, CEF_API_HASH_PLATFORM) != 0) return 0;
@@ -348,7 +382,7 @@ void myphp_cef_set_event_wakeup(void (*wake)()) {
 }
 int myphp_cef_ready() { return ready; }
 uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const char* url) {
-    if (!ready || ![NSThread isMainThread] || !url || !fixtureDocument(url)) return 0;
+    if (!ready || ![NSThread isMainThread] || !url || !allowedDocument(url)) return 0;
     NativeCall call;
     auto page = std::make_shared<PageState>();
     NSView* host = (__bridge NSView*)container;
@@ -368,6 +402,8 @@ uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const ch
     client->get_load_handler = loadHandler;
     client->get_life_span_handler = lifeHandler;
     client->get_request_handler = requestHandler;
+    client->get_permission_handler = permissionHandler;
+    client->get_dialog_handler = dialogHandler;
     String address(url);
     // CEF receives the client reference; each handler retains its page state.
     page->browser = cef_browser_host_create_browser_sync(&info, client, &address.value, &settings, nullptr, nullptr);
@@ -430,7 +466,7 @@ const char* myphp_cef_url(uint64_t id) {
 }
 int myphp_cef_load(uint64_t id, const char* url) {
     auto page = findPage(id);
-    if (!page || !page->browser || page->closing || !url || !fixtureDocument(url)) return 0;
+    if (!page || !page->browser || page->closing || !url || !allowedDocument(url)) return 0;
     NativeCall call;
     auto* frame = page->browser->get_main_frame(page->browser);
     if (!frame) return 0;
@@ -497,7 +533,7 @@ int myphp_cef_take_event(uint64_t id, myphp_cef_event_t* out) {
 // Diagnostic only: count our allocated client/handler objects, not CEF's
 // internal references, which may remain alive until its own shutdown.
 int myphp_cef_live_page_handlers() {
-    return Ref<cef_client_t>::live + Ref<cef_display_handler_t>::live + Ref<cef_load_handler_t>::live + Ref<cef_life_span_handler_t>::live + Ref<cef_request_handler_t>::live;
+    return Ref<cef_client_t>::live + Ref<cef_display_handler_t>::live + Ref<cef_load_handler_t>::live + Ref<cef_life_span_handler_t>::live + Ref<cef_request_handler_t>::live + Ref<cef_permission_handler_t>::live + Ref<cef_dialog_handler_t>::live;
 }
 int myphp_cef_live_runtime_handlers() {
     return Ref<cef_app_t>::live + Ref<cef_browser_process_handler_t>::live;

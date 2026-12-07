@@ -15,21 +15,24 @@ $view = fn() => VStack(spacing: 0)(
 );
 ```
 
-## Engine selection (experimental Chromium local preview)
+## Engine selection (experimental Chromium preview)
 
 `WebViewOptions::$engine` defaults to `WebEngine::System`, so existing system
 WebViews and their bridge behave as before. The experimental
-`WebEngine::Chromium` selection currently supports an explicitly initialized
-bundled macOS arm64 CEF development runtime and **untrusted local fixture
-documents** (`about:blank` or `data:text/html;charset=utf-8,` URLs).
-It is not a general browser backend or an automatic CEF packager yet.
+`WebEngine::Chromium` selection currently requires an explicitly initialized
+bundled macOS arm64 CEF development runtime and **untrusted documents**.
+The default preview mode accepts local fixtures (`about:blank` or
+`data:text/html;charset=utf-8,`); an explicitly remote-enabled runtime adds
+restricted HTTP(S), with real keychain required. It is not a general browser
+backend or automatic CEF packager yet.
 The test host uses the existing `Window::newWebView()`, `WebView($web)` layout
 and `Page::on('pageTitleUpdated' / 'didNavigate' / 'didFinishLoad' / 'didFailLoad')`
-with navigation/history and explicit destruction. No PHP bridge or preload,
-HTTP(S)/file navigation, external resource requests, popups or downloads are
-permitted in this preview; unsupported options/operations throw. No silent
+with navigation/history and explicit destruction. No PHP bridge/preload,
+file/custom-scheme navigation, credential URLs, popups, downloads, page
+permission grants or local file chooser are enabled; external requests
+require remote mode. Unsupported options/operations throw. No silent
 fallback to the system engine. See the [browser roadmap](../browser-roadmap.md)
-and `scripts/cef-sdk.php smoke-api` for the in-progress integration test.
+and `scripts/cef-sdk.php smoke-api` / `smoke-http` for integration tests.
 
 ## Creating and controlling a `WebView`
 

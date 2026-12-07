@@ -20,7 +20,7 @@ final class Runtime
     private readonly WeakMap $pages;
     private readonly \FFI\CData $wakeHolder;
 
-    private function __construct(private readonly FFI $ffi)
+    private function __construct(private readonly FFI $ffi, private readonly bool $remote)
     {
         $this->pages = new WeakMap();
         $this->wakeHolder = $ffi->new('struct { void (*wake)(void); }');
@@ -35,8 +35,9 @@ final class Runtime
     }
 
     /** Explicit, bundled runtime only. Must run before Cocoa's shared application is created. */
-    public static function start(string $hostLibrary, string $cefLibrary, string $bundle, string $cache, string $executable, bool $fixtureKeychain = false): self
+    public static function start(string $hostLibrary, string $cefLibrary, string $bundle, string $cache, string $executable, bool $fixtureKeychain = false, bool $remote = false): self
     {
+        if ($fixtureKeychain && $remote) { throw new RuntimeException('Chromium remote browsing requires the real keychain'); }
         if (PHP_OS_FAMILY !== 'Darwin' || php_uname('m') !== 'arm64') {
             throw new RuntimeException('Chromium prototype requires macOS arm64');
         }
@@ -47,7 +48,7 @@ final class Runtime
             throw new RuntimeException('Chromium fixture keychain requires a new empty test profile');
         }
         $ffi = FFI::cdef(<<<'C'
-            int myphp_cef_init(const char*, const char*, const char*, const char*, int);
+            int myphp_cef_init(const char*, const char*, const char*, const char*, int, int);
             uint64_t myphp_cef_pump_count(void);
             void myphp_cef_set_event_wakeup(void (*wake)(void));
             int myphp_cef_ready(void);
@@ -77,8 +78,8 @@ final class Runtime
             int myphp_cef_live_runtime_handlers(void);
             int myphp_cef_shutdown(void);
             C, $hostLibrary);
-        if (!$ffi->myphp_cef_init($cefLibrary, $bundle, $cache, $executable, $fixtureKeychain ? 1 : 0)) { throw new RuntimeException('Chromium initialization failed'); }
-        return self::$active = new self($ffi);
+        if (!$ffi->myphp_cef_init($cefLibrary, $bundle, $cache, $executable, $fixtureKeychain ? 1 : 0, $remote ? 1 : 0)) { throw new RuntimeException('Chromium initialization failed'); }
+        return self::$active = new self($ffi, $remote);
     }
 
     public static function current(): self
@@ -91,6 +92,15 @@ final class Runtime
         return $url === 'about:blank' || str_starts_with($url, 'data:text/html;charset=utf-8,');
     }
 
+    public static function allowsDocumentURL(string $url, bool $remote): bool
+    {
+        if (self::allowsFixtureURL($url)) { return true; }
+        if (!$remote || (!str_starts_with($url, 'https://') && !str_starts_with($url, 'http://')) || preg_match('/[\x00-\x20\x7f]/', $url)) { return false; }
+        $parts = parse_url($url);
+        return is_array($parts) && ($parts['host'] ?? '') !== '' && !isset($parts['user']) && !isset($parts['pass']);
+    }
+
+    public function remoteEnabled(): bool { return $this->remote; }
     public function ready(): bool { return !$this->stopped && (bool)$this->ffi->myphp_cef_ready(); }
     public function pumpCount(): int { return $this->ffi->myphp_cef_pump_count(); }
     public function pageCount(): int { return $this->ffi->myphp_cef_page_count(); }
@@ -101,12 +111,12 @@ final class Runtime
     public function open(mixed $container, mixed $below, int $sidebarWidth, string $url): PageHandle
     {
         if (!$this->ready()) { throw new RuntimeException('Chromium is not ready'); }
-        if (!self::allowsFixtureURL($url)) { throw new RuntimeException('Chromium preview only supports local fixture documents'); }
+        if (!self::allowsDocumentURL($url, $this->remote)) { throw new RuntimeException('Chromium preview URL is outside the enabled local fixture/HTTP(S) policy'); }
         $parent = $this->ffi->cast('void*', Mem::addr($container));
         $under = $below !== null ? $this->ffi->cast('void*', Mem::addr($below)) : null;
         $id = $this->ffi->myphp_cef_open($parent, $under, $sidebarWidth, $url);
         if ($id === 0) { throw new RuntimeException('Chromium browser creation failed'); }
-        $page = new PageHandle($this->ffi, $id);
+        $page = new PageHandle($this->ffi, $id, $this->remote);
         $this->pages[$page] = true;
         return $page;
     }

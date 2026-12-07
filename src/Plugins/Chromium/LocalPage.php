@@ -10,7 +10,7 @@ use MyPHP\Platform\Unsupported;
 use RuntimeException;
 use WeakReference;
 
-/** @internal Restricted local-document adapter; never injects the PHP bridge. */
+/** @internal Restricted preview adapter; never injects the PHP bridge. */
 final class LocalPage implements Platform\Page
 {
     public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null;
@@ -43,7 +43,7 @@ final class LocalPage implements Platform\Page
 
     private function unsupported(string $operation): never
     {
-        throw new Unsupported("Chromium local preview does not support $operation yet");
+        throw new Unsupported("Chromium preview does not support $operation yet");
     }
 
     public function handle(): mixed { return $this->page->nativeClipView(); }

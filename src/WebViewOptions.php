@@ -23,7 +23,7 @@ final class WebViewOptions
          * the keyboard, selection and a touchpad's pinch.
          */
         public bool $scrollToContainer = false,
-        /** System is unchanged; Chromium preview needs an explicit bundled runtime and local untrusted documents. */
+        /** System is unchanged; Chromium preview needs an explicit bundled runtime and untrusted documents under its enabled URL policy. */
         public WebEngine $engine = WebEngine::System,
     ) {}
 }

@@ -3,7 +3,7 @@
 // development bundle built by scripts/cef-sdk.php smoke. No external sites.
 declare(strict_types=1);
 
-use MyPHP\{App, CloseEvent, Logger, PathName, PageOptions, QuitEvent, TitleEvent, WebEngine, WebView as AppWebView, WebViewOptions, Window, WindowOptions};
+use MyPHP\{App, CloseEvent, LoadError, Logger, PathName, PageOptions, QuitEvent, TitleEvent, WebEngine, WebView as AppWebView, WebViewOptions, Window, WindowOptions};
 use MyPHP\Native\{Bundle, ObjC};
 use MyPHP\Plugins\Chromium\{Runtime as ChromiumRuntime, PageHandle, PageEvent, PageEventKind};
 use MyPHP\Platform\Darwin\Window as DarwinWindow;
@@ -583,6 +583,90 @@ final class CefApiSmoke
     public function passed(): bool { return $this->finished && !$this->failed; }
 }
 
+// M1.7: explicit restricted HTTP(S) preview, no real account or credential input.
+final class CefHttpSmoke
+{
+    private ?Window $window = null;
+    public ?AppWebView $web = null;
+    public string $title = 'Loading HTTPS…';
+    private string $committed = '', $loaded = '';
+    private int $phase = 0;
+    private bool $failed = false, $finished = false;
+    private float $started = 0;
+    private const HTTPS = 'https://example.com/';
+    private const LOCAL = 'data:text/html;charset=utf-8,%3Ctitle%3ELocal%20after%20HTTPS%3C%2Ftitle%3E%3Ch1%3ELocal%20after%20HTTPS%3C%2Fh1%3E';
+
+    public function __construct(private readonly ChromiumRuntime $runtime) {}
+
+    public function start(): void
+    {
+        $this->started = microtime(true);
+        $this->window = new Window(new WindowOptions(title: 'MyPHP Chromium HTTP(S) preview', width: 900, height: 600,
+            content: Content::view(fn() => HStack(spacing: 0)(
+                VStack(alignment: HorizontalAlignment::leading)(Text('MyPHP')->font(Font::title2), Text(verbatim: $this->title), Spacer())->padding(16)->frame(width: 220, maxHeight: INF),
+                Divider(), $this->web === null ? Spacer() : WebView($this->web),
+            ))));
+        $this->window->on('close', function (CloseEvent $e): void { if (!$this->finished) { $e->cancel(); $this->fail('closed early'); } });
+        App::onBeforeQuit(function (QuitEvent $e): void { if (!$this->finished) { $e->cancel(); $this->fail('quit early'); } });
+        $this->web = $this->window->newWebView(new WebViewOptions(url: self::HTTPS, page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
+        $weak = WeakReference::create($this);
+        $this->web->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak): void { $weak->get()?->titled($e->title); });
+        $this->web->page()->on('didNavigate', static function (string $url) use ($weak): void { $weak->get()?->committed($url); });
+        $this->web->page()->on('didFinishLoad', static function () use ($weak): void { $weak->get()?->loaded(); });
+        $this->web->page()->on('didFailLoad', static function (LoadError $e) use ($weak): void {
+            if ($e->getCode() !== -3) { $weak->get()?->fail('page load failed: ' . $e->description); }
+        });
+        $this->window->invalidate();
+        $this->tick();
+    }
+
+    private function titled(string $title): void { $this->title = $title; }
+    private function committed(string $url): void { $this->committed = $url; }
+    private function loaded(): void { if ($this->web !== null) { $this->loaded = $this->web->page()->url(); } }
+    private function ready(string $url, string $title): bool
+    {
+        return $this->title === $title && rawurldecode($this->committed) === rawurldecode($url)
+            && rawurldecode($this->loaded) === rawurldecode($url) && !$this->web->page()->isLoading();
+    }
+    private function fail(string $reason): void { if (!$this->failed) { $this->failed = true; Logger::error('CEF HTTP preview failed: ' . $reason, 'chromium'); } }
+
+    private function tick(): void
+    {
+        if (microtime(true) - $this->started > 30) { $this->fail('timed out at phase ' . $this->phase); }
+        if (!$this->failed && $this->phase === 0 && $this->ready(self::HTTPS, 'Example Domain')) {
+            Logger::info('CEF public HTTPS title, commit and finish passed', 'chromium');
+            $blocked = 0;
+            foreach (['file:///fixture-not-allowed', 'https://user@example.invalid/'] as $url) {
+                try { $this->web->page()->loadURL($url); } catch (RuntimeException $e) { if (str_contains($e->getMessage(), 'policy')) { $blocked++; } }
+            }
+            if ($blocked !== 2) { $this->fail('forbidden URL not refused'); }
+            else { Logger::info('CEF public HTTP preview refused file and credential URL', 'chromium'); $this->phase = 1; $this->web->page()->loadURL(self::LOCAL); }
+        } elseif (!$this->failed && $this->phase === 1 && $this->ready(self::LOCAL, 'Local after HTTPS')) {
+            if (!$this->web->page()->canGoBack()) { $this->fail('HTTPS history missing'); }
+            else { $this->phase = 2; $this->web->page()->goBack(); }
+        } elseif (!$this->failed && $this->phase === 2 && $this->title === 'Example Domain'
+            && $this->web->page()->url() === self::HTTPS && !$this->web->page()->isLoading() && $this->web->page()->canGoForward()) {
+            Logger::info('CEF public HTTP preview returned to HTTPS by history', 'chromium');
+            $this->phase = 3;
+        }
+        if ($this->failed || $this->phase === 3) {
+            $this->web?->destroy(); $this->web = null;
+            Logger::info('CEF shutdown requested; HTTP preview zero page handles', 'chromium');
+            $this->runtime->shutdown();
+            Logger::info('CEF shutdown returned; live page/runtime handler objects ' . $this->runtime->livePageHandlers() . '/' . $this->runtime->liveRuntimeHandlers(), 'chromium');
+            $this->finished = true;
+            if (!$this->failed && $this->runtime->pageCount() === 0 && $this->runtime->livePageHandlers() === 0 && $this->runtime->liveRuntimeHandlers() === 0) {
+                Logger::info('CEF public HTTP(S) preview smoke passed', 'chromium');
+            } else { $this->failed = true; }
+            App::quit();
+            return;
+        }
+        App::after(0.01, $this->tick(...));
+    }
+
+    public function passed(): bool { return $this->finished && !$this->failed; }
+}
+
 $bundle = Bundle::path() ?? throw new RuntimeException('CEF smoke must run in a MyPHP app bundle');
 $cache = $argv[1] ?? App::path(PathName::Cache) . '/smoke-' . bin2hex(random_bytes(6));
 $idle = ($argv[2] ?? '') === '--idle';
@@ -590,15 +674,17 @@ $navigation = ($argv[2] ?? '') === '--navigation';
 $composition = $idle || $navigation || ($argv[2] ?? '') === '--composition';
 $interactive = !$idle && !$navigation && ($composition || ($argv[2] ?? '') === '--interactive');
 $fixtureKeychain = in_array('--fixture-keychain', array_slice($argv, 2), true);
+$remote = ($argv[2] ?? '') === '--http';
 if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('CEF smoke cannot create profile'); }
 $_SERVER['argv'] = [$argv[0]]; // smoke profile is not a document to open
 $library = "$bundle/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework";
 Logger::info('Initializing CEF and its Cocoa application', 'chromium');
-$cef = ChromiumRuntime::start("$bundle/Contents/Frameworks/myphp-cef-host.dylib", $library, $bundle, $cache, Bundle::executable(), $fixtureKeychain);
+$cef = ChromiumRuntime::start("$bundle/Contents/Frameworks/myphp-cef-host.dylib", $library, $bundle, $cache, Bundle::executable(), $fixtureKeychain, $remote);
 Logger::info('CEF initialized', 'chromium');
 $smoke = match ($argv[2] ?? '') {
     '--multi' => new CefMultiSmoke($cef),
     '--api' => new CefApiSmoke($cef),
+    '--http' => new CefHttpSmoke($cef),
     default => new CefSmoke($cef, $interactive, $composition, $idle, $navigation),
 };
 App::whenReady($smoke->start(...));

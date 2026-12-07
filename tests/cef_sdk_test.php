@@ -79,8 +79,20 @@ foreach ([new WebViewOptions(engine: WebEngine::Chromium), new WebViewOptions(ur
     try { Preview::validate($invalid); } catch (\MyPHP\Platform\Unsupported) { $rejected = true; }
     check($rejected, 'CEF: preview rejects trusted/remote/preload options explicitly');
 }
-check(!ChromiumRuntime::allowsFixtureURL('file:///tmp/page.html') && !ChromiumRuntime::allowsFixtureURL('https://example.invalid/'), 'CEF: native preview URL policy excludes files and remote documents');
-check(str_contains($host, 'client->get_request_handler = requestHandler;') && str_contains($host, 'handler->on_before_popup'), 'CEF: native preview blocks external request handling and popups');
+check(!ChromiumRuntime::allowsFixtureURL('file:///tmp/page.html') && !ChromiumRuntime::allowsFixtureURL('https://example.invalid/'), 'CEF: local preview URL policy excludes files and remote documents');
+check(ChromiumRuntime::allowsDocumentURL('https://example.com/', true) && ChromiumRuntime::allowsDocumentURL('http://example.com/', true)
+    && !ChromiumRuntime::allowsDocumentURL('https://example.com/', false), 'CEF: HTTP(S) requires explicit remote mode');
+foreach (['file:///fixture', 'javascript:fixture', 'https://user@example.invalid/', 'https://', 'https://example.invalid/ bad'] as $url) {
+    check(!ChromiumRuntime::allowsDocumentURL($url, true), 'CEF: restricted remote mode rejects invalid/privileged/credential URLs');
+}
+$remote = new WebViewOptions(url: 'https://example.com/', page: new PageOptions(untrusted: true), engine: WebEngine::Chromium);
+Preview::validate($remote, true);
+$rejected = false;
+try { ChromiumRuntime::start('', '', '', '', '', fixtureKeychain: true, remote: true); }
+catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'real keychain'); }
+check($rejected, 'CEF: remote mode can never use the synthetic fixture keychain');
+check(str_contains($host, 'client->get_request_handler = requestHandler;') && str_contains($host, 'handler->on_before_popup'), 'CEF: native preview enforces URL policy and blocks popups');
+check(str_contains($host, 'CEF_PERMISSION_RESULT_DENY') && str_contains($host, 'handler->on_file_dialog'), 'CEF: preview explicitly denies page permissions and local file chooser');
 $bad = tempnam(sys_get_temp_dir(), 'myphp-cef');
 try {
     file_put_contents($bad, 'invalid archive');

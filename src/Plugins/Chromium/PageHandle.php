@@ -16,7 +16,7 @@ final class PageHandle
     private ?Closure $listener = null;
 
     /** @internal Runtime::open() creates the native entry. */
-    public function __construct(private readonly FFI $ffi, public readonly int $id)
+    public function __construct(private readonly FFI $ffi, public readonly int $id, private readonly bool $remote = false)
     {
         if ($id <= 0) { throw new RuntimeException('Invalid Chromium page handle'); }
         $this->event = $this->ffi->new('myphp_cef_event_t');
@@ -52,7 +52,7 @@ final class PageHandle
     public function canGoForward(): bool { return (bool)$this->ffi->myphp_cef_can_go_forward($this->activeId()); }
     public function load(string $url): bool
     {
-        if (!Runtime::allowsFixtureURL($url)) { throw new RuntimeException('Chromium preview only supports local fixture documents'); }
+        if (!Runtime::allowsDocumentURL($url, $this->remote)) { throw new RuntimeException('Chromium preview URL is outside the enabled local fixture/HTTP(S) policy'); }
         return (bool)$this->ffi->myphp_cef_load($this->activeId(), $url);
     }
     public function goBack(): bool { return (bool)$this->ffi->myphp_cef_go_back($this->activeId()); }
