@@ -1,0 +1,25 @@
+// The CEF subprocess entry point for a macOS bundle. No PHP or application
+// callbacks run in a renderer, GPU or other CEF helper process.
+#include <cstring>
+#include "include/capi/cef_app_capi.h"
+#include "include/cef_api_hash.h"
+#include "include/cef_sandbox_mac.h"
+#include "include/wrapper/cef_library_loader.h"
+
+int main(int argc, char** argv) {
+    CefScopedSandboxContext sandbox;
+    if (!sandbox.Initialize(argc, argv)) {
+        return 1;
+    }
+    CefScopedLibraryLoader library;
+    if (!library.LoadInHelper()) {
+        return 1;
+    }
+    const char* hash = cef_api_hash(CEF_API_VERSION, 0);
+    if (!hash || std::strcmp(hash, CEF_API_HASH_PLATFORM) != 0) {
+        return 1;
+    }
+    const cef_main_args_t args = {argc, argv};
+    const int result = cef_execute_process(&args, nullptr, nullptr);
+    return result < 0 ? 1 : result;
+}

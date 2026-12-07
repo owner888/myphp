@@ -1,0 +1,179 @@
+// M0 test host only. The public WebView adapter is not implemented yet.
+// CEF owns its threads; no CEF callback enters PHP. PHP drives this on the UI thread.
+#import <AppKit/AppKit.h>
+#include <atomic>
+#include <cstring>
+#include <string>
+#include "include/cef_application_mac.h"
+#include "include/capi/cef_app_capi.h"
+#include "include/capi/cef_browser_capi.h"
+#include "include/capi/cef_client_capi.h"
+#include "include/wrapper/cef_library_loader.h"
+
+@interface MyPHPCEFApplication : NSApplication <CefAppProtocol> {
+    BOOL handlingSendEvent;
+}
+@end
+@implementation MyPHPCEFApplication
+- (BOOL)isHandlingSendEvent { return handlingSendEvent; }
+- (void)setHandlingSendEvent:(BOOL)value { handlingSendEvent = value; }
+- (void)sendEvent:(NSEvent*)event {
+    CefScopedSendingEvent scope;
+    [super sendEvent:event];
+}
+@end
+
+namespace {
+// CEF C API callback objects are ref counted, including calls from foreign threads.
+template<class T> struct Ref {
+    T api{};
+    std::atomic<int> refs{1};
+    Ref() {
+        api.base.size = sizeof(T);
+        api.base.add_ref = [](cef_base_ref_counted_t* b) { ++from(b)->refs; };
+        api.base.release = [](cef_base_ref_counted_t* b) -> int {
+            auto* p = from(b);
+            if (--p->refs == 0) { delete p; return 1; }
+            return 0;
+        };
+        api.base.has_one_ref = [](cef_base_ref_counted_t* b) -> int { return from(b)->refs == 1; };
+        api.base.has_at_least_one_ref = [](cef_base_ref_counted_t* b) -> int { return from(b)->refs > 0; };
+    }
+    static Ref* from(cef_base_ref_counted_t* b) { return reinterpret_cast<Ref*>(b); }
+    static T* make() { return &(new Ref)->api; }
+};
+struct String {
+    cef_string_t value{};
+    explicit String(const char* s) { cef_string_utf8_to_utf16(s, std::strlen(s), &value); }
+    ~String() { cef_string_utf16_clear(&value); }
+};
+std::string utf8(const cef_string_t* s) {
+    if (!s || !s->str) return {};
+    cef_string_utf8_t text{};
+    cef_string_utf16_to_utf8(s->str, s->length, &text);
+    std::string result(text.str ? text.str : "", text.length);
+    cef_string_utf8_clear(&text);
+    return result;
+}
+// Browser callbacks below are all on the UI thread.
+bool initialized = false, ready = false, pumping = false;
+cef_browser_t* browser = nullptr;
+NSView* parent = nil;
+std::string title;
+int loadStatus = 0;
+bool closed = false;
+
+cef_browser_process_handler_t* processHandler(cef_app_t*) {
+    auto* handler = Ref<cef_browser_process_handler_t>::make();
+    handler->on_context_initialized = [](cef_browser_process_handler_t*) { ready = true; };
+    return handler;
+}
+cef_display_handler_t* displayHandler(cef_client_t*) {
+    auto* handler = Ref<cef_display_handler_t>::make();
+    handler->on_title_change = [](cef_display_handler_t*, cef_browser_t*, const cef_string_t* value) { title = utf8(value); };
+    return handler;
+}
+cef_load_handler_t* loadHandler(cef_client_t*) {
+    auto* handler = Ref<cef_load_handler_t>::make();
+    handler->on_load_end = [](cef_load_handler_t*, cef_browser_t*, cef_frame_t* frame, int status) {
+        if (frame->is_main(frame)) loadStatus = status;
+    };
+    handler->on_load_error = [](cef_load_handler_t*, cef_browser_t*, cef_frame_t* frame, cef_errorcode_t error, const cef_string_t*, const cef_string_t*) {
+        if (frame->is_main(frame)) loadStatus = error;
+    };
+    return handler;
+}
+cef_life_span_handler_t* lifeHandler(cef_client_t*) {
+    auto* handler = Ref<cef_life_span_handler_t>::make();
+    // Do not let Chromium close MyPHP's top-level window. The test host closes
+    // the child first and quits only once the on_before_close callback arrives.
+    handler->do_close = [](cef_life_span_handler_t*, cef_browser_t*) -> int {
+        // The NSView hierarchy must be torn down to complete windowed close.
+        dispatch_async(dispatch_get_main_queue(), ^{ [parent removeFromSuperview]; parent = nil; });
+        return 1;
+    };
+    handler->on_before_close = [](cef_life_span_handler_t*, cef_browser_t*) {
+        if (browser) { browser->base.release(&browser->base); browser = nullptr; }
+        closed = true;
+    };
+    return handler;
+}
+} // namespace
+
+extern "C" {
+int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* cachePath, const char* executable) {
+    if (![NSThread isMainThread] || initialized || NSApp) return 0;
+    if (!cef_load_library(libraryPath)) return 0;
+    const char* hash = cef_api_hash(CEF_API_VERSION, 0);
+    if (!hash || std::strcmp(hash, CEF_API_HASH_PLATFORM) != 0) return 0;
+    [MyPHPCEFApplication sharedApplication];
+    cef_settings_t settings{};
+    settings.size = sizeof(settings);
+    settings.command_line_args_disabled = 1;
+    String bundle(bundlePath), cache(cachePath);
+    settings.main_bundle_path = bundle.value;
+    settings.root_cache_path = cache.value;
+    auto* app = Ref<cef_app_t>::make();
+    app->get_browser_process_handler = processHandler;
+    char* args[] = {const_cast<char*>(executable), nullptr};
+    cef_main_args_t mainArgs{1, args};
+    initialized = cef_initialize(&mainArgs, &settings, app, nullptr) != 0;
+    app->base.release(&app->base);
+    return initialized;
+}
+void myphp_cef_pump() {
+    if (!initialized || pumping || ![NSThread isMainThread]) return;
+    pumping = true;
+    cef_do_message_loop_work();
+    pumping = false;
+}
+int myphp_cef_ready() { return ready; }
+int myphp_cef_open(void* container, int sidebarWidth, const char* url) {
+    if (!ready || browser || ![NSThread isMainThread]) return 0;
+    NSView* host = (__bridge NSView*)container;
+    NSRect bounds = host.bounds;
+    parent = [[NSView alloc] initWithFrame:NSMakeRect(sidebarWidth, 0, bounds.size.width - sidebarWidth, bounds.size.height)];
+    parent.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [host addSubview:parent positioned:NSWindowAbove relativeTo:nil];
+    cef_window_info_t info{};
+    info.size = sizeof(info);
+    info.parent_view = (__bridge void*)parent;
+    info.bounds = {0, 0, static_cast<int>(parent.bounds.size.width), static_cast<int>(parent.bounds.size.height)};
+    cef_browser_settings_t settings{};
+    settings.size = sizeof(settings);
+    auto* client = Ref<cef_client_t>::make();
+    client->get_display_handler = displayHandler;
+    client->get_load_handler = loadHandler;
+    client->get_life_span_handler = lifeHandler;
+    String address(url);
+    closed = false;
+    loadStatus = 0;
+    title.clear();
+    browser = cef_browser_host_create_browser_sync(&info, client, &address.value, &settings, nullptr, nullptr);
+    client->base.release(&client->base);
+    if (!browser) { [parent removeFromSuperview]; parent = nil; return 0; }
+    auto* browserHost = browser->get_host(browser);
+    NSView* view = (__bridge NSView*)browserHost->get_window_handle(browserHost);
+    view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    browserHost->base.release(&browserHost->base);
+    return 1;
+}
+const char* myphp_cef_title() { return title.c_str(); }
+int myphp_cef_load_status() { return loadStatus; }
+void myphp_cef_close() {
+    if (!browser || ![NSThread isMainThread]) return;
+    auto* host = browser->get_host(browser);
+    host->close_browser(host, 1);
+    host->base.release(&host->base);
+}
+int myphp_cef_closed() { return closed; }
+int myphp_cef_shutdown() {
+    if (!initialized || browser || ![NSThread isMainThread]) return 0;
+    [parent removeFromSuperview];
+    parent = nil;
+    cef_shutdown();
+    initialized = false;
+    ready = false;
+    return 1;
+}
+}

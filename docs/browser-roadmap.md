@@ -1,6 +1,6 @@
 # Roadmap: Native Chromium browser
 
-**Status: planned — technical validation is the first milestone.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
+**Status: M0 in progress — SDK, helper and local host bundle build verified; GUI launch blocked before CEF initialization completes.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
 
 ## Scope and decisions
 
@@ -35,12 +35,28 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 
 ### M0 — CEF feasibility (first work)
 
-- [ ] Pin an official supported CEF/Chromium release and macOS arm64 distribution, SHA-256 and license inventory; document required SDK/toolchain and exact artifacts.
+- [x] Pin an official supported CEF/Chromium release and macOS arm64 distribution, SHA-256 and license inventory; document required SDK/toolchain and exact artifacts.
+- [x] Load the pinned framework via PHP FFI and verify its C API version/hash; compile the sandbox-first helper without directly linking CEF.
+- [x] Compile a test-only Cocoa/CEF host and stage an ad-hoc signed macOS development bundle with the five CEF helper app variants. Verify the bundle signature.
 - [ ] Demonstrate a true Chromium page in a framework test host, with a working native GPU sidebar, correctly ordered input, navigation, title and load events.
 - [ ] Prove safe message-loop integration, thread boundaries, reference ownership, sandboxed helper lifecycle, clean shutdown and repeated create/close. No disabling the sandbox to make a demo work.
 - [ ] Validate resize, Retina/scale, mouse/keyboard/IME, accessibility, clipboard, native menus and an overlay or modal over the page; compare native hosting and off-screen rendering if necessary.
 - [ ] Package, sign and launch a self-contained macOS build on a clean environment. Verify that a normal MyPHP app does not load or bundle CEF.
 - **Gate:** reproducible macOS proof of concept, measured CPU/memory at idle and under navigation, verified packaging and sandbox. Choose the actual public API and compositor based on these results. If a blocker remains, record it and resolve it rather than replacing Chromium with WebKit.
+
+#### M0.1 — SDK and helper build results
+
+- Official [automated build](https://cef-builds.spotifycdn.com/index.html): CEF `158.0.7+g8900448+chromium-158.0.8127.108`, macOS arm64 minimal archive `cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_macosarm64_minimal.tar.bz2` (140,860,980 bytes). The downloaded archive matched the official index SHA-1 `065a3f6ef3b792f634a000043e66904435a40b9f`; pin its computed SHA-256 `45a375d112040bd5b1aa38df1dedb6152b5bc44fd5cf5ee5fca85a3050aa7647`. Extracted SDK about 358 MiB. Retain `LICENSE.txt` and `CREDITS.html` from the archive for future distribution.
+- Tested macOS arm64, PHP 8.5.12, Xcode SDK 27.2. `php -d ffi.enable=1 scripts/cef-sdk.php probe` explicitly prepares and verifies the cached SDK, then reads CEF's version and stable API `15800`, macOS ABI hash `ef54ab815fa59ca460eb89037ac5fbab8c2f6299` through FFI. No renderer starts. `php -d ffi.enable=1 scripts/cef-sdk.php helper` also compiles the macOS subprocess with the official wrapper sources, C++20, `WRAPPING_CEF_SHARED` and API 15800. `otool -L` verifies that the helper does not directly link Chromium; the helper initializes the sandbox before loading the library, and fails on an ABI mismatch. Launching it within a real browser bundle and testing sandbox behavior remain pending.
+- SDK files live in the developer cache, not Git or normal application builds. The tool and C++ helper source are under `Native/Build`; no automatic SDK loading is added to `App`, `Window` or `Page`. Headless `cef_sdk` checks pin integrity, rejection of invalid files and exclusion from application images. No public Chromium API yet.
+- CEF 158's `cef_window_info_t` documents shared-texture enablement as Windows-only; validate macOS child view hosting before considering off-screen composition.
+
+#### M0.2 — Local browser host (build verified, runtime gate open)
+
+- `Native/Build/cef/host-macos.mm` implements a test-only `CefAppProtocol` NSApplication subclass, C API ref-counted native handlers and a main-thread pump, page title/load events and close callbacks. No callback from CEF enters PHP. `tests/cef_macos_smoke.php` drives these through FFI beside a MyPHP declarative Metal sidebar using a deterministic local data page. Placement is a provisional child view above the right pane, not the public WebView/compositor. The 10 ms timer is a provisional smoke cadence, not a measured production scheduler.
+- `php -d ffi.enable=1 scripts/cef-sdk.php smoke` builds a fresh development bundle using the host PHP, CEF versioned framework layout, notices and the five Helper app variants. Local ad-hoc signing and `codesign --verify --deep --strict` passed. The smoke tool bounds launch to 45 s, retains bundle and log in the developer cache, and requires the page title/load and close/shutdown markers to succeed. This is not a self-contained distributable or a production signature.
+- On the remote Mac's current session, the signed development app blocked before `cef_initialize`, inside `+[NSApplication sharedApplication]` → `TCCAccessLaunchDisclosurePromptIfNeeded` → synchronous XPC reply. A separate LaunchServices `open` attempt stalled in libxpc startup; a control call to plain PHP's NSApplication succeeded. A diagnostic run outside the bundle reached `cef_initialize` but reported CEF `Sandbox setup failed`; this is not a supported fallback. The repeat bounded smoke exited with an explicit timeout. No sandbox or OS protection was disabled; no title/load/close evidence or rendered page yet.
+- Next gate: run the signed smoke bundle in an interactive Mac session and resolve the OS launch/permission issue using normal system approval if prompted, then verify CEF initialization, renderer/GPU helper startup, actual local page and clean shutdown. Only after that verify resize, input, composition and idle scheduling. Do not mark M0 complete on the strength of compilation or signature alone.
 
 ### M1 — Reusable Chromium plugin
 
@@ -93,4 +109,6 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 - [x] Inspected Nook and MyPHP's current browser/data/UI APIs.
 - [x] Confirmed Arc's desktop engine is Chromium; Nook's is WKWebView (WebKit). Choosing CEF is a deliberate product decision, not a port of Nook's engine.
 - [x] Identified page factory, platform-specific placement, session and multi-file packaging as the initial integration seams.
-- [ ] CEF dependency/version approval, native proof of concept and runtime tests. No Chromium backend or browser application has been implemented yet.
+- [x] CEF dependency approved, macOS arm64 SDK pinned and verified via FFI, native sandbox-first helper compiled.
+- [x] Build the test-only Cocoa/CEF host and local ad-hoc signed development bundle.
+- [ ] Runtime proof of concept, browser process lifecycle and GUI tests. No public Chromium backend or browser application has been implemented yet.

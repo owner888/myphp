@@ -1,0 +1,177 @@
+<?php
+declare(strict_types=1);
+
+namespace MyPHP\Native\Build;
+
+use FFI;
+use MyPHP\Logger;
+use RuntimeException;
+
+/** @internal M0 development SDK. Not loaded or bundled by ordinary apps. */
+final class CefSdk
+{
+    public const VERSION = '158.0.7+g8900448+chromium-158.0.8127.108';
+    public const API_VERSION = 15800;
+    public const API_HASH = 'ef54ab815fa59ca460eb89037ac5fbab8c2f6299'; // macOS, cef_api_versions.h
+    public const DIRECTORY = 'cef_binary_' . self::VERSION . '_macosarm64_minimal';
+    public const ARCHIVE = self::DIRECTORY . '.tar.bz2';
+    public const URL = 'https://cef-builds.spotifycdn.com/' . self::ARCHIVE;
+    public const SHA256 = '45a375d112040bd5b1aa38df1dedb6152b5bc44fd5cf5ee5fca85a3050aa7647';
+    public const FRAMEWORK = 'Release/Chromium Embedded Framework.framework';
+    public const LIBRARY = self::FRAMEWORK . '/Chromium Embedded Framework';
+    public const SANDBOX = self::FRAMEWORK . '/Libraries/libcef_sandbox.dylib';
+    private const LIBRARY_SHA256 = '0c76c801e971a114e70e2aad43f545c7ed0eddf34edd0b9a6f8761e22368404c';
+    private const SANDBOX_SHA256 = 'e950cfd30c3988a3ec15c726ba1a719f61cf59735657c44d32973e864996a2b9';
+
+    public static function verifyArchive(string $path): void
+    {
+        self::verify($path, self::SHA256);
+    }
+
+    private static function verify(string $path, string $expected): void
+    {
+        if (!is_file($path) || hash_file('sha256', $path) !== $expected) {
+            throw new RuntimeException('CEF: missing file or SHA-256 mismatch: ' . basename($path));
+        }
+    }
+
+    /** Inspect the pinned SDK, including the two binaries used by the browser and sandbox helper. */
+    public static function verifyDirectory(string $sdk): void
+    {
+        self::verify("$sdk/" . self::LIBRARY, self::LIBRARY_SHA256);
+        self::verify("$sdk/" . self::SANDBOX, self::SANDBOX_SHA256);
+        foreach (['LICENSE.txt', 'CREDITS.html', 'include/cef_api_versions.h', 'include/capi/cef_app_capi.h',
+            self::FRAMEWORK . '/Resources/icudtl.dat', self::FRAMEWORK . '/Resources/resources.pak',
+            self::FRAMEWORK . '/Resources/v8_context_snapshot.arm64.bin'] as $file) {
+            if (!is_file("$sdk/$file")) { throw new RuntimeException("CEF: SDK lacks $file"); }
+        }
+    }
+
+    private static function requireMac(): void
+    {
+        if (PHP_OS_FAMILY !== 'Darwin' || php_uname('m') !== 'arm64') {
+            throw new RuntimeException('CEF M0 SDK targets macOS arm64 only');
+        }
+    }
+
+    /** Explicit developer command only. A failed or partial download is never used. */
+    public static function prepare(string $cache): string
+    {
+        self::requireMac();
+        if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('CEF: cannot create SDK cache'); }
+        $lock = fopen("$cache/.lock", 'c');
+        if ($lock === false || !flock($lock, LOCK_EX)) { throw new RuntimeException('CEF: cannot lock SDK cache'); }
+        try {
+            $archive = "$cache/" . self::ARCHIVE;
+            if (!is_file($archive)) {
+                $partial = "$archive.part";
+                try {
+                    Logger::info('Downloading pinned CEF SDK', 'chromium');
+                    Cmd::run(['curl', '--fail', '--location', '--retry', '2', '--connect-timeout', '15', '--max-time', '300', '--output', $partial, self::URL]);
+                    self::verifyArchive($partial);
+                    if (!rename($partial, $archive)) { throw new RuntimeException('CEF: cannot store SDK archive'); }
+                } finally {
+                    if (is_file($partial)) { unlink($partial); }
+                }
+            }
+            self::verifyArchive($archive);
+            $sdk = "$cache/" . self::DIRECTORY;
+            if (!is_dir($sdk)) {
+                // Extract the verified archive into the cache. An interrupted extraction will
+                // fail directory verification next time, rather than load an incomplete SDK.
+                Cmd::run(['tar', '-xjf', $archive, '-C', $cache]);
+            }
+            self::verifyDirectory($sdk);
+            return $sdk;
+        } finally {
+            fclose($lock);
+        }
+    }
+
+    /** Check the actual library's version and C ABI via PHP FFI, without starting Chromium. */
+    public static function probe(string $sdk): void
+    {
+        self::requireMac();
+        self::verifyDirectory($sdk);
+        $ffi = FFI::cdef('const char *cef_version_full(void); const char *cef_api_hash(int version, int entry); int cef_api_version(void);', "$sdk/" . self::LIBRARY);
+        if ($ffi->cef_version_full() !== self::VERSION || $ffi->cef_api_hash(self::API_VERSION, 0) !== self::API_HASH || $ffi->cef_api_version() !== self::API_VERSION) {
+            throw new RuntimeException('CEF: library version or C API ABI does not match the SDK pin');
+        }
+    }
+
+    /** A fresh local development bundle, not a production distribution (uses this machine's PHP). */
+    public static function smokeBundle(string $sdk, string $dir): string
+    {
+        self::requireMac();
+        $name = 'MyPHP CEF Probe';
+        $bundle = "$dir/$name.app";
+        $contents = "$bundle/Contents";
+        $frameworks = "$contents/Frameworks";
+        mkdir("$contents/MacOS", 0755, true);
+        mkdir($frameworks);
+        mkdir("$contents/Resources");
+        $framework = "$frameworks/Chromium Embedded Framework.framework";
+        // Xcode 26+ signs versioned frameworks; the CEF SDK ships unversioned.
+        mkdir("$framework/Versions", 0755, true);
+        Cmd::run(['ditto', "$sdk/" . self::FRAMEWORK, "$framework/Versions/A"]);
+        symlink('A', "$framework/Versions/Current");
+        foreach (['Chromium Embedded Framework', 'Resources', 'Libraries'] as $entry) {
+            symlink("Versions/Current/$entry", "$framework/$entry");
+        }
+        foreach (['LICENSE.txt', 'CREDITS.html'] as $file) { copy("$sdk/$file", "$contents/Resources/$file"); }
+        $plist = ['CFBundleName' => $name, 'CFBundleExecutable' => $name, 'CFBundleIdentifier' => 'org.myphp.cefprobe',
+            'CFBundlePackageType' => 'APPL', 'CFBundleVersion' => '1', 'CFBundleShortVersionString' => '1.0', 'NSHighResolutionCapable' => true];
+        file_put_contents("$contents/Info.plist", Bundle::xml($plist));
+        copy(PHP_BINARY, "$contents/MacOS/$name");
+        chmod("$contents/MacOS/$name", 0755);
+        self::buildHost($sdk, "$frameworks/myphp-cef-host.dylib");
+        self::buildHelper($sdk, "$dir/helper");
+        foreach (['' => '', ' (Alerts)' => '.alerts', ' (GPU)' => '.gpu', ' (Plugin)' => '.plugin', ' (Renderer)' => '.renderer'] as $suffix => $id) {
+            $helperName = "$name Helper$suffix";
+            $helper = "$frameworks/$helperName.app";
+            mkdir("$helper/Contents/MacOS", 0755, true);
+            copy("$dir/helper", "$helper/Contents/MacOS/$helperName");
+            chmod("$helper/Contents/MacOS/$helperName", 0755);
+            file_put_contents("$helper/Contents/Info.plist", Bundle::xml(array_replace($plist, [
+                'CFBundleName' => $helperName, 'CFBundleExecutable' => $helperName, 'CFBundleIdentifier' => 'org.myphp.cefprobe.helper' . $id, 'LSBackgroundOnly' => true,
+            ])));
+            Cmd::run(['codesign', '--force', '--sign', '-', $helper]);
+        }
+        // Local ad-hoc signature only. Preserve the CEF process sandbox; no
+        // disabling flags or entitlements that waive renderer isolation.
+        foreach (glob("$framework/Libraries/*.dylib") ?: [] as $library) { Cmd::run(['codesign', '--force', '--sign', '-', $library]); }
+        Cmd::run(['codesign', '--force', '--sign', '-', $framework]);
+        Cmd::run(['codesign', '--force', '--sign', '-', "$frameworks/myphp-cef-host.dylib"]);
+        Cmd::run(['codesign', '--force', '--sign', '-', $bundle]);
+        Cmd::run(['codesign', '--verify', '--deep', '--strict', $bundle]);
+        return $bundle;
+    }
+
+    /** Build the native test host; the production public WebView backend is not part of M0. */
+    public static function buildHost(string $sdk, string $output): void
+    {
+        self::requireMac();
+        self::verifyDirectory($sdk);
+        Cmd::run(['xcrun', 'clang++', '-std=c++20', '-O2', '-DCEF_API_VERSION=' . self::API_VERSION, '-DWRAPPING_CEF_SHARED',
+            '-I' . $sdk, '-arch', 'arm64', '-mmacosx-version-min=13.0', '-fobjc-arc', '-dynamiclib',
+            __DIR__ . '/cef/host-macos.mm', "$sdk/libcef_dll/wrapper/libcef_dll_dylib.cc",
+            '-framework', 'AppKit', '-framework', 'Foundation', '-o', $output]);
+    }
+
+    /** Build a standalone helper using CEF's official dynamic and sandbox loaders. */
+    public static function buildHelper(string $sdk, string $output): void
+    {
+        self::requireMac();
+        self::verifyDirectory($sdk);
+        $wrapper = "$sdk/libcef_dll/wrapper";
+        $source = __DIR__ . '/cef/helper-macos.cc';
+        Cmd::run(['xcrun', 'clang++', '-std=c++20', '-O2', '-DCEF_API_VERSION=' . self::API_VERSION, '-DWRAPPING_CEF_SHARED',
+            '-I' . $sdk, '-arch', 'arm64', '-mmacosx-version-min=13.0', $source,
+            "$wrapper/cef_scoped_sandbox_context_mac.mm", "$wrapper/cef_scoped_library_loader_mac.mm", "$wrapper/libcef_dll_dylib.cc",
+            '-framework', 'Foundation', '-o', $output]);
+        // The helper must initialize the sandbox before loading the framework.
+        if (str_contains(Cmd::run(['otool', '-L', $output]), 'Chromium Embedded Framework.framework/')) {
+            throw new RuntimeException('CEF: helper must not directly link the Chromium framework');
+        }
+    }
+}
