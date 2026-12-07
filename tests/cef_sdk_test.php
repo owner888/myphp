@@ -16,6 +16,13 @@ foreach (['darwin', 'windows', 'linux', 'ios', 'android'] as $platform) {
     check(!AppImage::keepFrameworkFile('Native/Build/cef/helper-macos.cc', $platform), "CEF helper source excluded from $platform application images");
     check(!AppImage::keepFrameworkFile('Native/Build/cef/host-macos.mm', $platform), "CEF smoke host source excluded from $platform application images");
 }
+// The native test host must isolate its encryption identity and must not
+// release C API references after transferring them to the browser runtime.
+$host = (string)file_get_contents(__DIR__ . '/../src/Native/Build/cef/host-macos.mm');
+check(CefSdk::API_VERSION >= 15600 && str_contains($host, 'settings.keychain_service_name = keychainService.value;')
+    && str_contains($host, 'settings.keychain_account_name = keychainAccount.value;')
+    && str_contains($host, 'MyPHP CEF Probe Safe Storage'), 'CEF: smoke uses its own keychain identity, not Chromium defaults');
+check(!str_contains($host, 'app->base.release') && !str_contains($host, 'client->base.release'), 'CEF: app and client references are transferred, not double-released');
 $bad = tempnam(sys_get_temp_dir(), 'myphp-cef');
 try {
     file_put_contents($bad, 'invalid archive');

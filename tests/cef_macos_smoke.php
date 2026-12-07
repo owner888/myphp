@@ -3,14 +3,16 @@
 // development bundle built by scripts/cef-sdk.php smoke. No external sites.
 declare(strict_types=1);
 
-use MyPHP\{App, CloseEvent, Logger, QuitEvent, Window, WindowOptions};
-use MyPHP\Native\Mem;
+use MyPHP\{App, CloseEvent, Logger, PathName, QuitEvent, Window, WindowOptions};
+use MyPHP\Native\{Bundle, Mem};
 use MyPHP\Platform\Darwin\Window as DarwinWindow;
 use MyPHP\UI\Content;
 
-require __DIR__ . '/../src/autoload.php';
+require __DIR__ . '/myphp/src/autoload.php'; // this entry is packaged by myphp build
+App::setName('MyPHP CEF Probe');
 Logger::console(true);
 Logger::setLevel(Logger::INFO);
+Logger::logToFile(true); // also keep logs when opened from Finder
 
 final class CefSmoke
 {
@@ -98,14 +100,15 @@ final class CefSmoke
     public function passed(): bool { return $this->passed && $this->finished; }
 }
 
-$bundle = $argv[1] ?? throw new RuntimeException('CEF smoke bundle argument required');
-$cache = $argv[2] ?? throw new RuntimeException('CEF smoke cache argument required');
+$bundle = Bundle::path() ?? throw new RuntimeException('CEF smoke must run in a MyPHP app bundle');
+$cache = $argv[1] ?? App::path(PathName::Cache) . '/smoke-' . bin2hex(random_bytes(6));
+if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('CEF smoke cannot create profile'); }
+$_SERVER['argv'] = [$argv[0]]; // smoke profile is not a document to open
 $cef = FFI::cdef('int myphp_cef_init(const char*, const char*, const char*, const char*); void myphp_cef_pump(void); int myphp_cef_ready(void); int myphp_cef_open(void*, int, const char*); const char* myphp_cef_title(void); int myphp_cef_load_status(void); void myphp_cef_close(void); int myphp_cef_closed(void); int myphp_cef_shutdown(void);', "$bundle/Contents/Frameworks/myphp-cef-host.dylib");
 $library = "$bundle/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework";
 Logger::info('Initializing CEF and its Cocoa application', 'chromium');
-if (!$cef->myphp_cef_init($library, $bundle, $cache, PHP_BINARY)) { throw new RuntimeException('CEF initialization failed'); }
+if (!$cef->myphp_cef_init($library, $bundle, $cache, Bundle::executable())) { throw new RuntimeException('CEF initialization failed'); }
 Logger::info('CEF initialized', 'chromium');
-App::setName('MyPHP Chromium smoke');
 $smoke = new CefSmoke($cef);
 App::whenReady($smoke->start(...));
 App::run();

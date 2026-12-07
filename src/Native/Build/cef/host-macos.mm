@@ -55,6 +55,12 @@ std::string utf8(const cef_string_t* s) {
     cef_string_utf8_clear(&text);
     return result;
 }
+// CEF transfers one reference with each refptr argument/result crossing
+// the C API boundary (see the SDK's CefCToCppRefCounted::Wrap). Callback
+// self and string arguments are not transferred; release refptr arguments.
+template<class T> void release(T* value) {
+    if (value) value->base.release(&value->base);
+}
 // Browser callbacks below are all on the UI thread.
 bool initialized = false, ready = false, pumping = false;
 cef_browser_t* browser = nullptr;
@@ -70,16 +76,23 @@ cef_browser_process_handler_t* processHandler(cef_app_t*) {
 }
 cef_display_handler_t* displayHandler(cef_client_t*) {
     auto* handler = Ref<cef_display_handler_t>::make();
-    handler->on_title_change = [](cef_display_handler_t*, cef_browser_t*, const cef_string_t* value) { title = utf8(value); };
+    handler->on_title_change = [](cef_display_handler_t*, cef_browser_t* source, const cef_string_t* value) {
+        title = utf8(value);
+        release(source);
+    };
     return handler;
 }
 cef_load_handler_t* loadHandler(cef_client_t*) {
     auto* handler = Ref<cef_load_handler_t>::make();
-    handler->on_load_end = [](cef_load_handler_t*, cef_browser_t*, cef_frame_t* frame, int status) {
+    handler->on_load_end = [](cef_load_handler_t*, cef_browser_t* source, cef_frame_t* frame, int status) {
         if (frame->is_main(frame)) loadStatus = status;
+        release(frame);
+        release(source);
     };
-    handler->on_load_error = [](cef_load_handler_t*, cef_browser_t*, cef_frame_t* frame, cef_errorcode_t error, const cef_string_t*, const cef_string_t*) {
+    handler->on_load_error = [](cef_load_handler_t*, cef_browser_t* source, cef_frame_t* frame, cef_errorcode_t error, const cef_string_t*, const cef_string_t*) {
         if (frame->is_main(frame)) loadStatus = error;
+        release(frame);
+        release(source);
     };
     return handler;
 }
@@ -87,13 +100,16 @@ cef_life_span_handler_t* lifeHandler(cef_client_t*) {
     auto* handler = Ref<cef_life_span_handler_t>::make();
     // Do not let Chromium close MyPHP's top-level window. The test host closes
     // the child first and quits only once the on_before_close callback arrives.
-    handler->do_close = [](cef_life_span_handler_t*, cef_browser_t*) -> int {
+    handler->do_close = [](cef_life_span_handler_t*, cef_browser_t* source) -> int {
         // The NSView hierarchy must be torn down to complete windowed close.
         dispatch_async(dispatch_get_main_queue(), ^{ [parent removeFromSuperview]; parent = nil; });
+        release(source);
         return 1;
     };
-    handler->on_before_close = [](cef_life_span_handler_t*, cef_browser_t*) {
-        if (browser) { browser->base.release(&browser->base); browser = nullptr; }
+    handler->on_before_close = [](cef_life_span_handler_t*, cef_browser_t* source) {
+        release(browser); // our reference from create_browser_sync
+        browser = nullptr;
+        release(source); // the callback's separate transferred reference
         closed = true;
     };
     return handler;
@@ -113,12 +129,18 @@ int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* 
     String bundle(bundlePath), cache(cachePath);
     settings.main_bundle_path = bundle.value;
     settings.root_cache_path = cache.value;
+    // CEF API 15600+ supports an application-specific OSCrypt keychain identity.
+    // Never access another Chromium application's existing Safe Storage item.
+    String keychainService("MyPHP CEF Probe Safe Storage"), keychainAccount("MyPHP CEF Probe");
+    settings.keychain_service_name = keychainService.value;
+    settings.keychain_account_name = keychainAccount.value;
     auto* app = Ref<cef_app_t>::make();
     app->get_browser_process_handler = processHandler;
     char* args[] = {const_cast<char*>(executable), nullptr};
     cef_main_args_t mainArgs{1, args};
+    // cef_initialize consumes the reference created by Ref::make. Releasing
+    // it here would free CEF's live application callback object.
     initialized = cef_initialize(&mainArgs, &settings, app, nullptr) != 0;
-    app->base.release(&app->base);
     return initialized;
 }
 void myphp_cef_pump() {
@@ -149,8 +171,9 @@ int myphp_cef_open(void* container, int sidebarWidth, const char* url) {
     closed = false;
     loadStatus = 0;
     title.clear();
+    // The client reference is transferred to CEF; the returned browser
+    // reference belongs to this host until on_before_close.
     browser = cef_browser_host_create_browser_sync(&info, client, &address.value, &settings, nullptr, nullptr);
-    client->base.release(&client->base);
     if (!browser) { [parent removeFromSuperview]; parent = nil; return 0; }
     auto* browserHost = browser->get_host(browser);
     NSView* view = (__bridge NSView*)browserHost->get_window_handle(browserHost);
