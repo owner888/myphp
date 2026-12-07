@@ -1,0 +1,80 @@
+<?php
+declare(strict_types=1);
+
+namespace MyPHP\Plugins\Chromium;
+
+use FFI;
+use MyPHP\App;
+use MyPHP\Native\Mem;
+use RuntimeException;
+
+/** @internal One native Chromium runtime; the public Page/WebView backend is not yet exposed. */
+final class Runtime
+{
+    private bool $stopped = false;
+
+    private function __construct(private readonly FFI $ffi) {}
+
+    /** Explicit, bundled runtime only. Must run before Cocoa's shared application is created. */
+    public static function start(string $hostLibrary, string $cefLibrary, string $bundle, string $cache, string $executable): self
+    {
+        if (PHP_OS_FAMILY !== 'Darwin' || php_uname('m') !== 'arm64') {
+            throw new RuntimeException('Chromium prototype requires macOS arm64');
+        }
+        if (App::running()) { throw new RuntimeException('Chromium must initialize before App::run'); }
+        if (!is_file($hostLibrary) || !is_file($cefLibrary)) { throw new RuntimeException('Chromium runtime is missing from the app bundle'); }
+        $ffi = FFI::cdef(<<<'C'
+            int myphp_cef_init(const char*, const char*, const char*, const char*);
+            uint64_t myphp_cef_pump_count(void);
+            int myphp_cef_ready(void);
+            uint64_t myphp_cef_open(void*, void*, int, const char*);
+            int myphp_cef_place(uint64_t, double, double, double, double);
+            void myphp_cef_focus(uint64_t);
+            const char* myphp_cef_title(uint64_t);
+            int myphp_cef_load_status(uint64_t);
+            uint64_t myphp_cef_load_count(uint64_t);
+            int myphp_cef_is_loading(uint64_t);
+            int myphp_cef_can_go_back(uint64_t);
+            int myphp_cef_can_go_forward(uint64_t);
+            const char* myphp_cef_url(uint64_t);
+            int myphp_cef_load(uint64_t, const char*);
+            int myphp_cef_go_back(uint64_t);
+            int myphp_cef_go_forward(uint64_t);
+            int myphp_cef_reload(uint64_t);
+            void myphp_cef_close(uint64_t);
+            int myphp_cef_closed(uint64_t);
+            int myphp_cef_release_page(uint64_t);
+            int myphp_cef_page_count(void);
+            int myphp_cef_live_page_handlers(void);
+            int myphp_cef_live_runtime_handlers(void);
+            int myphp_cef_shutdown(void);
+            C, $hostLibrary);
+        if (!$ffi->myphp_cef_init($cefLibrary, $bundle, $cache, $executable)) { throw new RuntimeException('Chromium initialization failed'); }
+        return new self($ffi);
+    }
+
+    public function ready(): bool { return !$this->stopped && (bool)$this->ffi->myphp_cef_ready(); }
+    public function pumpCount(): int { return $this->ffi->myphp_cef_pump_count(); }
+    public function pageCount(): int { return $this->ffi->myphp_cef_page_count(); }
+    public function livePageHandlers(): int { return $this->ffi->myphp_cef_live_page_handlers(); }
+    public function liveRuntimeHandlers(): int { return $this->ffi->myphp_cef_live_runtime_handlers(); }
+
+    /** The two native NSView pointers are imported by address into this FFI instance. */
+    public function open(mixed $container, mixed $below, int $sidebarWidth, string $url): PageHandle
+    {
+        if (!$this->ready()) { throw new RuntimeException('Chromium is not ready'); }
+        $parent = $this->ffi->cast('void*', Mem::addr($container));
+        $under = $below !== null ? $this->ffi->cast('void*', Mem::addr($below)) : null;
+        $id = $this->ffi->myphp_cef_open($parent, $under, $sidebarWidth, $url);
+        if ($id === 0) { throw new RuntimeException('Chromium browser creation failed'); }
+        return new PageHandle($this->ffi, $id);
+    }
+
+    /** Explicit shutdown; the native registry refuses outstanding handles. */
+    public function shutdown(): void
+    {
+        if ($this->stopped) { throw new RuntimeException('Chromium runtime is already shut down'); }
+        if (!$this->ffi->myphp_cef_shutdown()) { throw new RuntimeException('Chromium shutdown refused: close and release all pages first'); }
+        $this->stopped = true;
+    }
+}

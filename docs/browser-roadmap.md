@@ -1,6 +1,6 @@
 # Roadmap: Native Chromium browser
 
-**Status: M0 feasibility passed on the measured macOS arm64 scope; M1 in progress. The first native multi-page handle prototype is built, interactive retest pending. Production parity/security are not yet established.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
+**Status: M0 feasibility passed on measured macOS arm64 scope; M1 native multi-page smoke passed. M1.2 typed PHP runtime/handle wrapper built, interactive regression pending. Public adapter and production parity/security are not yet established.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
 
 ## Scope and decisions
 
@@ -131,7 +131,13 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 #### M1.1 — Native per-page handles
 
 - Refactor the single-browser native prototype into monotonic page handles and a main-thread registry of per-page state. Each client/display/load/life handler retains its own page state; titles, URL, load count, close and native NSView no longer share process-global variables. `on_before_close` releases that page's browser; the explicit handle release is accepted only after close, and shutdown refuses while any handle remains. This is native groundwork, not a public `WebEngine`/Page API yet.
-- Adapt all existing single-page smoke modes to the new handle ABI. Add `smoke-multi`: two CEF documents in one native window, navigate A while B retains its original title and history, close/release A, expand and navigate B, close/release B and require zero handles and successful shutdown. Build and signature pass, interactive test pending. Next run `smoke-multi` plus regression `smoke-navigation` before exposing the public adapter.
+- Adapt all existing single-page smoke modes to the new handle ABI. Add `smoke-multi`: two CEF documents in one native window, navigate A while B retains its original title and history, close/release A, expand and navigate B, close/release B and require zero handles and successful shutdown.
+- Developer ran `smoke-multi` on `d7222b2e`. Both documents loaded with distinct handles, independent title/history passed, remaining B navigated after closing A, shutdown zero handles and own handler objects `0/0`, final smoke passed. M1.1 native per-page state/lifecycle gate passes; later public integration must preserve this behavior.
+
+#### M1.2 — Reusable PHP FFI ownership boundary
+
+- Add internal `Plugins/Chromium/Runtime.php` and `PageHandle.php`: one explicit FFI declaration set and runtime bootstrap, macOS arm64/missing-bundle/start-before-App::run guards, import native view pointers by address, typed page methods for placement/focus/navigation/status, and asynchronous close followed by explicit release. Released handles reject later operations; native shutdown refuses outstanding handles. No global implicit loading, automatic fallback, or public engine option yet.
+- The entire smoke entry now uses the typed runtime and handle objects rather than raw FFI declarations, including multi-page and navigation tests. The static bundle compiles/signs and headless guards pass. Interactive regression next: `smoke-multi` and `smoke-navigation` through the PHP wrapper; then integrate `Page` and `WebView` factory/placement with the established ownership semantics. The production packaging and full security/permission/session adapter remain separate M1 tasks.
 
 - [ ] Opt-in engine selection with existing system webview behavior unchanged; explicit capability/errors for unsupported operations.
 - [ ] Page creation/destruction, navigation, redirects, title/URL/loading state, back/forward, stop/reload, zoom, find, context menus and DevTools.
@@ -195,4 +201,5 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 - [x] External native pump interactive smoke passed with native geometry matched and zero loaded PHP state polls.
 - [x] Automatic idle baseline, renderer sandbox initializer and observed helper cleanup passed.
 - [x] Developer confirmed live CSS viewport and automated navigation/back/forward/reload plus shutdown passed; M0 measured feasibility passed.
-- [ ] M1 native multi-page handles and public adapter, full focus/accessibility/clipboard/menus, sandbox policy and production credential lifecycle. No public Chromium backend or browser application has been implemented yet.
+- [x] M1.1 native multi-page independent history/close and zero handles/handlers passed.
+- [ ] M1.2 typed PHP runtime/handle interactive regression; public adapter, full focus/accessibility/clipboard/menus, sandbox policy and production credential lifecycle. No public Chromium backend or browser application has been implemented yet.

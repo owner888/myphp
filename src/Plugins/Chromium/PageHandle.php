@@ -1,0 +1,53 @@
+<?php
+declare(strict_types=1);
+
+namespace MyPHP\Plugins\Chromium;
+
+use FFI;
+use RuntimeException;
+
+/** @internal Typed ownership boundary for one native Chromium page. */
+final class PageHandle
+{
+    private bool $released = false;
+
+    /** @internal Runtime::open() creates the native entry. */
+    public function __construct(private readonly FFI $ffi, public readonly int $id)
+    {
+        if ($id <= 0) { throw new RuntimeException('Invalid Chromium page handle'); }
+    }
+
+    private function activeId(): int
+    {
+        if ($this->released) { throw new RuntimeException('Chromium page handle has been released'); }
+        return $this->id;
+    }
+
+    /** Native host placement in MyPHP's flipped window points. */
+    public function place(float $x, float $y, float $width, float $height): bool
+    {
+        return (bool)$this->ffi->myphp_cef_place($this->activeId(), $x, $y, $width, $height);
+    }
+
+    public function focus(): void { $this->ffi->myphp_cef_focus($this->activeId()); }
+    public function title(): string { return $this->ffi->myphp_cef_title($this->activeId()); }
+    public function url(): string { return $this->ffi->myphp_cef_url($this->activeId()); }
+    public function loadStatus(): int { return $this->ffi->myphp_cef_load_status($this->activeId()); }
+    public function loadCount(): int { return $this->ffi->myphp_cef_load_count($this->activeId()); }
+    public function isLoading(): bool { return (bool)$this->ffi->myphp_cef_is_loading($this->activeId()); }
+    public function canGoBack(): bool { return (bool)$this->ffi->myphp_cef_can_go_back($this->activeId()); }
+    public function canGoForward(): bool { return (bool)$this->ffi->myphp_cef_can_go_forward($this->activeId()); }
+    public function load(string $url): bool { return (bool)$this->ffi->myphp_cef_load($this->activeId(), $url); }
+    public function goBack(): bool { return (bool)$this->ffi->myphp_cef_go_back($this->activeId()); }
+    public function goForward(): bool { return (bool)$this->ffi->myphp_cef_go_forward($this->activeId()); }
+    public function reload(): bool { return (bool)$this->ffi->myphp_cef_reload($this->activeId()); }
+    public function close(): void { $this->ffi->myphp_cef_close($this->activeId()); }
+    public function closed(): bool { return (bool)$this->ffi->myphp_cef_closed($this->activeId()); }
+
+    /** Close is asynchronous: release only after CEF delivers on_before_close. */
+    public function release(): void
+    {
+        if (!$this->ffi->myphp_cef_release_page($this->activeId())) { throw new RuntimeException('Chromium page release refused: wait for close'); }
+        $this->released = true;
+    }
+}

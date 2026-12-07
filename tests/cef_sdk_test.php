@@ -6,6 +6,7 @@ namespace MyPHP\Tests;
 use MyPHP\Native\Build\AppImage;
 use MyPHP\Native\Build\CefSdk;
 use MyPHP\UI\{Content, Context, Node};
+use MyPHP\Plugins\Chromium\{Runtime as ChromiumRuntime, PageHandle};
 
 // Ordinary CI runs no download or Chromium initialization.
 same('cef_binary_' . CefSdk::VERSION . '_macosarm64_minimal.tar.bz2', CefSdk::ARCHIVE, 'CEF: archive identifies the exact platform and release');
@@ -53,6 +54,15 @@ same([$left, $right], [$h->rt->webViewAt(100, 100), $h->rt->webViewAt(700, 100)]
 $showLeft = false; $h->frame(); $h->paint();
 same(1, count($h->rt->webPlaces), 'CEF multi: closed page removes its hole');
 same($right, $h->rt->webViewAt(100, 100), 'CEF multi: remaining page expands after sibling closes');
+$rejected = false;
+try { ChromiumRuntime::start('', '', '', '', ''); }
+catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'Chromium'); }
+check($rejected, 'CEF: typed runtime refuses an absent bundle or unsupported host before loading native code');
+$rejected = false;
+try { new PageHandle(\FFI::cdef(''), 0); }
+catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'Invalid Chromium page handle'); }
+check($rejected, 'CEF: typed page rejects zero native handle');
+check(!str_contains($smoke, 'FFI::cdef') && str_contains($smoke, 'ChromiumRuntime::start'), 'CEF: smoke uses the reusable PHP runtime rather than its own FFI declarations');
 $bad = tempnam(sys_get_temp_dir(), 'myphp-cef');
 try {
     file_put_contents($bad, 'invalid archive');
