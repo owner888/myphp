@@ -20,6 +20,7 @@ auto-configures PHP extensions), and says when a newer MyPHP is out:
 
 ## Create a project
 
+Use `myphp init` or its equivalent `myphp create` to start every new MyPHP app.
 ```sh
 myphp init my-app                  # 2D SwiftUI declarative app
 myphp init -template 3d my-3d-app  # 5-platform 3D SceneView app
@@ -29,6 +30,10 @@ This creates a clean, pure-PHP project with zero frontend build tools required:
 
 ```
 my-app/
+├── README.md                  product goal, scope, platforms and commands
+├── AGENTS.md                  shared development and verification rules
+├── ROADMAP.md                 milestones, tasks, acceptance criteria and evidence
+├── docs/architecture.md       decisions, reasons and lessons
 ├── app.php                    the app: creates the state and opens its window
 ├── src/Counter.php            the state and its actions, with no view
 ├── view.php                   the window's declarative view ($this is the state)
@@ -38,6 +43,12 @@ my-app/
 └── resources/
     └── icon.png               the app icon, a 1024×1024 PNG
 ```
+
+Both templates carry the [standard project workflow](project-workflow.md).
+Before implementing features, agree on the product goal, record architecture
+choices and fill in the roadmap. Verify each task, update its evidence and
+blockers, and only close a milestone when its acceptance criteria pass.
+The starter does not claim that any checks have run.
 
 Run the headless UI test (needs no window or display, `< 50 ms`):
 

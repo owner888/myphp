@@ -17,10 +17,14 @@ Desktop micro runtime source builds use StaticPHP 3.0.0 (Zig/glibc on Linux); pr
 
 ## 1. Canonical App Shape (Copy This First)
 
-Create a project with `myphp create <dir>` (or `-template 3d` for 3D `SceneView`):
+Always start new projects with `myphp create <dir>` or `myphp init <dir>` (or `-template 3d` for 3D `SceneView`). Both generate the standard workflow documents. Read `README.md`, `AGENTS.md`, `ROADMAP.md` and `docs/architecture.md` before coding; agree on scope, record decisions, choose the current milestone and a testable task, verify actual behavior, then update the roadmap's evidence and blockers. Never mark unrun checks as passed. Use `myphp install-skills` globally, not a copy per project. See MyPHP's `docs/project-workflow.md`.
 
 ```
 my-app/
+  README.md         product goal, scope and run commands
+  AGENTS.md         shared human/AI development rules
+  ROADMAP.md        milestones, acceptance criteria and evidence
+  docs/architecture.md  decisions, reasons, lessons
   myphp.json        {"name":"MyApp","displayName":"My App","identifier":"com.example.myapp","entry":"app.php","myphp":"1.208.3"}
   boot.php          loads MyPHP
   app.php           creates state, opens Window, calls App::run()

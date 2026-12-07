@@ -5,7 +5,7 @@ MyPHP is designed from the ground up for **AI-assisted development** (with
 MyPHP's native UI uses **SwiftUI's exact view names, modifiers, and declarative
 patterns** in pure PHP 8.5, and includes built-in headless testing and one-shot
 window screenshot tools, an AI coding agent can build, test, visually inspect,
-and package a 5-platform desktop & mobile app autonomously in minutes.
+and package desktop & mobile apps, with results verified on the platforms available.
 
 ---
 
@@ -28,6 +28,13 @@ myphp create -template 3d my-3d-app
 
 ```
 
+Both `myphp create` and `myphp init` include `README.md`, `AGENTS.md`,
+`ROADMAP.md`, `docs/architecture.md` and `tests/ui_test.php`. Read them before
+starting. Agree on the product goal and architectural choices, prioritize
+risks, implement one milestone task, verify, and update the roadmap with the
+actual results and blockers. See the [standard project workflow](project-workflow.md).
+The roadmap stays with the project; the global skill stays with the SDK.
+
 ### What the `myphp-app` skill gives your agent
 - **SwiftUI → MyPHP Cheat Sheet**: Exact PHP 8.5 function signatures for
   `VStack`, `HStack`, `TabView`, `NavigationStack`, `ListView`, `Form`, `Chart`,
@@ -43,14 +50,14 @@ myphp create -template 3d my-3d-app
 
 ## 2. How to Prompt Your Agent (Copy-Paste Prompts)
 
-When starting a task with your AI agent inside your project folder, give it a
-clear prompt that names the **screens**, **data/state**, and **target
-platforms**. Here are three battle-tested prompt templates:
+When starting a task with your AI agent inside your project folder, start
+with `AGENTS.md` and the current `ROADMAP.md` milestone. Give it a clear prompt
+that names the **screens**, **data/state**, and **target platforms**. Here are three battle-tested prompt templates:
 
 ### Prompt A: Cross-Platform Desktop + Mobile App (Adaptive UI)
 
 > **Prompt:**
-> "Read `.agents/skills/myphp-app/SKILL.md`. Build a cross-platform expense
+> "Read AGENTS.md, ROADMAP.md and the global `myphp-app` skill. Build a cross-platform expense
 > tracker app in this MyPHP project that runs on macOS, Windows, Linux, iOS, and
 > Android:
 > 1. Put the state and SQLite persistence (`MyPHP\Plugins\Sqlite\Sqlite`) in
@@ -67,7 +74,7 @@ platforms**. Here are three battle-tested prompt templates:
 ### Prompt B: Interactive 3D App or 3D Game (`SceneView` / `SpriteView`)
 
 > **Prompt:**
-> "Read `.agents/skills/myphp-app/SKILL.md` and `docs/ui/scene3d.md`. Build an
+> "Read AGENTS.md, ROADMAP.md, the global `myphp-app` skill and MyPHP's `docs/ui/scene3d.md`. Build an
 > interactive 3D solar system explorer:
 > 1. In `src/SolarSystem.php`, create a `MyPHP\Plugins\Scene\Scene` with
 >    1024×1024 PCF shadows, a central glowing Sun (`Mesh::sphere`, `PointLight`),

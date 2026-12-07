@@ -2,6 +2,10 @@
 
 Companion to AGENTS.md: the reasoning behind its rules, with the numbers.
 
+## Project creation and a persistent development workflow
+
+`myphp init` and `myphp create` already share the same implementation. Write `bin/template/common/` before the selected `native` or `3d` template, so README, AGENTS, ROADMAP and the architecture log have a single maintained source rather than drifting copies. The project still starts in an empty directory, and no framework path or local agent skill copy is embedded. These documents are project-owned planning and evidence, not generated runtime state; initial verification remains unchecked. `tests/test_command_test.php` compares the generated files for both templates and the alias, runs the starter tests, and checks that recreating an existing project refuses to overwrite the roadmap. See [project workflow](project-workflow.md).
+
 ## Chromium feasibility: SDK and subprocess before page hosting
 
 The CEF 158 macOS arm64 minimal distribution has an explicit versioned C API (`15800`), not the default experimental ABI. `Native\Build\CefSdk` pins the archive and original framework/sandbox binaries by SHA-256, and `scripts/cef-sdk.php probe` verifies the real loaded library's version and API hash via FFI. macOS CEF requires helper processes to initialize the sandbox **before** dynamically loading the framework. The build-only helper (`Native/Build/cef/helper-macos.cc`) uses CEF's official wrapper and scoped sandbox loader; the first compile failed because the generated `libcef_dll_dylib.cc` includes test headers, so use the SDK's own `WRAPPING_CEF_SHARED` definition as its CMake target does. The helper now builds and `otool -L` confirms no direct Chromium link. Neither the SDK nor these sources ship in ordinary app images. See [browser roadmap](browser-roadmap.md) for the pin, results and next gates.

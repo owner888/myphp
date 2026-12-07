@@ -283,10 +283,13 @@ myphp dev                          # the desktop app in development: restarts on
 myphp build                        # build/darwin-arm64/my-app.app and its .dmg, carrying a static PHP (downloaded once); -platform linux/amd64 the Linux packages, android/arm64 the APK, ios/arm64 the .ipa
 myphp build -launcher exec         # a launcher that runs this machine's PHP instead, with the JIT: an app for this machine
 myphp screenshot                   # runs the app once, saves a PNG of its window and its elements (for agents without a display)
-myphp install-skills               # the bundled agent skills into the project's .agents/skills
+myphp install-skills               # install bundled agent skills globally
 ```
 
-See [the CLI](docs/cli.md) for every command and flag.
+Start new apps with `myphp init <dir>` or `myphp create <dir>`. Both generate
+`README.md`, `AGENTS.md`, `ROADMAP.md`, `docs/architecture.md` and headless tests,
+so people and agents share a product goal, architecture, milestones and evidence.
+See the [standard project workflow](docs/project-workflow.md) and [CLI](docs/cli.md).
 
 ### Requirements
 
@@ -675,10 +678,10 @@ myphp dev                          # 桌面开发模式：文件改动自动重�
 myphp build                        # build/darwin-arm64/my-app.app 和 .dmg，自带静态 PHP（只下载一次）；-platform linux/amd64 出 Linux 包，android/arm64 出 APK，ios/arm64 出 .ipa
 myphp build -launcher exec         # 改用启动器运行本机的 PHP（带 JIT）：只给本机用的应用
 myphp screenshot                   # 跑一次应用，存窗口的 PNG 和元素树（给没有显示器的 agent 自检）
-myphp install-skills               # 把内置的 agent skill 装进项目的 .agents/skills
+myphp install-skills               # 全局安装内置的 agent skill
 ```
 
-所有命令和参数见[命令行](docs/cli.md)。
+新项目统一使用 `myphp init <dir>` 或 `myphp create <dir>` 创建，两者都会生成 `README.md`、`AGENTS.md`、`ROADMAP.md`、`docs/architecture.md` 及无头测试，使人类与 AI 共用产品目标、架构、里程碑和验收证据。见[标准开发流程](docs/project-workflow.md)与[命令行](docs/cli.md)。
 
 ### 环境要求
 

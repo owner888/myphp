@@ -451,7 +451,8 @@ create [flags] [dir]   (alias: init)
 Creates a new MyPHP project (in dir, or the current directory when omitted).
 The native template scaffolds a 2D declarative SwiftUI app drawn on the GPU;
 the 3d template scaffolds a 5-platform 3D SceneView app. Both include
-resources/icon.png.
+resources/icon.png, tests/ui_test.php, README.md, AGENTS.md, ROADMAP.md,
+and docs/architecture.md (the project development workflow).
 
 Flags:
   -name name           application name (default: directory name)
@@ -473,6 +474,7 @@ function init(array $args): void
     $name = $name !== '' ? $name : basename($dir);
     $data = ['name' => $name, 'slug' => Slug::of($name), 'identifier' => 'com.example.' . str_replace('-', '', Slug::of($name)), 'myphp' => VERSION]; // the MyPHP it needs at least: this one; where MyPHP is on the machine is not the project's to say
     logf("Creating $dir");
+    writeTemplate(TEMPLATES . '/common', $dir, $data);
     writeTemplate(TEMPLATES . "/$template", $dir, $data);
     mkdir("$dir/resources");
     file_put_contents("$dir/resources/icon.png", Icns::defaultIcon());
@@ -480,7 +482,7 @@ function init(array $args): void
     $rel = $dir === $cwd ? '' : (str_starts_with($dir, $cwd . '/') ? substr($dir, strlen($cwd) + 1) : $dir);
     $cdLine = $rel !== '' ? "  cd $rel\n" : '';
     $skillTip = hasGlobalSkills() ? '' : "  myphp install-skills                 # enable AI agent skills globally (once)\n";
-    echo "\nCreated $name. Next steps:\n\n{$cdLine}  myphp dev                            # develop with live reload\n  myphp test                           # test the view headless\n  myphp analyze                        # check syntax and SwiftUI rules\n  myphp build                          # package the app\n{$skillTip}\n";
+    echo "\nCreated $name. Next steps:\n\n{$cdLine}  Review README.md, AGENTS.md, ROADMAP.md and docs/architecture.md.\n  myphp dev                            # develop with live reload\n  myphp test                           # test the view headless\n  myphp analyze                        # check syntax and SwiftUI rules\n  myphp build                          # package the app\n{$skillTip}\n";
 }
 
 /** The templates of myphp init: native 2D UI and 3D SceneView. */

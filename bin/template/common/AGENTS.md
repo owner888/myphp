@@ -1,0 +1,48 @@
+# AGENTS.md — Project development rules
+
+Read [README.md](README.md), [ROADMAP.md](ROADMAP.md), and
+[docs/architecture.md](docs/architecture.md) before implementation. Use the
+globally installed `myphp-app` skill for exact MyPHP APIs
+(`myphp install-skills` once per machine). See the official [project workflow](https://github.com/owner888/myphp/blob/main/docs/project-workflow.md).
+
+## Development workflow
+
+1. **Goal and scope:** clarify the user, problem, target platforms, constraints,
+   and non-goals in README. Ask the developer when requirements or design choices
+   are ambiguous; do not invent a product goal.
+2. **Architecture and roadmap:** record material technical decisions and their
+   reasons in `docs/architecture.md`. Define ordered milestones, dependencies,
+   tasks, and observable acceptance criteria in ROADMAP. Prioritize feasibility
+   and high-risk work; keep unrequested features out of scope.
+3. **Implement:** choose the current milestone and a small testable task. Make
+   concrete changes, adding tests for new behavior and regressions. Keep code
+   small; do not add dependencies or silently change the agreed architecture
+   without approval.
+4. **Verify:** run `myphp analyze` and `myphp test`; exercise affected platforms
+   with `myphp run -d <platform>` and `myphp screenshot` when applicable and
+   available. Check packaged behavior for release-sensitive changes. Do not
+   confuse compilation, headless tests, screenshots, or simulator results with
+   real device validation. Record unavailable environments and failed checks.
+5. **Record:** update ROADMAP with actual results, blockers, and the next task.
+   Mark a milestone complete only when its acceptance criteria are met.
+   Document significant decisions, solved pitfalls and measurements in
+   `docs/architecture.md`. Keep the plan proportionate to the project's size;
+   revise it when evidence changes, with the reason.
+6. **Submit and release:** review the diff and test evidence before committing.
+   Commit/push and publish only as requested; never include secrets, personal
+   machine paths, or private data in source, logs committed to Git, or history.
+
+## MyPHP conventions
+
+- PHP 8.4+ / 8.5 with native SwiftUI-style declarative views, no invented
+  HTML/CSS/React syntax. Put state and business actions in `src/`, return view
+  closures from `view.php` and `pages/*.php`; no named classes or functions
+  in reloadable view files.
+- Ordinary view-bound state uses Automatic Observation. Use stable IDs with
+  `Each` / `ListView`, explicit `State` or Property Hooks for deeper tracking,
+  and closure children for fine-grained updates.
+- Follow system HIG and native controls/materials; do not override OS
+  appearance to imitate another platform. Keep UI build free of side effects.
+- Use `MyPHP\Logger` for application logs, `App::go()` for asynchronous
+  operations, and `App::path()` for platform paths. Read official [docs](https://github.com/owner888/myphp/tree/main/docs)
+  before inventing an API.

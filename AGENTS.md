@@ -157,6 +157,7 @@ from .myphp/dev. Work in `src/Native/Build/` (`tests/build_test.php`). Project `
 
 ## Working on it
 
+- **Standard project workflow**: `myphp init` / `create` scaffold `README.md`, `AGENTS.md`, `ROADMAP.md`, `docs/architecture.md` and headless tests from `bin/template/common/` plus the selected app template. Agree on scope and architecture, prioritize risks, implement and verify a milestone task, record actual evidence and blockers, then update the plan. See `docs/project-workflow.md`.
 - PHP ≥ 8.4 (8.5 recommended) with `ext-ffi`; `myphp run` and `myphp dev` set `ffi.enable=1` and OPcache JIT. `bin/myphp` stays dependency-free PHP.
 - Before handing back: `php -l` on changed files; run only the tests of what you changed (`php tests/run.php <name>...`), never the whole suite (the developer's rule: all of it is CI's); verify GUI changes with `myphp screenshot` / `myphp run -d <platform>` when a display or device is available; `php tests/bench.php` after per-frame changes. Include the tests that *read* a file you changed (`grep -l <file name> tests/*.php`: a test of a launcher's source, a script's text): `embed_ini` broke on a comment added to the Android launcher, and was seen only in CI.
 - New ObjC calls: selector/types from Apple's headers, letters in `ObjC::MAP`, structs via `ObjC::$c->new`/`ObjC::rect`, no variadics (`arrayWithObjects:`).
