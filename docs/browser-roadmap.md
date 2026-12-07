@@ -1,6 +1,6 @@
 # Roadmap: Native Chromium browser
 
-**Status: M0 in progress — three sequential browser create/load/close callbacks passed on an interactive Mac; final CEF teardown watchdog fired. Shutdown diagnosis and UI testing remain open.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
+**Status: M0 in progress — interactive lifecycle and basic native/Chromium visual and English/Chinese input checks passed; overlay composition, controlled resize, sandbox and credential lifecycle remain open.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
 
 ## Scope and decisions
 
@@ -86,7 +86,19 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 - On an interactive Mac at `fa1869ff`, the developer observed all three browser create/title/load/close markers. Final `cef_shutdown` did not return: Chromium's own `Teardown watchdog expired; recording dump and terminating` exited with status 2 about ten seconds after cycle 3 close. This is an adverse run, not a passed repeat test.
 - The screenshot showed a permission prompt for the test's own `MyPHP CEF Probe Safe Storage` item, confirming the separate service name is used. Fresh ad-hoc builds can prompt again for their own item. The prompt may be a contributor to shutdown waiting, but is not an established causal finding. Do not enter or collect credentials for this fixture, disable encryption or sandbox, force a healthy helper to exit, or extend Chromium's teardown watchdog.
 - Add native live-object counts for the smoke's C API page/runtime handler wrappers and log counts after each close, immediately before and after shutdown. These count our allocated handler objects, not all CEF references or tasks; they are not a leak proof. `smoke-diagnostic` is opt-in and runs the same three cycles; if shutdown has started and not returned for two seconds, it captures a two-second `sample` of the browser process into `shutdown.sample.txt` beside the retained bundle/log. Sampling can perturb timing and is reported separately; no runtime fix claimed. Native compile/signature and headless checks pass.
-- Next interactive test: dismiss the test-only keychain prompt promptly (deny access, no password needed), run diagnostic smoke and collect actual exit and sample if it still stalls; separately run manual input/resize/overlay checks. Preserve all failures; do not mark final shutdown or sandbox gate complete until measured evidence passes.
+- The next diagnostic run passed after the prompt was denied; see M0.7. Preserve the earlier adverse run.
+
+#### M0.7 — Three-cycle shutdown passed with test keychain denial
+
+- On interactive Mac at `1207f8e1`, all three create/title/load/close callbacks passed. Each close reported `live page handler objects 0`; shutdown began at `0/1` page/runtime handler objects and returned at `0/0` after approximately 78 ms. Final `CEF GUI smoke passed` confirms normal automatic test exit, not a crash. No stalled-shutdown sample was triggered. This is a passing repeated lifecycle run, not a guarantee against all future stalls.
+- The developer promptly denied the test-only Safe Storage prompt. CEF logged `userCanceledErr` and `Encryption is not available` for password storage, then completed shutdown. This supports the permission-wait hypothesis but does not prove it was the sole cause of the earlier watchdog failure. The fixture uses a fresh profile and no credentials; denial is acceptable only for this local-page test. Production must establish its own stable signed keychain identity, successfully obtain encryption under normal user consent, and test persisted profile data; never silently disable encryption or claim password storage works on denial.
+- The developer ran `smoke-ui`; see M0.8 for visual and input evidence.
+
+#### M0.8 — Real native/Chromium UI and composition experiment
+
+- Developer-provided screenshot from interactive `1207f8e1` shows the genuine MyPHP-rendered dark sidebar alongside the CEF local document and a focused HTML field with committed Chinese and English text. The manual session ran about one minute and normal close/shutdown returned with own handler objects `0/0` in about 65 ms. The log contains TSM and IMK warnings; the visible field evidence shows basic input worked despite these messages. This verifies the original side-by-side native child and basic keyboard/IME, not controlled resize measurements, native overlays, all input methods or Tab traversal.
+- The original host places CEF above Metal, which cannot support an in-app sheet over the page. Add explicit test-only `smoke-composition`: a `Representable` surface marker reuses the engine's native-hole `webPlaces` and `webViewAt` hit testing, places the CEF child below the Metal view, uses the laid-out frame to move it when resized, sets the Metal layer nonopaque and preserves input for painted native UI. A native sheet with a text input and Done button is shown from the sidebar. This is an internal M0 prototype, not a public `Page`/`WebView` adapter; clipping and full keyboard traversal still need M1. The new static bundle compiles and signs; visual/runtime test pending.
+- Next: run `php -d ffi.enable=1 scripts/cef-sdk.php smoke-composition` on the interactive Mac, deny the test-only keychain prompt if shown, resize, open the sheet, verify it covers actual Chromium and accepts input instead of the page, dismiss, use the HTML field again and close. Report screenshots/logs. Verify idle scheduler, sandbox and child cleanup separately before M0 closes.
 
 ### M1 — Reusable Chromium plugin
 
@@ -145,4 +157,6 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 - [x] Build the test-only Cocoa/CEF host and local ad-hoc signed static MyPHP bundle; observe GPU and utility child processes.
 - [x] Interactive CEF initialization and browser creation reported; fix transferred-reference lifetime bug and build corrected host.
 - [x] First corrected static-bundle interactive page title/load and shutdown smoke passed.
-- [ ] Repeat lifecycle, visual/input/composition and sandbox tests. No public Chromium backend or browser application has been implemented yet.
+- [x] Three-cycle interactive repeat lifecycle and final shutdown passed with test keychain denial; all own handler allocations returned to zero.
+- [x] Real side-by-side screenshot and basic English/Chinese page input, manual close/shutdown passed.
+- [ ] Controlled resize, overlay composition, idle scheduling, sandbox and production credential lifecycle tests. No public Chromium backend or browser application has been implemented yet.

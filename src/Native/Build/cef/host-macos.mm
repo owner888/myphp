@@ -153,13 +153,13 @@ void myphp_cef_pump() {
     pumping = false;
 }
 int myphp_cef_ready() { return ready; }
-int myphp_cef_open(void* container, int sidebarWidth, const char* url) {
+int myphp_cef_open(void* container, void* below, int sidebarWidth, const char* url) {
     if (!ready || browser || ![NSThread isMainThread]) return 0;
     NSView* host = (__bridge NSView*)container;
     NSRect bounds = host.bounds;
     parent = [[NSView alloc] initWithFrame:NSMakeRect(sidebarWidth, 0, bounds.size.width - sidebarWidth, bounds.size.height)];
-    parent.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    [host addSubview:parent positioned:NSWindowAbove relativeTo:nil];
+    parent.autoresizingMask = below ? NSViewNotSizable : (NSViewWidthSizable | NSViewHeightSizable);
+    [host addSubview:parent positioned:below ? NSWindowBelow : NSWindowAbove relativeTo:(__bridge NSView*)below];
     cef_window_info_t info{};
     info.size = sizeof(info);
     info.parent_view = (__bridge void*)parent;
@@ -183,6 +183,20 @@ int myphp_cef_open(void* container, int sidebarWidth, const char* url) {
     view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     browserHost->base.release(&browserHost->base);
     return 1;
+}
+// The test's hole is laid out in MyPHP's flipped window coordinates.
+void myphp_cef_place(double x, double y, double width, double height) {
+    if (!parent || ![NSThread isMainThread]) return;
+    parent.hidden = width <= 0 || height <= 0;
+    if (!parent.hidden) {
+        parent.frame = NSMakeRect(x, parent.superview.bounds.size.height - y - height, width, height);
+    }
+}
+void myphp_cef_focus() {
+    if (!browser || ![NSThread isMainThread]) return;
+    auto* host = browser->get_host(browser);
+    host->set_focus(host, 1);
+    release(host);
 }
 const char* myphp_cef_title() { return title.c_str(); }
 int myphp_cef_load_status() { return loadStatus; }

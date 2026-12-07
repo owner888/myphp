@@ -4,9 +4,9 @@
 declare(strict_types=1);
 
 use MyPHP\{App, CloseEvent, Logger, PathName, QuitEvent, Window, WindowOptions};
-use MyPHP\Native\{Bundle, Mem};
+use MyPHP\Native\{Bundle, Mem, ObjC};
 use MyPHP\Platform\Darwin\Window as DarwinWindow;
-use MyPHP\UI\Content;
+use MyPHP\UI\{Content, Context, Node};
 
 require __DIR__ . '/myphp/src/autoload.php'; // this entry is packaged by myphp build
 App::setName('MyPHP CEF Probe');
@@ -14,17 +14,40 @@ Logger::console(true);
 Logger::setLevel(Logger::INFO);
 Logger::logToFile(true); // also keep logs when opened from Finder
 
+// Test-only surface marker. Reuse the existing native-hole and hit-test IR;
+// the public Page/WebView adapter is deliberately not created in this smoke.
+final class CefSmokeSurface
+{
+    public function __construct(private readonly FFI $cef) {}
+
+    public function node(Context $c): Node
+    {
+        $n = $c->box(0, 0, 0);
+        $n->webView = $this;
+        $n->self = Node::STRETCH;
+        $n->focusable = $n->ownRing = true;
+        return $n;
+    }
+
+    public function focus(): void { $this->cef->myphp_cef_focus(); }
+    public function tabInto(bool $back): void { $this->focus(); } // focus only; full Tab traversal is M1
+}
+
 final class CefSmoke
 {
     private ?Window $window = null;
     private bool $opened = false, $closing = false, $finished = false, $passed = false, $cyclePassed = false, $stopRequested = false;
     private int $cycle = 0;
     private float $started, $closeStarted = 0;
-    public string $status = 'Starting Chromium…';
+    public string $status = 'Starting Chromium…', $nativeText = '';
+    public bool $modal = false;
     private const CYCLES = 3;
+    private readonly CefSmokeSurface $surface;
+    private ?array $placed = null;
 
-    public function __construct(private readonly FFI $cef, private readonly bool $interactive)
+    public function __construct(private readonly FFI $cef, private readonly bool $interactive, private readonly bool $composition)
     {
+        $this->surface = new CefSmokeSurface($cef);
         $this->started = microtime(true);
     }
 
@@ -37,10 +60,23 @@ final class CefSmoke
                     Label('Chromium', systemImage: 'globe'),
                     Text(verbatim: $this->status)->foregroundStyle(Color::secondary),
                     $this->interactive ? Text('Resize the window, try the page input and close when done.')->font(Font::caption)->foregroundStyle(Color::secondary) : null,
+                    $this->composition ? Button('Show native sheet', action: fn() => $this->modal = true) : null,
                     Spacer(),
                 )->padding(16)->frame(width: 220, maxHeight: INF, alignment: Alignment::topLeading),
-                Divider(), Spacer(),
-            ))));
+                Divider(), $this->composition ? Representable($this->surface->node(...), fills: true)->cornerRadius(12) : Spacer(),
+            )->sheet(isPresented: $this->modal, content: fn() => VStack(spacing: 16)(
+                Text('Native sheet over Chromium')->font(Font::title2),
+                TextField('Native input', text: $this->nativeText),
+                Button('Done', action: fn() => $this->modal = false)->buttonStyle(ButtonStyle::borderedProminent),
+            )->padding(24)->frame(width: 420)))));
+        if ($this->composition) {
+            $native = $this->window->native();
+            if (!$native instanceof DarwinWindow) { throw new RuntimeException('CEF smoke requires Darwin'); }
+            ObjC::msg('v:b', ObjC::msg('p:', $native->contentView(), 'layer'), 'setOpaque:', false);
+            $runtime = $this->window->runtime;
+            $surface = $this->surface;
+            $native->passThrough(static fn(float $x, float $y) => $runtime->webViewAt($x / $runtime->frameZoom, $y / $runtime->frameZoom) === $surface);
+        }
         $this->window->on('close', function (CloseEvent $e): void {
             if (!$this->finished) { $e->cancel(); $this->stopRequested = true; $this->close(); }
         });
@@ -61,19 +97,28 @@ final class CefSmoke
     private function tick(): void
     {
         $this->cef->myphp_cef_pump();
-        if (!$this->opened && !$this->closing && $this->cef->myphp_cef_ready()) {
+        if (!$this->opened && !$this->closing && $this->cef->myphp_cef_ready() && (!$this->composition || $this->placement() !== null)) {
             $this->cycle++;
             $this->status = "Loading page {$this->cycle}";
             $native = $this->window->native();
             if (!$native instanceof DarwinWindow) { throw new RuntimeException('CEF smoke requires Darwin'); }
             $parent = $this->cef->cast('void*', Mem::addr($native->container));
+            $below = $this->composition ? $this->cef->cast('void*', Mem::addr($native->contentView())) : null;
             $html = '<!doctype html><meta charset="utf-8"><title>' . $this->title() . '</title><h1>Chromium is running</h1><p>This page is rendered by CEF next to MyPHP native UI.</p><label>Keyboard / IME: <input placeholder="Type here"></label><p>Resize the native window to check the page viewport.</p>';
-            if (!$this->cef->myphp_cef_open($parent, 220, 'data:text/html;charset=utf-8,' . rawurlencode($html))) {
+            if (!$this->cef->myphp_cef_open($parent, $below, 220, 'data:text/html;charset=utf-8,' . rawurlencode($html))) {
                 Logger::error('CEF browser creation failed', 'chromium');
                 $this->close();
             } else {
                 $this->opened = true;
                 Logger::info('CEF browser created in native window (cycle ' . $this->cycle . ')', 'chromium');
+            }
+        }
+        if ($this->opened && !$this->closing && $this->composition) {
+            $frame = $this->placement() ?? [0.0, 0.0, 0.0, 0.0];
+            if ($frame !== $this->placed) {
+                $this->cef->myphp_cef_place(...$frame);
+                $this->placed = $frame;
+                Logger::info('CEF test surface placed ' . implode(' ', $frame), 'chromium');
             }
         }
         if ($this->opened && !$this->closing && !$this->cyclePassed && $this->cef->myphp_cef_load_status() === 200 && $this->cef->myphp_cef_title() === $this->title()) {
@@ -114,6 +159,15 @@ final class CefSmoke
         App::after(0.01, $this->tick(...));
     }
 
+    private function placement(): ?array
+    {
+        $runtime = $this->window->runtime;
+        foreach ($runtime->webPlaces as $p) {
+            if ($p['view'] === $this->surface) { return $runtime->windowRect($p['frame']); }
+        }
+        return null;
+    }
+
     private function title(): string { return 'MyPHP Chromium fixture ' . $this->cycle; }
 
     public function passed(): bool { return $this->passed && $this->finished; }
@@ -121,15 +175,16 @@ final class CefSmoke
 
 $bundle = Bundle::path() ?? throw new RuntimeException('CEF smoke must run in a MyPHP app bundle');
 $cache = $argv[1] ?? App::path(PathName::Cache) . '/smoke-' . bin2hex(random_bytes(6));
-$interactive = ($argv[2] ?? '') === '--interactive';
+$composition = ($argv[2] ?? '') === '--composition';
+$interactive = $composition || ($argv[2] ?? '') === '--interactive';
 if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('CEF smoke cannot create profile'); }
 $_SERVER['argv'] = [$argv[0]]; // smoke profile is not a document to open
-$cef = FFI::cdef('int myphp_cef_init(const char*, const char*, const char*, const char*); void myphp_cef_pump(void); int myphp_cef_ready(void); int myphp_cef_open(void*, int, const char*); const char* myphp_cef_title(void); int myphp_cef_load_status(void); void myphp_cef_close(void); int myphp_cef_closed(void); int myphp_cef_live_page_handlers(void); int myphp_cef_live_runtime_handlers(void); int myphp_cef_shutdown(void);', "$bundle/Contents/Frameworks/myphp-cef-host.dylib");
+$cef = FFI::cdef('int myphp_cef_init(const char*, const char*, const char*, const char*); void myphp_cef_pump(void); int myphp_cef_ready(void); int myphp_cef_open(void*, void*, int, const char*); void myphp_cef_place(double, double, double, double); void myphp_cef_focus(void); const char* myphp_cef_title(void); int myphp_cef_load_status(void); void myphp_cef_close(void); int myphp_cef_closed(void); int myphp_cef_live_page_handlers(void); int myphp_cef_live_runtime_handlers(void); int myphp_cef_shutdown(void);', "$bundle/Contents/Frameworks/myphp-cef-host.dylib");
 $library = "$bundle/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework";
 Logger::info('Initializing CEF and its Cocoa application', 'chromium');
 if (!$cef->myphp_cef_init($library, $bundle, $cache, Bundle::executable())) { throw new RuntimeException('CEF initialization failed'); }
 Logger::info('CEF initialized', 'chromium');
-$smoke = new CefSmoke($cef, $interactive);
+$smoke = new CefSmoke($cef, $interactive, $composition);
 App::whenReady($smoke->start(...));
 App::run();
 exit($smoke->passed() ? 0 : 1);
