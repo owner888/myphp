@@ -1,6 +1,6 @@
 # Roadmap: Native Chromium browser
 
-**Status: M0 in progress — interactive native/Chromium visual, basic English/Chinese input and native sheet overlay observed; live resize failed in the prototype, frame-synchronized correction built and awaiting retest.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
+**Status: M0 in progress — interactive native/Chromium UI, basic input, sheet overlay and corrected native resize placement passed by developer report; CSS viewport still updated only after drag ended. Native external message pump correction built, retest pending.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
 
 ## Scope and decisions
 
@@ -104,7 +104,13 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 
 - Developer screenshot at `45ca1164` shows the native sheet visibly above a dimmed Chromium page and text entered in the native sheet field. This establishes basic under-Metal overlay composition and native input. The developer reported the white webpage region shrinking into the lower-right corner during window resize; resize acceptance fails. Sheet layout styling is not product UI.
 - The prototype placed its NSView in the CEF polling `App::after` timer and let the child autoresize. AppKit's live resize instead synchronously draws the new Metal frame in the window delegate, while default-mode timers may pause; the hole and actual page frame can therefore diverge. Move test placement onto `Runtime::afterFrame` (same turn as native frame presentation), re-arm a retained weak callback without asking continuous frames, and apply the initial frame immediately. In under-Metal mode explicitly set the host frame from layout and the CEF NSView to its parent's bounds, rather than allowing independent autoresizing. Include host height in the flipped-coordinate placement key. Report mismatches and expose the local page's actual CSS viewport dimensions. This is a targeted correction to the prototype; the exact original rendering symptom still needs interactive re-verification.
-- Revised host compiles and signs; headless webview/declarative tests pass. Next: run `smoke-composition` on interactive Mac and resize repeatedly with and without the sheet, compare screenshot viewport and `native frame matched` logs; test focus after dismiss and clean exit. Then verify idle scheduling, sandbox and child cleanup separately before M0 closes.
+- Revised host compiles and signs; headless webview/declarative tests pass. The developer reported all checks normal after the correction, but the CSS viewport counter changed only after releasing the resize drag. See M0.10.
+
+#### M0.10 — External message pump during live resize and idle
+
+- Developer reported corrected white-region placement, resize and sheet interaction normal at `931e80a2`; the page's CSS viewport number still changed only when dragging stopped. This is incomplete live resize, consistent with CEF's provisional PHP default-mode timer pausing during AppKit event tracking. Native geometry and actual renderer updates are separate tests.
+- CEF 158's `cef_app_capi.h` and `cef_browser_process_handler_capi.h` recommend enabling `external_message_pump`, scheduling `on_schedule_message_pump_work` from any thread onto the main thread, and a maximum approximately 33 ms fallback even without callbacks. Implement a single native CFRunLoop timer in common, event-tracking and modal modes, marshal scheduling through `CFRunLoopPerformBlock`, cap delays to the documented interval, prevent recursive pumps and invalidate timer/ignore queued work before shutdown. No PHP callback from CEF threads. This replaces the fixed PHP 10 ms pump in the M0 host, not a production API.
+- PHP polls only while waiting for open/load/close; after a page loads, no state poll is scheduled until close. Log loaded interval duration, native pump count/rate and PHP state-poll count at close (not CPU or a calibrated idle benchmark). Native compilation, signing and targeted tests passed; actual interactive update/scheduler behavior pending. Next: repeat `smoke-composition` while dragging, verify CSS viewport updates live and sheet/focus still work; leave an untouched page open briefly and close to check zero PHP state polls while loaded. Retain the sandbox and production credential gates.
 
 ### M1 — Reusable Chromium plugin
 
@@ -166,4 +172,5 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 - [x] Three-cycle interactive repeat lifecycle and final shutdown passed with test keychain denial; all own handler allocations returned to zero.
 - [x] Real side-by-side screenshot and basic English/Chinese page input, manual close/shutdown passed.
 - [x] Native sheet visually overlays real CEF page and receives typed text in the under-Metal prototype.
-- [ ] Controlled live resize (reported defect; frame-synchronized correction built), focus traversal, idle scheduling, sandbox and production credential lifecycle tests. No public Chromium backend or browser application has been implemented yet.
+- [x] Corrected native resize placement and sheet interaction reported normal.
+- [ ] Live renderer viewport during drag, external pump/idle runtime retest, focus traversal, sandbox and production credential lifecycle tests. No public Chromium backend or browser application has been implemented yet.

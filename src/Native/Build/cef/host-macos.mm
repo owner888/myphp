@@ -1,6 +1,7 @@
 // M0 test host only. The public WebView adapter is not implemented yet.
 // CEF owns its threads; no CEF callback enters PHP. PHP drives this on the UI thread.
 #import <AppKit/AppKit.h>
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <string>
@@ -72,9 +73,58 @@ std::string title;
 int loadStatus = 0;
 bool closed = false;
 
+// CEF 158 documents a maximum interval of approximately 33 ms even with
+// external_message_pump. The same native timer also serves AppKit's live
+// resize/event-tracking and modal modes; no CEF callback enters PHP.
+constexpr CFTimeInterval maxPumpInterval = 0.033;
+std::atomic<bool> acceptingPump{false};
+CFRunLoopTimerRef pumpTimer = nullptr; // main-thread owned
+CFAbsoluteTime lastPump = 0;
+uint64_t pumpCount = 0;
+
+void pump() {
+    if (!initialized || pumping || !acceptingPump || ![NSThread isMainThread]) return;
+    pumping = true;
+    lastPump = CFAbsoluteTimeGetCurrent();
+    ++pumpCount;
+    cef_do_message_loop_work();
+    pumping = false;
+}
+
+void schedulePump(int64_t delayMs) {
+    if (!acceptingPump.load()) return;
+    CFRunLoopRef loop = CFRunLoopGetMain();
+    CFRunLoopPerformBlock(loop, kCFRunLoopCommonModes, ^{
+        if (!acceptingPump || !pumpTimer) return;
+        const CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+        const CFTimeInterval delay = delayMs <= 0 ? 0 : std::min(static_cast<double>(delayMs) / 1000.0, maxPumpInterval);
+        const CFAbsoluteTime limit = lastPump > 0 ? lastPump + maxPumpInterval : now;
+        CFRunLoopTimerSetNextFireDate(pumpTimer, std::max(now, std::min(now + delay, limit)));
+    });
+    CFRunLoopWakeUp(loop);
+}
+
+void startPump() {
+    lastPump = 0;
+    pumpCount = 0;
+    pumpTimer = CFRunLoopTimerCreateWithHandler(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent(), maxPumpInterval, 0, 0,
+        ^(CFRunLoopTimerRef) { pump(); });
+    CFRunLoopRef loop = CFRunLoopGetMain();
+    CFRunLoopAddTimer(loop, pumpTimer, kCFRunLoopCommonModes);
+    CFRunLoopAddTimer(loop, pumpTimer, (__bridge CFStringRef)NSEventTrackingRunLoopMode);
+    CFRunLoopAddTimer(loop, pumpTimer, (__bridge CFStringRef)NSModalPanelRunLoopMode);
+    acceptingPump.store(true);
+}
+
+void stopPump() {
+    acceptingPump.store(false);
+    if (pumpTimer) { CFRunLoopTimerInvalidate(pumpTimer); CFRelease(pumpTimer); pumpTimer = nullptr; }
+}
+
 cef_browser_process_handler_t* processHandler(cef_app_t*) {
     auto* handler = Ref<cef_browser_process_handler_t>::make();
     handler->on_context_initialized = [](cef_browser_process_handler_t*) { ready = true; };
+    handler->on_schedule_message_pump_work = [](cef_browser_process_handler_t*, int64_t delayMs) { schedulePump(delayMs); };
     return handler;
 }
 cef_display_handler_t* displayHandler(cef_client_t*) {
@@ -129,6 +179,7 @@ int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* 
     cef_settings_t settings{};
     settings.size = sizeof(settings);
     settings.command_line_args_disabled = 1;
+    settings.external_message_pump = 1;
     String bundle(bundlePath), cache(cachePath);
     settings.main_bundle_path = bundle.value;
     settings.root_cache_path = cache.value;
@@ -144,14 +195,10 @@ int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* 
     // cef_initialize consumes the reference created by Ref::make. Releasing
     // it here would free CEF's live application callback object.
     initialized = cef_initialize(&mainArgs, &settings, app, nullptr) != 0;
+    if (initialized) startPump();
     return initialized;
 }
-void myphp_cef_pump() {
-    if (!initialized || pumping || ![NSThread isMainThread]) return;
-    pumping = true;
-    cef_do_message_loop_work();
-    pumping = false;
-}
+uint64_t myphp_cef_pump_count() { return pumpCount; }
 int myphp_cef_ready() { return ready; }
 int myphp_cef_open(void* container, void* below, int sidebarWidth, const char* url) {
     if (!ready || browser || ![NSThread isMainThread]) return 0;
@@ -228,6 +275,7 @@ int myphp_cef_shutdown() {
     if (!initialized || browser || ![NSThread isMainThread]) return 0;
     [parent removeFromSuperview];
     parent = nil;
+    stopPump();
     cef_shutdown();
     initialized = false;
     ready = false;

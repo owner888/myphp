@@ -23,6 +23,10 @@ check(CefSdk::API_VERSION >= 15600 && str_contains($host, 'settings.keychain_ser
     && str_contains($host, 'settings.keychain_account_name = keychainAccount.value;')
     && str_contains($host, 'MyPHP CEF Probe Safe Storage'), 'CEF: smoke uses its own keychain identity, not Chromium defaults');
 check(!str_contains($host, 'app->base.release') && !str_contains($host, 'client->base.release'), 'CEF: app and client references are transferred, not double-released');
+check(str_contains($host, 'settings.external_message_pump = 1;') && str_contains($host, 'on_schedule_message_pump_work')
+    && str_contains($host, 'NSEventTrackingRunLoopMode') && str_contains($host, 'NSModalPanelRunLoopMode'), 'CEF: native scheduler runs during live resize and modal loops');
+$smoke = (string)file_get_contents(__DIR__ . '/cef_macos_smoke.php');
+check(!str_contains($smoke, 'myphp_cef_pump()') && str_contains($smoke, 'if (!$this->cyclePassed || $this->closing) { $this->scheduleTick(); }'), 'CEF: PHP does not drive the engine or poll a loaded page');
 $bad = tempnam(sys_get_temp_dir(), 'myphp-cef');
 try {
     file_put_contents($bad, 'invalid archive');

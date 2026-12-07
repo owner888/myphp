@@ -37,7 +37,9 @@ final class CefSmoke
 {
     private ?Window $window = null;
     private bool $opened = false, $closing = false, $finished = false, $passed = false, $cyclePassed = false, $stopRequested = false;
-    private int $cycle = 0;
+    private int $cycle = 0, $statePolls = 0, $idlePumpStart = 0, $idlePollStart = 0;
+    private bool $tickPending = false;
+    private float $idleStarted = 0.0;
     private float $started, $closeStarted = 0;
     public string $status = 'Starting Chromium…', $nativeText = '';
     public bool $modal = false;
@@ -96,14 +98,30 @@ final class CefSmoke
     private function close(): void
     {
         if ($this->closing) { return; }
+        if ($this->idleStarted > 0) {
+            $elapsed = microtime(true) - $this->idleStarted;
+            $pumps = $this->cef->myphp_cef_pump_count() - $this->idlePumpStart;
+            Logger::info(sprintf('CEF loaded interval %.2fs, %d native pumps (%.1f/s), %d PHP state polls', $elapsed, $pumps, $pumps / $elapsed, $this->statePolls - $this->idlePollStart), 'chromium');
+            $this->idleStarted = 0.0;
+        }
         $this->closing = true;
         $this->closeStarted = microtime(true);
         if ($this->opened) { $this->cef->myphp_cef_close(); }
+        $this->scheduleTick();
+    }
+
+    private function scheduleTick(): void
+    {
+        if (!$this->tickPending && !$this->finished) {
+            $this->tickPending = true;
+            App::after(0.01, $this->tick(...)); // only wait for state transitions, never pump CEF here
+        }
     }
 
     private function tick(): void
     {
-        $this->cef->myphp_cef_pump();
+        $this->tickPending = false;
+        $this->statePolls++;
         if (!$this->opened && !$this->closing && $this->cef->myphp_cef_ready() && (!$this->composition || $this->placement() !== null)) {
             $this->cycle++;
             $this->status = "Loading page {$this->cycle}";
@@ -125,6 +143,9 @@ final class CefSmoke
             $this->cyclePassed = true;
             $this->status = "Page {$this->cycle} loaded";
             Logger::info('CEF real page title and load event received (cycle ' . $this->cycle . ')', 'chromium');
+            $this->idleStarted = microtime(true);
+            $this->idlePumpStart = $this->cef->myphp_cef_pump_count();
+            $this->idlePollStart = $this->statePolls;
             if (!$this->interactive) { App::after(1.0, $this->close(...)); }
         }
         if (!$this->closing && !$this->cyclePassed && microtime(true) - $this->started > 20) {
@@ -139,7 +160,7 @@ final class CefSmoke
                 // Create the next view on a later Cocoa turn, after before_close.
                 $this->opened = $this->closing = $this->cyclePassed = false;
                 $this->started = microtime(true);
-                App::after(0.01, $this->tick(...));
+                $this->scheduleTick();
                 return;
             }
             $this->passed = $this->cyclePassed && ($this->interactive || $this->cycle === self::CYCLES);
@@ -155,8 +176,9 @@ final class CefSmoke
             Logger::error('CEF browser did not close; smoke failed', 'chromium');
             exit(1);
         }
-        // Provisional fixed cadence for M0.2; production uses CEF scheduling.
-        App::after(0.01, $this->tick(...));
+        // Once loaded, native CEF drives its own message pump. Do not keep
+        // polling PHP while the user reads the page; close() resumes polling.
+        if (!$this->cyclePassed || $this->closing) { $this->scheduleTick(); }
     }
 
     private function framePlaced(): void
@@ -204,7 +226,7 @@ $composition = ($argv[2] ?? '') === '--composition';
 $interactive = $composition || ($argv[2] ?? '') === '--interactive';
 if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('CEF smoke cannot create profile'); }
 $_SERVER['argv'] = [$argv[0]]; // smoke profile is not a document to open
-$cef = FFI::cdef('int myphp_cef_init(const char*, const char*, const char*, const char*); void myphp_cef_pump(void); int myphp_cef_ready(void); int myphp_cef_open(void*, void*, int, const char*); int myphp_cef_place(double, double, double, double); void myphp_cef_focus(void); const char* myphp_cef_title(void); int myphp_cef_load_status(void); void myphp_cef_close(void); int myphp_cef_closed(void); int myphp_cef_live_page_handlers(void); int myphp_cef_live_runtime_handlers(void); int myphp_cef_shutdown(void);', "$bundle/Contents/Frameworks/myphp-cef-host.dylib");
+$cef = FFI::cdef('int myphp_cef_init(const char*, const char*, const char*, const char*); uint64_t myphp_cef_pump_count(void); int myphp_cef_ready(void); int myphp_cef_open(void*, void*, int, const char*); int myphp_cef_place(double, double, double, double); void myphp_cef_focus(void); const char* myphp_cef_title(void); int myphp_cef_load_status(void); void myphp_cef_close(void); int myphp_cef_closed(void); int myphp_cef_live_page_handlers(void); int myphp_cef_live_runtime_handlers(void); int myphp_cef_shutdown(void);', "$bundle/Contents/Frameworks/myphp-cef-host.dylib");
 $library = "$bundle/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework";
 Logger::info('Initializing CEF and its Cocoa application', 'chromium');
 if (!$cef->myphp_cef_init($library, $bundle, $cache, Bundle::executable())) { throw new RuntimeException('CEF initialization failed'); }
