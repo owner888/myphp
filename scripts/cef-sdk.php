@@ -10,8 +10,11 @@ require __DIR__ . '/../src/autoload.php';
 Logger::console(true);
 Logger::setLevel(Logger::INFO);
 try {
-    if (count($argv) > 2 || !in_array($argv[1] ?? '', ['probe', 'helper', 'smoke-build', 'smoke-package', 'smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi'], true)) {
-        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle|smoke-navigation|smoke-multi');
+    $mode = $argv[1] ?? '';
+    $diagnosticFlag = ($argv[2] ?? '') === '--diagnostic';
+    if (count($argv) > 3 || (isset($argv[2]) && (!$diagnosticFlag || !in_array($mode, ['smoke', 'smoke-ui', 'smoke-composition', 'smoke-idle', 'smoke-navigation', 'smoke-multi'], true)))
+        || !in_array($mode, ['probe', 'helper', 'smoke-build', 'smoke-package', 'smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi'], true)) {
+        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle|smoke-navigation|smoke-multi [--diagnostic]');
     }
     $home = getenv('HOME');
     if (!is_string($home) || $home === '') { throw new RuntimeException('CEF: HOME is required for the SDK cache'); }
@@ -49,10 +52,11 @@ try {
         $log = "$dir/smoke.log";
         $composition = $argv[1] === 'smoke-composition';
         $interactive = $composition || $argv[1] === 'smoke-ui';
-        $diagnostic = $argv[1] === 'smoke-diagnostic';
+        $diagnostic = $argv[1] === 'smoke-diagnostic' || $diagnosticFlag;
         $idle = $argv[1] === 'smoke-idle';
         $navigation = $argv[1] === 'smoke-navigation';
         $multi = $argv[1] === 'smoke-multi';
+        if ($diagnostic) { Logger::info('Shutdown diagnostics enabled (native watchdog remains unchanged)', 'chromium'); }
         if ($multi) { Logger::info('Testing independent simultaneous pages and closing one without affecting the other', 'chromium'); }
         if ($navigation) { Logger::info('Testing two local pages, history back/forward and reload', 'chromium'); }
         if ($idle) { Logger::info('Leave page untouched for the 15 second loaded interval; dismiss test keychain prompt promptly', 'chromium'); }
