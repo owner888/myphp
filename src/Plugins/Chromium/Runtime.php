@@ -4,16 +4,35 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Chromium;
 
 use FFI;
-use MyPHP\App;
+use MyPHP\{App, Logger};
 use MyPHP\Native\Mem;
+use Throwable;
+use WeakMap;
+use WeakReference;
 use RuntimeException;
 
 /** @internal One native Chromium runtime; the public Page/WebView backend is not yet exposed. */
 final class Runtime
 {
-    private bool $stopped = false;
+    private static ?self $active = null; // retains the native callback holder until explicit shutdown
+    private bool $stopped = false, $dispatchQueued = false;
+    /** @var WeakMap<PageHandle, true> */
+    private readonly WeakMap $pages;
+    private readonly \FFI\CData $wakeHolder;
 
-    private function __construct(private readonly FFI $ffi) {}
+    private function __construct(private readonly FFI $ffi)
+    {
+        $this->pages = new WeakMap();
+        $this->wakeHolder = $ffi->new('struct { void (*wake)(void); }');
+        $weak = WeakReference::create($this);
+        // Only the native pump's post-work main-thread wakeup reaches PHP;
+        // actual Page listeners run on a subsequent MyPHP run-loop turn.
+        $this->wakeHolder->wake = static function () use ($weak): void {
+            try { $weak->get()?->queueDispatch(); }
+            catch (Throwable $e) { Logger::error($e->getMessage(), 'chromium'); }
+        };
+        $ffi->myphp_cef_set_event_wakeup($this->wakeHolder->wake);
+    }
 
     /** Explicit, bundled runtime only. Must run before Cocoa's shared application is created. */
     public static function start(string $hostLibrary, string $cefLibrary, string $bundle, string $cache, string $executable): self
@@ -21,11 +40,13 @@ final class Runtime
         if (PHP_OS_FAMILY !== 'Darwin' || php_uname('m') !== 'arm64') {
             throw new RuntimeException('Chromium prototype requires macOS arm64');
         }
+        if (self::$active !== null) { throw new RuntimeException('Chromium runtime is already initialized'); }
         if (App::running()) { throw new RuntimeException('Chromium must initialize before App::run'); }
         if (!is_file($hostLibrary) || !is_file($cefLibrary)) { throw new RuntimeException('Chromium runtime is missing from the app bundle'); }
         $ffi = FFI::cdef(<<<'C'
             int myphp_cef_init(const char*, const char*, const char*, const char*);
             uint64_t myphp_cef_pump_count(void);
+            void myphp_cef_set_event_wakeup(void (*wake)(void));
             int myphp_cef_ready(void);
             uint64_t myphp_cef_open(void*, void*, int, const char*);
             int myphp_cef_place(uint64_t, double, double, double, double);
@@ -52,7 +73,7 @@ final class Runtime
             int myphp_cef_shutdown(void);
             C, $hostLibrary);
         if (!$ffi->myphp_cef_init($cefLibrary, $bundle, $cache, $executable)) { throw new RuntimeException('Chromium initialization failed'); }
-        return new self($ffi);
+        return self::$active = new self($ffi);
     }
 
     public function ready(): bool { return !$this->stopped && (bool)$this->ffi->myphp_cef_ready(); }
@@ -69,7 +90,23 @@ final class Runtime
         $under = $below !== null ? $this->ffi->cast('void*', Mem::addr($below)) : null;
         $id = $this->ffi->myphp_cef_open($parent, $under, $sidebarWidth, $url);
         if ($id === 0) { throw new RuntimeException('Chromium browser creation failed'); }
-        return new PageHandle($this->ffi, $id);
+        $page = new PageHandle($this->ffi, $id);
+        $this->pages[$page] = true;
+        return $page;
+    }
+
+    private function queueDispatch(): void
+    {
+        if ($this->stopped || $this->dispatchQueued || !App::running()) { return; }
+        $this->dispatchQueued = true;
+        App::later($this->dispatch(...));
+    }
+
+    private function dispatch(): void
+    {
+        $this->dispatchQueued = false;
+        if ($this->stopped) { return; }
+        foreach ($this->pages as $page => $_) { $page->dispatchEvents(); }
     }
 
     /** Explicit shutdown; the native registry refuses outstanding handles. */
@@ -78,5 +115,6 @@ final class Runtime
         if ($this->stopped) { throw new RuntimeException('Chromium runtime is already shut down'); }
         if (!$this->ffi->myphp_cef_shutdown()) { throw new RuntimeException('Chromium shutdown refused: close and release all pages first'); }
         $this->stopped = true;
+        self::$active = null;
     }
 }

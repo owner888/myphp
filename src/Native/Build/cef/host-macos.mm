@@ -31,6 +31,13 @@
 
 namespace {
 enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed };
+bool eventsPending = false; // CEF page callbacks and the pump are on the UI thread
+void (*eventWakeup)() = nullptr;
+int nativeCallDepth = 0;
+struct NativeCall {
+    NativeCall() { ++nativeCallDepth; }
+    ~NativeCall() { --nativeCallDepth; }
+};
 struct Event {
     int kind = 0, code = 0, flags = 0;
     std::string url, text;
@@ -50,6 +57,7 @@ struct PageState {
     bool overflow = false;
     void post(Event event) {
         if (overflow) return;
+        eventsPending = true;
         if (events.size() >= maxPending) { overflow = true; return; }
         events.push_back(std::move(event));
     }
@@ -128,12 +136,15 @@ CFAbsoluteTime lastPump = 0;
 uint64_t pumpCount = 0;
 
 void pump() {
-    if (!initialized || pumping || !acceptingPump || ![NSThread isMainThread]) return;
+    if (!initialized || pumping || nativeCallDepth || !acceptingPump || ![NSThread isMainThread]) return;
     pumping = true;
     lastPump = CFAbsoluteTimeGetCurrent();
     ++pumpCount;
     cef_do_message_loop_work();
     pumping = false;
+    // Native wakeup only after CEF returned, never inside a CEF callback.
+    // PHP's wakeup schedules its own later turn to drain the actual events.
+    if (eventsPending && eventWakeup) { eventsPending = false; eventWakeup(); }
 }
 
 void schedulePump(int64_t delayMs) {
@@ -279,9 +290,15 @@ int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* 
     return initialized;
 }
 uint64_t myphp_cef_pump_count() { return pumpCount; }
+void myphp_cef_set_event_wakeup(void (*wake)()) {
+    if (![NSThread isMainThread]) return;
+    eventWakeup = wake;
+    if (wake) eventsPending = true;
+}
 int myphp_cef_ready() { return ready; }
 uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const char* url) {
     if (!ready || ![NSThread isMainThread]) return 0;
+    NativeCall call;
     auto page = std::make_shared<PageState>();
     NSView* host = (__bridge NSView*)container;
     NSRect bounds = host.bounds;
@@ -314,6 +331,7 @@ uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const ch
 int myphp_cef_place(uint64_t id, double x, double y, double width, double height) {
     auto page = findPage(id);
     if (!page || !page->parent || !page->browser || page->closing) return 0;
+    NativeCall call;
     page->parent.hidden = width <= 0 || height <= 0;
     if (page->parent.hidden) return 1;
     page->parent.frame = NSMakeRect(x, page->parent.superview.bounds.size.height - y - height, width, height);
@@ -327,6 +345,7 @@ int myphp_cef_place(uint64_t id, double x, double y, double width, double height
 void myphp_cef_focus(uint64_t id) {
     auto page = findPage(id);
     if (!page || !page->browser || page->closing) return;
+    NativeCall call;
     auto* host = page->browser->get_host(page->browser);
     host->set_focus(host, 1);
     release(host);
@@ -349,6 +368,7 @@ const char* myphp_cef_url(uint64_t id) {
 int myphp_cef_load(uint64_t id, const char* url) {
     auto page = findPage(id);
     if (!page || !page->browser || page->closing) return 0;
+    NativeCall call;
     auto* frame = page->browser->get_main_frame(page->browser);
     if (!frame) return 0;
     String address(url);
@@ -360,6 +380,7 @@ int myphp_cef_load(uint64_t id, const char* url) {
 int myphp_cef_go_back(uint64_t id) {
     auto page = findPage(id);
     if (!page || !page->browser || page->closing || !page->browser->can_go_back(page->browser)) return 0;
+    NativeCall call;
     page->loadStatus = 0;
     page->browser->go_back(page->browser);
     return 1;
@@ -367,6 +388,7 @@ int myphp_cef_go_back(uint64_t id) {
 int myphp_cef_go_forward(uint64_t id) {
     auto page = findPage(id);
     if (!page || !page->browser || page->closing || !page->browser->can_go_forward(page->browser)) return 0;
+    NativeCall call;
     page->loadStatus = 0;
     page->browser->go_forward(page->browser);
     return 1;
@@ -374,6 +396,7 @@ int myphp_cef_go_forward(uint64_t id) {
 int myphp_cef_reload(uint64_t id) {
     auto page = findPage(id);
     if (!page || !page->browser || page->closing) return 0;
+    NativeCall call;
     page->loadStatus = 0;
     page->browser->reload(page->browser);
     return 1;
@@ -381,6 +404,7 @@ int myphp_cef_reload(uint64_t id) {
 void myphp_cef_close(uint64_t id) {
     auto page = findPage(id);
     if (!page || !page->browser || page->closing) return;
+    NativeCall call;
     page->closing = true;
     auto* host = page->browser->get_host(page->browser);
     host->close_browser(host, 1);
@@ -418,6 +442,8 @@ int myphp_cef_live_runtime_handlers() {
 int myphp_cef_shutdown() {
     if (!initialized || !pages.empty() || ![NSThread isMainThread]) return 0;
     stopPump();
+    eventWakeup = nullptr;
+    eventsPending = false;
     cef_shutdown();
     initialized = false;
     ready = false;

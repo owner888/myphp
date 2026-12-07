@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 use MyPHP\{App, CloseEvent, Logger, PathName, QuitEvent, Window, WindowOptions};
 use MyPHP\Native\{Bundle, ObjC};
-use MyPHP\Plugins\Chromium\{Runtime as ChromiumRuntime, PageHandle, PageEventKind};
+use MyPHP\Plugins\Chromium\{Runtime as ChromiumRuntime, PageHandle, PageEvent, PageEventKind};
 use MyPHP\Platform\Darwin\Window as DarwinWindow;
 use MyPHP\UI\{Content, Context, Node};
 
@@ -140,12 +140,13 @@ final class CefSmoke
                 $this->page = $this->cef->open($native->container, $this->composition ? $native->contentView() : null, 220, self::fixtureUrl($this->title()));
                 $this->opened = true;
                 $this->eventCounts = $this->eventCommits = $this->eventTitles = [];
+                $weak = WeakReference::create($this);
+                $this->page->onEvent(static function (PageEvent $event) use ($weak): void { $weak->get()?->recordEvent($event); });
                 $this->surface->page = $this->page;
                 if ($this->composition) { $this->syncPlacement(); }
                 Logger::info('CEF browser created in native window (cycle ' . $this->cycle . ')', 'chromium');
             } catch (RuntimeException $e) { Logger::error($e->getMessage(), 'chromium'); $this->close(); }
         }
-        if ($this->page !== null) { $this->drainEvents(); }
         if ($this->opened && !$this->closing && !$this->cyclePassed && $this->page->loadStatus() === 200 && $this->page->title() === $this->title()) {
             $this->cyclePassed = true;
             $this->status = "Page {$this->cycle} loaded";
@@ -166,12 +167,9 @@ final class CefSmoke
             Logger::error('CEF page timed out, status ' . ($this->page?->loadStatus() ?? 0), 'chromium');
             $this->close();
         }
-        if ($this->closing && (!$this->opened || $this->page->closed())) {
+        if ($this->closing && (!$this->opened || ($this->page->closed() && ($this->eventCounts[PageEventKind::Closed->value] ?? 0) === 1))) {
             if ($this->opened) {
                 Logger::info('CEF browser closed (cycle ' . $this->cycle . '), live page handler objects ' . $this->cef->livePageHandlers(), 'chromium');
-                if (!$this->interactive || $this->navigation) {
-                    if (($this->eventCounts[PageEventKind::Closed->value] ?? 0) !== 1) { throw new RuntimeException('CEF close event missing'); }
-                }
                 $this->page->release();
                 $this->page = $this->surface->page = null;
             }
@@ -248,14 +246,12 @@ final class CefSmoke
         $this->close();
     }
 
-    private function drainEvents(): void
+    private function recordEvent(PageEvent $event): void
     {
-        while (($event = $this->page->nextEvent()) !== null) {
-            $kind = $event->kind->value;
-            $this->eventCounts[$kind] = ($this->eventCounts[$kind] ?? 0) + 1;
-            if ($event->kind === PageEventKind::Commit) { $this->eventCommits[rawurldecode($event->url)] = true; }
-            if ($event->kind === PageEventKind::Title) { $this->eventTitles[$event->text] = true; }
-        }
+        $kind = $event->kind->value;
+        $this->eventCounts[$kind] = ($this->eventCounts[$kind] ?? 0) + 1;
+        if ($event->kind === PageEventKind::Commit) { $this->eventCommits[rawurldecode($event->url)] = true; }
+        if ($event->kind === PageEventKind::Title) { $this->eventTitles[$event->text] = true; }
     }
 
     private function advanceNavigation(): void
@@ -280,11 +276,10 @@ final class CefSmoke
             $this->navStep = 4;
             if (!$this->page->reload()) { $this->navFail('reload refused'); }
         } elseif ($this->navStep === 4 && $this->page->loadCount() > $this->reloadCount && $this->page->loadStatus() === 200) {
-            $this->drainEvents();
             if (!isset($this->eventCommits[rawurldecode(self::fixtureUrl($this->title()))], $this->eventCommits[rawurldecode(self::fixtureUrl('MyPHP Chromium navigation B'))])
                 || !isset($this->eventTitles[$this->title()], $this->eventTitles['MyPHP Chromium navigation B'])
                 || ($this->eventCounts[PageEventKind::Finish->value] ?? 0) < 3) {
-                $this->navFail('native event stream incomplete'); return;
+                return; // the later PHP event dispatch may not have run yet
             }
             $this->navPassed = true;
             Logger::info('CEF native navigation event stream passed', 'chromium');
@@ -389,21 +384,24 @@ final class CefMultiSmoke
         foreach ([$this->left, $this->right] as $surface) { $surface->page?->close(); }
     }
 
-    private function drain(CefSmokeSurface $surface): void
+    private function listen(PageHandle $page): void
     {
-        if ($surface->page === null) { return; }
-        while (($event = $surface->page->nextEvent()) !== null) {
-            if ($event->kind === PageEventKind::Title) { $this->titles[$surface->page->id][$event->text] = true; }
-            if ($event->kind === PageEventKind::Closed) { $this->closeEvents[$surface->page->id] = true; }
-        }
+        $weak = WeakReference::create($this);
+        $id = $page->id;
+        $page->onEvent(static function (PageEvent $event) use ($weak, $id): void { $weak->get()?->recordEvent($id, $event); });
+    }
+
+    private function recordEvent(int $id, PageEvent $event): void
+    {
+        if ($event->kind === PageEventKind::Title) { $this->titles[$id][$event->text] = true; }
+        if ($event->kind === PageEventKind::Closed) { $this->closeEvents[$id] = true; }
     }
 
     private function releaseClosed(CefSmokeSurface $surface): bool
     {
         if ($surface->page === null) { return true; }
         if (!$surface->page->closed()) { return false; }
-        $this->drain($surface);
-        if (!isset($this->closeEvents[$surface->page->id])) { $this->fail('close event missing'); return false; }
+        if (!isset($this->closeEvents[$surface->page->id])) { return false; } // wait for the scheduled PHP event
         try { $surface->page->release(); }
         catch (RuntimeException $e) { $this->fail($e->getMessage()); return false; }
         unset($this->placed[$surface->page->id]);
@@ -413,7 +411,6 @@ final class CefMultiSmoke
 
     private function tick(): void
     {
-        $this->drain($this->left); $this->drain($this->right);
         if (microtime(true) - $this->started > 20) {
             if ($this->failed) { Logger::error('CEF multi-page cleanup timed out', 'chromium'); exit(1); }
             $this->fail('timed out at phase ' . $this->phase);
@@ -422,7 +419,9 @@ final class CefMultiSmoke
             $native = $this->window->native();
             try {
                 $this->left->page = $this->cef->open($native->container, $native->contentView(), 0, self::url('Page A'));
+                $this->listen($this->left->page);
                 $this->right->page = $this->cef->open($native->container, $native->contentView(), 0, self::url('Page B'));
+                $this->listen($this->right->page);
                 if ($this->left->page->id === $this->right->page->id) { $this->fail('two distinct pages required'); }
                 else { $this->place($this->left); $this->place($this->right); $this->phase = 1; }
             } catch (RuntimeException $e) { $this->fail($e->getMessage()); }
@@ -433,9 +432,9 @@ final class CefMultiSmoke
                 $this->phase = 2;
                 if (!$this->left->page->load(self::url('Page A2'))) { $this->fail('navigate A refused'); }
             }
-        } elseif ($this->phase === 2 && $this->loaded($this->left, 'Page A2')) {
+        } elseif ($this->phase === 2 && $this->loaded($this->left, 'Page A2')
+            && isset($this->titles[$this->left->page->id]['Page A2'], $this->titles[$this->right->page->id]['Page B'])) {
             if (!$this->loaded($this->right, 'Page B') || !$this->left->page->canGoBack() || $this->right->page->canGoBack()
-                || !isset($this->titles[$this->left->page->id]['Page A2'], $this->titles[$this->right->page->id]['Page B'])
                 || isset($this->titles[$this->right->page->id]['Page A2'])) { $this->fail('navigation or event crossed page state'); }
             else {
                 Logger::info('CEF multi-page independent title, history and native event stream passed', 'chromium');

@@ -1,6 +1,6 @@
 # Roadmap: Native Chromium browser
 
-**Status: M0 and M1.1 native multi-page plus M1.2 typed PHP wrapper regression passed. M1.3 ordered per-page native events built, interactive verification pending. Public adapter and production qualification remain open.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
+**Status: M0 and M1.1–M1.3 native handles, typed PHP wrapper and ordered native events passed interactive verification. M1.4 event-driven PHP dispatch built; public Page/WebView adapter and production qualification remain open.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
 
 ## Scope and decisions
 
@@ -143,7 +143,13 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 #### M1.3 — Ordered native page event stream
 
 - `PageState` now queues actual CEF address (including same-document), title, main-frame commit, successful finish, failure, loading/history status and close events from UI-thread callbacks. Keep commit/address distinct rather than guessing a commit from URL polling. Refptr callback arguments and userfree frame URL are released. Queue length is bounded to 256 entries, overflow produces explicit drain failure; production byte limits/backpressure and permissions remain to be qualified.
-- `PageHandle::nextEvent()` uses one preallocated FFI struct and copies the URL/text into typed `PageEvent`/`PageEventKind` before native storage is reused. No CEF callback enters PHP and no JSON serialization is needed. The smoke tests drain actual events for navigation A/B/reload and verify independent title/close events per handle. Build/signature/headless tests passed; run `smoke-navigation` and `smoke-multi` interactively, then connect native dispatch and the existing public Page/WebView factory on this event foundation. Production packaging and full security/session adapter remain separate M1 tasks.
+- `PageHandle::nextEvent()` uses one preallocated FFI struct and copies the URL/text into typed `PageEvent`/`PageEventKind` before native storage is reused. No CEF callback enters PHP and no JSON serialization is needed. The smoke tests drain actual events for navigation A/B/reload and verify independent title/close events per handle.
+- Developer ran both `smoke-multi` and `smoke-navigation` at `e9d08ec6`; `independent title, history and native event stream passed` and `native navigation event stream passed`, then zero own handlers and normal shutdown. M1.3 queue ABI and per-page event verification passes.
+
+#### M1.4 — Event-driven PHP dispatch
+
+- When a native CEF callback posts an event, set a pending wake flag. After `cef_do_message_loop_work` returns, the main-thread native pump may signal a retained FFI wakeup; it never calls PHP inside CEF callbacks. Native-call depth guard prevents nested pumping from create/load/place/focus/close calls. Clear the wakeup and timer before shutdown. Retain the Runtime singleton until explicit shutdown so the callback trampoline stays valid.
+- PHP wakeup only coalesces `App::later` dispatch, and dispatch drains the weakly registered `PageHandle` objects through `onEvent` listeners. Release clears listeners; a released handle cannot drain native state. Smoke uses listener callbacks rather than directly polling/draining event queues; state checks wait for asynchronous delivery, including final close event. Runtime still does not install or expose a webpage PHP bridge. Build/signature/headless checks passed; interactive `smoke-multi` and `smoke-navigation` regression pending. Next connect Page/WebView factory and real window placement, initially with explicit restricted capabilities and safe navigation/permission policy; no public option until it works. Production packaging/security/session remain M1 tasks.
 
 - [ ] Opt-in engine selection with existing system webview behavior unchanged; explicit capability/errors for unsupported operations.
 - [ ] Page creation/destruction, navigation, redirects, title/URL/loading state, back/forward, stop/reload, zoom, find, context menus and DevTools.
@@ -209,4 +215,5 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 - [x] Developer confirmed live CSS viewport and automated navigation/back/forward/reload plus shutdown passed; M0 measured feasibility passed.
 - [x] M1.1 native multi-page independent history/close and zero handles/handlers passed.
 - [x] M1.2 typed PHP runtime/handle multi and navigation interactive regression passed.
-- [ ] M1.3 ordered native page events interactive regression; public adapter, full focus/accessibility/clipboard/menus, sandbox policy and production credential lifecycle. No public Chromium backend or browser application has been implemented yet.
+- [x] M1.3 ordered native page events multi/navigation interactive regression passed.
+- [ ] M1.4 event-driven PHP dispatch interactive regression; public adapter, full focus/accessibility/clipboard/menus, sandbox policy and production credential lifecycle. No public Chromium backend or browser application has been implemented yet.

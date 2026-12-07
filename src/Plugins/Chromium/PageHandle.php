@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Chromium;
 
+use Closure;
 use FFI;
+use MyPHP\App;
 use RuntimeException;
 
 /** @internal Typed ownership boundary for one native Chromium page. */
@@ -11,6 +13,7 @@ final class PageHandle
 {
     private bool $released = false;
     private readonly \FFI\CData $event;
+    private ?Closure $listener = null;
 
     /** @internal Runtime::open() creates the native entry. */
     public function __construct(private readonly FFI $ffi, public readonly int $id)
@@ -56,6 +59,22 @@ final class PageHandle
             self::copyString($this->event->url), self::copyString($this->event->text));
     }
 
+    /** @param ?Closure(PageEvent): void $listener Internal adapter consumer. */
+    public function onEvent(?Closure $listener): void
+    {
+        $this->activeId();
+        $this->listener = $listener;
+        if ($listener !== null) { App::later($this->dispatchEvents(...)); }
+    }
+
+    /** Runtime calls this only on a later PHP run-loop turn, never a CEF callback. */
+    public function dispatchEvents(): void
+    {
+        while (!$this->released && $this->listener !== null && ($event = $this->nextEvent()) !== null) {
+            ($this->listener)($event);
+        }
+    }
+
     private static function copyString(mixed $value): string
     {
         return is_string($value) ? $value : ($value === null || FFI::isNull($value) ? '' : FFI::string($value));
@@ -66,5 +85,6 @@ final class PageHandle
     {
         if (!$this->ffi->myphp_cef_release_page($this->activeId())) { throw new RuntimeException('Chromium page release refused: wait for close'); }
         $this->released = true;
+        $this->listener = null;
     }
 }
