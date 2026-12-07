@@ -1,6 +1,6 @@
 # Roadmap: Native Chromium browser
 
-**Status: M0 in progress — external pump, automatic idle test, renderer sandbox initializer and observed helper cleanup passed; navigation runtime and live CSS viewport confirmation remain open. Production profile/security validation remains a separate gate.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
+**Status: M0 feasibility passed on the measured macOS arm64 scope; M1 in progress. The first native multi-page handle prototype is built, interactive retest pending. Production parity/security are not yet established.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
 
 ## Scope and decisions
 
@@ -33,18 +33,19 @@ Tentative public shape, subject to the validation milestone:
 
 Do not start the next milestone while the previous gate is red. Keep actual results, measurements, limitations and completed items in this roadmap. No dates or performance promises until the first measurements.
 
-### M0 — CEF feasibility (first work)
+### M0 — CEF feasibility (measured scope passed)
 
 - [x] Pin an official supported CEF/Chromium release and macOS arm64 distribution, SHA-256 and license inventory; document required SDK/toolchain and exact artifacts.
 - [x] Load the pinned framework via PHP FFI and verify its C API version/hash; compile the sandbox-first helper without directly linking CEF.
 - [x] Compile a test-only Cocoa/CEF host and stage an ad-hoc signed macOS development bundle with the five CEF helper app variants. Verify the bundle signature.
 - [x] Package the smoke host with MyPHP's real static PHP launcher, verify no non-system launcher dependencies, and observe CEF GPU and utility helper processes.
 - [x] Interactive macOS test reaches CEF initialization and creates a browser instance (older copied-PHP smoke bundle).
-- [x] Corrected static MyPHP bundle passes interactive CEF initialization, browser creation, local page title/load, before-close and shutdown. Repeated cycles and real input/composition/sandbox checks remain pending.
-- [ ] Demonstrate a true Chromium page in a framework test host, with a working native GPU sidebar, correctly ordered input, navigation, title and load events.
-- [ ] Prove safe message-loop integration, thread boundaries, reference ownership, sandboxed helper lifecycle, clean shutdown and repeated create/close. No disabling the sandbox to make a demo work.
-- [ ] Validate resize, Retina/scale, mouse/keyboard/IME, accessibility, clipboard, native menus and an overlay or modal over the page; compare native hosting and off-screen rendering if necessary.
-- [ ] Package, sign and launch a self-contained macOS build on a clean environment. Verify that a normal MyPHP app does not load or bundle CEF.
+- [x] Corrected static MyPHP bundle passes interactive CEF initialization, browser creation, local page title/load, before-close and shutdown.
+- [x] Real local Chromium document next to native GPU sidebar, basic Chinese/English input, title/load, history back/forward and reload; developer confirmed live CSS viewport during resize.
+- [x] External main-thread pump, repeated create/close and own handler zero counts; actual renderer/GPU/utility sandbox initializer path and observed helper cleanup. No disabling the sandbox.
+- [x] Basic visual resize, pointer/keyboard/IME and native sheet overlay on interactive macOS; under-Metal native hosting chosen for M1.
+- [x] Static self-contained macOS smoke bundle built, checked for system-only launcher dependencies, signed and launched on a second interactive Mac; ordinary MyPHP control and application-image exclusion tests passed.
+- **Deferred qualification:** full accessibility, scale transitions, clipboard, menus, focus traversal, production signing/clean-machine distribution, full sandbox policy and encrypted persistent profiles are M1/product integration tests. They have not passed. M0 establishes feasibility of the chosen architecture; no release-quality claim.
 - **Gate:** reproducible macOS proof of concept, measured CPU/memory at idle and under navigation, verified packaging and sandbox. Choose the actual public API and compositor based on these results. If a blocker remains, record it and resolve it rather than replacing Chromium with WebKit.
 
 #### M0.1 — SDK and helper build results
@@ -123,9 +124,14 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 - Developer ran `smoke-idle` at `8f378b9f`: loaded interval 15.00 s, 531 native pumps (35.4/s), zero PHP state polls; browser-process CPU 0.30 s (2.03% of one core). Placement summary 1 matched frame, 0 mismatches. Process tree 14 samples: RSS sum mean 647.4 MiB, peak 650.3 MiB (shared pages may be counted twice), `ps` CPU mean 1.43% (rolling estimate, not equivalent to the measured browser-process CPU delta). This is an initial one-page idle baseline including prompt dismissal, not long-term memory/leak or comparative performance evidence.
 - Actual GPU, utility and three renderer helpers each reported successful official sandbox initializer. Seven helper identities were observed during process-tree sampling and none remained visible after browser exit. Final CEF shutdown returned with own handlers `0/0`, runner passed. This verifies the intended sandbox initialization path and observed cleanup, not every renderer policy or all possible transient children. Keychain denial again logged encryption unavailable; test has no credentials, production profile encryption remains M1 validation under stable signing and normal consent.
 - Add `smoke-navigation` with two distinct deterministic local data documents, then history back, forward and reload. Test the native C API's `load_url`, title, main-frame URL, `is_loading`, `can_go_back`/`can_go_forward` and reload completion count. Each returned frame and UTF-16 userfree URL is explicitly released. Runner requires the history smoke marker and final close/shutdown. Build/signature and targeted tests pass; actual navigation runtime pending. No external website or native IPC is exposed by this fixture, and it is not a public Page API.
-- Next: interactive `php -d ffi.enable=1 scripts/cef-sdk.php smoke-navigation` and confirmation of live CSS viewport during drag. With those feasibility gates verified, finalize M0 on the measured scope and proceed to the reusable M1 adapter; production sandbox policy/credentials, real navigation/permissions and full focus/IME handling remain explicitly M1 qualification, not claims of completion.
+- The developer confirmed live CSS viewport updates during drag and ran `smoke-navigation` at `37e88a23`. Logs show A loaded, B loaded/back available, back to A/forward available, forward to B, reload B and history smoke passed, close/shutdown handler counts `0/0`; final `CEF GUI smoke passed`. The navigation interval was 0.09 s, ~0.06 s main-process CPU and 86 native pumps; a short active workload, not an idle or network benchmark. M0's measured feasibility gate passes; record the remaining production qualifications above and begin M1.
 
-### M1 — Reusable Chromium plugin
+### M1 — Reusable Chromium plugin (in progress)
+
+#### M1.1 — Native per-page handles
+
+- Refactor the single-browser native prototype into monotonic page handles and a main-thread registry of per-page state. Each client/display/load/life handler retains its own page state; titles, URL, load count, close and native NSView no longer share process-global variables. `on_before_close` releases that page's browser; the explicit handle release is accepted only after close, and shutdown refuses while any handle remains. This is native groundwork, not a public `WebEngine`/Page API yet.
+- Adapt all existing single-page smoke modes to the new handle ABI. Add `smoke-multi`: two CEF documents in one native window, navigate A while B retains its original title and history, close/release A, expand and navigate B, close/release B and require zero handles and successful shutdown. Build and signature pass, interactive test pending. Next run `smoke-multi` plus regression `smoke-navigation` before exposing the public adapter.
 
 - [ ] Opt-in engine selection with existing system webview behavior unchanged; explicit capability/errors for unsupported operations.
 - [ ] Page creation/destruction, navigation, redirects, title/URL/loading state, back/forward, stop/reload, zoom, find, context menus and DevTools.
@@ -188,4 +194,5 @@ Do not start the next milestone while the previous gate is red. Keep actual resu
 - [x] Corrected native resize placement and sheet interaction reported normal.
 - [x] External native pump interactive smoke passed with native geometry matched and zero loaded PHP state polls.
 - [x] Automatic idle baseline, renderer sandbox initializer and observed helper cleanup passed.
-- [ ] Confirm live CSS viewport during drag and automated navigation; full focus traversal, sandbox policy and production credential lifecycle remain M1 qualification. No public Chromium backend or browser application has been implemented yet.
+- [x] Developer confirmed live CSS viewport and automated navigation/back/forward/reload plus shutdown passed; M0 measured feasibility passed.
+- [ ] M1 native multi-page handles and public adapter, full focus/accessibility/clipboard/menus, sandbox policy and production credential lifecycle. No public Chromium backend or browser application has been implemented yet.

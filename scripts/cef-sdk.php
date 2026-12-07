@@ -10,8 +10,8 @@ require __DIR__ . '/../src/autoload.php';
 Logger::console(true);
 Logger::setLevel(Logger::INFO);
 try {
-    if (count($argv) > 2 || !in_array($argv[1] ?? '', ['probe', 'helper', 'smoke-build', 'smoke-package', 'smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation'], true)) {
-        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle|smoke-navigation');
+    if (count($argv) > 2 || !in_array($argv[1] ?? '', ['probe', 'helper', 'smoke-build', 'smoke-package', 'smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi'], true)) {
+        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle|smoke-navigation|smoke-multi');
     }
     $home = getenv('HOME');
     if (!is_string($home) || $home === '') { throw new RuntimeException('CEF: HOME is required for the SDK cache'); }
@@ -23,7 +23,7 @@ try {
         $output = "$cache/" . CefSdk::DIRECTORY . '-helper';
         CefSdk::buildHelper($sdk, $output);
         Logger::info('Built native macOS helper; not launched by this command', 'chromium');
-    } elseif (in_array($argv[1], ['smoke-build', 'smoke-package', 'smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation'], true)) {
+    } elseif (in_array($argv[1], ['smoke-build', 'smoke-package', 'smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi'], true)) {
         // SDK cache is for development inputs, not application bundles. Launch
         // from a fresh ordinary temporary directory, with an isolated profile.
         $dir = rtrim(sys_get_temp_dir(), '/') . '/myphp-cef-smoke-' . bin2hex(random_bytes(6));
@@ -52,11 +52,13 @@ try {
         $diagnostic = $argv[1] === 'smoke-diagnostic';
         $idle = $argv[1] === 'smoke-idle';
         $navigation = $argv[1] === 'smoke-navigation';
+        $multi = $argv[1] === 'smoke-multi';
+        if ($multi) { Logger::info('Testing independent simultaneous pages and closing one without affecting the other', 'chromium'); }
         if ($navigation) { Logger::info('Testing two local pages, history back/forward and reload', 'chromium'); }
         if ($idle) { Logger::info('Leave page untouched for the 15 second loaded interval; dismiss test keychain prompt promptly', 'chromium'); }
         if ($interactive) { Logger::info('Try resize and keyboard/IME, then close the window (3 minute test limit)', 'chromium'); }
         if ($composition) { Logger::info('Open the native sheet, check it covers Chromium and accepts input, then dismiss it', 'chromium'); }
-        $process = proc_open(["$bundle/Contents/MacOS/MyPHP CEF Probe", $profile, ...($navigation ? ['--navigation'] : ($idle ? ['--idle'] : ($composition ? ['--composition'] : ($interactive ? ['--interactive'] : []))))],
+        $process = proc_open(["$bundle/Contents/MacOS/MyPHP CEF Probe", $profile, ...($multi ? ['--multi'] : ($navigation ? ['--navigation'] : ($idle ? ['--idle'] : ($composition ? ['--composition'] : ($interactive ? ['--interactive'] : [])))))],
             [0 => ['file', Cmd::NULL, 'r'], 1 => ['file', $log, 'w'], 2 => ['redirect', 1]], $pipes);
         if ($process === false) { throw new RuntimeException('CEF: could not launch smoke bundle'); }
         // Also bound startup: AppKit/CEF can block before PHP's GUI timers run.
@@ -125,9 +127,11 @@ try {
             }
         }
         $cycles = $interactive || $idle || $navigation ? 1 : 3;
-        if ($timedOut || $code !== 0 || substr_count($output, 'CEF real page title and load event received (cycle ') !== $cycles
-            || substr_count($output, 'CEF browser closed (cycle ') !== $cycles || !str_contains($output, 'CEF close callback and shutdown completed')
-            || ($navigation && !str_contains($output, 'CEF navigation reload B and history smoke passed'))) {
+        $passed = $multi ? str_contains($output, 'CEF multi-page smoke passed; runtime shutdown complete')
+            : (substr_count($output, 'CEF real page title and load event received (cycle ') === $cycles
+                && substr_count($output, 'CEF browser closed (cycle ') === $cycles && str_contains($output, 'CEF close callback and shutdown completed')
+                && (!$navigation || str_contains($output, 'CEF navigation reload B and history smoke passed')));
+        if ($timedOut || $code !== 0 || !$passed) {
             throw new RuntimeException('CEF GUI smoke ' . ($timedOut ? 'timed out' : "failed ($termination)") . "; bundle and log retained in $dir for diagnosis");
         }
         Logger::info('CEF GUI smoke passed', 'chromium');

@@ -5,6 +5,7 @@ namespace MyPHP\Tests;
 
 use MyPHP\Native\Build\AppImage;
 use MyPHP\Native\Build\CefSdk;
+use MyPHP\UI\{Content, Context, Node};
 
 // Ordinary CI runs no download or Chromium initialization.
 same('cef_binary_' . CefSdk::VERSION . '_macosarm64_minimal.tar.bz2', CefSdk::ARCHIVE, 'CEF: archive identifies the exact platform and release');
@@ -30,6 +31,28 @@ check(!str_contains($smoke, 'myphp_cef_pump()') && str_contains($smoke, 'if (!$t
 $tree = CefSdk::processTree("1 0 4096 0.0 launchd\n30 1 10240 1.2 /Probe.app\n31 30 20480 0.5 /Probe Helper.app\n32 31 4096 0.1 /Probe Helper (Renderer).app\n40 1 99999 9.9 unrelated\n", 30);
 same([30, 31, 32], array_keys($tree), 'CEF: process snapshot includes only the test browser and descendants');
 same([20480, 0.5, '/Probe Helper.app'], [$tree[31]['rss'], $tree[31]['cpu'], $tree[31]['command']], 'CEF: process snapshot preserves size, CPU and command with spaces');
+// M1.1 uses two separate native-hole markers with stable identities. This
+// exercises the same layout/hit-test path without loading Chromium in CI.
+$left = new \stdClass(); $right = new \stdClass(); $showLeft = true;
+$surface = static fn(object $marker) => Representable(static function (Context $c) use ($marker): Node {
+    $n = $c->box(0, 0, 0);
+    $n->webView = $marker; $n->self = Node::STRETCH; $n->focusable = true;
+    return $n;
+}, fills: true);
+$view = function (Context $c) use ($left, $right, $surface, &$showLeft): void {
+    Content::render(fn() => HStack(spacing: 0)(
+        $showLeft ? $surface($left)->id('left') : null,
+        $showLeft ? Divider()->id('separator') : null,
+        $surface($right)->id('right'),
+    ), $c);
+};
+$h = new Headless($view, 800, 400);
+$h->frame(); $h->paint();
+same(2, count($h->rt->webPlaces), 'CEF multi: two independent native holes');
+same([$left, $right], [$h->rt->webViewAt(100, 100), $h->rt->webViewAt(700, 100)], 'CEF multi: pointer goes to the correct page');
+$showLeft = false; $h->frame(); $h->paint();
+same(1, count($h->rt->webPlaces), 'CEF multi: closed page removes its hole');
+same($right, $h->rt->webViewAt(100, 100), 'CEF multi: remaining page expands after sibling closes');
 $bad = tempnam(sys_get_temp_dir(), 'myphp-cef');
 try {
     file_put_contents($bad, 'invalid archive');

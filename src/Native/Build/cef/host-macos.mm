@@ -1,10 +1,14 @@
-// M0 test host only. The public WebView adapter is not implemented yet.
+// M1 native page runtime prototype, used by explicit test hosts only.
+// The public WebView adapter is not implemented yet.
 // CEF owns its threads; no CEF callback enters PHP. PHP drives this on the UI thread.
 #import <AppKit/AppKit.h>
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <memory>
 #include <string>
+#include <type_traits>
+#include <unordered_map>
 #include "include/cef_application_mac.h"
 #include "include/capi/cef_app_capi.h"
 #include "include/capi/cef_browser_capi.h"
@@ -25,12 +29,22 @@
 @end
 
 namespace {
+struct PageState {
+    cef_browser_t* browser = nullptr; // owned until on_before_close
+    NSView* parent = nil;
+    std::string title, url;
+    int loadStatus = 0;
+    uint64_t loadCount = 0;
+    bool closing = false, closed = false;
+};
+
 // CEF C API callback objects are ref counted, including calls from foreign threads.
 template<class T> struct Ref {
     T api{};
     std::atomic<int> refs{1};
+    std::shared_ptr<PageState> page;
     static inline std::atomic<int> live{0};
-    Ref() {
+    explicit Ref(std::shared_ptr<PageState> owner) : page(std::move(owner)) {
         ++live;
         api.base.size = sizeof(T);
         api.base.add_ref = [](cef_base_ref_counted_t* b) { ++from(b)->refs; };
@@ -44,7 +58,11 @@ template<class T> struct Ref {
     }
     ~Ref() { --live; }
     static Ref* from(cef_base_ref_counted_t* b) { return reinterpret_cast<Ref*>(b); }
-    static T* make() { return &(new Ref)->api; }
+    static Ref* fromApi(T* api) { return reinterpret_cast<Ref*>(api); }
+    static T* make(std::shared_ptr<PageState> page = {}) {
+        static_assert(std::is_standard_layout_v<Ref>);
+        return &(new Ref(std::move(page)))->api;
+    }
 };
 struct String {
     cef_string_t value{};
@@ -67,13 +85,14 @@ template<class T> void release(T* value) {
 }
 // Browser callbacks below are all on the UI thread.
 bool initialized = false, ready = false, pumping = false;
-cef_browser_t* browser = nullptr;
-NSView* parent = nil;
-std::string title;
-int loadStatus = 0;
-uint64_t loadCount = 0;
-std::string currentURL;
-bool closed = false;
+std::unordered_map<uint64_t, std::shared_ptr<PageState>> pages;
+uint64_t nextPage = 1; // never reuse a handle during this runtime
+
+std::shared_ptr<PageState> findPage(uint64_t id) {
+    if (![NSThread isMainThread]) return {};
+    auto it = pages.find(id);
+    return it == pages.end() ? nullptr : it->second;
+}
 
 // CEF 158 documents a maximum interval of approximately 33 ms even with
 // external_message_pump. The same native timer also serves AppKit's live
@@ -129,43 +148,54 @@ cef_browser_process_handler_t* processHandler(cef_app_t*) {
     handler->on_schedule_message_pump_work = [](cef_browser_process_handler_t*, int64_t delayMs) { schedulePump(delayMs); };
     return handler;
 }
-cef_display_handler_t* displayHandler(cef_client_t*) {
-    auto* handler = Ref<cef_display_handler_t>::make();
-    handler->on_title_change = [](cef_display_handler_t*, cef_browser_t* source, const cef_string_t* value) {
-        title = utf8(value);
+cef_display_handler_t* displayHandler(cef_client_t* client) {
+    auto* handler = Ref<cef_display_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
+    handler->on_title_change = [](cef_display_handler_t* self, cef_browser_t* source, const cef_string_t* value) {
+        Ref<cef_display_handler_t>::fromApi(self)->page->title = utf8(value);
         release(source);
     };
     return handler;
 }
-cef_load_handler_t* loadHandler(cef_client_t*) {
-    auto* handler = Ref<cef_load_handler_t>::make();
-    handler->on_load_end = [](cef_load_handler_t*, cef_browser_t* source, cef_frame_t* frame, int status) {
-        if (frame->is_main(frame)) { loadStatus = status; ++loadCount; }
+cef_load_handler_t* loadHandler(cef_client_t* client) {
+    auto* handler = Ref<cef_load_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
+    handler->on_load_end = [](cef_load_handler_t* self, cef_browser_t* source, cef_frame_t* frame, int status) {
+        auto& page = Ref<cef_load_handler_t>::fromApi(self)->page;
+        if (frame->is_main(frame)) { page->loadStatus = status; ++page->loadCount; }
         release(frame);
         release(source);
     };
-    handler->on_load_error = [](cef_load_handler_t*, cef_browser_t* source, cef_frame_t* frame, cef_errorcode_t error, const cef_string_t*, const cef_string_t*) {
-        if (frame->is_main(frame)) loadStatus = error;
+    handler->on_load_error = [](cef_load_handler_t* self, cef_browser_t* source, cef_frame_t* frame, cef_errorcode_t error, const cef_string_t*, const cef_string_t*) {
+        if (frame->is_main(frame)) Ref<cef_load_handler_t>::fromApi(self)->page->loadStatus = error;
         release(frame);
         release(source);
     };
     return handler;
 }
-cef_life_span_handler_t* lifeHandler(cef_client_t*) {
-    auto* handler = Ref<cef_life_span_handler_t>::make();
-    // Do not let Chromium close MyPHP's top-level window. The test host closes
-    // the child first and quits only once the on_before_close callback arrives.
-    handler->do_close = [](cef_life_span_handler_t*, cef_browser_t* source) -> int {
-        // The NSView hierarchy must be torn down to complete windowed close.
-        dispatch_async(dispatch_get_main_queue(), ^{ [parent removeFromSuperview]; parent = nil; });
+cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
+    auto* handler = Ref<cef_life_span_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
+    // Close only this page's native child, never another page or the window.
+    handler->do_close = [](cef_life_span_handler_t* self, cef_browser_t* source) -> int {
+        auto page = Ref<cef_life_span_handler_t>::fromApi(self)->page;
+        // Retain the state through the queued teardown, even if PHP releases
+        // its handle as soon as on_before_close has been delivered.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NSView* removing = page->parent;
+            page->parent = nil;
+            [removing removeFromSuperview];
+        });
         release(source);
         return 1;
     };
-    handler->on_before_close = [](cef_life_span_handler_t*, cef_browser_t* source) {
-        release(browser); // our reference from create_browser_sync
-        browser = nullptr;
+    handler->on_before_close = [](cef_life_span_handler_t* self, cef_browser_t* source) {
+        auto page = Ref<cef_life_span_handler_t>::fromApi(self)->page;
+        release(page->browser); // our reference from create_browser_sync
+        page->browser = nullptr;
+        // A parent destroyed externally may skip do_close.
+        NSView* removing = page->parent;
+        page->parent = nil;
+        [removing removeFromSuperview];
         release(source); // the callback's separate transferred reference
-        closed = true;
+        page->closed = true;
     };
     return handler;
 }
@@ -202,114 +232,125 @@ int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* 
 }
 uint64_t myphp_cef_pump_count() { return pumpCount; }
 int myphp_cef_ready() { return ready; }
-int myphp_cef_open(void* container, void* below, int sidebarWidth, const char* url) {
-    if (!ready || browser || ![NSThread isMainThread]) return 0;
+uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const char* url) {
+    if (!ready || ![NSThread isMainThread]) return 0;
+    auto page = std::make_shared<PageState>();
     NSView* host = (__bridge NSView*)container;
     NSRect bounds = host.bounds;
-    parent = [[NSView alloc] initWithFrame:NSMakeRect(sidebarWidth, 0, bounds.size.width - sidebarWidth, bounds.size.height)];
-    parent.autoresizingMask = below ? NSViewNotSizable : (NSViewWidthSizable | NSViewHeightSizable);
-    [host addSubview:parent positioned:below ? NSWindowBelow : NSWindowAbove relativeTo:(__bridge NSView*)below];
+    page->parent = [[NSView alloc] initWithFrame:NSMakeRect(sidebarWidth, 0, bounds.size.width - sidebarWidth, bounds.size.height)];
+    page->parent.autoresizingMask = below ? NSViewNotSizable : (NSViewWidthSizable | NSViewHeightSizable);
+    [host addSubview:page->parent positioned:below ? NSWindowBelow : NSWindowAbove relativeTo:(__bridge NSView*)below];
     cef_window_info_t info{};
     info.size = sizeof(info);
-    info.parent_view = (__bridge void*)parent;
-    info.bounds = {0, 0, static_cast<int>(parent.bounds.size.width), static_cast<int>(parent.bounds.size.height)};
+    info.parent_view = (__bridge void*)page->parent;
+    info.bounds = {0, 0, static_cast<int>(page->parent.bounds.size.width), static_cast<int>(page->parent.bounds.size.height)};
     cef_browser_settings_t settings{};
     settings.size = sizeof(settings);
-    auto* client = Ref<cef_client_t>::make();
+    auto* client = Ref<cef_client_t>::make(page);
     client->get_display_handler = displayHandler;
     client->get_load_handler = loadHandler;
     client->get_life_span_handler = lifeHandler;
     String address(url);
-    closed = false;
-    loadStatus = 0;
-    loadCount = 0;
-    title.clear();
-    // The client reference is transferred to CEF; the returned browser
-    // reference belongs to this host until on_before_close.
-    browser = cef_browser_host_create_browser_sync(&info, client, &address.value, &settings, nullptr, nullptr);
-    if (!browser) { [parent removeFromSuperview]; parent = nil; return 0; }
-    auto* browserHost = browser->get_host(browser);
+    // CEF receives the client reference; each handler retains its page state.
+    page->browser = cef_browser_host_create_browser_sync(&info, client, &address.value, &settings, nullptr, nullptr);
+    if (!page->browser) { [page->parent removeFromSuperview]; page->parent = nil; return 0; }
+    auto* browserHost = page->browser->get_host(page->browser);
     NSView* view = (__bridge NSView*)browserHost->get_window_handle(browserHost);
-    // In the under-Metal experiment, layout owns both frames. Do not let
-    // autoresizing move the CEF view independently during live resize.
     view.autoresizingMask = below ? NSViewNotSizable : (NSViewWidthSizable | NSViewHeightSizable);
-    browserHost->base.release(&browserHost->base);
-    return 1;
+    release(browserHost);
+    const uint64_t id = nextPage++;
+    pages.emplace(id, std::move(page));
+    return id;
 }
 // The test's hole is laid out in MyPHP's flipped window coordinates.
-int myphp_cef_place(double x, double y, double width, double height) {
-    if (!parent || !browser || ![NSThread isMainThread]) return 0;
-    parent.hidden = width <= 0 || height <= 0;
-    if (parent.hidden) return 1;
-    parent.frame = NSMakeRect(x, parent.superview.bounds.size.height - y - height, width, height);
-    // The native browser's own NSView must fill its parent, not inherit a
-    // stale size or offset from the NSView autoresizing step.
-    auto* host = browser->get_host(browser);
+int myphp_cef_place(uint64_t id, double x, double y, double width, double height) {
+    auto page = findPage(id);
+    if (!page || !page->parent || !page->browser || page->closing) return 0;
+    page->parent.hidden = width <= 0 || height <= 0;
+    if (page->parent.hidden) return 1;
+    page->parent.frame = NSMakeRect(x, page->parent.superview.bounds.size.height - y - height, width, height);
+    auto* host = page->browser->get_host(page->browser);
     NSView* view = (__bridge NSView*)host->get_window_handle(host);
-    if (view) view.frame = parent.bounds;
-    const bool matches = view && NSEqualRects(view.frame, parent.bounds);
+    if (view) view.frame = page->parent.bounds;
+    const bool matches = view && NSEqualRects(view.frame, page->parent.bounds);
     release(host);
     return matches;
 }
-void myphp_cef_focus() {
-    if (!browser || ![NSThread isMainThread]) return;
-    auto* host = browser->get_host(browser);
+void myphp_cef_focus(uint64_t id) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return;
+    auto* host = page->browser->get_host(page->browser);
     host->set_focus(host, 1);
     release(host);
 }
-const char* myphp_cef_title() { return title.c_str(); }
-int myphp_cef_load_status() { return loadStatus; }
-uint64_t myphp_cef_load_count() { return loadCount; }
-int myphp_cef_is_loading() { return browser && browser->is_loading(browser); }
-int myphp_cef_can_go_back() { return browser && browser->can_go_back(browser); }
-int myphp_cef_can_go_forward() { return browser && browser->can_go_forward(browser); }
-const char* myphp_cef_url() {
-    currentURL.clear();
-    if (!browser || ![NSThread isMainThread]) return currentURL.c_str();
-    auto* frame = browser->get_main_frame(browser);
+const char* myphp_cef_title(uint64_t id) { auto p = findPage(id); return p ? p->title.c_str() : ""; }
+int myphp_cef_load_status(uint64_t id) { auto p = findPage(id); return p ? p->loadStatus : 0; }
+uint64_t myphp_cef_load_count(uint64_t id) { auto p = findPage(id); return p ? p->loadCount : 0; }
+int myphp_cef_is_loading(uint64_t id) { auto p = findPage(id); return p && p->browser && p->browser->is_loading(p->browser); }
+int myphp_cef_can_go_back(uint64_t id) { auto p = findPage(id); return p && p->browser && p->browser->can_go_back(p->browser); }
+int myphp_cef_can_go_forward(uint64_t id) { auto p = findPage(id); return p && p->browser && p->browser->can_go_forward(p->browser); }
+const char* myphp_cef_url(uint64_t id) {
+    auto page = findPage(id);
+    if (!page) return "";
+    page->url.clear();
+    if (!page->browser) return page->url.c_str();
+    auto* frame = page->browser->get_main_frame(page->browser);
     if (frame) {
         cef_string_userfree_t value = frame->get_url(frame);
-        currentURL = utf8(value);
+        page->url = utf8(value);
         if (value) cef_string_userfree_utf16_free(value);
         release(frame);
     }
-    return currentURL.c_str();
+    return page->url.c_str();
 }
-int myphp_cef_load(const char* url) {
-    if (!browser || ![NSThread isMainThread]) return 0;
-    auto* frame = browser->get_main_frame(browser);
+int myphp_cef_load(uint64_t id, const char* url) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    auto* frame = page->browser->get_main_frame(page->browser);
     if (!frame) return 0;
     String address(url);
-    loadStatus = 0;
+    page->loadStatus = 0;
     frame->load_url(frame, &address.value);
     release(frame);
     return 1;
 }
-int myphp_cef_go_back() {
-    if (![NSThread isMainThread] || !myphp_cef_can_go_back()) return 0;
-    loadStatus = 0;
-    browser->go_back(browser);
+int myphp_cef_go_back(uint64_t id) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing || !page->browser->can_go_back(page->browser)) return 0;
+    page->loadStatus = 0;
+    page->browser->go_back(page->browser);
     return 1;
 }
-int myphp_cef_go_forward() {
-    if (![NSThread isMainThread] || !myphp_cef_can_go_forward()) return 0;
-    loadStatus = 0;
-    browser->go_forward(browser);
+int myphp_cef_go_forward(uint64_t id) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing || !page->browser->can_go_forward(page->browser)) return 0;
+    page->loadStatus = 0;
+    page->browser->go_forward(page->browser);
     return 1;
 }
-int myphp_cef_reload() {
-    if (!browser || ![NSThread isMainThread]) return 0;
-    loadStatus = 0;
-    browser->reload(browser);
+int myphp_cef_reload(uint64_t id) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    page->loadStatus = 0;
+    page->browser->reload(page->browser);
     return 1;
 }
-void myphp_cef_close() {
-    if (!browser || ![NSThread isMainThread]) return;
-    auto* host = browser->get_host(browser);
+void myphp_cef_close(uint64_t id) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return;
+    page->closing = true;
+    auto* host = page->browser->get_host(page->browser);
     host->close_browser(host, 1);
-    host->base.release(&host->base);
+    release(host);
 }
-int myphp_cef_closed() { return closed; }
+int myphp_cef_closed(uint64_t id) { auto p = findPage(id); return p && p->closed; }
+int myphp_cef_release_page(uint64_t id) {
+    auto page = findPage(id);
+    if (!page || !page->closed || page->browser) return 0;
+    pages.erase(id);
+    return 1;
+}
+int myphp_cef_page_count() { return [NSThread isMainThread] ? static_cast<int>(pages.size()) : -1; }
 // Diagnostic only: count our allocated client/handler objects, not CEF's
 // internal references, which may remain alive until its own shutdown.
 int myphp_cef_live_page_handlers() {
@@ -319,9 +360,7 @@ int myphp_cef_live_runtime_handlers() {
     return Ref<cef_app_t>::live + Ref<cef_browser_process_handler_t>::live;
 }
 int myphp_cef_shutdown() {
-    if (!initialized || browser || ![NSThread isMainThread]) return 0;
-    [parent removeFromSuperview];
-    parent = nil;
+    if (!initialized || !pages.empty() || ![NSThread isMainThread]) return 0;
     stopPump();
     cef_shutdown();
     initialized = false;
