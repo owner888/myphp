@@ -190,7 +190,7 @@ final class CefSdk
         self::requireMac();
         self::verifyDirectory($sdk);
         Cmd::run(['xcrun', 'clang++', '-std=c++20', '-O2', '-DCEF_API_VERSION=' . self::API_VERSION, '-DWRAPPING_CEF_SHARED',
-            '-I' . $sdk, '-arch', 'arm64', '-mmacosx-version-min=13.0', '-fobjc-arc', '-dynamiclib',
+            '-I' . $sdk, '-arch', 'arm64', '-mmacosx-version-min=13.0', '-fobjc-arc', '-dynamiclib', '-DMYPHP_CEF_SMOKE=1',
             __DIR__ . '/cef/host-macos.mm', "$sdk/libcef_dll/wrapper/libcef_dll_dylib.cc",
             '-framework', 'AppKit', '-framework', 'Foundation', '-o', $output]);
     }

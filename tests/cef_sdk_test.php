@@ -66,10 +66,18 @@ check(!str_contains($smoke, 'FFI::cdef') && str_contains($smoke, 'ChromiumRuntim
 same([1, 2, 3, 4, 5, 6, 7], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
 check(str_contains($host, 'if (page->overflow) return -2;') && str_contains($host, 'maxPending = 256'), 'CEF: event queue overflow is bounded and explicit');
 check(str_contains($host, 'if (eventsPending && eventWakeup)') && str_contains($host, 'eventWakeup = nullptr;'), 'CEF: native wakeup only after pump and cleared at shutdown');
+check(str_contains($host, '#if !defined(MYPHP_CEF_SMOKE)') && str_contains($host, 'if (fixtureKeychain) return 0;')
+    && str_contains($host, '#if defined(MYPHP_CEF_SMOKE)'), 'CEF: fixture keychain is not a production native build capability');
 check(!str_contains($smoke, '->nextEvent()') && str_contains($smoke, '->onEvent('), 'CEF: smoke consumes scheduled PHP events without polling native event queues');
 $bad = tempnam(sys_get_temp_dir(), 'myphp-cef');
 try {
     file_put_contents($bad, 'invalid archive');
+    if (PHP_OS_FAMILY === 'Darwin' && php_uname('m') === 'arm64') {
+        $rejected = false;
+        try { ChromiumRuntime::start($bad, $bad, '', dirname($bad), '', fixtureKeychain: true); }
+        catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'new empty test profile'); }
+        check($rejected, 'CEF: fixture keychain cannot reuse a nonempty profile or load its native library');
+    }
     foreach ([fn() => CefSdk::verifyArchive($bad), fn() => CefSdk::verifyDirectory($bad)] as $verify) {
         $rejected = false;
         try { $verify(); } catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'SHA-256 mismatch'); }

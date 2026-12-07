@@ -261,7 +261,10 @@ cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
 } // namespace
 
 extern "C" {
-int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* cachePath, const char* executable) {
+int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* cachePath, const char* executable, int fixtureKeychain) {
+#if !defined(MYPHP_CEF_SMOKE)
+    if (fixtureKeychain) return 0; // production native runtime must never use the fixture keychain
+#endif
     if (![NSThread isMainThread] || initialized || NSApp) return 0;
     if (!cef_load_library(libraryPath)) return 0;
     const char* hash = cef_api_hash(CEF_API_VERSION, 0);
@@ -281,6 +284,19 @@ int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* 
     settings.keychain_account_name = keychainAccount.value;
     auto* app = Ref<cef_app_t>::make();
     app->get_browser_process_handler = processHandler;
+#if defined(MYPHP_CEF_SMOKE)
+    // Only explicit local synthetic smoke runs use Chromium's own test double.
+    // Real browser storage must use the normal OS-backed OSCrypt path.
+    if (fixtureKeychain) {
+        app->on_before_command_line_processing = [](cef_app_t*, const cef_string_t* processType, cef_command_line_t* commandLine) {
+            if (!processType || processType->length == 0) {
+                String flag("use-mock-keychain");
+                commandLine->append_switch(commandLine, &flag.value);
+            }
+            release(commandLine);
+        };
+    }
+#endif
     char* args[] = {const_cast<char*>(executable), nullptr};
     cef_main_args_t mainArgs{1, args};
     // cef_initialize consumes the reference created by Ref::make. Releasing

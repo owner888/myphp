@@ -35,7 +35,7 @@ final class Runtime
     }
 
     /** Explicit, bundled runtime only. Must run before Cocoa's shared application is created. */
-    public static function start(string $hostLibrary, string $cefLibrary, string $bundle, string $cache, string $executable): self
+    public static function start(string $hostLibrary, string $cefLibrary, string $bundle, string $cache, string $executable, bool $fixtureKeychain = false): self
     {
         if (PHP_OS_FAMILY !== 'Darwin' || php_uname('m') !== 'arm64') {
             throw new RuntimeException('Chromium prototype requires macOS arm64');
@@ -43,8 +43,11 @@ final class Runtime
         if (self::$active !== null) { throw new RuntimeException('Chromium runtime is already initialized'); }
         if (App::running()) { throw new RuntimeException('Chromium must initialize before App::run'); }
         if (!is_file($hostLibrary) || !is_file($cefLibrary)) { throw new RuntimeException('Chromium runtime is missing from the app bundle'); }
+        if ($fixtureKeychain && (!is_dir($cache) || count(scandir($cache) ?: []) !== 2)) {
+            throw new RuntimeException('Chromium fixture keychain requires a new empty test profile');
+        }
         $ffi = FFI::cdef(<<<'C'
-            int myphp_cef_init(const char*, const char*, const char*, const char*);
+            int myphp_cef_init(const char*, const char*, const char*, const char*, int);
             uint64_t myphp_cef_pump_count(void);
             void myphp_cef_set_event_wakeup(void (*wake)(void));
             int myphp_cef_ready(void);
@@ -72,7 +75,7 @@ final class Runtime
             int myphp_cef_live_runtime_handlers(void);
             int myphp_cef_shutdown(void);
             C, $hostLibrary);
-        if (!$ffi->myphp_cef_init($cefLibrary, $bundle, $cache, $executable)) { throw new RuntimeException('Chromium initialization failed'); }
+        if (!$ffi->myphp_cef_init($cefLibrary, $bundle, $cache, $executable, $fixtureKeychain ? 1 : 0)) { throw new RuntimeException('Chromium initialization failed'); }
         return self::$active = new self($ffi);
     }
 

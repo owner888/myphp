@@ -475,11 +475,12 @@ $idle = ($argv[2] ?? '') === '--idle';
 $navigation = ($argv[2] ?? '') === '--navigation';
 $composition = $idle || $navigation || ($argv[2] ?? '') === '--composition';
 $interactive = !$idle && !$navigation && ($composition || ($argv[2] ?? '') === '--interactive');
+$fixtureKeychain = in_array('--fixture-keychain', array_slice($argv, 2), true);
 if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('CEF smoke cannot create profile'); }
 $_SERVER['argv'] = [$argv[0]]; // smoke profile is not a document to open
 $library = "$bundle/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework";
 Logger::info('Initializing CEF and its Cocoa application', 'chromium');
-$cef = ChromiumRuntime::start("$bundle/Contents/Frameworks/myphp-cef-host.dylib", $library, $bundle, $cache, Bundle::executable());
+$cef = ChromiumRuntime::start("$bundle/Contents/Frameworks/myphp-cef-host.dylib", $library, $bundle, $cache, Bundle::executable(), $fixtureKeychain);
 Logger::info('CEF initialized', 'chromium');
 $smoke = ($argv[2] ?? '') === '--multi' ? new CefMultiSmoke($cef) : new CefSmoke($cef, $interactive, $composition, $idle, $navigation);
 App::whenReady($smoke->start(...));
