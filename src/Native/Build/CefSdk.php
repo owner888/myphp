@@ -183,6 +183,23 @@ final class CefSdk
         return false;
     }
 
+    /** Launch the exact bundle through LaunchServices, as Finder does, not as a shell process. */
+    public static function launchCommand(string $bundle, string $stdout, string $stderr, array $args): array
+    {
+        return ['/usr/bin/open', '-W', '-n', '--stdout', $stdout, '--stderr', $stderr, $bundle, '--args', ...$args];
+    }
+
+    /** The main process only, for graceful CLI interruption; never match a helper or another copy. */
+    public static function bundleProcessId(string $output, string $binary): ?int
+    {
+        foreach (explode("\n", $output) as $line) {
+            if (preg_match('/^\s*(\d+)\s+(.+)$/D', $line, $m) === 1 && self::bundleRunning($m[2], $binary)) {
+                return (int)$m[1];
+            }
+        }
+        return null;
+    }
+
     /** Check the signed app and its static launcher without running it. */
     public static function verifyBundle(string $bundle, string $name): void
     {

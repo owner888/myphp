@@ -3936,6 +3936,71 @@ function phoneSync(TargetDevice $dev, string $app, array $files, bool $restart, 
     }
 }
 
+/** Launch a packaged Chromium app as a normal foreground macOS application, while following its console. */
+function runChromiumBundle(string $bundle, string $binary, string $dir, array $args): void
+{
+    $logs = rtrim(sys_get_temp_dir(), '/') . '/myphp-chromium-run-' . bin2hex(random_bytes(8));
+    mkdir($logs, 0700) || fail('cannot create Chromium run log directory');
+    $streams = [];
+    $process = null;
+    $interrupted = false;
+    $quitSent = false;
+    $handlers = [];
+    $async = false;
+    try {
+        foreach (['stdout', 'stderr'] as $name) {
+            $streams[$name] = fopen("$logs/$name", 'w+b') ?: fail('cannot create Chromium run log');
+        }
+        $cmd = CefSdk::launchCommand($bundle, "$logs/stdout", "$logs/stderr", $args);
+        if (function_exists('pcntl_async_signals')) {
+            $async = pcntl_async_signals();
+            pcntl_async_signals(true);
+            foreach ([SIGINT, SIGTERM, SIGHUP] as $sig) {
+                $handlers[$sig] = pcntl_signal_get_handler($sig);
+                pcntl_signal($sig, static function () use (&$interrupted): void { $interrupted = true; });
+            }
+            // Keep open -W waiting when the terminal interrupts the CLI. The
+            // app is launched by LaunchServices, in its own process group.
+            $cmd = ['/bin/sh', '-c', 'trap "" INT TERM HUP; exec "$@"', 'sh', ...$cmd];
+        }
+        $process = proc_open($cmd, [0 => ['file', Cmd::NULL, 'r'], 1 => ['file', 'php://stdout', 'w'], 2 => ['file', 'php://stderr', 'w']], $pipes, $dir);
+        if ($process === false) { fail('cannot start macOS LaunchServices'); }
+        $drain = static function () use ($streams): void {
+            foreach ($streams as $name => $stream) {
+                fseek($stream, 0, SEEK_CUR); // clear EOF when LaunchServices appends
+                $data = stream_get_contents($stream);
+                if ($data !== false && $data !== '') { fwrite($name === 'stdout' ? STDOUT : STDERR, $data); }
+            }
+        };
+        do {
+            $drain();
+            $status = proc_get_status($process);
+            if ($interrupted && !$quitSent) {
+                $pid = CefSdk::bundleProcessId(Cmd::run(['ps', '-axo', 'pid=,comm=']), $binary);
+                if ($pid !== null) {
+                    [$code, $message] = Cmd::output(['/bin/kill', '-TERM', (string)$pid]);
+                    if ($code === 0) { logf('Requested Chromium app quit'); }
+                    else { warnf('Could not request quit: ' . trim($message) . '; use Cmd+Q in the app'); }
+                    $quitSent = true; // never force-kill or repeatedly signal CEF
+                }
+            }
+            if ($status['running']) { usleep(100_000); }
+        } while ($status['running']);
+        $drain();
+        $code = proc_close($process);
+        $process = null;
+        if ($status['exitcode'] >= 0) { $code = $status['exitcode']; }
+        $code === 0 || fail("macOS LaunchServices exited with status $code");
+    } finally {
+        foreach ($handlers as $sig => $handler) { pcntl_signal($sig, $handler); }
+        if ($handlers !== []) { pcntl_async_signals($async); }
+        if (is_resource($process)) { proc_close($process); }
+        foreach ($streams as $stream) { fclose($stream); }
+        foreach (['stdout', 'stderr'] as $name) { if (is_file("$logs/$name")) { unlink("$logs/$name"); } }
+        rmdir($logs);
+    }
+}
+
 function runCommand(array $args): void
 {
     help($args, "run [flags] [dir] [args...]\n\nBuilds and runs the application on an Android device, iOS simulator, or desktop, and prints its log:\nthe app's own lines, PHP's warnings and errors, and the system's warnings and errors about it.\nOn the desktop, what follows dir goes to the app, its \$argv, a path made absolute: myphp run -d macos examples/photos ~/Pictures.\n\nOn a phone, as Flutter's run: a saved PHP file, or r, hot reloads the app: it loads its views of files\n(Content::file) again, its state kept; R hot restarts it, its state lost; c clears the console, q quits.\nNeither builds it again; a change to the native code (the launcher, the Java, the runtime) needs myphp run again.\n\nFlags:\n  -d, --device id|platform   target device ID, name or platform keyword (android, ios, macos, linux, windows)\n  -v, --verbose              the build's output and every line of the log");
@@ -3950,10 +4015,9 @@ function runCommand(array $args): void
             || fail('Chromium preview runs only on the local arm64 Mac (-d macos)');
         build(['-platform', 'darwin/arm64', '-launcher', 'micro', '-skip-dmg', '-sign', '-', '-debug', $dir]);
         $name = orElse(Dmg::fsName($c['name']), 'app');
-        $binary = path($dir, $c['out']) . "/darwin-arm64/$name.app/Contents/MacOS/$name";
-        logf('Running static Chromium preview (hot reload is not ready)');
-        $code = sh([$binary, ...array_slice(array_values($args), 1)], $dir);
-        $code === 0 || fail("Chromium preview exited with status $code");
+        $bundle = path($dir, $c['out']) . "/darwin-arm64/$name.app";
+        logf('Running static Chromium preview via macOS LaunchServices (hot reload is not ready)');
+        runChromiumBundle($bundle, "$bundle/Contents/MacOS/$name", $dir, array_slice(array_values($args), 1));
         return;
     }
     hintGlobalSkills();

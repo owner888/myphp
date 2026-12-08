@@ -78,6 +78,9 @@ check(str_contains($windowSource, 'deferChromiumClose()') && str_contains($windo
 $binary = '/fixture/Browser.app/Contents/MacOS/Browser';
 check(CefSdk::bundleRunning("/fixture/unrelated\n$binary\n", $binary), 'CEF: running bundle executable is detected before replacement');
 check(!CefSdk::bundleRunning("/fixture/Browser Helper.app/Contents/MacOS/Browser Helper\n/other/Browser.app/Contents/MacOS/Browser\n", $binary), 'CEF: unrelated copies/helpers do not match the bundle path');
+same(42, CefSdk::bundleProcessId(" 41 /fixture/Browser Helper.app/Contents/MacOS/Browser Helper\n 42 $binary\n", $binary), 'CEF: Ctrl+C targets only main bundle process');
+same(null, CefSdk::bundleProcessId(" 43 /other/Browser.app/Contents/MacOS/Browser\n", $binary), 'CEF: Ctrl+C never targets another bundle');
+same(['/usr/bin/open', '-W', '-n', '--stdout', '/fixture/out', '--stderr', '/fixture/err', '/fixture/My Browser.app', '--args', '--smoke', 'two words'], CefSdk::launchCommand('/fixture/My Browser.app', '/fixture/out', '/fixture/err', ['--smoke', 'two words']), 'CEF: LaunchServices uses exact bundle, separate logs and preserved argument boundaries');
 check(str_contains($host, '#if !defined(MYPHP_CEF_SMOKE)') && str_contains($host, 'if (fixtureKeychain) return 0;')
     && str_contains($host, '#if defined(MYPHP_CEF_SMOKE)'), 'CEF: fixture keychain is not a production native build capability');
 check(!str_contains($smoke, '->nextEvent()') && str_contains($smoke, '->onEvent('), 'CEF: smoke consumes scheduled PHP events without polling native event queues');
