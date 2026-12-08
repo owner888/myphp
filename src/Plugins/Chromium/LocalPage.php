@@ -13,7 +13,7 @@ use WeakReference;
 /** @internal Restricted preview adapter; never injects the PHP bridge. */
 final class LocalPage implements Platform\Page
 {
-    public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null;
+    public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null, $onAddress = null;
     public ?Closure $onOpen = null, $onClosedByPage = null, $onPanel = null, $onContextMenu = null, $onPermission = null;
     public ?Closure $onDownload = null, $onDownloadDone = null, $onScheme = null, $onSchemeDownload = null, $onAuth = null, $onCertificate = null;
     private bool $closed = false;
@@ -39,7 +39,7 @@ final class LocalPage implements Platform\Page
                 ($this->onLoading)?->__invoke($e->code !== 0, ($e->flags & 1) !== 0, ($e->flags & 2) !== 0);
                 break;
             case PageEventKind::Address:
-                // Same-document navigation is a separate M1 event task.
+                ($this->onAddress)?->__invoke($e->url);
                 break;
         }
     }

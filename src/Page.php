@@ -19,7 +19,9 @@ use RuntimeException;
  * preventDefault() keeps the window's title), willNavigate (a
  * NavigateEvent, whose preventDefault() keeps the page: a link, a form,
  * the page's script; not loadURL() and friends), didNavigate (the URL: a
- * navigation committed, a new document started), domReady, didFinishLoad,
+ * navigation committed, a new document started), addressChanged (Chromium
+ * preview only: main-frame address, including same-document history changes),
+ * domReady, didFinishLoad,
  * didFailLoad (a LoadError), renderProcessGone (the reason), willDownload
  * (a DownloadEvent, to choose where a download goes or prevent it),
  * downloadDone (a Download), themeColorChanged (themeColor()'s, null for
@@ -48,7 +50,7 @@ use RuntimeException;
  */
 final class Page
 {
-    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'themeColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message'];
+    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'themeColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message'];
     /** How many events wait for a page that never gets ready, as an image (mygo's maxHeldEvents). */
     private const MAX_HELD = 1024;
     /** The forms Page::eval tries, an expression first: one that does not compile is no expression (mygo's evalExpr, evalBody). */
@@ -933,6 +935,9 @@ final class Page
         $w = $this->web;
         if ($w instanceof Plugins\Chromium\LocalPage) {
             $w->onLoading = fn(bool $loading, bool $back, bool $forward) => $this->emit('loadingChanged', $loading, $back, $forward);
+            // An address notification is not a document commit: fragments and
+            // history.pushState must not reset DOM readiness or document state.
+            $w->onAddress = fn(string $url) => $this->emit('addressChanged', $url);
         }
         $w->onNavigate = function (string $url, bool $user, bool $reload, bool $unasked) use ($w): bool {
             $allow = $this->decideNavigation($url, $user, $reload, $unasked);

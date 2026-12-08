@@ -111,6 +111,7 @@ foreach ([0.25, 0.8, 1.0, 1.25, 2.0, 5.0] as $factor) {
     check(abs(PageHandle::zoomFactor(PageHandle::zoomLevel($factor)) - $factor) < 0.00001, 'CEF: zoom factor/level round trip');
 }
 check(in_array('loadingChanged', \MyPHP\Page::EVENTS, true), 'CEF: public Page exposes loading/history transition event');
+check(in_array('addressChanged', \MyPHP\Page::EVENTS, true), 'CEF: public Page exposes main-frame address notifications separately from commit');
 foreach (['zoomIn', 'zoomOut', 'resetZoom'] as $method) {
     check(method_exists(\MyPHP\Page::class, $method), 'CEF: public Page native zoom command ' . $method);
 }

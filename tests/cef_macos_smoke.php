@@ -475,8 +475,8 @@ final class CefApiSmoke
 {
     private ?Window $window = null;
     public ?AppWebView $left = null, $right = null;
-    private array $titles = [], $commits = [], $finishedLoads = [], $loadingTransitions = [];
-    private int $phase = 0;
+    private array $titles = [], $commits = [], $addresses = [], $commitCounts = [], $finishedLoads = [], $loadingTransitions = [];
+    private int $phase = 0, $addressCommitCount = 0;
     private float $started = 0;
     private bool $finished = false, $failed = false;
 
@@ -485,6 +485,11 @@ final class CefApiSmoke
     private static function url(string $title): string
     {
         return 'data:text/html;charset=utf-8,' . rawurlencode('<!doctype html><meta charset="utf-8"><title>' . $title . '</title><h1>' . $title . '</h1><input placeholder="CEF input">');
+    }
+
+    private static function addressFixture(): string
+    {
+        return 'data:text/html;charset=utf-8,' . rawurlencode('<!doctype html><title>Address fixture</title><h1 id="part">Address fixture</h1><script>addEventListener("load",()=>setTimeout(()=>{location.hash="part"},500))</script>');
     }
 
     public function start(): void
@@ -512,6 +517,7 @@ final class CefApiSmoke
         $weak = WeakReference::create($this);
         $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $key): void { $weak->get()?->titled($key, $e->title); });
         $view->page()->on('didNavigate', static function (string $url) use ($weak, $key): void { $weak->get()?->committed($key, $url); });
+        $view->page()->on('addressChanged', static function (string $url) use ($weak, $key): void { $weak->get()?->addressed($key, $url); });
         $view->page()->on('loadingChanged', static function (bool $loading, bool $back, bool $forward) use ($weak, $key): void { $weak->get()?->loading($key, $loading); });
         $weakView = WeakReference::create($view);
         $view->page()->on('didFinishLoad', static function () use ($weak, $weakView, $key): void {
@@ -522,7 +528,8 @@ final class CefApiSmoke
     }
 
     private function titled(string $key, string $title): void { $this->titles[$key] = $title; }
-    private function committed(string $key, string $url): void { $this->commits[$key] = $url; }
+    private function committed(string $key, string $url): void { $this->commits[$key] = $url; $this->commitCounts[$key] = ($this->commitCounts[$key] ?? 0) + 1; }
+    private function addressed(string $key, string $url): void { $this->addresses[$key] = $url; }
     private function loaded(string $key, string $url): void { $this->finishedLoads[$key] = $url; }
     private function loading(string $key, bool $loading): void { $this->loadingTransitions[$key][$loading ? 1 : 0] = true; }
 
@@ -592,9 +599,22 @@ final class CefApiSmoke
         } elseif (!$this->failed && $this->phase === 4 && $this->ready('B', 'Page B2') && isset($this->loadingTransitions['B'][0], $this->loadingTransitions['B'][1])) {
             $this->right->page()->stop(); // command accepted; smoke-stop checks cancellation
             Logger::info('CEF public reload ignoring cache, loading events and stop command passed', 'chromium');
+            $this->addressCommitCount = $this->commitCounts['B'] + 1;
             $this->phase = 5;
+            $this->right->page()->loadURL(self::addressFixture());
+        } elseif (!$this->failed && $this->phase === 5 && rawurldecode($this->addresses['B'] ?? '') === rawurldecode(self::addressFixture() . '#part')) {
+            if ($this->commitCounts['B'] !== $this->addressCommitCount || rawurldecode($this->commits['B']) !== rawurldecode(self::addressFixture())) {
+                $this->fail('fragment address event was treated as a new document');
+            } elseif (!$this->right->page()->canGoBack()) { $this->fail('fragment history missing'); }
+            else { $this->phase = 6; $this->right->page()->goBack(); }
+        } elseif (!$this->failed && $this->phase === 6 && rawurldecode($this->addresses['B'] ?? '') === rawurldecode(self::addressFixture())) {
+            if ($this->commitCounts['B'] !== $this->addressCommitCount || !$this->right->page()->canGoForward()) { $this->fail('fragment back unexpectedly committed or lost forward history'); }
+            else { $this->phase = 7; $this->right->page()->goForward(); }
+        } elseif (!$this->failed && $this->phase === 7 && rawurldecode($this->addresses['B'] ?? '') === rawurldecode(self::addressFixture() . '#part')) {
+            if ($this->commitCounts['B'] !== $this->addressCommitCount) { $this->fail('fragment forward unexpectedly committed'); }
+            else { Logger::info('CEF public same-document address and history smoke passed', 'chromium'); $this->phase = 8; }
         }
-        if ($this->failed || $this->phase === 5) {
+        if ($this->failed || $this->phase === 8) {
             $this->left?->destroy(); $this->right?->destroy();
             $this->left = $this->right = null;
             if ($this->runtime->pageCount() !== 0) { App::after(0.01, $this->tick(...)); return; }
