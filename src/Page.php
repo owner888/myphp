@@ -42,7 +42,10 @@ use RuntimeException;
  *         }
  *     });
  *
- * Without a listener the page shows WebKit's menu as it is. A page's own
+ * On system WebViews without a listener the page shows WebKit's menu as it is.
+ * Chromium preview instead uses its restricted native CEF menu, without PHP
+ * menu customization; newTabRequested listeners enable URL-only tab actions.
+ * A system page's own
  * contextmenu handler that calls preventDefault shows none, and the
  * listeners are not called. What was clicked comes from the page's
  * contextmenu event, which the bridge reports just before, in the page's
@@ -163,8 +166,13 @@ final class Page
             throw new RuntimeException("no page event \"$event\"");
         }
         $k = $this->next++;
+        $tabRequests = $event === 'newTabRequested' && $this->web instanceof Plugins\Chromium\LocalPage;
+        if ($tabRequests && empty($this->listeners[$event])) { $this->web->setTabRequests(true); }
         $this->listeners[$event][$k] = $fn;
-        return function () use ($event, $k): void { unset($this->listeners[$event][$k]); };
+        return function () use ($event, $k, $tabRequests): void {
+            unset($this->listeners[$event][$k]);
+            if ($tabRequests && !$this->destroyed && empty($this->listeners[$event])) { $this->web->setTabRequests(false); }
+        };
     }
 
     private function emit(string $event, mixed ...$args): void

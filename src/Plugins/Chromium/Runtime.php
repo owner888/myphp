@@ -57,6 +57,7 @@ final class Runtime
             uint64_t myphp_cef_pump_count(void);
             void myphp_cef_set_event_wakeup(void (*wake)(void));
             int myphp_cef_ready(void);
+            int myphp_cef_tab_requests(uint64_t, int);
             uint64_t myphp_cef_open(void*, void*, int, const char*);
             int myphp_cef_place(uint64_t, double, double, double, double);
             int myphp_cef_place_clipped(uint64_t, double, double, double, double, double, double, double, double);

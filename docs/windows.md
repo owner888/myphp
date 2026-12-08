@@ -447,7 +447,7 @@ Page events, with `$win->page()->on($event, $fn)`:
 | `audibleChanged` | the page started or stopped making sound (`isAudible()`, `setAudioMuted()`) |
 | `captureStateChanged` | the page started or stopped capturing the camera, the microphone or the display (`captureState()`, `setCaptureState()`) |
 | `willDownload`, `downloadDone` | a download starts or ends (`DownloadEvent`, `Download`) |
-| `contextMenu` | the page's context menu is about to open (`ContextMenuEvent`) |
+| `contextMenu` | the system WebView's context menu is about to open (`ContextMenuEvent`); Chromium preview supplies a restricted native menu instead |
 
 Keep a window on the app's own pages and open other links in the browser:
 

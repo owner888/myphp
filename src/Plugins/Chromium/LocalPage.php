@@ -81,6 +81,10 @@ final class LocalPage implements Platform\Page
     }
 
     public function handle(): mixed { return $this->page->nativeClipView(); }
+    public function setTabRequests(bool $enabled): void
+    {
+        if (!$this->closed && !$this->page->setTabRequests($enabled)) { throw new RuntimeException('Chromium tab request policy refused'); }
+    }
     public function loadURL(string $url): void
     {
         if (!$this->page->load($url)) { throw new RuntimeException('Chromium navigation refused'); }

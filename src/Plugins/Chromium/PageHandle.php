@@ -43,6 +43,7 @@ final class PageHandle
     public function nativeClipView(): mixed { return $this->ffi->myphp_cef_clip_view($this->activeId()); }
 
     public function focus(): void { $this->ffi->myphp_cef_focus($this->activeId()); }
+    public function setTabRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_tab_requests($this->activeId(), $enabled ? 1 : 0); }
     public function title(): string { return $this->ffi->myphp_cef_title($this->activeId()); }
     public function url(): string { return $this->ffi->myphp_cef_url($this->activeId()); }
     public function loadStatus(): int { return $this->ffi->myphp_cef_load_status($this->activeId()); }

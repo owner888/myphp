@@ -5,6 +5,11 @@ declare(strict_types=1);
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 if ($path === '/favicon.ico') { http_response_code(204); return; }
 if ($path === '/redirect') { header('Location: /destination', true, 302); return; }
+if ($path === '/image.svg') {
+    header('Content-Type: image/svg+xml');
+    echo '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100"><rect width="160" height="100" rx="12" fill="#a5d8ff"/><text x="25" y="55" font-size="16">Local image</text></svg>';
+    return;
+}
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
 ?>
@@ -19,6 +24,11 @@ header('Cache-Control: no-store');
 <p><button id="popup">Request script popup (denied)</button> <a href="file:///fixture-denied" target="_blank">Forbidden new-tab URL</a></p>
 <p id="address"></p><p id="fragment">Fragment target</p>
 <p>needle needle NEEDLE 中文 中文</p>
+<h2>Context menu fixture</h2>
+<p>Right-click this page, a link, the image, selected text or the editable field below.</p>
+<p><a href="/destination?from=context-menu">Context link</a> <img src="/image.svg" alt="Context image" width="160" height="100"></p>
+<p>Selectable context fixture text.</p>
+<p><input aria-label="Context edit" value="Editable fixture text"><textarea aria-label="Context textarea">Copy and paste fixture</textarea></p>
 <script>
 const update=()=>document.getElementById('address').textContent=location.href;
 document.getElementById('push').onclick=()=>{history.pushState({},'', '/spa?step=1');update()};

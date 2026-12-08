@@ -15,6 +15,7 @@
 #include "include/capi/cef_app_capi.h"
 #include "include/capi/cef_browser_capi.h"
 #include "include/capi/cef_client_capi.h"
+#include "include/capi/cef_context_menu_handler_capi.h"
 #include "include/capi/cef_find_handler_capi.h"
 #include "include/wrapper/cef_library_loader.h"
 
@@ -53,7 +54,7 @@ struct PageState {
     uint64_t loadCount = 0;
     uint64_t findRequest = 0;
     int lastFindIdentifier = -1, findFloor = -1;
-    bool closing = false, closed = false;
+    bool closing = false, closed = false, tabRequests = false;
     // Bound page-originated title/address churn. Overflow is an explicit
     // error when the consumer next drains, not an unnoticed loss of events.
     static constexpr size_t maxPending = 256;
@@ -296,7 +297,7 @@ cef_find_handler_t* findHandler(cef_client_t* client) {
 // the owning PHP application (no opener, POST replay or JS access).
 void requestNewTab(const std::shared_ptr<PageState>& page, cef_frame_t* frame, const cef_string_t* target,
                    cef_window_open_disposition_t disposition, int userGesture) {
-    if (!remoteEnabled || !userGesture || !frame || !frame->is_main(frame) || !page || page->closing || page->closed) return;
+    if (!remoteEnabled || !userGesture || !frame || !frame->is_main(frame) || !page || !page->tabRequests || page->closing || page->closed) return;
     if (disposition != CEF_WOD_NEW_FOREGROUND_TAB && disposition != CEF_WOD_NEW_BACKGROUND_TAB && disposition != CEF_WOD_NEW_WINDOW) return;
     const auto url = utf8(target);
     if (httpURL(url)) page->post({NewTab, 0, disposition == CEF_WOD_NEW_BACKGROUND_TAB ? 1 : 0, url, {}});
@@ -319,6 +320,113 @@ cef_request_handler_t* requestHandler(cef_client_t* client) {
         if (isDownload || !allowedResource(url)) { *disableDefault = 1; }
         release(request); release(frame); release(source);
         return nullptr;
+    };
+    return handler;
+}
+// The system renders this menu. Build only supported actions from CEF's
+// validated hit-test snapshot; never pass renderer menu objects to PHP.
+enum ContextCommand { OpenLink = MENU_ID_USER_FIRST, CopyLink, OpenImage, CopyImageAddress, CopyPageAddress };
+std::string contextString(cef_string_userfree_t value) {
+    const auto text = utf8(value);
+    if (value) cef_string_userfree_utf16_free(value);
+    return text;
+}
+bool menuURL(const std::string& url) { return remoteEnabled && httpURL(url); }
+void menuItem(cef_menu_model_t* model, int command, const char* title, bool enabled = true) {
+    String label(title);
+    model->add_item(model, command, &label.value);
+    model->set_enabled(model, command, enabled);
+}
+void copyMenuAddress(const std::string& url) {
+    if (!menuURL(url)) return;
+    NSString* value = [[NSString alloc] initWithBytes:url.data() length:url.size() encoding:NSUTF8StringEncoding];
+    if (!value) return;
+    NSPasteboard* board = NSPasteboard.generalPasteboard;
+    [board clearContents];
+    [board setString:value forType:NSPasteboardTypeString];
+}
+cef_context_menu_handler_t* contextMenuHandler(cef_client_t* client) {
+    auto* handler = Ref<cef_context_menu_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
+    handler->on_before_context_menu = [](cef_context_menu_handler_t* self, cef_browser_t* source, cef_frame_t* frame,
+        cef_context_menu_params_t* params, cef_menu_model_t* model) {
+        auto& page = Ref<cef_context_menu_handler_t>::fromApi(self)->page;
+        model->clear(model); // deny unsupported built-ins and renderer custom commands
+        if (!page->closing && !page->closed) {
+            const auto types = params->get_type_flags(params);
+            const auto edit = params->get_edit_state_flags(params);
+            const bool editable = params->is_editable(params) != 0;
+            const bool main = frame && frame->is_main(frame);
+            const auto link = contextString(params->get_link_url(params));
+            const auto image = params->get_media_type(params) == CM_MEDIATYPE_IMAGE ? contextString(params->get_source_url(params)) : std::string{};
+            bool section = false;
+            const auto separate = [&] { if (section) model->add_separator(model); section = true; };
+            if ((types & CM_TYPEFLAG_LINK) && menuURL(link)) {
+                separate();
+                if (main && page->tabRequests) menuItem(model, OpenLink, "Open Link in New Tab");
+                menuItem(model, CopyLink, "Copy Link Address");
+            }
+            if (menuURL(image)) {
+                separate();
+                if (main && page->tabRequests) menuItem(model, OpenImage, "Open Image in New Tab");
+                menuItem(model, CopyImageAddress, "Copy Image Address");
+            }
+            if (editable) {
+                separate();
+                menuItem(model, MENU_ID_UNDO, "Undo", (edit & CM_EDITFLAG_CAN_UNDO) != 0);
+                menuItem(model, MENU_ID_REDO, "Redo", (edit & CM_EDITFLAG_CAN_REDO) != 0);
+                model->add_separator(model);
+                menuItem(model, MENU_ID_CUT, "Cut", (edit & CM_EDITFLAG_CAN_CUT) != 0);
+                menuItem(model, MENU_ID_COPY, "Copy", (edit & CM_EDITFLAG_CAN_COPY) != 0);
+                menuItem(model, MENU_ID_PASTE, "Paste", (edit & CM_EDITFLAG_CAN_PASTE) != 0);
+                menuItem(model, MENU_ID_DELETE, "Delete", (edit & CM_EDITFLAG_CAN_DELETE) != 0);
+                model->add_separator(model);
+                menuItem(model, MENU_ID_SELECT_ALL, "Select All", (edit & CM_EDITFLAG_CAN_SELECT_ALL) != 0);
+            } else if (types & CM_TYPEFLAG_SELECTION) {
+                separate();
+                menuItem(model, MENU_ID_COPY, "Copy", (edit & CM_EDITFLAG_CAN_COPY) != 0);
+            }
+            if (!section) {
+                menuItem(model, MENU_ID_BACK, "Back", source->can_go_back(source) != 0);
+                menuItem(model, MENU_ID_FORWARD, "Forward", source->can_go_forward(source) != 0);
+                menuItem(model, source->is_loading(source) ? MENU_ID_STOPLOAD : MENU_ID_RELOAD, source->is_loading(source) ? "Stop Loading" : "Reload Page");
+                if (menuURL(contextString(params->get_page_url(params)))) {
+                    model->add_separator(model);
+                    menuItem(model, CopyPageAddress, "Copy Page Address");
+                }
+            }
+        }
+        release(model); release(params); release(frame); release(source);
+    };
+    handler->on_context_menu_command = [](cef_context_menu_handler_t* self, cef_browser_t* source, cef_frame_t* frame,
+        cef_context_menu_params_t* params, int command, cef_event_flags_t) -> int {
+        auto& page = Ref<cef_context_menu_handler_t>::fromApi(self)->page;
+        if (!page->closing && !page->closed) {
+            const auto edit = params->get_edit_state_flags(params);
+            const bool editable = params->is_editable(params) != 0;
+            const auto open = [&](const std::string& url) {
+                if (page->tabRequests && frame && frame->is_main(frame) && menuURL(url)) page->post({NewTab, 0, 1, url, {}}); // explicit menu click, background tab
+            };
+            switch (command) {
+                case OpenLink: open(contextString(params->get_link_url(params))); break;
+                case OpenImage: if (params->get_media_type(params) == CM_MEDIATYPE_IMAGE) open(contextString(params->get_source_url(params))); break;
+                case CopyLink: copyMenuAddress(contextString(params->get_link_url(params))); break;
+                case CopyImageAddress: if (params->get_media_type(params) == CM_MEDIATYPE_IMAGE) copyMenuAddress(contextString(params->get_source_url(params))); break;
+                case CopyPageAddress: copyMenuAddress(contextString(params->get_page_url(params))); break;
+                case MENU_ID_BACK: if (source->can_go_back(source)) source->go_back(source); break;
+                case MENU_ID_FORWARD: if (source->can_go_forward(source)) source->go_forward(source); break;
+                case MENU_ID_RELOAD: source->reload(source); break;
+                case MENU_ID_STOPLOAD: source->stop_load(source); break;
+                case MENU_ID_UNDO: if (frame && editable && (edit & CM_EDITFLAG_CAN_UNDO)) frame->undo(frame); break;
+                case MENU_ID_REDO: if (frame && editable && (edit & CM_EDITFLAG_CAN_REDO)) frame->redo(frame); break;
+                case MENU_ID_CUT: if (frame && editable && (edit & CM_EDITFLAG_CAN_CUT)) frame->cut(frame); break;
+                case MENU_ID_COPY: if (frame && (edit & CM_EDITFLAG_CAN_COPY)) frame->copy(frame); break;
+                case MENU_ID_PASTE: if (frame && editable && (edit & CM_EDITFLAG_CAN_PASTE)) frame->paste(frame); break;
+                case MENU_ID_DELETE: if (frame && editable && (edit & CM_EDITFLAG_CAN_DELETE)) frame->del(frame); break;
+                case MENU_ID_SELECT_ALL: if (frame && editable && (edit & CM_EDITFLAG_CAN_SELECT_ALL)) frame->select_all(frame); break;
+            }
+        }
+        release(params); release(frame); release(source);
+        return 1; // consume every command; never fall through to unsupported Chromium actions
     };
     return handler;
 }
@@ -436,6 +544,12 @@ void myphp_cef_set_event_wakeup(void (*wake)()) {
     if (wake) eventsPending = true;
 }
 int myphp_cef_ready() { return ready; }
+int myphp_cef_tab_requests(uint64_t id, int enabled) {
+    auto page = findPage(id);
+    if (!page || page->closing || page->closed) return 0;
+    page->tabRequests = enabled != 0;
+    return 1;
+}
 uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const char* url) {
     if (!ready || ![NSThread isMainThread] || !url || !allowedDocument(url)) return 0;
     NativeCall call;
@@ -456,6 +570,7 @@ uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const ch
     client->get_display_handler = displayHandler;
     client->get_load_handler = loadHandler;
     client->get_find_handler = findHandler;
+    client->get_context_menu_handler = contextMenuHandler;
     client->get_life_span_handler = lifeHandler;
     client->get_request_handler = requestHandler;
     client->get_permission_handler = permissionHandler;
@@ -650,7 +765,7 @@ int myphp_cef_take_event(uint64_t id, myphp_cef_event_t* out) {
 // Diagnostic only: count our allocated client/handler objects, not CEF's
 // internal references, which may remain alive until its own shutdown.
 int myphp_cef_live_page_handlers() {
-    return Ref<cef_client_t>::live + Ref<cef_display_handler_t>::live + Ref<cef_load_handler_t>::live + Ref<cef_find_handler_t>::live + Ref<cef_life_span_handler_t>::live + Ref<cef_request_handler_t>::live + Ref<cef_permission_handler_t>::live + Ref<cef_dialog_handler_t>::live;
+    return Ref<cef_client_t>::live + Ref<cef_display_handler_t>::live + Ref<cef_load_handler_t>::live + Ref<cef_find_handler_t>::live + Ref<cef_context_menu_handler_t>::live + Ref<cef_life_span_handler_t>::live + Ref<cef_request_handler_t>::live + Ref<cef_permission_handler_t>::live + Ref<cef_dialog_handler_t>::live;
 }
 int myphp_cef_live_runtime_handlers() {
     return Ref<cef_app_t>::live + Ref<cef_browser_process_handler_t>::live;
