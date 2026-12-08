@@ -475,7 +475,7 @@ final class CefApiSmoke
 {
     private ?Window $window = null;
     public ?AppWebView $left = null, $right = null;
-    private array $titles = [], $commits = [], $finishedLoads = [];
+    private array $titles = [], $commits = [], $finishedLoads = [], $loadingTransitions = [];
     private int $phase = 0;
     private float $started = 0;
     private bool $finished = false, $failed = false;
@@ -512,6 +512,7 @@ final class CefApiSmoke
         $weak = WeakReference::create($this);
         $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $key): void { $weak->get()?->titled($key, $e->title); });
         $view->page()->on('didNavigate', static function (string $url) use ($weak, $key): void { $weak->get()?->committed($key, $url); });
+        $view->page()->on('loadingChanged', static function (bool $loading, bool $back, bool $forward) use ($weak, $key): void { $weak->get()?->loading($key, $loading); });
         $weakView = WeakReference::create($view);
         $view->page()->on('didFinishLoad', static function () use ($weak, $weakView, $key): void {
             $v = $weakView->get();
@@ -523,6 +524,7 @@ final class CefApiSmoke
     private function titled(string $key, string $title): void { $this->titles[$key] = $title; }
     private function committed(string $key, string $url): void { $this->commits[$key] = $url; }
     private function loaded(string $key, string $url): void { $this->finishedLoads[$key] = $url; }
+    private function loading(string $key, bool $loading): void { $this->loadingTransitions[$key][$loading ? 1 : 0] = true; }
 
     private function ready(string $key, string $title): bool
     {
@@ -563,9 +565,25 @@ final class CefApiSmoke
             $this->right->page()->loadURL(self::url('Page B2'));
         } elseif (!$this->failed && $this->phase === 3 && $this->ready('B', 'Page B2')) {
             Logger::info('CEF public WebView surviving page navigates after sibling destroy', 'chromium');
-            $this->phase = 4;
+            $page = $this->right->page();
+            $page->setZoomFactor(1.25);
+            if (abs($page->zoomFactor() - 1.25) > 0.001) { $this->fail('page zoom factor differs'); }
+            else {
+                $page->setZoomFactor(1.0);
+                if (abs($page->zoomFactor() - 1.0) > 0.001) { $this->fail('page zoom reset differs'); }
+                else {
+                    Logger::info('CEF public zoom and reset passed', 'chromium');
+                    $this->finishedLoads['B'] = ''; $this->loadingTransitions['B'] = [];
+                    $this->phase = 4;
+                    $page->reloadIgnoringCache();
+                }
+            }
+        } elseif (!$this->failed && $this->phase === 4 && $this->ready('B', 'Page B2') && isset($this->loadingTransitions['B'][0], $this->loadingTransitions['B'][1])) {
+            $this->right->page()->stop(); // command accepted; slow-load cancellation is a separate manual check
+            Logger::info('CEF public reload ignoring cache, loading events and stop command passed', 'chromium');
+            $this->phase = 5;
         }
-        if ($this->failed || $this->phase === 4) {
+        if ($this->failed || $this->phase === 5) {
             $this->left?->destroy(); $this->right?->destroy();
             $this->left = $this->right = null;
             if ($this->runtime->pageCount() !== 0) { App::after(0.01, $this->tick(...)); return; }

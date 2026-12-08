@@ -104,6 +104,10 @@ catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'real 
 check($rejected, 'CEF: remote mode can never use the synthetic fixture keychain');
 check(str_contains($host, 'client->get_request_handler = requestHandler;') && str_contains($host, 'handler->on_before_popup'), 'CEF: native preview enforces URL policy and blocks popups');
 check(str_contains($host, 'CEF_PERMISSION_RESULT_DENY') && str_contains($host, 'handler->on_file_dialog'), 'CEF: preview explicitly denies page permissions and local file chooser');
+foreach ([0.25, 0.8, 1.0, 1.25, 2.0, 5.0] as $factor) {
+    check(abs(PageHandle::zoomFactor(PageHandle::zoomLevel($factor)) - $factor) < 0.00001, 'CEF: zoom factor/level round trip');
+}
+check(in_array('loadingChanged', \MyPHP\Page::EVENTS, true), 'CEF: public Page exposes loading/history transition event');
 $bad = tempnam(sys_get_temp_dir(), 'myphp-cef');
 try {
     file_put_contents($bad, 'invalid archive');

@@ -13,7 +13,7 @@ use WeakReference;
 /** @internal Restricted preview adapter; never injects the PHP bridge. */
 final class LocalPage implements Platform\Page
 {
-    public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null;
+    public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null;
     public ?Closure $onOpen = null, $onClosedByPage = null, $onPanel = null, $onContextMenu = null, $onPermission = null;
     public ?Closure $onDownload = null, $onDownloadDone = null, $onScheme = null, $onSchemeDownload = null, $onAuth = null, $onCertificate = null;
     private bool $closed = false;
@@ -35,10 +35,11 @@ final class LocalPage implements Platform\Page
             case PageEventKind::Finish: ($this->onFinish)?->__invoke(); break;
             case PageEventKind::Fail: ($this->onFail)?->__invoke($e->url, $e->code, $e->text); break;
             case PageEventKind::Closed: ($this->onClosedByPage)?->__invoke(); break;
-            case PageEventKind::Address:
             case PageEventKind::Loading:
-                // Available in the native event stream; the public bridge for
-                // same-document navigation/loading events is a later M1 task.
+                ($this->onLoading)?->__invoke($e->code !== 0, ($e->flags & 1) !== 0, ($e->flags & 2) !== 0);
+                break;
+            case PageEventKind::Address:
+                // Same-document navigation is a separate M1 event task.
                 break;
         }
     }
@@ -66,8 +67,7 @@ final class LocalPage implements Platform\Page
     public function goForward(): void { if (!$this->page->goForward()) { throw new RuntimeException('Chromium forward refused'); } }
     public function reload(bool $ignoreCache): void
     {
-        if ($ignoreCache) { $this->unsupported('reload ignoring cache'); }
-        if (!$this->page->reload()) { throw new RuntimeException('Chromium reload refused'); }
+        if (!$this->page->reload($ignoreCache)) { throw new RuntimeException('Chromium reload refused'); }
     }
     public function close(): void
     {
@@ -92,9 +92,9 @@ final class LocalPage implements Platform\Page
     public function processID(): int { $this->unsupported('renderer process ID'); }
     public function sessionState(): string { $this->unsupported('session state'); }
     public function restoreSessionState(string $state): bool { $this->unsupported('session restore'); }
-    public function stop(): void { $this->unsupported('stop'); }
-    public function setZoom(float $f): void { $this->unsupported('zoom'); }
-    public function zoom(): float { return 1.0; } // preview always uses the native default, no override accepted
+    public function stop(): void { if (!$this->page->stop()) { throw new RuntimeException('Chromium stop refused'); } }
+    public function setZoom(float $f): void { if (!$this->page->setZoom($f)) { throw new RuntimeException('Chromium zoom refused'); } }
+    public function zoom(): float { return $this->page->zoom(); }
     public function setUserAgent(string $ua): void { $this->unsupported('user agent override'); }
     public function userAgent(): string { $this->unsupported('user agent query'); }
     public function loadFile(string $path, string $readAccessDir): void { $this->unsupported('local file access'); }

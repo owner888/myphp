@@ -48,7 +48,7 @@ use RuntimeException;
  */
 final class Page
 {
-    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'themeColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message'];
+    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'themeColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message'];
     /** How many events wait for a page that never gets ready, as an image (mygo's maxHeldEvents). */
     private const MAX_HELD = 1024;
     /** The forms Page::eval tries, an expression first: one that does not compile is no expression (mygo's evalExpr, evalBody). */
@@ -919,6 +919,9 @@ final class Page
     private function wire(): void
     {
         $w = $this->web;
+        if ($w instanceof Plugins\Chromium\LocalPage) {
+            $w->onLoading = fn(bool $loading, bool $back, bool $forward) => $this->emit('loadingChanged', $loading, $back, $forward);
+        }
         $w->onNavigate = function (string $url, bool $user, bool $reload, bool $unasked) use ($w): bool {
             $allow = $this->decideNavigation($url, $user, $reload, $unasked);
             if ($allow && $this->pip) {

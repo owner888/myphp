@@ -57,7 +57,19 @@ final class PageHandle
     }
     public function goBack(): bool { return (bool)$this->ffi->myphp_cef_go_back($this->activeId()); }
     public function goForward(): bool { return (bool)$this->ffi->myphp_cef_go_forward($this->activeId()); }
-    public function reload(): bool { return (bool)$this->ffi->myphp_cef_reload($this->activeId()); }
+    public function reload(bool $ignoreCache = false): bool { return (bool)$this->ffi->myphp_cef_reload($this->activeId(), $ignoreCache ? 1 : 0); }
+    public function stop(): bool { return (bool)$this->ffi->myphp_cef_stop($this->activeId()); }
+
+    // Chromium's blink/common/page/page_zoom converts a level with base 1.2;
+    // Page's public API is a factor, with 1.0 meaning the default size.
+    public static function zoomLevel(float $factor): float
+    {
+        if (!is_finite($factor) || $factor < 0.25 || $factor > 5.0) { throw new \InvalidArgumentException('Chromium zoom factor must be between 0.25 and 5'); }
+        return log($factor, 1.2);
+    }
+    public static function zoomFactor(float $level): float { return pow(1.2, $level); }
+    public function setZoom(float $factor): bool { return (bool)$this->ffi->myphp_cef_set_zoom_level($this->activeId(), self::zoomLevel($factor)); }
+    public function zoom(): float { return self::zoomFactor($this->ffi->myphp_cef_get_zoom_level($this->activeId())); }
     public function close(): void { $this->ffi->myphp_cef_close($this->activeId()); }
     public function closed(): bool { return (bool)$this->ffi->myphp_cef_closed($this->activeId()); }
 

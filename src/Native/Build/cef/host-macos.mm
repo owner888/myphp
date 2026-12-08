@@ -507,13 +507,38 @@ int myphp_cef_go_forward(uint64_t id) {
     page->browser->go_forward(page->browser);
     return 1;
 }
-int myphp_cef_reload(uint64_t id) {
+int myphp_cef_reload(uint64_t id, int ignoreCache) {
     auto page = findPage(id);
     if (!page || !page->browser || page->closing) return 0;
     NativeCall call;
     page->loadStatus = 0;
-    page->browser->reload(page->browser);
+    if (ignoreCache) page->browser->reload_ignore_cache(page->browser);
+    else page->browser->reload(page->browser);
     return 1;
+}
+int myphp_cef_stop(uint64_t id) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    NativeCall call;
+    page->browser->stop_load(page->browser);
+    return 1;
+}
+int myphp_cef_set_zoom_level(uint64_t id, double level) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    NativeCall call;
+    auto* host = page->browser->get_host(page->browser);
+    host->set_zoom_level(host, level);
+    release(host);
+    return 1;
+}
+double myphp_cef_get_zoom_level(uint64_t id) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    auto* host = page->browser->get_host(page->browser);
+    double level = host->get_zoom_level(host);
+    release(host);
+    return level;
 }
 void myphp_cef_close(uint64_t id) {
     auto page = findPage(id);

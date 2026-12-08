@@ -63,7 +63,7 @@ return fn() => VStack(spacing: 0)(
   $title = $this->web->page()->eval('document.title');
   ```
 - **`$page->on('didFinishLoad', fn() => ...)` / `$page->on('willNavigate', ...)`**:
-  Listen to navigation and lifecycle events.
+  Listen to navigation and lifecycle events. The Chromium preview additionally emits `loadingChanged` with `(bool loading, bool canGoBack, bool canGoForward)` from CEF; system backends retain their existing events and `isLoading()`/history queries.
 
 ## 3. Custom URL Schemes (`MyPHP\Protocol`)
 

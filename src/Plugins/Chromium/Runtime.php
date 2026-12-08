@@ -72,7 +72,10 @@ final class Runtime
             int myphp_cef_load(uint64_t, const char*);
             int myphp_cef_go_back(uint64_t);
             int myphp_cef_go_forward(uint64_t);
-            int myphp_cef_reload(uint64_t);
+            int myphp_cef_reload(uint64_t, int);
+            int myphp_cef_stop(uint64_t);
+            int myphp_cef_set_zoom_level(uint64_t, double);
+            double myphp_cef_get_zoom_level(uint64_t);
             void myphp_cef_close(uint64_t);
             int myphp_cef_closed(uint64_t);
             int myphp_cef_release_page(uint64_t);
