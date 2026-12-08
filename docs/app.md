@@ -303,8 +303,8 @@ system lists them; see [the language the app shows](i18n.md).
   icon of an app that lives in the menu bar, see [tray
   icons](menus.md#tray-icons); its windows can still show.
   `App::activationPolicy()` returns the policy.
-- `App::focus()` brings the app to the front, and `App::isActive()`
-  reports whether it is there. On macOS, `App::hide()` and `App::show()`
+- `App::focus()` requests foreground activation, and `App::isActive()`
+  reports whether it is there. On macOS 14+ this uses cooperative `NSApplication.activate`; the OS may deliver activation asynchronously or decline it. Observe `App::onDidBecomeActive()` rather than assuming an immediate focus change. On macOS, `App::hide()` and `App::show()`
   hide and show all its windows, and `App::showAboutPanel()` shows the
   standard about panel.
 

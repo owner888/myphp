@@ -453,7 +453,7 @@ final class Window implements Platform\Window, Platform\NativeTips
                 ObjC::msg('v:pl', $parent->native()->ns, 'addChildWindow:ordered:', $this->ns, 1); // NSWindowAbove
             }
             if (!$this->panel) {
-                ObjC::msg('v:b', ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'), 'activateIgnoringOtherApps:', true);
+                $this->b->app()->activate();
             }
         }
     }
@@ -1112,7 +1112,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     {
         ObjC::msg('v:p', $this->ns, 'makeKeyAndOrderFront:', null);
         if (!$this->panel) {
-            ObjC::msg('v:b', ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'), 'activateIgnoringOtherApps:', true);
+            $this->b->app()->activate();
         }
     }
 

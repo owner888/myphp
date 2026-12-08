@@ -176,7 +176,14 @@ final class App implements Platform\AppController
 
     public function activate(): void
     {
-        ObjC::msg('v:b', $this->ns(), 'activateIgnoringOtherApps:', true);
+        $app = $this->ns();
+        // macOS 14+ uses cooperative application activation; the old
+        // ignoringOtherApps flag is deprecated. Activation is asynchronous.
+        if (ObjC::msg('b:p', $app, 'respondsToSelector:', ObjC::sel('activate'))) {
+            ObjC::msg('v:', $app, 'activate');
+        } else {
+            ObjC::msg('v:b', $app, 'activateIgnoringOtherApps:', true);
+        }
     }
 
     public function hide(): void

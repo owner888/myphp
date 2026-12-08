@@ -209,7 +209,8 @@ cef_browser_process_handler_t* processHandler(cef_app_t*) {
     handler->on_already_running_app_relaunch = [](cef_browser_process_handler_t*, cef_command_line_t* commandLine, const cef_string_t*) -> int {
         // The existing MyPHP app owns its windows, not a default Chrome UI.
         // Ignore forwarded arguments until its explicit URL-open policy exists.
-        [NSApp activateIgnoringOtherApps:YES];
+        if (@available(macOS 14.0, *)) { [NSApp activate]; }
+        else { [NSApp activateIgnoringOtherApps:YES]; }
         NSWindow* window = NSApp.keyWindow ?: NSApp.mainWindow;
         if (window) [window makeKeyAndOrderFront:nil];
         release(commandLine);
