@@ -162,6 +162,27 @@ final class CefSdk
         Cmd::run(['codesign', '--force', '--sign', '-', "$frameworks/myphp-cef-host.dylib"]);
     }
 
+    /** Do not replace a bundle whose Chromium browser executable is still running. */
+    public static function assertNotRunning(string $binary): void
+    {
+        self::requireMac();
+        if (self::bundleRunning(Cmd::run(['ps', '-axo', 'comm=']), $binary)) {
+            throw new RuntimeException(basename($binary) . ' is already running; quit the existing app (Cmd+Q) before rebuilding');
+        }
+    }
+
+    /** Match only the main executable path, never unrelated helper processes. */
+    public static function bundleRunning(string $output, string $binary): bool
+    {
+        $expected = realpath($binary) ?: $binary;
+        foreach (explode("\n", $output) as $line) {
+            $command = trim($line);
+            if ($command === $binary || $command === $expected) { return true; }
+            if (basename($command) === basename($binary) && realpath($command) === $expected) { return true; }
+        }
+        return false;
+    }
+
     /** Check the signed app and its static launcher without running it. */
     public static function verifyBundle(string $bundle, string $name): void
     {

@@ -50,6 +50,7 @@ final class Runtime
         }
         $ffi = FFI::cdef(<<<'C'
             int myphp_cef_init(const char*, const char*, const char*, const char*, const char*, const char*, int, int);
+            int myphp_cef_init_exit_code(void);
             uint64_t myphp_cef_pump_count(void);
             void myphp_cef_set_event_wakeup(void (*wake)(void));
             int myphp_cef_ready(void);
@@ -79,7 +80,9 @@ final class Runtime
             int myphp_cef_live_runtime_handlers(void);
             int myphp_cef_shutdown(void);
             C, $hostLibrary);
-        if (!$ffi->myphp_cef_init($cefLibrary, $bundle, $cache, $executable, $keychainService, $keychainAccount, $fixtureKeychain ? 1 : 0, $remote ? 1 : 0)) { throw new RuntimeException('Chromium initialization failed'); }
+        $result = $ffi->myphp_cef_init($cefLibrary, $bundle, $cache, $executable, $keychainService, $keychainAccount, $fixtureKeychain ? 1 : 0, $remote ? 1 : 0);
+        if ($result === 2) { throw new AlreadyRunning('Chromium forwarded the launch to the existing browser session'); }
+        if ($result !== 1) { throw new RuntimeException('Chromium initialization failed (CEF result ' . $ffi->myphp_cef_init_exit_code() . ')'); }
         return self::$active = new self($ffi, $remote);
     }
 
@@ -91,8 +94,13 @@ final class Runtime
         $cache = App::path(PathName::Cache) . '/Chromium';
         if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('Chromium cannot create app cache'); }
         $frameworks = "$bundle/Contents/Frameworks";
-        $runtime = self::start("$frameworks/myphp-cef-host.dylib", "$frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework",
-            $bundle, $cache, Bundle::executable(), remote: true, keychainService: "$identifier Safe Storage", keychainAccount: $identifier);
+        try {
+            $runtime = self::start("$frameworks/myphp-cef-host.dylib", "$frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework",
+                $bundle, $cache, Bundle::executable(), remote: true, keychainService: "$identifier Safe Storage", keychainAccount: $identifier);
+        } catch (AlreadyRunning $e) {
+            Logger::info($e->getMessage(), 'chromium');
+            exit(0); // CEF explicitly requires immediate exit after singleton forwarding
+        }
         Logger::debug('Chromium bundled runtime initialized', 'chromium');
         App::onQuit(static function () use ($runtime): void {
             if (self::$active === $runtime) {

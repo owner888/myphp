@@ -69,6 +69,10 @@ check(!str_contains($smoke, 'FFI::cdef') && str_contains($smoke, 'ChromiumRuntim
 same([1, 2, 3, 4, 5, 6, 7], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
 check(str_contains($host, 'if (page->overflow) return -2;') && str_contains($host, 'maxPending = 256'), 'CEF: event queue overflow is bounded and explicit');
 check(str_contains($host, 'if (eventsPending && eventWakeup)') && str_contains($host, 'eventWakeup = nullptr;'), 'CEF: native wakeup only after pump and cleared at shutdown');
+check(str_contains($host, 'CEF_RESULT_CODE_NORMAL_EXIT_PROCESS_NOTIFIED') && str_contains($runtimeSource, 'catch (AlreadyRunning $e)'), 'CEF: forwarded singleton is a normal app exit');
+$binary = '/fixture/Browser.app/Contents/MacOS/Browser';
+check(CefSdk::bundleRunning("/fixture/unrelated\n$binary\n", $binary), 'CEF: running bundle executable is detected before replacement');
+check(!CefSdk::bundleRunning("/fixture/Browser Helper.app/Contents/MacOS/Browser Helper\n/other/Browser.app/Contents/MacOS/Browser\n", $binary), 'CEF: unrelated copies/helpers do not match the bundle path');
 check(str_contains($host, '#if !defined(MYPHP_CEF_SMOKE)') && str_contains($host, 'if (fixtureKeychain) return 0;')
     && str_contains($host, '#if defined(MYPHP_CEF_SMOKE)'), 'CEF: fixture keychain is not a production native build capability');
 check(!str_contains($smoke, '->nextEvent()') && str_contains($smoke, '->onEvent('), 'CEF: smoke consumes scheduled PHP events without polling native event queues');

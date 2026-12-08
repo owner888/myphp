@@ -1193,6 +1193,9 @@ function build(array $args): void
         $opts['sign'] === '-' || fail('Chromium preview currently supports ad-hoc signing only; Developer ID/notarization is not qualified');
         (($c['macos']['entitlements'] ?? '') === '' && $c['macos']['helperEntitlements'] === []) || fail('Chromium preview custom signing entitlements are not qualified');
         realpath(frameworkOf($c)) === realpath(FRAMEWORK) || fail('Chromium preview requires the same framework checkout as the CLI');
+        $name = orElse(Dmg::fsName($c['name']), 'app');
+        $binary = path($dir, $c['out']) . "/darwin-arm64/$name.app/Contents/MacOS/$name";
+        try { CefSdk::assertNotRunning($binary); } catch (RuntimeException $e) { fail($e->getMessage()); }
     }
     if (isset($c['macos']['notarize']) && !$opts['skipNotarize'] && $opts['sign'] === '-') {
         fail('notarization needs a Developer ID signing identity: set macos.signingIdentity or pass -sign');

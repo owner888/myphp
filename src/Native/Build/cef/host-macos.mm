@@ -141,6 +141,7 @@ template<class T> void release(T* value) {
 }
 // Browser callbacks below are all on the UI thread.
 bool initialized = false, ready = false, pumping = false;
+int initExitCode = -1; // preflight failure until cef_initialize has a result
 std::unordered_map<uint64_t, std::shared_ptr<PageState>> pages;
 uint64_t nextPage = 1; // never reuse a handle during this runtime
 
@@ -205,6 +206,15 @@ cef_browser_process_handler_t* processHandler(cef_app_t*) {
     auto* handler = Ref<cef_browser_process_handler_t>::make();
     handler->on_context_initialized = [](cef_browser_process_handler_t*) { ready = true; };
     handler->on_schedule_message_pump_work = [](cef_browser_process_handler_t*, int64_t delayMs) { schedulePump(delayMs); };
+    handler->on_already_running_app_relaunch = [](cef_browser_process_handler_t*, cef_command_line_t* commandLine, const cef_string_t*) -> int {
+        // The existing MyPHP app owns its windows, not a default Chrome UI.
+        // Ignore forwarded arguments until its explicit URL-open policy exists.
+        [NSApp activateIgnoringOtherApps:YES];
+        NSWindow* window = NSApp.keyWindow ?: NSApp.mainWindow;
+        if (window) [window makeKeyAndOrderFront:nil];
+        release(commandLine);
+        return 1;
+    };
     return handler;
 }
 cef_display_handler_t* displayHandler(cef_client_t* client) {
@@ -372,9 +382,13 @@ int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* 
     // cef_initialize consumes the reference created by Ref::make. Releasing
     // it here would free CEF's live application callback object.
     initialized = cef_initialize(&mainArgs, &settings, app, nullptr) != 0;
-    if (initialized) startPump();
-    return initialized;
+    if (initialized) { initExitCode = 0; startPump(); return 1; }
+    // CEF requires immediate process exit on false; only get_exit_code is
+    // legal here. A forwarded singleton is a normal exit, not a crash.
+    initExitCode = cef_get_exit_code();
+    return initExitCode == CEF_RESULT_CODE_NORMAL_EXIT_PROCESS_NOTIFIED ? 2 : 0;
 }
+int myphp_cef_init_exit_code() { return initExitCode; }
 uint64_t myphp_cef_pump_count() { return pumpCount; }
 void myphp_cef_set_event_wakeup(void (*wake)()) {
     if (![NSThread isMainThread]) return;

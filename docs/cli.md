@@ -45,7 +45,7 @@ into the project.
 
 ## Chromium preview (opt-in)
 
-For an app with `"chromium": true` in `myphp.json`, use `myphp build -platform darwin/arm64 -skip-dmg` or `myphp run -d macos`. The CLI builds a static micro app, stages the pinned CEF framework/Helpers before ad-hoc signing and verifies the bundle. `run` builds and executes the packaged binary without hot reload. Other targets, exec launcher, Developer ID/notarization/custom entitlements, `dev` and `screenshot` are explicitly unsupported for this preview; ordinary apps do not include CEF. See [configuration](configuration.md#chromium-preview-packaging).
+For an app with `"chromium": true` in `myphp.json`, use `myphp build -platform darwin/arm64 -skip-dmg` or `myphp run -d macos`. The CLI builds a static micro app, stages the pinned CEF framework/Helpers before ad-hoc signing and verifies the bundle. `run` builds and executes the packaged binary without hot reload. A Chromium build refuses to replace its bundle while that app is running; quit it (Cmd+Q) before rebuilding. A second launch from another copy with the same profile is forwarded to the existing browser and exits normally. Other targets, exec launcher, Developer ID/notarization/custom entitlements, `dev` and `screenshot` are explicitly unsupported for this preview; ordinary apps do not include CEF. See [configuration](configuration.md#chromium-preview-packaging).
 
 ## myphp analyze
 
