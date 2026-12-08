@@ -337,9 +337,9 @@ final class Menu
         match ($role) {
             'reload' => $page?->reload(),
             'forceReload' => $page?->reloadIgnoringCache(),
-            'resetZoom' => $page?->setZoomFactor(1.0),
-            'zoomIn' => $page?->setZoomFactor(self::nextZoom($page->zoomFactor(), 1)),
-            'zoomOut' => $page?->setZoomFactor(self::nextZoom($page->zoomFactor(), -1)),
+            'resetZoom' => $page?->resetZoom(),
+            'zoomIn' => $page?->zoomIn(),
+            'zoomOut' => $page?->zoomOut(),
             'togglefullscreen' => $w->setFullScreen(!$w->isFullScreen()),
             'minimize' => $w->minimize(),
             'zoom' => $w->isMaximized() ? $w->unmaximize() : $w->maximize(),

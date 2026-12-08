@@ -93,6 +93,7 @@ final class LocalPage implements Platform\Page
     public function sessionState(): string { $this->unsupported('session state'); }
     public function restoreSessionState(string $state): bool { $this->unsupported('session restore'); }
     public function stop(): void { if (!$this->page->stop()) { throw new RuntimeException('Chromium stop refused'); } }
+    public function zoomStep(int $direction): void { if (!$this->page->zoomStep($direction)) { throw new RuntimeException('Chromium zoom command refused'); } }
     public function setZoom(float $f): void { if (!$this->page->setZoom($f)) { throw new RuntimeException('Chromium zoom refused'); } }
     public function zoom(): float { return $this->page->zoom(); }
     public function setUserAgent(string $ua): void { $this->unsupported('user agent override'); }

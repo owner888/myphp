@@ -29,7 +29,7 @@ automatic runtime bootstrap (`myphp run -d macos`, ad-hoc development only).
 It is not a complete browser backend or production distribution yet.
 The test host uses the existing `Window::newWebView()`, `WebView($web)` layout
 and `Page::on('pageTitleUpdated' / 'didNavigate' / 'didFinishLoad' / 'didFailLoad')`
-with navigation/history and explicit destruction. The preview supports `stop()`, `reloadIgnoringCache()`, `setZoomFactor()` / `zoomFactor()` (0.25–5) and real `Page::on('loadingChanged', fn(bool $loading, bool $back, bool $forward))` events on Chromium; initial zoom options and full browser permissions remain unqualified. No PHP bridge/preload,
+with navigation/history and explicit destruction. The preview supports `stop()`, `reloadIgnoringCache()`, `setZoomFactor()` / `zoomFactor()` (0.25–5), native step commands `zoomIn()` / `zoomOut()` / `resetZoom()` (system engines use standard factor steps), and real `Page::on('loadingChanged', fn(bool $loading, bool $back, bool $forward))` events on Chromium; initial zoom options and full browser permissions remain unqualified. Stop cancels pending loading without requesting a new document; keep the WebView mounted and preserve the committed URL on canceled navigation. The `smoke-stop` slow loopback regression is pending interactive verification. No PHP bridge/preload,
 file/custom-scheme navigation, credential URLs, popups, downloads, page
 permission grants or local file chooser are enabled; external requests
 require remote mode. Unsupported options/operations throw. No silent

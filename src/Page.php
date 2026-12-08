@@ -436,6 +436,18 @@ final class Page
     }
 
     public function zoomFactor(): float { return $this->web->zoom(); }
+
+    public function zoomIn(): void { $this->stepZoom(1); }
+    public function zoomOut(): void { $this->stepZoom(-1); }
+    public function resetZoom(): void { $this->stepZoom(0); }
+
+    private function stepZoom(int $direction): void
+    {
+        // Chromium owns its zoom command/history; do not read a potentially
+        // stale factor and write the same step on rapid consecutive commands.
+        if ($this->web instanceof Plugins\Chromium\LocalPage) { $this->web->zoomStep($direction); }
+        else { $this->setZoomFactor($direction === 0 ? 1.0 : Menu::nextZoom($this->zoomFactor(), $direction)); }
+    }
     /** Overrides the user agent; '' restores WebKit's (mygo's SetUserAgent). */
     public function setUserAgent(string $ua): void { $this->web->setUserAgent($ua); }
     public function userAgent(): string { return $this->web->userAgent(); }

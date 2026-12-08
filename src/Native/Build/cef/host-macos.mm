@@ -523,6 +523,16 @@ int myphp_cef_stop(uint64_t id) {
     page->browser->stop_load(page->browser);
     return 1;
 }
+int myphp_cef_zoom_step(uint64_t id, int direction) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    NativeCall call;
+    auto* host = page->browser->get_host(page->browser);
+    const cef_zoom_command_t command = direction > 0 ? CEF_ZOOM_COMMAND_IN : (direction < 0 ? CEF_ZOOM_COMMAND_OUT : CEF_ZOOM_COMMAND_RESET);
+    if (host->can_zoom(host, command)) { host->zoom(host, command); }
+    release(host);
+    return 1; // no-op at the native zoom boundary is normal
+}
 int myphp_cef_set_zoom_level(uint64_t id, double level) {
     auto page = findPage(id);
     if (!page || !page->browser || page->closing) return 0;

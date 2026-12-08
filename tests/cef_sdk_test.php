@@ -108,6 +108,9 @@ foreach ([0.25, 0.8, 1.0, 1.25, 2.0, 5.0] as $factor) {
     check(abs(PageHandle::zoomFactor(PageHandle::zoomLevel($factor)) - $factor) < 0.00001, 'CEF: zoom factor/level round trip');
 }
 check(in_array('loadingChanged', \MyPHP\Page::EVENTS, true), 'CEF: public Page exposes loading/history transition event');
+foreach (['zoomIn', 'zoomOut', 'resetZoom'] as $method) {
+    check(method_exists(\MyPHP\Page::class, $method), 'CEF: public Page native zoom command ' . $method);
+}
 $bad = tempnam(sys_get_temp_dir(), 'myphp-cef');
 try {
     file_put_contents($bad, 'invalid archive');

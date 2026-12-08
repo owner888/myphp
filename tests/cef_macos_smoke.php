@@ -572,14 +572,25 @@ final class CefApiSmoke
                 $page->setZoomFactor(1.0);
                 if (abs($page->zoomFactor() - 1.0) > 0.001) { $this->fail('page zoom reset differs'); }
                 else {
-                    Logger::info('CEF public zoom and reset passed', 'chromium');
-                    $this->finishedLoads['B'] = ''; $this->loadingTransitions['B'] = [];
-                    $this->phase = 4;
-                    $page->reloadIgnoringCache();
+                    $page->zoomIn();
+                    $first = $page->zoomFactor();
+                    $page->zoomIn();
+                    $second = $page->zoomFactor();
+                    $page->zoomOut();
+                    $third = $page->zoomFactor();
+                    $page->resetZoom();
+                    if ($first <= 1.0 || $second <= $first || abs($third - $first) > 0.001 || abs($page->zoomFactor() - 1.0) > 0.001) {
+                        $this->fail('consecutive native zoom commands did not advance/reset');
+                    } else {
+                        Logger::info('CEF public zoom, consecutive native zoom commands and reset passed', 'chromium');
+                        $this->finishedLoads['B'] = ''; $this->loadingTransitions['B'] = [];
+                        $this->phase = 4;
+                        $page->reloadIgnoringCache();
+                    }
                 }
             }
         } elseif (!$this->failed && $this->phase === 4 && $this->ready('B', 'Page B2') && isset($this->loadingTransitions['B'][0], $this->loadingTransitions['B'][1])) {
-            $this->right->page()->stop(); // command accepted; slow-load cancellation is a separate manual check
+            $this->right->page()->stop(); // command accepted; smoke-stop checks cancellation
             Logger::info('CEF public reload ignoring cache, loading events and stop command passed', 'chromium');
             $this->phase = 5;
         }
@@ -688,6 +699,75 @@ final class CefHttpSmoke
     public function passed(): bool { return $this->finished && !$this->failed; }
 }
 
+// A genuinely slow, committed loopback page must remain after Stop.
+final class CefStopSmoke
+{
+    private ?Window $window = null;
+    public ?AppWebView $web = null;
+    private string $title = '', $commit = '';
+    private bool $stopped = false, $loading = false, $failed = false, $finished = false;
+    private float $started = 0, $stoppedAt = 0;
+
+    public function __construct(private readonly ChromiumRuntime $runtime, private readonly string $url)
+    {
+        if (!preg_match('~^http://127\\.0\\.0\\.1:[0-9]+/$~D', $url)) { throw new RuntimeException('Stop smoke requires the local streaming fixture'); }
+    }
+
+    public function start(): void
+    {
+        $this->started = microtime(true);
+        $this->window = new Window(new WindowOptions(title: 'MyPHP Chromium Stop fixture', width: 900, height: 600,
+            content: Content::view(fn() => $this->web === null ? ProgressView() : WebView($this->web))));
+        $this->window->on('close', function (CloseEvent $e): void { if (!$this->finished) { $e->cancel(); $this->fail('closed early'); } });
+        App::onBeforeQuit(function (QuitEvent $e): void { if (!$this->finished) { $e->cancel(); $this->fail('quit early'); } });
+        $this->web = $this->window->newWebView(new WebViewOptions(url: $this->url, page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
+        $weak = WeakReference::create($this);
+        $this->web->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak): void { $weak->get()?->titled($e->title); });
+        $this->web->page()->on('didNavigate', static function (string $url) use ($weak): void { $weak->get()?->committed($url); });
+        $this->web->page()->on('loadingChanged', static function (bool $loading, bool $back, bool $forward) use ($weak): void { $weak->get()?->loading($loading); });
+        $this->window->invalidate();
+        $this->tick();
+    }
+    private function titled(string $title): void { $this->title = $title; }
+    private function committed(string $url): void { $this->commit = $url; }
+    private function loading(bool $loading): void { $this->loading = $loading; }
+    private function fail(string $reason): void { if (!$this->failed) { $this->failed = true; Logger::error('CEF slow Stop fixture failed: ' . $reason, 'chromium'); } }
+
+    private function tick(): void
+    {
+        if (microtime(true) - $this->started > 20) { $this->fail('timed out'); }
+        if (!$this->failed && $this->web !== null) {
+            $page = $this->web->page();
+            if ($this->title === 'Complete fixture') { $this->fail('response completed before effective Stop'); }
+            elseif (!$this->stopped && $this->title === 'Partial fixture' && $this->commit === $this->url && $page->isLoading()) {
+                Logger::info('CEF slow document committed and still loading; issuing Stop', 'chromium');
+                $this->stopped = true;
+                $this->stoppedAt = microtime(true);
+                $page->stop();
+            } elseif ($this->stopped && !$this->loading && !$page->isLoading() && microtime(true) - $this->stoppedAt >= 6) {
+                // Keep the document visible past the server's delayed final
+                // chunk, not merely at the instant stop_load returns.
+                if ($this->title !== 'Partial fixture' || $page->url() !== $this->url) { $this->fail('committed partial document changed'); }
+                else { Logger::info('CEF public stop-load preserves partial document', 'chromium'); }
+                $this->web->destroy(); $this->web = null;
+            }
+        }
+        if ($this->failed) { $this->web?->destroy(); $this->web = null; }
+        if ($this->web === null && $this->runtime->pageCount() === 0) {
+            Logger::info('CEF shutdown requested; Stop fixture zero page handles', 'chromium');
+            $this->runtime->shutdown();
+            Logger::info('CEF shutdown returned; live page/runtime handler objects ' . $this->runtime->livePageHandlers() . '/' . $this->runtime->liveRuntimeHandlers(), 'chromium');
+            $this->finished = true;
+            if ($this->runtime->livePageHandlers() !== 0 || $this->runtime->liveRuntimeHandlers() !== 0) { $this->failed = true; }
+            if (!$this->failed && $this->stopped) { Logger::info('CEF public stop-load smoke passed', 'chromium'); }
+            App::quit();
+            return;
+        }
+        App::after(0.01, $this->tick(...));
+    }
+    public function passed(): bool { return $this->finished && !$this->failed && $this->stopped; }
+}
+
 $bundle = Bundle::path() ?? throw new RuntimeException('CEF smoke must run in a MyPHP app bundle');
 $cache = $argv[1] ?? App::path(PathName::Cache) . '/smoke-' . bin2hex(random_bytes(6));
 $idle = ($argv[2] ?? '') === '--idle';
@@ -695,7 +775,7 @@ $navigation = ($argv[2] ?? '') === '--navigation';
 $composition = $idle || $navigation || ($argv[2] ?? '') === '--composition';
 $interactive = !$idle && !$navigation && ($composition || ($argv[2] ?? '') === '--interactive');
 $fixtureKeychain = in_array('--fixture-keychain', array_slice($argv, 2), true);
-$remote = ($argv[2] ?? '') === '--http';
+$remote = in_array($argv[2] ?? '', ['--http', '--stop'], true);
 if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('CEF smoke cannot create profile'); }
 $_SERVER['argv'] = [$argv[0]]; // smoke profile is not a document to open
 $library = "$bundle/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework";
@@ -706,6 +786,7 @@ $smoke = match ($argv[2] ?? '') {
     '--multi' => new CefMultiSmoke($cef),
     '--api' => new CefApiSmoke($cef),
     '--http' => new CefHttpSmoke($cef),
+    '--stop' => new CefStopSmoke($cef, $argv[3] ?? ''),
     default => new CefSmoke($cef, $interactive, $composition, $idle, $navigation),
 };
 App::whenReady($smoke->start(...));

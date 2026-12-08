@@ -68,6 +68,7 @@ final class PageHandle
         return log($factor, 1.2);
     }
     public static function zoomFactor(float $level): float { return pow(1.2, $level); }
+    public function zoomStep(int $direction): bool { return (bool)$this->ffi->myphp_cef_zoom_step($this->activeId(), $direction); }
     public function setZoom(float $factor): bool { return (bool)$this->ffi->myphp_cef_set_zoom_level($this->activeId(), self::zoomLevel($factor)); }
     public function zoom(): float { return self::zoomFactor($this->ffi->myphp_cef_get_zoom_level($this->activeId())); }
     public function close(): void { $this->ffi->myphp_cef_close($this->activeId()); }
