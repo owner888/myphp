@@ -15,10 +15,15 @@ header('Cache-Control: no-store');
 <h1>Navigation fixture</h1>
 <p><a href="/redirect">HTTP redirect to /destination</a> <a href="#fragment">Same-document fragment</a></p>
 <p><button id="push">Push SPA state</button><button id="replace">Replace SPA state</button></p>
+<p><a href="/destination?from=blank" target="_blank" rel="noopener">Open foreground tab</a> <a href="/destination?from=modifier">Cmd-click for background tab</a></p>
+<p><button id="popup">Request script popup (denied)</button> <a href="file:///fixture-denied" target="_blank">Forbidden new-tab URL</a></p>
 <p id="address"></p><p id="fragment">Fragment target</p>
 <script>
 const update=()=>document.getElementById('address').textContent=location.href;
 document.getElementById('push').onclick=()=>{history.pushState({},'', '/spa?step=1');update()};
 document.getElementById('replace').onclick=()=>{history.replaceState({},'', '/spa?step=2');update()};
+document.getElementById('popup').onclick=()=>window.open('/destination','fixturePopup','width=320,height=240');
 addEventListener('popstate',update);addEventListener('hashchange',update);update();
+// A page without a user gesture must not create an application tab.
+addEventListener('load',()=>window.open('/destination?from=automatic','_blank'));
 </script>

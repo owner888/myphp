@@ -13,7 +13,7 @@ use WeakReference;
 /** @internal Restricted preview adapter; never injects the PHP bridge. */
 final class LocalPage implements Platform\Page
 {
-    public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null, $onAddress = null;
+    public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null, $onAddress = null, $onNewTab = null;
     public ?Closure $onOpen = null, $onClosedByPage = null, $onPanel = null, $onContextMenu = null, $onPermission = null;
     public ?Closure $onDownload = null, $onDownloadDone = null, $onScheme = null, $onSchemeDownload = null, $onAuth = null, $onCertificate = null;
     private bool $closed = false;
@@ -40,6 +40,13 @@ final class LocalPage implements Platform\Page
                 break;
             case PageEventKind::Address:
                 ($this->onAddress)?->__invoke($e->url);
+                break;
+            case PageEventKind::NewTab:
+                // Native popup creation is always canceled. Without an app
+                // listener, this optional URL-only request has no effect.
+                if (Runtime::allowsDocumentURL($e->url, true) && (str_starts_with($e->url, 'https://') || str_starts_with($e->url, 'http://'))) {
+                    ($this->onNewTab)?->__invoke($e->url, ($e->flags & 1) !== 0);
+                }
                 break;
         }
     }

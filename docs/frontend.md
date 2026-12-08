@@ -63,7 +63,7 @@ return fn() => VStack(spacing: 0)(
   $title = $this->web->page()->eval('document.title');
   ```
 - **`$page->on('didFinishLoad', fn() => ...)` / `$page->on('willNavigate', ...)`**:
-  Listen to navigation and lifecycle events. The Chromium preview additionally emits `loadingChanged` with `(bool loading, bool canGoBack, bool canGoForward)` from CEF, and `addressChanged` with the main-frame URL including same-document changes (not a new-document `didNavigate`); system backends retain their existing events and `isLoading()`/history queries.
+  Listen to navigation and lifecycle events. The Chromium preview additionally emits `loadingChanged` with `(bool loading, bool canGoBack, bool canGoForward)` from CEF, and `addressChanged` with the main-frame URL including same-document changes (not a new-document `didNavigate`); system backends retain their existing events and `isLoading()`/history queries. Chromium `newTabRequested` optionally offers a validated user-gesture main-frame HTTP(S) URL and background flag; native popup creation stays canceled, and the application may create its own independent tab. No listener means no open; no opener or form replay.
 
 ## 3. Custom URL Schemes (`MyPHP\Protocol`)
 

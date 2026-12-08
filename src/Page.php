@@ -21,7 +21,8 @@ use RuntimeException;
  * the page's script; not loadURL() and friends), didNavigate (the URL: a
  * navigation committed, a new document started), addressChanged (Chromium
  * preview only: main-frame address, including same-document history changes),
- * domReady, didFinishLoad,
+ * newTabRequested (Chromium preview only: user-initiated HTTP(S) tab URL
+ * and background flag, native popup canceled), domReady, didFinishLoad,
  * didFailLoad (a LoadError), renderProcessGone (the reason), willDownload
  * (a DownloadEvent, to choose where a download goes or prevent it),
  * downloadDone (a Download), themeColorChanged (themeColor()'s, null for
@@ -50,7 +51,7 @@ use RuntimeException;
  */
 final class Page
 {
-    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'themeColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message'];
+    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'newTabRequested', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'themeColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message'];
     /** How many events wait for a page that never gets ready, as an image (mygo's maxHeldEvents). */
     private const MAX_HELD = 1024;
     /** The forms Page::eval tries, an expression first: one that does not compile is no expression (mygo's evalExpr, evalBody). */
@@ -538,6 +539,8 @@ final class Page
      * returns the options of the window to open the page in, or null to
      * deny it. Without a handler, http(s) URLs open in the browser and
      * the rest is denied. The new page keeps its opener (window.opener).
+     * Chromium preview instead denies native popups and offers the optional
+     * newTabRequested URL-only event; it does not use this window handler.
      */
     public function setWindowOpenHandler(?Closure $fn): void
     {
@@ -938,6 +941,7 @@ final class Page
             // An address notification is not a document commit: fragments and
             // history.pushState must not reset DOM readiness or document state.
             $w->onAddress = fn(string $url) => $this->emit('addressChanged', $url);
+            $w->onNewTab = fn(string $url, bool $background) => $this->emit('newTabRequested', $url, $background);
         }
         $w->onNavigate = function (string $url, bool $user, bool $reload, bool $unasked) use ($w): bool {
             $allow = $this->decideNavigation($url, $user, $reload, $unasked);

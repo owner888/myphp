@@ -31,7 +31,7 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab };
 bool eventsPending = false; // CEF page callbacks and the pump are on the UI thread
 void (*eventWakeup)() = nullptr;
 int nativeCallDepth = 0;
@@ -264,16 +264,27 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
     };
     return handler;
 }
-cef_request_handler_t* requestHandler(cef_client_t*) {
-    auto* handler = Ref<cef_request_handler_t>::make();
+// Never create a native popup from a renderer request. A user-initiated
+// HTTP(S) tab disposition can instead be offered as a URL-only request to
+// the owning PHP application (no opener, POST replay or JS access).
+void requestNewTab(const std::shared_ptr<PageState>& page, cef_frame_t* frame, const cef_string_t* target,
+                   cef_window_open_disposition_t disposition, int userGesture) {
+    if (!remoteEnabled || !userGesture || !frame || !frame->is_main(frame) || !page || page->closing || page->closed) return;
+    if (disposition != CEF_WOD_NEW_FOREGROUND_TAB && disposition != CEF_WOD_NEW_BACKGROUND_TAB && disposition != CEF_WOD_NEW_WINDOW) return;
+    const auto url = utf8(target);
+    if (httpURL(url)) page->post({NewTab, 0, disposition == CEF_WOD_NEW_BACKGROUND_TAB ? 1 : 0, url, {}});
+}
+cef_request_handler_t* requestHandler(cef_client_t* client) {
+    auto* handler = Ref<cef_request_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
     handler->on_before_browse = [](cef_request_handler_t*, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request, int, int) -> int {
         const bool allowed = allowedDocument(requestURL(request));
         release(request); release(frame); release(source);
         return !allowed;
     };
-    handler->on_open_urlfrom_tab = [](cef_request_handler_t*, cef_browser_t* source, cef_frame_t* frame, const cef_string_t*, cef_window_open_disposition_t, int) -> int {
+    handler->on_open_urlfrom_tab = [](cef_request_handler_t* self, cef_browser_t* source, cef_frame_t* frame, const cef_string_t* target, cef_window_open_disposition_t disposition, int gesture) -> int {
+        requestNewTab(Ref<cef_request_handler_t>::fromApi(self)->page, frame, target, disposition, gesture);
         release(frame); release(source);
-        return 1; // new/different browser disposition is not supported yet
+        return 1; // app owns tab creation; source browser never follows it
     };
     handler->get_resource_request_handler = [](cef_request_handler_t*, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request,
         int, int isDownload, const cef_string_t*, int* disableDefault) -> cef_resource_request_handler_t* {
@@ -303,11 +314,12 @@ cef_dialog_handler_t* dialogHandler(cef_client_t*) {
 }
 cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
     auto* handler = Ref<cef_life_span_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
-    handler->on_before_popup = [](cef_life_span_handler_t*, cef_browser_t* source, cef_frame_t* frame, int,
-        const cef_string_t*, const cef_string_t*, cef_window_open_disposition_t, int, const cef_popup_features_t*,
+    handler->on_before_popup = [](cef_life_span_handler_t* self, cef_browser_t* source, cef_frame_t* frame, int,
+        const cef_string_t* target, const cef_string_t*, cef_window_open_disposition_t disposition, int gesture, const cef_popup_features_t*,
         cef_window_info_t*, cef_client_t**, cef_browser_settings_t*, cef_dictionary_value_t**, int*) -> int {
+        requestNewTab(Ref<cef_life_span_handler_t>::fromApi(self)->page, frame, target, disposition, gesture);
         release(frame); release(source);
-        return 1; // no popup windows in the restricted preview
+        return 1; // actual Chromium popup creation remains denied
     };
     // Close only this page's native child, never another page or the window.
     handler->do_close = [](cef_life_span_handler_t* self, cef_browser_t* source) -> int {

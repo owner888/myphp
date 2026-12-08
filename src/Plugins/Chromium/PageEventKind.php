@@ -13,4 +13,5 @@ enum PageEventKind: int
     case Fail = 5;
     case Loading = 6;
     case Closed = 7;
+    case NewTab = 8;
 }
