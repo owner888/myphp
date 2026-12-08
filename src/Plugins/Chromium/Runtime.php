@@ -4,8 +4,8 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Chromium;
 
 use FFI;
-use MyPHP\{App, Logger};
-use MyPHP\Native\Mem;
+use MyPHP\{App, Logger, PathName};
+use MyPHP\Native\{Bundle, Mem};
 use Throwable;
 use WeakMap;
 use WeakReference;
@@ -35,9 +35,10 @@ final class Runtime
     }
 
     /** Explicit, bundled runtime only. Must run before Cocoa's shared application is created. */
-    public static function start(string $hostLibrary, string $cefLibrary, string $bundle, string $cache, string $executable, bool $fixtureKeychain = false, bool $remote = false): self
+    public static function start(string $hostLibrary, string $cefLibrary, string $bundle, string $cache, string $executable, bool $fixtureKeychain = false, bool $remote = false, string $keychainService = 'MyPHP CEF Probe Safe Storage', string $keychainAccount = 'MyPHP CEF Probe'): self
     {
         if ($fixtureKeychain && $remote) { throw new RuntimeException('Chromium remote browsing requires the real keychain'); }
+        if ($keychainService === '' || $keychainAccount === '') { throw new RuntimeException('Chromium requires an app-specific keychain identity'); }
         if (PHP_OS_FAMILY !== 'Darwin' || php_uname('m') !== 'arm64') {
             throw new RuntimeException('Chromium prototype requires macOS arm64');
         }
@@ -48,7 +49,7 @@ final class Runtime
             throw new RuntimeException('Chromium fixture keychain requires a new empty test profile');
         }
         $ffi = FFI::cdef(<<<'C'
-            int myphp_cef_init(const char*, const char*, const char*, const char*, int, int);
+            int myphp_cef_init(const char*, const char*, const char*, const char*, const char*, const char*, int, int);
             uint64_t myphp_cef_pump_count(void);
             void myphp_cef_set_event_wakeup(void (*wake)(void));
             int myphp_cef_ready(void);
@@ -78,8 +79,27 @@ final class Runtime
             int myphp_cef_live_runtime_handlers(void);
             int myphp_cef_shutdown(void);
             C, $hostLibrary);
-        if (!$ffi->myphp_cef_init($cefLibrary, $bundle, $cache, $executable, $fixtureKeychain ? 1 : 0, $remote ? 1 : 0)) { throw new RuntimeException('Chromium initialization failed'); }
+        if (!$ffi->myphp_cef_init($cefLibrary, $bundle, $cache, $executable, $keychainService, $keychainAccount, $fixtureKeychain ? 1 : 0, $remote ? 1 : 0)) { throw new RuntimeException('Chromium initialization failed'); }
         return self::$active = new self($ffi, $remote);
+    }
+
+    /** @internal App::run only for an explicitly opted-in static app bundle. */
+    public static function startBundled(): void
+    {
+        $bundle = Bundle::path() ?? throw new RuntimeException('Chromium requires a bundled MyPHP application');
+        $identifier = Bundle::info('CFBundleIdentifier') ?? throw new RuntimeException('Chromium requires an app bundle identifier');
+        $cache = App::path(PathName::Cache) . '/Chromium';
+        if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('Chromium cannot create app cache'); }
+        $frameworks = "$bundle/Contents/Frameworks";
+        $runtime = self::start("$frameworks/myphp-cef-host.dylib", "$frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework",
+            $bundle, $cache, Bundle::executable(), remote: true, keychainService: "$identifier Safe Storage", keychainAccount: $identifier);
+        Logger::debug('Chromium bundled runtime initialized', 'chromium');
+        App::onQuit(static function () use ($runtime): void {
+            if (self::$active === $runtime) {
+                $runtime->shutdown();
+                Logger::info('Chromium bundled runtime shutdown complete; handles ' . $runtime->pageCount() . ', live handlers ' . $runtime->livePageHandlers() . '/' . $runtime->liveRuntimeHandlers(), 'chromium');
+            }
+        });
     }
 
     public static function current(): self
@@ -98,6 +118,14 @@ final class Runtime
         if (!$remote || (!str_starts_with($url, 'https://') && !str_starts_with($url, 'http://')) || preg_match('/[\x00-\x20\x7f]/', $url)) { return false; }
         $parts = parse_url($url);
         return is_array($parts) && ($parts['host'] ?? '') !== '' && !isset($parts['user']) && !isset($parts['pass']);
+    }
+
+    /** @internal App::ready waits before calling application whenReady listeners. */
+    public function awaitReady(): void
+    {
+        $deadline = microtime(true) + 10;
+        App::wait(fn() => $this->ready() || microtime(true) >= $deadline);
+        if (!$this->ready()) { throw new RuntimeException('Chromium context initialization timed out'); }
     }
 
     public function remoteEnabled(): bool { return $this->remote; }

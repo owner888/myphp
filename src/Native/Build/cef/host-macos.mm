@@ -328,7 +328,8 @@ cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
 } // namespace
 
 extern "C" {
-int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* cachePath, const char* executable, int fixtureKeychain, int remote) {
+int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* cachePath, const char* executable, const char* service, const char* account, int fixtureKeychain, int remote) {
+    if (!service || !*service || !account || !*account) return 0;
     if (fixtureKeychain && remote) return 0; // never use synthetic credentials for real browsing
 #if !defined(MYPHP_CEF_SMOKE)
     if (fixtureKeychain) return 0; // production native runtime must never use the fixture keychain
@@ -348,7 +349,7 @@ int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* 
     settings.root_cache_path = cache.value;
     // CEF API 15600+ supports an application-specific OSCrypt keychain identity.
     // Never access another Chromium application's existing Safe Storage item.
-    String keychainService("MyPHP CEF Probe Safe Storage"), keychainAccount("MyPHP CEF Probe");
+    String keychainService(service), keychainAccount(account);
     settings.keychain_service_name = keychainService.value;
     settings.keychain_account_name = keychainAccount.value;
     auto* app = Ref<cef_app_t>::make();

@@ -43,6 +43,10 @@ into the project.
 | `-name name` | the application name (default: the directory's name) |
 | `-template native\|3d` | the project template (default `native`) |
 
+## Chromium preview (opt-in)
+
+For an app with `"chromium": true` in `myphp.json`, use `myphp build -platform darwin/arm64 -skip-dmg` or `myphp run -d macos`. The CLI builds a static micro app, stages the pinned CEF framework/Helpers before ad-hoc signing and verifies the bundle. `run` builds and executes the packaged binary without hot reload. Other targets, exec launcher, Developer ID/notarization/custom entitlements, `dev` and `screenshot` are explicitly unsupported for this preview; ordinary apps do not include CEF. See [configuration](configuration.md#chromium-preview-packaging).
+
 ## myphp analyze
 
 ```sh

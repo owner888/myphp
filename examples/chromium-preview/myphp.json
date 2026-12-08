@@ -1,0 +1,7 @@
+{
+    "name": "Chromium Preview",
+    "identifier": "org.myphp.chromium.preview",
+    "version": "0.1.0",
+    "entry": "main.php",
+    "chromium": true
+}

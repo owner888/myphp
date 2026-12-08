@@ -21,10 +21,12 @@ $view = fn() => VStack(spacing: 0)(
 WebViews and their bridge behave as before. The experimental
 `WebEngine::Chromium` selection currently requires an explicitly initialized
 bundled macOS arm64 CEF development runtime and **untrusted documents**.
-The default preview mode accepts local fixtures (`about:blank` or
-`data:text/html;charset=utf-8,`); an explicitly remote-enabled runtime adds
-restricted HTTP(S), with real keychain required. It is not a general browser
-backend or automatic CEF packager yet.
+The local fixture test mode accepts `about:blank` or
+`data:text/html;charset=utf-8,`; an explicitly remote-enabled runtime adds
+restricted HTTP(S), with real keychain required. Set `"chromium": true` in
+`myphp.json` to build the experimental macOS arm64 static app with CEF and
+automatic runtime bootstrap (`myphp run -d macos`, ad-hoc development only).
+It is not a complete browser backend or production distribution yet.
 The test host uses the existing `Window::newWebView()`, `WebView($web)` layout
 and `Page::on('pageTitleUpdated' / 'didNavigate' / 'didFinishLoad' / 'didFailLoad')`
 with navigation/history and explicit destruction. No PHP bridge/preload,
@@ -32,7 +34,7 @@ file/custom-scheme navigation, credential URLs, popups, downloads, page
 permission grants or local file chooser are enabled; external requests
 require remote mode. Unsupported options/operations throw. No silent
 fallback to the system engine. See the [browser roadmap](../browser-roadmap.md)
-and `scripts/cef-sdk.php smoke-api` / `smoke-http` for integration tests.
+and `examples/chromium-preview` (`myphp run -d macos examples/chromium-preview --smoke`) for normal CLI packaging/HTTPS verification; `scripts/cef-sdk.php` still supplies internal fixture tests.
 
 ## Creating and controlling a `WebView`
 

@@ -24,7 +24,9 @@ foreach (['darwin', 'windows', 'linux', 'ios', 'android'] as $platform) {
 $host = (string)file_get_contents(__DIR__ . '/../src/Native/Build/cef/host-macos.mm');
 check(CefSdk::API_VERSION >= 15600 && str_contains($host, 'settings.keychain_service_name = keychainService.value;')
     && str_contains($host, 'settings.keychain_account_name = keychainAccount.value;')
-    && str_contains($host, 'MyPHP CEF Probe Safe Storage'), 'CEF: smoke uses its own keychain identity, not Chromium defaults');
+    && str_contains($host, 'String keychainService(service), keychainAccount(account)'), 'CEF: native uses explicit keychain identity, not Chromium defaults');
+$runtimeSource = (string)file_get_contents(__DIR__ . '/../src/Plugins/Chromium/Runtime.php');
+check(str_contains($runtimeSource, 'MyPHP CEF Probe Safe Storage') && str_contains($runtimeSource, 'keychainService: "$identifier Safe Storage"'), 'CEF: smoke has its test identity; bundled app uses its own identifier');
 check(!str_contains($host, 'app->base.release') && !str_contains($host, 'client->base.release'), 'CEF: app and client references are transferred, not double-released');
 check(str_contains($host, 'settings.external_message_pump = 1;') && str_contains($host, 'on_schedule_message_pump_work')
     && str_contains($host, 'NSEventTrackingRunLoopMode') && str_contains($host, 'NSModalPanelRunLoopMode'), 'CEF: native scheduler runs during live resize and modal loops');

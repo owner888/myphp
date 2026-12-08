@@ -113,6 +113,21 @@ try {
     $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
     same([0, false, false], [proc_close($p), is_dir("$created/build"), is_dir("$created/.myphp")], "myphp clean deletes build artifacts: $out");
 
+    // Opt-in Chromium config must never silently use the system engine or
+    // begin an unsupported target build/device install.
+    $chromium = "$dir/chromium";
+    mkdir($chromium);
+    file_put_contents("$chromium/myphp.json", json_encode(['chromium' => true]));
+    foreach ([['build', '-platform', 'linux/amd64', $chromium], ['dev', $chromium], ['screenshot', $chromium]] as $cmd) {
+        $p = proc_open([PHP_BINARY, $bin, ...$cmd], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+        check(proc_close($p) !== 0 && str_contains($out, 'Chromium preview'), 'Chromium unsupported command fails explicitly: ' . implode(' ', $cmd));
+    }
+    file_put_contents("$chromium/myphp.json", json_encode(['chromium' => 'yes']));
+    $p = proc_open([PHP_BINARY, $bin, 'analyze', $chromium], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+    check(proc_close($p) !== 0 && str_contains($out, 'chromium must be a boolean'), 'Chromium config is explicitly typed');
+
     // install-skills links globally into $HOME/.agents/skills/myphp-app (and $HOME/.claude/skills when ~/.claude exists)
     $fakeHome = "$dir/fake_home";
     mkdir("$fakeHome/.claude", 0755, true);

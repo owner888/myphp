@@ -370,6 +370,13 @@ final class App
         if (self::$running) {
             throw new RuntimeException('App::run called twice');
         }
+        // CEF requires its NSApplication subclass before Cocoa's shared
+        // application is made. Only an explicitly opted-in static bundle
+        // starts it; code generation and ordinary apps remain unchanged.
+        $generate = getenv('MYPHP_GENERATE');
+        if (($generate === false || $generate === '') && (Native\Bundle::plist()['MyPHPChromium'] ?? false) === true) {
+            Plugins\Chromium\Runtime::startBundled();
+        }
         self::$running = true;
         self::$startDir = (string)getcwd();
         Native\Login::takeArg();
@@ -402,6 +409,7 @@ final class App
     /** @internal the backend finished launching the app (mygo's handleReady) */
     public static function ready(): void
     {
+        if ((Native\Bundle::plist()['MyPHPChromium'] ?? false) === true) { Plugins\Chromium\Runtime::current()->awaitReady(); }
         self::$ready = true;
         Locales::start(); // the language the app shows and the user's formats, before the menus and windows show them
         MemoryWatch::start(); // in development: what the process holds, logged every 10 s, and a warning as it nears memory_limit or keeps growing

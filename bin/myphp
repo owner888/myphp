@@ -53,7 +53,7 @@ TXT;
 
 require FRAMEWORK . '/src/autoload.php';
 
-use MyPHP\Native\Build\{AppImage, Bundle, Cmd, Codesign, Deb, DeviceManager, Dmg, Emulators, FfiGen, Icns, JniGen, Linux, MachO, Pkgbuild, Provisioning, Resources, Slug, Strings, TargetDevice, Upload, Windows, WinSign};
+use MyPHP\Native\Build\{AppImage, Bundle, CefSdk, Cmd, Codesign, Deb, DeviceManager, Dmg, Emulators, FfiGen, Icns, JniGen, Linux, MachO, Pkgbuild, Provisioning, Resources, Slug, Strings, TargetDevice, Upload, Windows, WinSign};
 
 /** What a command failed of: main prints it and exits with 1; myphp dev reports a failed build and goes on. */
 final class Failure extends RuntimeException {}
@@ -339,18 +339,22 @@ function project(array $args): array
     $c['version'] = orElse((string)($c['version'] ?? ''), '0.1.0');
     $c['entry'] = orElse((string)($c['entry'] ?? ''), !is_file("$dir/app.php") && is_file("$dir/main.php") ? 'main.php' : 'app.php');
     $c['out'] = orElse((string)($c['out'] ?? ''), 'dist');
+    $c['chromium'] ??= false;
+    is_bool($c['chromium']) || $bad('chromium must be a boolean');
     if (($c['icon'] ?? '') === '' && is_file("$dir/resources/icon.png")) {
         $c['icon'] = 'resources/icon.png';
     }
     $m = $c['macos'] ?? [];
     is_array($m) && ($m === [] || !array_is_list($m)) || $bad('macos is an object');
-    $m['minimumSystemVersion'] = orElse((string)($m['minimumSystemVersion'] ?? ''), '12.0');
+    $m['minimumSystemVersion'] = orElse((string)($m['minimumSystemVersion'] ?? ''), $c['chromium'] ? '13.0' : '12.0');
+    !$c['chromium'] || version_compare($m['minimumSystemVersion'], '13.0', '>=') || $bad('Chromium preview requires macOS 13.0 or later');
     $m['signingIdentity'] = orElse((string)($m['signingIdentity'] ?? ''), '-');
     $m['dmgTitle'] = orElse((string)($m['dmgTitle'] ?? ''), $c['name']);
     $m['provisioningProfile'] ??= '';
     is_string($m['provisioningProfile']) || $bad('macos.provisioningProfile is the path of a provisioning profile');
     $m['infoPlist'] ??= [];
     is_array($m['infoPlist']) && ($m['infoPlist'] === [] || !array_is_list($m['infoPlist'])) || $bad('macos.infoPlist is an object of Info.plist keys');
+    !array_key_exists('MyPHPChromium', $m['infoPlist']) || $bad('MyPHPChromium is reserved: set the chromium config option');
     $m['helperEntitlements'] ??= [];
     is_array($m['helperEntitlements']) || $bad('macos.helperEntitlements is an object');
     foreach ($m['helperEntitlements'] as $name => $ent) {
@@ -911,6 +915,7 @@ function dev(array $args): void
     $sign = option($args, 'sign', '-');
     $skipDevCommand = flag($args, 'skip-dev-command');
     ['dir' => $dir, 'config' => $c] = project($args);
+    if ($c['chromium']) { fail('Chromium preview needs a static app bundle: use myphp run -d macos (hot reload is not ready)'); }
     hintGlobalSkills();
     $env = ['MYPHP_ENV' => 'development', 'MYPHP_HOME' => frameworkOf($c)];
     if ($lang !== '') { // the app reads it as it starts, over the language it keeps
@@ -1180,6 +1185,15 @@ function build(array $args): void
         }
     }
     $opts['sign'] = $sign !== '' ? $sign : $c['macos']['signingIdentity'];
+    if ($c['chromium']) {
+        foreach ($targets as [$os, $arch, $with]) {
+            $os === 'darwin' && $arch === 'arm64' && $with === 'micro' && hostOs() === 'darwin' && hostArch() === 'arm64'
+                || fail('Chromium preview builds only macOS arm64 on an arm64 Mac with the micro launcher');
+        }
+        $opts['sign'] === '-' || fail('Chromium preview currently supports ad-hoc signing only; Developer ID/notarization is not qualified');
+        (($c['macos']['entitlements'] ?? '') === '' && $c['macos']['helperEntitlements'] === []) || fail('Chromium preview custom signing entitlements are not qualified');
+        realpath(frameworkOf($c)) === realpath(FRAMEWORK) || fail('Chromium preview requires the same framework checkout as the CLI');
+    }
     if (isset($c['macos']['notarize']) && !$opts['skipNotarize'] && $opts['sign'] === '-') {
         fail('notarization needs a Developer ID signing identity: set macos.signingIdentity or pass -sign');
     }
@@ -1391,7 +1405,9 @@ function buildPlatform(string $dir, array $c, string $arch, array $opts): array
         if ($macChannel === 'appstore') {
             $opts['skipDMG'] = true;
         }
-        file_put_contents("$contents/Info.plist", Bundle::xml(Bundle::infoPlist($c, $name, $icns !== null, $car !== null, $localizations, $extraPlist, !$opts['debug'])));
+        $info = Bundle::infoPlist($c, $name, $icns !== null, $car !== null, $localizations, $extraPlist, !$opts['debug']);
+        if ($c['chromium']) { $info['MyPHPChromium'] = true; }
+        file_put_contents("$contents/Info.plist", Bundle::xml($info));
         file_put_contents("$contents/PkgInfo", 'APPL????');
         if ($opts['launcher'] === 'exec') {
             buildExecLauncher("$contents/MacOS/$name", $c['entry'], $arch);
@@ -1399,10 +1415,18 @@ function buildPlatform(string $dir, array $c, string $arch, array $opts): array
             buildMicroLauncher("$contents/MacOS/$name", "$contents/Resources/app", $c['entry'], $opts['micro']);
             removeTree("$contents/Resources/app"); // the launcher holds it now, as its phar, which is all a static app reads: left here it was in the app twice
         }
+        if ($c['chromium']) {
+            logf('Staging optional Chromium runtime');
+            $home = getenv('HOME');
+            is_string($home) && $home !== '' || fail('Chromium SDK cache requires HOME');
+            $sdk = CefSdk::prepare("$home/Library/Caches/myphp/cef");
+            CefSdk::stageBundle($sdk, $app, $name, $c['identifier']);
+        }
         $entitlements = ($m['entitlements'] ?? '') !== '' ? path($dir, $m['entitlements']) : '';
         $helpers = array_map(fn(string $f) => path($dir, $f), $m['helperEntitlements']);
         embedProfile($dir, $m, $contents, $opts['sign'], true);
         Codesign::sign($app, $opts['sign'], $entitlements, $helpers, !$opts['debug'], $c['configFile']);
+        if ($c['chromium']) { CefSdk::verifyBundle($app, $name); }
         logf('Signed ' . basename($app) . ($opts['sign'] === '-' ? ' (ad hoc)' : ''));
         $artifacts = [$app];
         if (!$opts['skipDMG']) {
@@ -3086,6 +3110,7 @@ function screenshot(array $args): void
     $file = isset($args[0]) && is_file($args[0]) ? $args[0] : null; // a script: its folder the project, it the entry, whatever the config names
     $file === null || str_ends_with($file, '.php') || fail("$file is not a PHP file");
     ['dir' => $dir, 'config' => $c] = project($file === null ? $args : [dirname($file)]);
+    if ($c['chromium']) { fail('Chromium preview screenshot needs packaged-window capture; use myphp run -d macos and inspect the window'); }
     $entry = $file === null ? path($dir, $c['entry']) : (string)realpath($file);
     is_file($entry) || fail("$entry does not exist: name the app's entry with \"entry\" in {$c['configFile']}");
     $out = $out === null ? "$dir/.myphp/screenshot.png" : path((string)getcwd(), $out);
@@ -3917,6 +3942,17 @@ function runCommand(array $args): void
     $say = function (string $msg) use ($all): void { if ($all) { logf($msg); } };
 
     ['dir' => $dir, 'config' => $c] = project($args);
+    if ($c['chromium']) {
+        hostOs() === 'darwin' && hostArch() === 'arm64' && in_array($deviceId, ['', 'macos'], true)
+            || fail('Chromium preview runs only on the local arm64 Mac (-d macos)');
+        build(['-platform', 'darwin/arm64', '-launcher', 'micro', '-skip-dmg', '-sign', '-', '-debug', $dir]);
+        $name = orElse(Dmg::fsName($c['name']), 'app');
+        $binary = path($dir, $c['out']) . "/darwin-arm64/$name.app/Contents/MacOS/$name";
+        logf('Running static Chromium preview (hot reload is not ready)');
+        $code = sh([$binary, ...array_slice(array_values($args), 1)], $dir);
+        $code === 0 || fail("Chromium preview exited with status $code");
+        return;
+    }
     hintGlobalSkills();
     $targetDev = DeviceManager::findDevice($deviceId);
     if ($targetDev === null) {

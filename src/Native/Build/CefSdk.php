@@ -115,9 +115,20 @@ final class CefSdk
         Cmd::run([PHP_BINARY, "$root/bin/myphp", 'build', '-platform', 'darwin/arm64', '-launcher', 'micro',
             '-skip-dmg', '-sign', '-', $project]);
         $bundle = "$project/dist/darwin-arm64/$name.app";
+        self::stageBundle($sdk, $bundle, $name, 'org.myphp.cefprobe', true);
+        Cmd::run(['codesign', '--force', '--sign', '-', $bundle]);
+        self::verifyBundle($bundle, $name);
+        return $bundle;
+    }
+
+    /** Stage explicitly opted-in CEF runtime before the app's outer signature. */
+    public static function stageBundle(string $sdk, string $bundle, string $name, string $identifier, bool $smoke = false): void
+    {
+        self::requireMac();
+        self::verifyDirectory($sdk);
         $contents = "$bundle/Contents";
         $frameworks = "$contents/Frameworks";
-        mkdir($frameworks);
+        if (!is_dir($frameworks) && !mkdir($frameworks, 0755, true)) { throw new RuntimeException('CEF: cannot create Frameworks'); }
         $framework = "$frameworks/Chromium Embedded Framework.framework";
         // Xcode 26+ signs versioned frameworks; the CEF SDK ships unversioned.
         mkdir("$framework/Versions", 0755, true);
@@ -126,39 +137,42 @@ final class CefSdk
         foreach (['Chromium Embedded Framework', 'Resources', 'Libraries'] as $entry) {
             symlink("Versions/Current/$entry", "$framework/$entry");
         }
-        foreach (['LICENSE.txt', 'CREDITS.html'] as $file) { copy("$sdk/$file", "$contents/Resources/$file"); }
-        $plist = ['CFBundleName' => $name, 'CFBundleExecutable' => $name, 'CFBundleIdentifier' => 'org.myphp.cefprobe',
+        foreach (['LICENSE.txt', 'CREDITS.html'] as $file) { copy("$sdk/$file", "$contents/Resources/CEF-$file"); }
+        $plist = ['CFBundleName' => $name, 'CFBundleExecutable' => $name, 'CFBundleIdentifier' => $identifier,
             'CFBundlePackageType' => 'APPL', 'CFBundleVersion' => '1', 'CFBundleShortVersionString' => '1.0', 'NSHighResolutionCapable' => true];
-        self::buildHost($sdk, "$frameworks/myphp-cef-host.dylib");
-        self::buildHelper($sdk, "$dir/helper");
+        self::buildHost($sdk, "$frameworks/myphp-cef-host.dylib", $smoke);
+        $helperBinary = "$frameworks/.myphp-cef-helper-build";
+        self::buildHelper($sdk, $helperBinary);
         foreach (['' => '', ' (Alerts)' => '.alerts', ' (GPU)' => '.gpu', ' (Plugin)' => '.plugin', ' (Renderer)' => '.renderer'] as $suffix => $id) {
             $helperName = "$name Helper$suffix";
             $helper = "$frameworks/$helperName.app";
             mkdir("$helper/Contents/MacOS", 0755, true);
-            copy("$dir/helper", "$helper/Contents/MacOS/$helperName");
+            copy($helperBinary, "$helper/Contents/MacOS/$helperName");
             chmod("$helper/Contents/MacOS/$helperName", 0755);
             file_put_contents("$helper/Contents/Info.plist", Bundle::xml(array_replace($plist, [
-                'CFBundleName' => $helperName, 'CFBundleExecutable' => $helperName, 'CFBundleIdentifier' => 'org.myphp.cefprobe.helper' . $id, 'LSBackgroundOnly' => true,
+                'CFBundleName' => $helperName, 'CFBundleExecutable' => $helperName, 'CFBundleIdentifier' => $identifier . '.helper' . $id, 'LSBackgroundOnly' => true,
             ])));
             Cmd::run(['codesign', '--force', '--sign', '-', $helper]);
         }
+        unlink($helperBinary);
         // Local ad-hoc signature only. Preserve the CEF process sandbox; no
         // disabling flags or entitlements that waive renderer isolation.
         foreach (glob("$framework/Libraries/*.dylib") ?: [] as $library) { Cmd::run(['codesign', '--force', '--sign', '-', $library]); }
         Cmd::run(['codesign', '--force', '--sign', '-', $framework]);
         Cmd::run(['codesign', '--force', '--sign', '-', "$frameworks/myphp-cef-host.dylib"]);
-        Cmd::run(['codesign', '--force', '--sign', '-', $bundle]);
+    }
+
+    /** Check the signed app and its static launcher without running it. */
+    public static function verifyBundle(string $bundle, string $name): void
+    {
         Cmd::run(['codesign', '--verify', '--deep', '--strict', $bundle]);
-        // A smoke artifact must not depend on the developer's PHP or native
-        // package manager. Validate the actual static launcher dependencies.
-        $links = explode("\n", trim(Cmd::run(['otool', '-L', "$contents/MacOS/$name"])));
+        $links = explode("\n", trim(Cmd::run(['otool', '-L', "$bundle/Contents/MacOS/$name"])));
         foreach (array_slice($links, 1) as $line) {
             $line = trim($line);
             if (!str_starts_with($line, '/usr/lib/') && !str_starts_with($line, '/System/Library/')) {
                 throw new RuntimeException('CEF: unexpected non-system launcher dependency: ' . $line);
             }
         }
-        return $bundle;
     }
 
     /** @return array<int, array{rss: int, cpu: float, command: string}> snapshot of a test process and descendants */
@@ -184,13 +198,13 @@ final class CefSdk
         return $tree;
     }
 
-    /** Build the native test host; the production public WebView backend is not part of M0. */
-    public static function buildHost(string $sdk, string $output): void
+    /** Build the native host; only explicit smoke bundles include fixture keychain code. */
+    public static function buildHost(string $sdk, string $output, bool $smoke = false): void
     {
         self::requireMac();
         self::verifyDirectory($sdk);
         Cmd::run(['xcrun', 'clang++', '-std=c++20', '-O2', '-DCEF_API_VERSION=' . self::API_VERSION, '-DWRAPPING_CEF_SHARED',
-            '-I' . $sdk, '-arch', 'arm64', '-mmacosx-version-min=13.0', '-fobjc-arc', '-dynamiclib', '-DMYPHP_CEF_SMOKE=1',
+            '-I' . $sdk, '-arch', 'arm64', '-mmacosx-version-min=13.0', '-fobjc-arc', '-dynamiclib', ...($smoke ? ['-DMYPHP_CEF_SMOKE=1'] : []),
             __DIR__ . '/cef/host-macos.mm', "$sdk/libcef_dll/wrapper/libcef_dll_dylib.cc",
             '-framework', 'AppKit', '-framework', 'Foundation', '-o', $output]);
     }
