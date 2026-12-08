@@ -5,6 +5,17 @@ declare(strict_types=1);
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 if ($path === '/favicon.ico') { http_response_code(204); return; }
 if ($path === '/redirect') { header('Location: /destination', true, 302); return; }
+if ($path === '/download') {
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Content-Disposition: attachment; filename="agc-download-fixture.txt"');
+    header('Content-Length: 8388608');
+    header('Cache-Control: no-store');
+    // A slow, deterministic harmless text file for pause/resume/cancel.
+    for ($i = 0; $i < 128 && !connection_aborted(); $i++) {
+        echo str_repeat('x', 65536); flush(); usleep(100_000);
+    }
+    return;
+}
 if ($path === '/image.svg') {
     header('Content-Type: image/svg+xml');
     echo '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100"><rect width="160" height="100" rx="12" fill="#a5d8ff"/><text x="25" y="55" font-size="16">Local image</text></svg>';
@@ -29,6 +40,7 @@ header('Cache-Control: no-store');
 <p><a href="/destination?from=context-menu">Context link</a> <img src="/image.svg" alt="Context image" width="160" height="100"></p>
 <p>Selectable context fixture text.</p>
 <p><input aria-label="Context edit" value="Editable fixture text"><textarea aria-label="Context textarea">Copy and paste fixture</textarea></p>
+<p><a href="/download">Download harmless text fixture (8 MiB, slow)</a></p>
 <script>
 const update=()=>document.getElementById('address').textContent=location.href;
 document.getElementById('push').onclick=()=>{history.pushState({},'', '/spa?step=1');update()};

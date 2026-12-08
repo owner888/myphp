@@ -25,7 +25,8 @@ use RuntimeException;
  * and background flag, native popup canceled), domReady, didFinishLoad,
  * didFailLoad (a LoadError), renderProcessGone (the reason), willDownload
  * (a DownloadEvent, to choose where a download goes or prevent it),
- * downloadDone (a Download), themeColorChanged (themeColor()'s, null for
+ * downloadDone (a Download), downloadProgress (Chromium preview only:
+ * DownloadProgress snapshot, native id/status/bytes), themeColorChanged (themeColor()'s, null for
  * none), audibleChanged (isAudible()'s), captureStateChanged (a
  * CaptureKind and its CaptureState), contextMenu (a ContextMenuEvent,
  * as the page's context menu is about to open, mygo's OnContextMenu: what
@@ -54,7 +55,7 @@ use RuntimeException;
  */
 final class Page
 {
-    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'newTabRequested', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'themeColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message'];
+    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'newTabRequested', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'downloadProgress', 'themeColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message'];
     /** How many events wait for a page that never gets ready, as an image (mygo's maxHeldEvents). */
     private const MAX_HELD = 1024;
     /** The forms Page::eval tries, an expression first: one that does not compile is no expression (mygo's evalExpr, evalBody). */
@@ -166,12 +167,18 @@ final class Page
             throw new RuntimeException("no page event \"$event\"");
         }
         $k = $this->next++;
-        $tabRequests = $event === 'newTabRequested' && $this->web instanceof Plugins\Chromium\LocalPage;
+        $chromium = $this->web instanceof Plugins\Chromium\LocalPage;
+        $tabRequests = $chromium && $event === 'newTabRequested';
+        $downloadRequests = $chromium && $event === 'willDownload';
         if ($tabRequests && empty($this->listeners[$event])) { $this->web->setTabRequests(true); }
+        if ($downloadRequests && empty($this->listeners[$event])) { $this->web->setDownloadRequests(true); }
         $this->listeners[$event][$k] = $fn;
-        return function () use ($event, $k, $tabRequests): void {
+        return function () use ($event, $k, $tabRequests, $downloadRequests): void {
             unset($this->listeners[$event][$k]);
-            if ($tabRequests && !$this->destroyed && empty($this->listeners[$event])) { $this->web->setTabRequests(false); }
+            if (!$this->destroyed && empty($this->listeners[$event])) {
+                if ($tabRequests) { $this->web->setTabRequests(false); }
+                if ($downloadRequests) { $this->web->setDownloadRequests(false); }
+            }
         };
     }
 
@@ -423,6 +430,16 @@ final class Page
     public function reloadIgnoringCache(): void { $this->web->reload(true); }
     /** Stops loading (mygo's Stop). */
     public function stop(): void { $this->web->stop(); }
+
+    /** Chromium native download control by DownloadProgress::$id. */
+    public function cancelDownload(int $id): bool { return $this->controlDownload($id, 0); }
+    public function pauseDownload(int $id): bool { return $this->controlDownload($id, 1); }
+    public function resumeDownload(int $id): bool { return $this->controlDownload($id, 2); }
+    private function controlDownload(int $id, int $action): bool
+    {
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Download progress controls require Chromium'); }
+        return !$this->destroyed && $this->web->controlDownload($id, $action);
+    }
     public function goBack(): void { $this->web->goBack(); }
     public function goForward(): void { $this->web->goForward(); }
     public function canGoBack(): bool { return $this->web->canGoBack(); }
@@ -973,6 +990,7 @@ final class Page
             // history.pushState must not reset DOM readiness or document state.
             $w->onAddress = fn(string $url) => $this->emit('addressChanged', $url);
             $w->onNewTab = fn(string $url, bool $background) => $this->emit('newTabRequested', $url, $background);
+            $w->onDownloadProgress = fn(DownloadProgress $progress) => $this->emit('downloadProgress', $progress);
         }
         $w->onNavigate = function (string $url, bool $user, bool $reload, bool $unasked) use ($w): bool {
             $allow = $this->decideNavigation($url, $user, $reload, $unasked);
@@ -1083,9 +1101,13 @@ final class Page
                 return null; // nothing, unless the app decides
             }
             $e = new DownloadEvent($url, Download::fileName($suggested), '');
-            $dir = getenv('HOME') . '/Downloads';
-            if (is_dir($dir) || @mkdir($dir, 0755, true)) {
-                $e->path = Download::uniquePath("$dir/{$e->suggestedName}");
+            // Chromium requires an explicit destination from the app's
+            // listener. Do not default a web-originated request to a path.
+            if (!$this->web instanceof Plugins\Chromium\LocalPage) {
+                $dir = getenv('HOME') . '/Downloads';
+                if (is_dir($dir) || @mkdir($dir, 0755, true)) {
+                    $e->path = Download::uniquePath("$dir/{$e->suggestedName}");
+                }
             }
             $this->emit('willDownload', $e);
             return $e->prevented || $e->path === '' ? null : $e->path;

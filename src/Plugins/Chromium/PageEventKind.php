@@ -15,4 +15,6 @@ enum PageEventKind: int
     case Closed = 7;
     case NewTab = 8;
     case FindResult = 9;
+    case DownloadRequest = 10;
+    case DownloadUpdate = 11;
 }

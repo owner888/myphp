@@ -2,6 +2,8 @@
 // The public WebView adapter is not implemented yet.
 // CEF owns its threads; no CEF callback enters PHP. PHP drives this on the UI thread.
 #import <AppKit/AppKit.h>
+#import <CoreServices/CoreServices.h>
+#include <sys/xattr.h>
 #include <algorithm>
 #include <atomic>
 #include <cstring>
@@ -17,6 +19,7 @@
 #include "include/capi/cef_client_capi.h"
 #include "include/capi/cef_context_menu_handler_capi.h"
 #include "include/capi/cef_find_handler_capi.h"
+#include "include/capi/cef_download_handler_capi.h"
 #include "include/wrapper/cef_library_loader.h"
 
 @interface MyPHPCEFApplication : NSApplication <CefAppProtocol> {
@@ -33,7 +36,8 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate };
+enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
 bool eventsPending = false; // CEF page callbacks and the pump are on the UI thread
 void (*eventWakeup)() = nullptr;
 int nativeCallDepth = 0;
@@ -44,7 +48,16 @@ struct NativeCall {
 struct Event {
     int kind = 0, code = 0, flags = 0;
     std::string url, text;
-    uint64_t request = 0; // app's find request, distinct from CEF's identifier
+    uint64_t request = 0; // app find token or CEF download id
+    int64_t received = 0, total = -1;
+};
+struct NativeDownload {
+    cef_before_download_callback_t* destination = nullptr;
+    cef_download_item_callback_t* control = nullptr;
+    std::string url, path;
+    int64_t total = -1, received = 0;
+    bool accepted = false;
+    int deferredAction = -1;
 };
 struct PageState {
     cef_browser_t* browser = nullptr; // owned until on_before_close
@@ -55,6 +68,9 @@ struct PageState {
     uint64_t findRequest = 0;
     int lastFindIdentifier = -1, findFloor = -1;
     bool closing = false, closed = false, tabRequests = false;
+    std::atomic<bool> downloadRequests{false}; // also read by the IO-thread policy
+    std::string approvedDownloadURL; // one explicit user request, consumed once
+    std::unordered_map<uint32_t, NativeDownload> downloads;
     // Bound page-originated title/address churn. Overflow is an explicit
     // error when the consumer next drains, not an unnoticed loss of events.
     static constexpr size_t maxPending = 256;
@@ -66,6 +82,16 @@ struct PageState {
         if (overflow) return;
         if (events.size() >= maxPending) { overflow = true; return; }
         events.push_back(std::move(event));
+    }
+    void postDownload(Event event) {
+        // One queued progress snapshot per download, including its terminal
+        // state; hundreds of chunks cannot starve ordinary page events.
+        for (auto& queued : events) {
+            if (queued.kind == DownloadUpdate && queued.request == event.request) {
+                queued = std::move(event); eventsPending = true; return;
+            }
+        }
+        post(std::move(event));
     }
 };
 
@@ -109,7 +135,8 @@ std::string utf8(const cef_string_t* s) {
     return result;
 }
 // Runtime explicitly selects local fixtures or restricted HTTP(S). File,
-// custom protocols, credential URLs and downloads are not enabled.
+// custom protocols and credential URLs are not enabled. Downloads require
+// a separate app opt-in and explicit destination decision.
 bool remoteEnabled = false; // set once before CEF starts; read-only to IO callbacks
 bool httpURL(const std::string& url) {
     const size_t start = url.rfind("https://", 0) == 0 ? 8 : (url.rfind("http://", 0) == 0 ? 7 : 0);
@@ -248,6 +275,7 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
         if (frame->is_main(frame)) {
             auto& page = Ref<cef_load_handler_t>::fromApi(self)->page;
             page->findRequest = 0; // old document's pending search is no longer current
+            page->approvedDownloadURL.clear(); // unused approval belongs to the prior document
             page->post({Commit, static_cast<int>(transition), 0, frameURL(frame), {}});
         }
         release(frame);
@@ -314,10 +342,11 @@ cef_request_handler_t* requestHandler(cef_client_t* client) {
         release(frame); release(source);
         return 1; // app owns tab creation; source browser never follows it
     };
-    handler->get_resource_request_handler = [](cef_request_handler_t*, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request,
+    handler->get_resource_request_handler = [](cef_request_handler_t* self, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request,
         int, int isDownload, const cef_string_t*, int* disableDefault) -> cef_resource_request_handler_t* {
         const std::string url = requestURL(request);
-        if (isDownload || !allowedResource(url)) { *disableDefault = 1; }
+        const auto& page = Ref<cef_request_handler_t>::fromApi(self)->page;
+        if (!allowedResource(url) || (isDownload && (!remoteEnabled || !page->downloadRequests.load() || !httpURL(url)))) { *disableDefault = 1; }
         release(request); release(frame); release(source);
         return nullptr;
     };
@@ -325,7 +354,7 @@ cef_request_handler_t* requestHandler(cef_client_t* client) {
 }
 // The system renders this menu. Build only supported actions from CEF's
 // validated hit-test snapshot; never pass renderer menu objects to PHP.
-enum ContextCommand { OpenLink = MENU_ID_USER_FIRST, CopyLink, OpenImage, CopyImageAddress, CopyPageAddress };
+enum ContextCommand { OpenLink = MENU_ID_USER_FIRST, CopyLink, OpenImage, CopyImageAddress, CopyPageAddress, SaveLink };
 std::string contextString(cef_string_userfree_t value) {
     const auto text = utf8(value);
     if (value) cef_string_userfree_utf16_free(value);
@@ -364,6 +393,7 @@ cef_context_menu_handler_t* contextMenuHandler(cef_client_t* client) {
                 separate();
                 if (main && page->tabRequests) menuItem(model, OpenLink, "Open Link in New Tab");
                 menuItem(model, CopyLink, "Copy Link Address");
+                if (main && page->downloadRequests.load()) menuItem(model, SaveLink, "Save Link As…");
             }
             if (menuURL(image)) {
                 separate();
@@ -410,6 +440,17 @@ cef_context_menu_handler_t* contextMenuHandler(cef_client_t* client) {
                 case OpenLink: open(contextString(params->get_link_url(params))); break;
                 case OpenImage: if (params->get_media_type(params) == CM_MEDIATYPE_IMAGE) open(contextString(params->get_source_url(params))); break;
                 case CopyLink: copyMenuAddress(contextString(params->get_link_url(params))); break;
+                case SaveLink: {
+                    const auto url = contextString(params->get_link_url(params));
+                    if (frame && frame->is_main(frame) && page->downloadRequests.load() && menuURL(url)) {
+                        // This native command is a deliberate user action;
+                        // start_download does not invoke can_download.
+                        page->approvedDownloadURL = url;
+                        auto* host = source->get_host(source);
+                        String address(url.c_str()); host->start_download(host, &address.value); release(host);
+                    }
+                    break;
+                }
                 case CopyImageAddress: if (params->get_media_type(params) == CM_MEDIATYPE_IMAGE) copyMenuAddress(contextString(params->get_source_url(params))); break;
                 case CopyPageAddress: copyMenuAddress(contextString(params->get_page_url(params))); break;
                 case MENU_ID_BACK: if (source->can_go_back(source)) source->go_back(source); break;
@@ -427,6 +468,107 @@ cef_context_menu_handler_t* contextMenuHandler(cef_client_t* client) {
         }
         release(params); release(frame); release(source);
         return 1; // consume every command; never fall through to unsupported Chromium actions
+    };
+    return handler;
+}
+bool quarantineDownload(const std::string& path, const std::string& source) {
+    if (path.empty()) return false;
+    if (getxattr(path.c_str(), "com.apple.quarantine", nullptr, 0, 0, 0) > 0) return true; // preserve Chromium's existing mark
+    NSString* file = [[NSString alloc] initWithBytes:path.data() length:path.size() encoding:NSUTF8StringEncoding];
+    NSString* origin = [[NSString alloc] initWithBytes:source.data() length:source.size() encoding:NSUTF8StringEncoding];
+    if (!file || !origin) return false;
+    NSURL* url = [NSURL fileURLWithPath:file];
+    NSURL* sourceURL = [NSURL URLWithString:origin];
+    if (!sourceURL) return false;
+    NSDictionary* properties = @{
+        (__bridge NSString*)kLSQuarantineTypeKey: (__bridge NSString*)kLSQuarantineTypeWebDownload,
+        (__bridge NSString*)kLSQuarantineAgentNameKey: NSBundle.mainBundle.infoDictionary[@"CFBundleName"] ?: @"MyPHP",
+        (__bridge NSString*)kLSQuarantineTimeStampKey: [NSDate date],
+        (__bridge NSString*)kLSQuarantineDataURLKey: sourceURL,
+    };
+    NSError* error = nil;
+    if (![url setResourceValue:properties forKey:NSURLQuarantinePropertiesKey error:&error]) return false;
+    return getxattr(path.c_str(), "com.apple.quarantine", nullptr, 0, 0, 0) > 0;
+}
+void performDownloadControl(cef_download_item_callback_t* callback, int action) {
+    callback->base.add_ref(&callback->base); // a synchronous update may replace stored control
+    if (action == 0) callback->cancel(callback);
+    else if (action == 1) callback->pause(callback);
+    else callback->resume(callback);
+    release(callback);
+}
+void releaseDownload(NativeDownload& item) {
+    auto* destination = item.destination; item.destination = nullptr;
+    auto* control = item.control; item.control = nullptr;
+    release(destination); release(control);
+}
+void cancelDownloads(const std::shared_ptr<PageState>& page) {
+    page->approvedDownloadURL.clear();
+    auto items = std::move(page->downloads);
+    page->downloads.clear();
+    for (auto& [id, item] : items) {
+        if (item.control) item.control->cancel(item.control);
+        releaseDownload(item); // dropping an unused destination cancels it
+    }
+}
+cef_download_handler_t* downloadHandler(cef_client_t* client) {
+    auto* handler = Ref<cef_download_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
+    handler->can_download = [](cef_download_handler_t* self, cef_browser_t* source, const cef_string_t* target, const cef_string_t* method) -> int {
+        auto& page = Ref<cef_download_handler_t>::fromApi(self)->page;
+        const auto url = utf8(target);
+        const bool allowed = !page->closing && !page->closed && page->downloadRequests.load() && menuURL(url) && utf8(method) == "GET";
+        if (allowed) page->approvedDownloadURL = url;
+        release(source);
+        return allowed;
+    };
+    handler->on_before_download = [](cef_download_handler_t* self, cef_browser_t* source, cef_download_item_t* item,
+        const cef_string_t* suggested, cef_before_download_callback_t* callback) -> int {
+        auto& page = Ref<cef_download_handler_t>::fromApi(self)->page;
+        const auto id = item->get_id(item);
+        const auto url = contextString(item->get_url(item));
+        const auto original = contextString(item->get_original_url(item));
+        const bool approved = !page->approvedDownloadURL.empty() && (page->approvedDownloadURL == original || page->approvedDownloadURL == url);
+        if (approved) page->approvedDownloadURL.clear();
+        if (!page->closing && !page->closed && page->downloadRequests.load() && approved && item->is_valid(item)
+            && menuURL(url) && menuURL(original) && !page->downloads.contains(id) && !page->overflow && page->events.size() < PageState::maxPending) {
+            auto& download = page->downloads[id];
+            download.destination = callback; // transfer retained until the app's later save decision
+            callback = nullptr;
+            download.url = url;
+            download.total = item->get_total_bytes(item);
+            page->post({DownloadRequest, AwaitingDestination, 0, url, utf8(suggested), id, 0, download.total});
+        }
+        release(callback); release(item); release(source);
+        return 1; // never delegate to an unattended default download
+    };
+    handler->on_download_updated = [](cef_download_handler_t* self, cef_browser_t* source, cef_download_item_t* item,
+        cef_download_item_callback_t* callback) {
+        auto& page = Ref<cef_download_handler_t>::fromApi(self)->page;
+        const auto id = item->get_id(item);
+        auto it = page->downloads.find(id);
+        if (it != page->downloads.end()) {
+            auto& d = it->second;
+            const auto phase = item->is_complete(item) ? (d.accepted ? Completed : Canceled) : item->is_canceled(item) ? Canceled : item->is_interrupted(item) ? Interrupted : item->is_paused(item) ? Paused : Downloading;
+            d.received = item->get_received_bytes(item);
+            d.total = item->get_total_bytes(item);
+            if (phase >= Completed) {
+                auto ended = std::move(d);
+                page->downloads.erase(it); // terminal before releasing callbacks that may reenter
+                const auto actual = contextString(item->get_full_path(item));
+                const auto path = ended.accepted ? (actual.empty() ? ended.path : actual) : std::string{};
+                const int detail = phase == Completed ? (quarantineDownload(path, ended.url) ? 1 : 0) : static_cast<int>(item->get_interrupt_reason(item));
+                page->postDownload({DownloadUpdate, phase, detail, ended.url, path, id, ended.received, ended.total});
+                releaseDownload(ended);
+            } else {
+                release(d.control); d.control = callback; callback = nullptr;
+                if (d.accepted) {
+                    page->postDownload({DownloadUpdate, phase, 0, d.url, d.path, id, d.received, d.total});
+                    const int action = d.deferredAction; d.deferredAction = -1;
+                    if (action >= 0 && d.control) performDownloadControl(d.control, action);
+                }
+            }
+        }
+        release(callback); release(item); release(source);
     };
     return handler;
 }
@@ -471,6 +613,7 @@ cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
     };
     handler->on_before_close = [](cef_life_span_handler_t* self, cef_browser_t* source) {
         auto page = Ref<cef_life_span_handler_t>::fromApi(self)->page;
+        cancelDownloads(page);
         release(page->browser); // our reference from create_browser_sync
         page->browser = nullptr;
         // A parent destroyed externally may skip do_close.
@@ -544,6 +687,13 @@ void myphp_cef_set_event_wakeup(void (*wake)()) {
     if (wake) eventsPending = true;
 }
 int myphp_cef_ready() { return ready; }
+int myphp_cef_download_requests(uint64_t id, int enabled) {
+    auto page = findPage(id);
+    if (!page || page->closing || page->closed) return 0;
+    page->downloadRequests.store(enabled != 0);
+    if (!enabled) page->approvedDownloadURL.clear();
+    return 1;
+}
 int myphp_cef_tab_requests(uint64_t id, int enabled) {
     auto page = findPage(id);
     if (!page || page->closing || page->closed) return 0;
@@ -571,6 +721,7 @@ uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const ch
     client->get_load_handler = loadHandler;
     client->get_find_handler = findHandler;
     client->get_context_menu_handler = contextMenuHandler;
+    client->get_download_handler = downloadHandler;
     client->get_life_span_handler = lifeHandler;
     client->get_request_handler = requestHandler;
     client->get_permission_handler = permissionHandler;
@@ -732,11 +883,45 @@ int myphp_cef_stop_find(uint64_t id) {
     release(host);
     return 1;
 }
+int myphp_cef_download_decide(uint64_t pageId, uint32_t id, const char* path) {
+    auto page = findPage(pageId);
+    if (!page || page->closing || page->closed) return 0;
+    auto it = page->downloads.find(id);
+    if (it == page->downloads.end() || !it->second.destination) return 0;
+    auto& d = it->second;
+    auto* callback = d.destination; d.destination = nullptr;
+    NativeCall call;
+    if (!path || path[0] != '/' || !page->downloadRequests.load()) {
+        page->postDownload({DownloadUpdate, Canceled, 0, d.url, {}, id, d.received, d.total});
+        auto ended = std::move(d); page->downloads.erase(it);
+        releaseDownload(ended); release(callback);
+        return 1;
+    }
+    d.path = path; d.accepted = true;
+    page->postDownload({DownloadUpdate, Downloading, 0, d.url, d.path, id, d.received, d.total});
+    String destination(path);
+    callback->cont(callback, &destination.value, 0); release(callback);
+    return 1;
+}
+int myphp_cef_download_control(uint64_t pageId, uint32_t id, int action) {
+    auto page = findPage(pageId);
+    if (!page || page->closing || page->closed) return 0;
+    auto it = page->downloads.find(id);
+    if (it == page->downloads.end()) return 0;
+    if (action == 0 && it->second.destination) return myphp_cef_download_decide(pageId, id, nullptr);
+    if (action < 0 || action > 2 || !it->second.accepted) return 0;
+    auto* callback = it->second.control;
+    if (!callback) { it->second.deferredAction = action; return 1; }
+    NativeCall call;
+    performDownloadControl(callback, action);
+    return 1;
+}
 void myphp_cef_close(uint64_t id) {
     auto page = findPage(id);
     if (!page || !page->browser || page->closing) return;
     NativeCall call;
     page->closing = true;
+    cancelDownloads(page);
     auto* host = page->browser->get_host(page->browser);
     host->close_browser(host, 1);
     release(host);
@@ -750,7 +935,7 @@ int myphp_cef_release_page(uint64_t id) {
 }
 int myphp_cef_page_count() { return [NSThread isMainThread] ? static_cast<int>(pages.size()) : -1; }
 // Strings remain valid until the next take on this page or page release.
-typedef struct { int kind, code, flags; const char* url; const char* text; uint64_t request; } myphp_cef_event_t;
+typedef struct { int kind, code, flags; const char* url; const char* text; uint64_t request; int64_t received, total; } myphp_cef_event_t;
 int myphp_cef_take_event(uint64_t id, myphp_cef_event_t* out) {
     auto page = findPage(id);
     if (!page || !out) return -1;
@@ -759,13 +944,13 @@ int myphp_cef_take_event(uint64_t id, myphp_cef_event_t* out) {
     page->delivered = std::move(page->events.front());
     page->events.pop_front();
     const Event& event = page->delivered;
-    *out = {event.kind, event.code, event.flags, event.url.c_str(), event.text.c_str(), event.request};
+    *out = {event.kind, event.code, event.flags, event.url.c_str(), event.text.c_str(), event.request, event.received, event.total};
     return 1;
 }
 // Diagnostic only: count our allocated client/handler objects, not CEF's
 // internal references, which may remain alive until its own shutdown.
 int myphp_cef_live_page_handlers() {
-    return Ref<cef_client_t>::live + Ref<cef_display_handler_t>::live + Ref<cef_load_handler_t>::live + Ref<cef_find_handler_t>::live + Ref<cef_context_menu_handler_t>::live + Ref<cef_life_span_handler_t>::live + Ref<cef_request_handler_t>::live + Ref<cef_permission_handler_t>::live + Ref<cef_dialog_handler_t>::live;
+    return Ref<cef_client_t>::live + Ref<cef_display_handler_t>::live + Ref<cef_load_handler_t>::live + Ref<cef_find_handler_t>::live + Ref<cef_context_menu_handler_t>::live + Ref<cef_download_handler_t>::live + Ref<cef_life_span_handler_t>::live + Ref<cef_request_handler_t>::live + Ref<cef_permission_handler_t>::live + Ref<cef_dialog_handler_t>::live;
 }
 int myphp_cef_live_runtime_handlers() {
     return Ref<cef_app_t>::live + Ref<cef_browser_process_handler_t>::live;

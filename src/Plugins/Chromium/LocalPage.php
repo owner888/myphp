@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Chromium;
 
 use Closure;
-use MyPHP\{FindOptions, FindResult, Window};
+use MyPHP\{App, Download, DownloadProgress, DownloadStatus, FindOptions, FindResult, Logger, Window};
 use MyPHP\Platform;
 use MyPHP\Platform\Unsupported;
 use RuntimeException;
@@ -15,7 +15,7 @@ final class LocalPage implements Platform\Page
 {
     public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null, $onAddress = null, $onNewTab = null;
     public ?Closure $onOpen = null, $onClosedByPage = null, $onPanel = null, $onContextMenu = null, $onPermission = null;
-    public ?Closure $onDownload = null, $onDownloadDone = null, $onScheme = null, $onSchemeDownload = null, $onAuth = null, $onCertificate = null;
+    public ?Closure $onDownload = null, $onDownloadDone = null, $onDownloadProgress = null, $onScheme = null, $onSchemeDownload = null, $onAuth = null, $onCertificate = null;
     private bool $closed = false;
     private int $findRequest = 0;
     private ?Closure $findCompletion = null;
@@ -65,6 +65,19 @@ final class LocalPage implements Platform\Page
                     $completion(new FindResult($e->code, $e->flags));
                 }
                 break;
+            case PageEventKind::DownloadRequest:
+                $this->downloadRequested($e);
+                break;
+            case PageEventKind::DownloadUpdate:
+                $status = DownloadStatus::from($e->code);
+                $quarantined = $status === DownloadStatus::Completed && $e->flags === 1;
+                ($this->onDownloadProgress)?->__invoke(new DownloadProgress($e->request, $status, $e->url, $e->text, received: $e->received, total: $e->total,
+                    interruptReason: $status === DownloadStatus::Interrupted ? $e->flags : 0, quarantined: $quarantined));
+                if (!$status->active()) {
+                    $error = match ($status) { DownloadStatus::Completed => $quarantined ? null : 'Download completed but macOS quarantine could not be verified', DownloadStatus::Canceled => 'Download canceled', default => 'Download interrupted (' . $e->flags . ')' };
+                    ($this->onDownloadDone)?->__invoke($e->url, $e->text, $error);
+                }
+                break;
             case PageEventKind::NewTab:
                 // Native popup creation is always canceled. Without an app
                 // listener, this optional URL-only request has no effect.
@@ -74,6 +87,39 @@ final class LocalPage implements Platform\Page
                 break;
         }
     }
+
+    private function downloadRequested(PageEvent $e): void
+    {
+        $name = Download::fileName($e->text);
+        try { ($this->onDownloadProgress)?->__invoke(new DownloadProgress($e->request, DownloadStatus::AwaitingDestination, $e->url, suggestedName: $name, total: $e->total)); }
+        catch (\Throwable $error) {
+            Logger::warn('Chromium download request listener failed', 'chromium');
+            $this->page->decideDownload($e->request, null);
+            return;
+        }
+        $weak = WeakReference::create($this);
+        // A save panel can suspend a fiber. Never nest the CEF pump or call
+        // PHP from the native download callback; the native decision is kept.
+        App::go(static function () use ($weak, $e, $name): void {
+            $self = $weak->get();
+            if ($self === null || $self->closed) { return; }
+            $path = null;
+            try { $path = ($self->onDownload)?->__invoke($e->url, $name); }
+            catch (\Throwable $error) { Logger::warn('Chromium download destination decision failed', 'chromium'); }
+            if ($self->closed) { return; }
+            try { $self->page->decideDownload($e->request, $path); }
+            catch (\Throwable $error) {
+                Logger::warn('Chromium download destination refused', 'chromium');
+                $self->page->decideDownload($e->request, null);
+            }
+        });
+    }
+
+    public function setDownloadRequests(bool $enabled): void
+    {
+        if (!$this->closed && !$this->page->setDownloadRequests($enabled)) { throw new RuntimeException('Chromium download request policy refused'); }
+    }
+    public function controlDownload(int $id, int $action): bool { return !$this->closed && $this->page->controlDownload($id, $action); }
 
     private function unsupported(string $operation): never
     {

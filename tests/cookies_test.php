@@ -61,6 +61,9 @@ same('report.pdf', Download::fileName('../../etc/report.pdf'), 'no directories')
 same('a.txt', Download::fileName('C:\\Users\\a.txt'), 'nor Windows ones');
 same('download', Download::fileName(''), 'a name for none');
 same('download', Download::fileName('..'), 'nor a parent');
+same('hidden.txt', Download::fileName('.hidden.txt'), 'download suggestion is not hidden');
+same('invoice_fdp.exe', Download::fileName("invoice\u{202e}fdp.exe"), 'strip bidi filename spoof');
+check(strlen(Download::fileName(str_repeat('中', 150))) <= 255 && preg_match('//u', Download::fileName(str_repeat('中', 150))) === 1, 'download filename capped at UTF-8 byte boundary');
 $dir = sys_get_temp_dir() . '/myphp-dl-' . getmypid();
 @mkdir($dir);
 same("$dir/a.pdf", Download::uniquePath("$dir/a.pdf"), 'a free name stays');

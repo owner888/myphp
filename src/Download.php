@@ -16,7 +16,12 @@ final class Download
     public static function fileName(string $suggested): string
     {
         $name = basename('/' . str_replace('\\', '/', $suggested));
-        return $name === '' || $name === '.' || $name === '..' ? 'download' : $name;
+        // Keep the server's suggestion a single visible path component,
+        // never a control/bidi-disguised filename or a hidden dot file.
+        $name = preg_replace('/[\x00-\x1f\x7f\x{200e}\x{200f}\x{202a}-\x{202e}\x{2066}-\x{2069}]/u', '_', $name) ?? '';
+        $name = ltrim(trim($name), '. ');
+        $name = mb_strcut($name, 0, 255, 'UTF-8');
+        return $name === '' ? 'download' : $name;
     }
 
     /** @internal $path, or numbered as "name (2).ext" when a file has its name (mygo's uniquePath) */
