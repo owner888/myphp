@@ -18,6 +18,7 @@ header('Cache-Control: no-store');
 <p><a href="/destination?from=blank" target="_blank" rel="noopener">Open foreground tab</a> <a href="/destination?from=modifier">Cmd-click for background tab</a></p>
 <p><button id="popup">Request script popup (denied)</button> <a href="file:///fixture-denied" target="_blank">Forbidden new-tab URL</a></p>
 <p id="address"></p><p id="fragment">Fragment target</p>
+<p>needle needle NEEDLE 中文 中文</p>
 <script>
 const update=()=>document.getElementById('address').textContent=location.href;
 document.getElementById('push').onclick=()=>{history.pushState({},'', '/spa?step=1');update()};

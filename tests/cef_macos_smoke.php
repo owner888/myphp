@@ -3,7 +3,7 @@
 // development bundle built by scripts/cef-sdk.php smoke. No external sites.
 declare(strict_types=1);
 
-use MyPHP\{App, CloseEvent, LoadError, Logger, PathName, PageOptions, QuitEvent, TitleEvent, WebEngine, WebView as AppWebView, WebViewOptions, Window, WindowOptions};
+use MyPHP\{App, CloseEvent, FindOptions, FindResult, LoadError, Logger, PathName, PageOptions, QuitEvent, TitleEvent, WebEngine, WebView as AppWebView, WebViewOptions, Window, WindowOptions};
 use MyPHP\Native\{Bundle, ObjC};
 use MyPHP\Plugins\Chromium\{Runtime as ChromiumRuntime, PageHandle, PageEvent, PageEventKind};
 use MyPHP\Platform\Darwin\Window as DarwinWindow;
@@ -476,7 +476,8 @@ final class CefApiSmoke
     private ?Window $window = null;
     public ?AppWebView $left = null, $right = null;
     private array $titles = [], $commits = [], $addresses = [], $commitCounts = [], $finishedLoads = [], $loadingTransitions = [];
-    private int $phase = 0, $addressCommitCount = 0;
+    private int $phase = 0, $addressCommitCount = 0, $firstMatch = 0;
+    private ?FindResult $findResult = null;
     private float $started = 0;
     private bool $finished = false, $failed = false;
 
@@ -489,7 +490,7 @@ final class CefApiSmoke
 
     private static function addressFixture(): string
     {
-        return 'data:text/html;charset=utf-8,' . rawurlencode('<!doctype html><title>Address fixture</title><h1 id="part">Address fixture</h1><script>addEventListener("load",()=>setTimeout(()=>{location.hash="part"},500))</script>');
+        return 'data:text/html;charset=utf-8,' . rawurlencode('<!doctype html><title>Address fixture</title><h1 id="part">Address fixture</h1><p>needle needle NEEDLE 中文 中文</p><script>addEventListener("load",()=>setTimeout(()=>{location.hash="part"},500))</script>');
     }
 
     public function start(): void
@@ -530,6 +531,14 @@ final class CefApiSmoke
     private function titled(string $key, string $title): void { $this->titles[$key] = $title; }
     private function committed(string $key, string $url): void { $this->commits[$key] = $url; $this->commitCounts[$key] = ($this->commitCounts[$key] ?? 0) + 1; }
     private function addressed(string $key, string $url): void { $this->addresses[$key] = $url; }
+    private function findQuery(string $text, FindOptions $opts = new FindOptions): void
+    {
+        $this->findResult = null;
+        $weak = WeakReference::create($this);
+        $this->right->page()->findInPageAsync($text, static function (FindResult $result) use ($weak): void {
+            if (($self = $weak->get()) !== null) { $self->findResult = $result; }
+        }, $opts);
+    }
     private function loaded(string $key, string $url): void { $this->finishedLoads[$key] = $url; }
     private function loading(string $key, bool $loading): void { $this->loadingTransitions[$key][$loading ? 1 : 0] = true; }
 
@@ -612,9 +621,46 @@ final class CefApiSmoke
             else { $this->phase = 7; $this->right->page()->goForward(); }
         } elseif (!$this->failed && $this->phase === 7 && rawurldecode($this->addresses['B'] ?? '') === rawurldecode(self::addressFixture() . '#part')) {
             if ($this->commitCounts['B'] !== $this->addressCommitCount) { $this->fail('fragment forward unexpectedly committed'); }
-            else { Logger::info('CEF public same-document address and history smoke passed', 'chromium'); $this->phase = 8; }
+            else { Logger::info('CEF public same-document address and history smoke passed', 'chromium'); $this->phase = 8; $this->findQuery('needle'); }
+        } elseif (!$this->failed && $this->phase === 8 && $this->findResult !== null) {
+            if ($this->findResult->matches !== 3 || $this->findResult->active < 1) { $this->fail('native find count or active match differs'); }
+            else { $this->firstMatch = $this->findResult->active; $this->phase = 9; $this->findQuery('needle', new FindOptions(findNext: true)); }
+        } elseif (!$this->failed && $this->phase === 9 && $this->findResult !== null) {
+            if ($this->findResult->matches !== 3 || $this->findResult->active !== $this->firstMatch % 3 + 1) { $this->fail('native find next differs'); }
+            else { $this->phase = 10; $this->findQuery('needle', new FindOptions(backward: true, findNext: true)); }
+        } elseif (!$this->failed && $this->phase === 10 && $this->findResult !== null) {
+            if ($this->findResult->active !== $this->firstMatch) { $this->fail('native find previous differs'); }
+            else { $this->phase = 11; $this->findQuery('needle', new FindOptions(matchCase: true)); }
+        } elseif (!$this->failed && $this->phase === 11 && $this->findResult !== null) {
+            if ($this->findResult->matches !== 2) { $this->fail('native match-case count differs'); }
+            else { $this->phase = 12; $this->findQuery('中文'); }
+        } elseif (!$this->failed && $this->phase === 12 && $this->findResult !== null) {
+            if ($this->findResult->matches !== 2) { $this->fail('native Unicode find count differs'); }
+            else { $this->phase = 13; $this->findQuery('no-match-fixture'); }
+        } elseif (!$this->failed && $this->phase === 13 && $this->findResult !== null) {
+            if ($this->findResult->matches !== 0 || $this->findResult->active !== 0) { $this->fail('native no-match result differs'); }
+            else {
+                $weak = WeakReference::create($this);
+                $this->right->page()->findInPageAsync('no-match-fixture', static fn(FindResult $r) => $weak->get()?->fail('superseded query callback ran'));
+                $this->phase = 14; $this->findQuery('needle');
+            }
+        } elseif (!$this->failed && $this->phase === 14 && $this->findResult !== null) {
+            if ($this->findResult->matches !== 3) { $this->fail('superseding query count differs'); }
+            else {
+                $weak = WeakReference::create($this);
+                $this->right->page()->findInPageAsync('no-match-fixture', static fn(FindResult $r) => $weak->get()?->fail('stopped query callback ran'));
+                $this->right->page()->stopFindInPage();
+                $this->phase = 15; $this->findQuery('中文');
+            }
+        } elseif (!$this->failed && $this->phase === 15 && $this->findResult !== null) {
+            if ($this->findResult->matches !== 2) { $this->fail('fresh find after stop differs'); }
+            else {
+                $this->right->page()->stopFindInPage();
+                Logger::info('CEF native find count, next/previous, case, Unicode, no-match, superseding query and stop/restart passed', 'chromium');
+                $this->phase = 16;
+            }
         }
-        if ($this->failed || $this->phase === 8) {
+        if ($this->failed || $this->phase === 16) {
             $this->left?->destroy(); $this->right?->destroy();
             $this->left = $this->right = null;
             if ($this->runtime->pageCount() !== 0) { App::after(0.01, $this->tick(...)); return; }

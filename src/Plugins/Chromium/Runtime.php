@@ -77,11 +77,13 @@ final class Runtime
             int myphp_cef_zoom_step(uint64_t, int);
             int myphp_cef_set_zoom_level(uint64_t, double);
             double myphp_cef_get_zoom_level(uint64_t);
+            int myphp_cef_find(uint64_t, const char*, int, int, int, uint64_t);
+            int myphp_cef_stop_find(uint64_t);
             void myphp_cef_close(uint64_t);
             int myphp_cef_closed(uint64_t);
             int myphp_cef_release_page(uint64_t);
             int myphp_cef_page_count(void);
-            typedef struct { int kind, code, flags; const char* url; const char* text; } myphp_cef_event_t;
+            typedef struct { int kind, code, flags; const char* url; const char* text; uint64_t request; } myphp_cef_event_t;
             int myphp_cef_take_event(uint64_t, myphp_cef_event_t*);
             int myphp_cef_live_page_handlers(void);
             int myphp_cef_live_runtime_handlers(void);

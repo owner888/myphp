@@ -469,7 +469,7 @@ scheme. Links that open new windows go through the window's open handler,
 ### More of a page
 
 - **Find in page**: `findInPage($text, new FindOptions(...))` returns a
-  `FindResult`, and `stopFindInPage()` clears the highlights.
+  `FindResult` on system WebViews. Chromium uses `findInPageAsync($text, $completion, new FindOptions(...))` with one final result on the app thread; wait for the result before advancing. `stopFindInPage()` clears highlights and cancels pending find. No JavaScript bridge in Chromium.
 - **Printing, PDF and screenshots**: `print()` shows the print panel,
   `printToPDF(new PDFOptions(...))` returns the PDF's bytes, and
   `capture()` a PNG of the page, as `Window::capturePage()` does of the

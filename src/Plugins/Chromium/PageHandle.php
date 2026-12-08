@@ -71,6 +71,11 @@ final class PageHandle
     public function zoomStep(int $direction): bool { return (bool)$this->ffi->myphp_cef_zoom_step($this->activeId(), $direction); }
     public function setZoom(float $factor): bool { return (bool)$this->ffi->myphp_cef_set_zoom_level($this->activeId(), self::zoomLevel($factor)); }
     public function zoom(): float { return self::zoomFactor($this->ffi->myphp_cef_get_zoom_level($this->activeId())); }
+    public function find(string $text, \MyPHP\FindOptions $opts, bool $next, int $request): bool
+    {
+        return (bool)$this->ffi->myphp_cef_find($this->activeId(), $text, $opts->backward ? 1 : 0, $opts->matchCase ? 1 : 0, $next ? 1 : 0, $request);
+    }
+    public function stopFind(): bool { return (bool)$this->ffi->myphp_cef_stop_find($this->activeId()); }
     public function close(): void { $this->ffi->myphp_cef_close($this->activeId()); }
     public function closed(): bool { return (bool)$this->ffi->myphp_cef_closed($this->activeId()); }
 
@@ -81,7 +86,7 @@ final class PageHandle
         if ($result === 0) { return null; }
         if ($result !== 1) { throw new RuntimeException($result === -2 ? 'Chromium page event queue overflow' : 'Chromium page event drain refused'); }
         return new PageEvent(PageEventKind::from($this->event->kind), $this->event->code, $this->event->flags,
-            self::copyString($this->event->url), self::copyString($this->event->text));
+            self::copyString($this->event->url), self::copyString($this->event->text), $this->event->request);
     }
 
     /** @param ?Closure(PageEvent): void $listener Internal adapter consumer. */

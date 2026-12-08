@@ -15,6 +15,7 @@
 #include "include/capi/cef_app_capi.h"
 #include "include/capi/cef_browser_capi.h"
 #include "include/capi/cef_client_capi.h"
+#include "include/capi/cef_find_handler_capi.h"
 #include "include/wrapper/cef_library_loader.h"
 
 @interface MyPHPCEFApplication : NSApplication <CefAppProtocol> {
@@ -31,7 +32,7 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult };
 bool eventsPending = false; // CEF page callbacks and the pump are on the UI thread
 void (*eventWakeup)() = nullptr;
 int nativeCallDepth = 0;
@@ -42,6 +43,7 @@ struct NativeCall {
 struct Event {
     int kind = 0, code = 0, flags = 0;
     std::string url, text;
+    uint64_t request = 0; // app's find request, distinct from CEF's identifier
 };
 struct PageState {
     cef_browser_t* browser = nullptr; // owned until on_before_close
@@ -49,6 +51,8 @@ struct PageState {
     std::string title, url;
     int loadStatus = 0;
     uint64_t loadCount = 0;
+    uint64_t findRequest = 0;
+    int lastFindIdentifier = -1, findFloor = -1;
     bool closing = false, closed = false;
     // Bound page-originated title/address churn. Overflow is an explicit
     // error when the consumer next drains, not an unnoticed loss of events.
@@ -240,7 +244,11 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
         release(source);
     };
     handler->on_load_start = [](cef_load_handler_t* self, cef_browser_t* source, cef_frame_t* frame, cef_transition_type_t transition) {
-        if (frame->is_main(frame)) Ref<cef_load_handler_t>::fromApi(self)->page->post({Commit, static_cast<int>(transition), 0, frameURL(frame), {}});
+        if (frame->is_main(frame)) {
+            auto& page = Ref<cef_load_handler_t>::fromApi(self)->page;
+            page->findRequest = 0; // old document's pending search is no longer current
+            page->post({Commit, static_cast<int>(transition), 0, frameURL(frame), {}});
+        }
         release(frame);
         release(source);
     };
@@ -260,6 +268,25 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
             page->post({Fail, static_cast<int>(error), 0, utf8(url), utf8(text)});
         }
         release(frame);
+        release(source);
+    };
+    return handler;
+}
+cef_find_handler_t* findHandler(cef_client_t* client) {
+    auto* handler = Ref<cef_find_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
+    handler->on_find_result = [](cef_find_handler_t* self, cef_browser_t* source, int identifier, int count,
+        const cef_rect_t*, int ordinal, int finalUpdate) {
+        auto& page = Ref<cef_find_handler_t>::fromApi(self)->page;
+        page->lastFindIdentifier = std::max(page->lastFindIdentifier, identifier);
+        // CEF/Chromium filters aborted and prior search sessions. Our floor
+        // also ignores earlier requests in the same session, and the token
+        // travels with the queued event (not read later by PHP).
+        if (!page->closing && page->findRequest && identifier > page->findFloor && finalUpdate) {
+            const int matches = std::max(0, count);
+            const int active = std::clamp(ordinal, 0, matches);
+            page->post({FindResult, matches, active, {}, {}, page->findRequest});
+            page->findRequest = 0;
+        }
         release(source);
     };
     return handler;
@@ -428,6 +455,7 @@ uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const ch
     auto* client = Ref<cef_client_t>::make(page);
     client->get_display_handler = displayHandler;
     client->get_load_handler = loadHandler;
+    client->get_find_handler = findHandler;
     client->get_life_span_handler = lifeHandler;
     client->get_request_handler = requestHandler;
     client->get_permission_handler = permissionHandler;
@@ -563,6 +591,32 @@ double myphp_cef_get_zoom_level(uint64_t id) {
     release(host);
     return level;
 }
+int myphp_cef_find(uint64_t id, const char* text, int backward, int matchCase, int next, uint64_t request) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing || !text || !*text || !request) return 0;
+    NativeCall call;
+    auto* host = page->browser->get_host(page->browser);
+    // A new query supersedes the whole previous session. Stop before
+    // assigning the next token, including a repeated non-next query.
+    page->findRequest = 0;
+    if (!next) host->stop_finding(host, 1);
+    page->findFloor = page->lastFindIdentifier;
+    page->findRequest = request;
+    String query(text);
+    host->find(host, &query.value, !backward, matchCase, next);
+    release(host);
+    return 1;
+}
+int myphp_cef_stop_find(uint64_t id) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    NativeCall call;
+    page->findRequest = 0;
+    auto* host = page->browser->get_host(page->browser);
+    host->stop_finding(host, 1);
+    release(host);
+    return 1;
+}
 void myphp_cef_close(uint64_t id) {
     auto page = findPage(id);
     if (!page || !page->browser || page->closing) return;
@@ -581,7 +635,7 @@ int myphp_cef_release_page(uint64_t id) {
 }
 int myphp_cef_page_count() { return [NSThread isMainThread] ? static_cast<int>(pages.size()) : -1; }
 // Strings remain valid until the next take on this page or page release.
-typedef struct { int kind, code, flags; const char* url; const char* text; } myphp_cef_event_t;
+typedef struct { int kind, code, flags; const char* url; const char* text; uint64_t request; } myphp_cef_event_t;
 int myphp_cef_take_event(uint64_t id, myphp_cef_event_t* out) {
     auto page = findPage(id);
     if (!page || !out) return -1;
@@ -590,13 +644,13 @@ int myphp_cef_take_event(uint64_t id, myphp_cef_event_t* out) {
     page->delivered = std::move(page->events.front());
     page->events.pop_front();
     const Event& event = page->delivered;
-    *out = {event.kind, event.code, event.flags, event.url.c_str(), event.text.c_str()};
+    *out = {event.kind, event.code, event.flags, event.url.c_str(), event.text.c_str(), event.request};
     return 1;
 }
 // Diagnostic only: count our allocated client/handler objects, not CEF's
 // internal references, which may remain alive until its own shutdown.
 int myphp_cef_live_page_handlers() {
-    return Ref<cef_client_t>::live + Ref<cef_display_handler_t>::live + Ref<cef_load_handler_t>::live + Ref<cef_life_span_handler_t>::live + Ref<cef_request_handler_t>::live + Ref<cef_permission_handler_t>::live + Ref<cef_dialog_handler_t>::live;
+    return Ref<cef_client_t>::live + Ref<cef_display_handler_t>::live + Ref<cef_load_handler_t>::live + Ref<cef_find_handler_t>::live + Ref<cef_life_span_handler_t>::live + Ref<cef_request_handler_t>::live + Ref<cef_permission_handler_t>::live + Ref<cef_dialog_handler_t>::live;
 }
 int myphp_cef_live_runtime_handlers() {
     return Ref<cef_app_t>::live + Ref<cef_browser_process_handler_t>::live;

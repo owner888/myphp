@@ -570,13 +570,36 @@ final class Page
      */
     public function findInPage(string $text, FindOptions $opts = new FindOptions): FindResult
     {
+        if ($this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Chromium find is asynchronous; use findInPageAsync'); }
         $r = $this->eval('window.__myphp.find(' . json_encode($text, JSON_THROW_ON_ERROR) . ', ' . json_encode(['matchCase' => $opts->matchCase, 'backward' => $opts->backward, 'next' => $opts->findNext]) . ')');
         return new FindResult((int)($r['matches'] ?? 0), (int)($r['active'] ?? 0));
     }
 
-    /** Removes the highlights of findInPage() (mygo's StopFindInPage). */
+    private int $findSequence = 0;
+
+    /** Search and deliver one final result on the app thread. New searches,
+     * stop or document replacement invalidate earlier pending completions.
+     * On Chromium, wait for the final result before a findNext command;
+     * no webpage JavaScript or PHP bridge is used. */
+    public function findInPageAsync(string $text, Closure $completion, FindOptions $opts = new FindOptions): void
+    {
+        if ($this->web instanceof Plugins\Chromium\LocalPage) {
+            $this->web->findAsync($text, $completion, $opts);
+            return;
+        }
+        $sequence = ++$this->findSequence;
+        App::go(function () use ($sequence, $text, $completion, $opts): void {
+            if ($this->destroyed || $sequence !== $this->findSequence) { return; }
+            $result = $this->findInPage($text, $opts);
+            if (!$this->destroyed && $sequence === $this->findSequence) { $completion($result); }
+        });
+    }
+
+    /** Removes highlights and cancels a pending find result. */
     public function stopFindInPage(): void
     {
+        ++$this->findSequence;
+        if ($this->web instanceof Plugins\Chromium\LocalPage) { $this->web->stopFind(); return; }
         $this->web->evaluate('window.__myphp && window.__myphp.stopFind()');
     }
 
@@ -951,6 +974,7 @@ final class Page
             return $allow;
         };
         $w->onCommit = function (string $url): void {
+            ++$this->findSequence;
             if ($this->html !== null) {
                 $base = $this->html[1] === '' ? 'about:blank' : $this->html[1];
                 $trim = fn(string $u) => rtrim(explode('#', $u, 2)[0], '/');

@@ -66,7 +66,7 @@ try { new PageHandle(\FFI::cdef(''), 0); }
 catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'Invalid Chromium page handle'); }
 check($rejected, 'CEF: typed page rejects zero native handle');
 check(!str_contains($smoke, 'FFI::cdef') && str_contains($smoke, 'ChromiumRuntime::start'), 'CEF: smoke uses the reusable PHP runtime rather than its own FFI declarations');
-same([1, 2, 3, 4, 5, 6, 7, 8], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
+same([1, 2, 3, 4, 5, 6, 7, 8, 9], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
 check(str_contains($host, 'if (page->overflow) return -2;') && str_contains($host, 'maxPending = 256'), 'CEF: event queue overflow is bounded and explicit');
 check(str_contains($host, 'if (eventsPending && eventWakeup)') && str_contains($host, 'eventWakeup = nullptr;'), 'CEF: native wakeup only after pump and cleared at shutdown');
 check(str_contains($host, 'CEF_RESULT_CODE_NORMAL_EXIT_PROCESS_NOTIFIED') && str_contains($runtimeSource, 'catch (AlreadyRunning $e)'), 'CEF: forwarded singleton is a normal app exit');
@@ -113,6 +113,8 @@ foreach ([0.25, 0.8, 1.0, 1.25, 2.0, 5.0] as $factor) {
 check(in_array('loadingChanged', \MyPHP\Page::EVENTS, true), 'CEF: public Page exposes loading/history transition event');
 check(in_array('addressChanged', \MyPHP\Page::EVENTS, true), 'CEF: public Page exposes main-frame address notifications separately from commit');
 check(in_array('newTabRequested', \MyPHP\Page::EVENTS, true), 'CEF: public Page exposes opt-in URL-only tab request');
+check(method_exists(\MyPHP\Page::class, 'findInPageAsync'), 'CEF: public async find uses native results');
+check(str_contains($host, 'client->get_find_handler = findHandler') && str_contains($host, 'identifier > page->findFloor && finalUpdate') && str_contains($host, 'Ref<cef_find_handler_t>::live'), 'CEF: native find filters final requests and counts handler ownership');
 check(str_contains($host, '!remoteEnabled || !userGesture') && str_contains($host, 'frame->is_main(frame)') && str_contains($host, 'actual Chromium popup creation remains denied'), 'CEF: new tab routing retains native popup denial and user gesture guard');
 foreach (['zoomIn', 'zoomOut', 'resetZoom'] as $method) {
     check(method_exists(\MyPHP\Page::class, $method), 'CEF: public Page native zoom command ' . $method);

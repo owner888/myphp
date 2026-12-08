@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Chromium;
 
 use Closure;
-use MyPHP\Window;
+use MyPHP\{FindOptions, FindResult, Window};
 use MyPHP\Platform;
 use MyPHP\Platform\Unsupported;
 use RuntimeException;
@@ -17,6 +17,11 @@ final class LocalPage implements Platform\Page
     public ?Closure $onOpen = null, $onClosedByPage = null, $onPanel = null, $onContextMenu = null, $onPermission = null;
     public ?Closure $onDownload = null, $onDownloadDone = null, $onScheme = null, $onSchemeDownload = null, $onAuth = null, $onCertificate = null;
     private bool $closed = false;
+    private int $findRequest = 0;
+    private ?Closure $findCompletion = null;
+    private ?string $findText = null;
+    private bool $findCase = false;
+    private ?FindOptions $findActivation = null;
     private readonly WeakReference $window;
 
     public function __construct(public readonly PageHandle $page, Window $window)
@@ -30,7 +35,12 @@ final class LocalPage implements Platform\Page
     {
         if ($this->closed) { return; }
         switch ($e->kind) {
-            case PageEventKind::Commit: ($this->onCommit)?->__invoke($e->url); break;
+            case PageEventKind::Commit:
+                $this->findCompletion = null;
+                $this->findText = null;
+                $this->findActivation = null;
+                ($this->onCommit)?->__invoke($e->url);
+                break;
             case PageEventKind::Title: ($this->onTitle)?->__invoke($e->text); break;
             case PageEventKind::Finish: ($this->onFinish)?->__invoke(); break;
             case PageEventKind::Fail: ($this->onFail)?->__invoke($e->url, $e->code, $e->text); break;
@@ -40,6 +50,20 @@ final class LocalPage implements Platform\Page
                 break;
             case PageEventKind::Address:
                 ($this->onAddress)?->__invoke($e->url);
+                break;
+            case PageEventKind::FindResult:
+                if ($e->request === $this->findRequest && $this->findCompletion !== null) {
+                    // Some CEF/Chromium initial searches count matches but
+                    // have no active ordinal. Ask the engine to select one,
+                    // only once, before delivering the final public result.
+                    $activation = $this->findActivation;
+                    $this->findActivation = null;
+                    if ($e->code > 0 && $e->flags === 0 && $activation !== null && $this->findText !== null
+                        && $this->page->find($this->findText, $activation, true, $this->findRequest)) { break; }
+                    $completion = $this->findCompletion;
+                    $this->findCompletion = null;
+                    $completion(new FindResult($e->code, $e->flags));
+                }
                 break;
             case PageEventKind::NewTab:
                 // Native popup creation is always canceled. Without an app
@@ -100,6 +124,33 @@ final class LocalPage implements Platform\Page
     public function sessionState(): string { $this->unsupported('session state'); }
     public function restoreSessionState(string $state): bool { $this->unsupported('session restore'); }
     public function stop(): void { if (!$this->page->stop()) { throw new RuntimeException('Chromium stop refused'); } }
+
+    public function findAsync(string $text, Closure $completion, FindOptions $opts): void
+    {
+        $text = str_replace("\r", '', $text); // Chromium removes carriage returns
+        if (str_contains($text, "\0") || preg_match('//u', $text) !== 1) { throw new \InvalidArgumentException('Find text must be UTF-8 without NUL'); }
+        if ($text === '') { $this->stopFind(); $completion(new FindResult()); return; }
+        $next = $opts->findNext && $this->findText === $text && $this->findCase === $opts->matchCase;
+        if ($next && $this->findCompletion !== null) { throw new \LogicException('Wait for the current Chromium find result before advancing'); }
+        $this->findCompletion = $completion;
+        $this->findText = $text;
+        $this->findCase = $opts->matchCase;
+        $this->findActivation = $next ? null : clone $opts;
+        if (!$this->page->find($text, $opts, $next, ++$this->findRequest)) {
+            $this->findCompletion = null;
+            $this->findText = null;
+            $this->findActivation = null;
+            throw new RuntimeException('Chromium find refused');
+        }
+    }
+
+    public function stopFind(): void
+    {
+        $this->findCompletion = null;
+        $this->findText = null;
+        $this->findActivation = null;
+        if (!$this->page->stopFind()) { throw new RuntimeException('Chromium stop find refused'); }
+    }
     public function zoomStep(int $direction): void { if (!$this->page->zoomStep($direction)) { throw new RuntimeException('Chromium zoom command refused'); } }
     public function setZoom(float $f): void { if (!$this->page->setZoom($f)) { throw new RuntimeException('Chromium zoom refused'); } }
     public function zoom(): float { return $this->page->zoom(); }
