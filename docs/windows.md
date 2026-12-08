@@ -469,7 +469,7 @@ scheme. Links that open new windows go through the window's open handler,
 ### More of a page
 
 - **Find in page**: `findInPage($text, new FindOptions(...))` returns a
-  `FindResult` on system WebViews. Chromium uses `findInPageAsync($text, $completion, new FindOptions(...))` with one final result on the app thread; wait for the result before advancing. `stopFindInPage()` clears highlights and cancels pending find. No JavaScript bridge in Chromium.
+  `FindResult` on system WebViews. Chromium uses `findInPageAsync($text, $completion, new FindOptions(...))` with one final result on the app thread; wait for the result before advancing. `stopFindInPage()` clears highlights and cancels pending find. No JavaScript bridge in Chromium. Pinned CEF M158 has the upstream [find-scroll regression #4372](https://github.com/chromiumembedded/cef/issues/4372); counts and highlights update but automatic scroll is blocked until a fixed SDK.
 - **Printing, PDF and screenshots**: `print()` shows the print panel,
   `printToPDF(new PDFOptions(...))` returns the PDF's bytes, and
   `capture()` a PNG of the page, as `Window::capturePage()` does of the

@@ -12,10 +12,10 @@ Logger::setLevel(Logger::INFO);
 try {
     $mode = $argv[1] ?? '';
     $flags = array_slice($argv, 2);
-    $runModes = ['smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi', 'smoke-api', 'smoke-http', 'smoke-stop', 'smoke-progressive'];
+    $runModes = ['smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi', 'smoke-api', 'smoke-http', 'smoke-stop', 'smoke-progressive', 'smoke-find-scroll'];
     if (array_diff($flags, ['--diagnostic', '--fixture-keychain']) !== [] || count(array_unique($flags)) !== count($flags)
         || ($flags !== [] && !in_array($mode, $runModes, true)) || !in_array($mode, ['probe', 'helper', 'smoke-build', 'smoke-package', ...$runModes], true)) {
-        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle|smoke-navigation|smoke-multi|smoke-api|smoke-http|smoke-stop|smoke-progressive [--diagnostic] [--fixture-keychain]');
+        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle|smoke-navigation|smoke-multi|smoke-api|smoke-http|smoke-stop|smoke-progressive|smoke-find-scroll [--diagnostic] [--fixture-keychain]');
     }
     $diagnosticFlag = in_array('--diagnostic', $flags, true);
     $fixtureKeychain = in_array('--fixture-keychain', $flags, true);
@@ -61,6 +61,7 @@ try {
         $navigation = $argv[1] === 'smoke-navigation';
         $multi = $argv[1] === 'smoke-multi';
         $api = $argv[1] === 'smoke-api';
+        $findScroll = $argv[1] === 'smoke-find-scroll';
         $http = $argv[1] === 'smoke-http';
         $stop = $argv[1] === 'smoke-stop';
         $progressive = $argv[1] === 'smoke-progressive';
@@ -88,6 +89,7 @@ try {
         }
         if ($http) { Logger::info('Testing real HTTPS with no account input; dismiss the test keychain prompt promptly', 'chromium'); }
         if ($api) { Logger::info('Testing public WebView/Page local Chromium preview', 'chromium'); }
+        if ($findScroll) { Logger::info('Testing native find viewport scrolling (CEF #4372 is an open regression on M158)', 'chromium'); }
         if ($diagnostic) { Logger::info('Shutdown diagnostics enabled (native watchdog remains unchanged)', 'chromium'); }
         if ($fixtureKeychain) { Logger::info('Isolated fixture keychain: synthetic local test only; no real credentials', 'chromium'); }
         if ($multi) { Logger::info('Testing independent simultaneous pages and closing one without affecting the other', 'chromium'); }
@@ -100,6 +102,7 @@ try {
             'smoke-progressive' => ['--progressive', $streamURL],
             'smoke-http' => ['--http'],
             'smoke-api' => ['--api'],
+            'smoke-find-scroll' => ['--find-scroll'],
             'smoke-multi' => ['--multi'],
             'smoke-navigation' => ['--navigation'],
             'smoke-idle' => ['--idle'],
@@ -177,13 +180,14 @@ try {
             }
         }
         $cycles = $interactive || $idle || $navigation ? 1 : 3;
-        $passed = ($stop || $progressive) ? str_contains($output, $stop ? 'CEF public stop-load smoke passed' : 'CEF public progressive-load smoke passed')
+        $passed = $findScroll ? str_contains($output, 'CEF native find scroll smoke passed')
+            : (($stop || $progressive) ? str_contains($output, $stop ? 'CEF public stop-load smoke passed' : 'CEF public progressive-load smoke passed')
             : ($http ? str_contains($output, 'CEF public HTTP(S) preview smoke passed')
             : ($api ? str_contains($output, 'CEF public WebView API smoke passed')
             : ($multi ? str_contains($output, 'CEF multi-page smoke passed; runtime shutdown complete')
             : (substr_count($output, 'CEF real page title and load event received (cycle ') === $cycles
                 && substr_count($output, 'CEF browser closed (cycle ') === $cycles && str_contains($output, 'CEF close callback and shutdown completed')
-                && (!$navigation || str_contains($output, 'CEF navigation reload B and history smoke passed'))))));
+                && (!$navigation || str_contains($output, 'CEF navigation reload B and history smoke passed')))))));
         if ($timedOut || $code !== 0 || !$passed) {
             throw new RuntimeException('CEF GUI smoke ' . ($timedOut ? 'timed out' : "failed ($termination)") . "; bundle and log retained in $dir for diagnosis");
         }

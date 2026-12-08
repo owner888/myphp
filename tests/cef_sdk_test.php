@@ -114,6 +114,7 @@ check(in_array('loadingChanged', \MyPHP\Page::EVENTS, true), 'CEF: public Page e
 check(in_array('addressChanged', \MyPHP\Page::EVENTS, true), 'CEF: public Page exposes main-frame address notifications separately from commit');
 check(in_array('newTabRequested', \MyPHP\Page::EVENTS, true), 'CEF: public Page exposes opt-in URL-only tab request');
 check(method_exists(\MyPHP\Page::class, 'findInPageAsync'), 'CEF: public async find uses native results');
+check(str_contains($smoke, 'CefFindScrollSmoke') && str_contains($smoke, 'scrollY>1000') && str_contains($smoke, "'Find scroll bottom'") && str_contains($smoke, 'viewport did not scroll'), 'CEF: find-scroll gate observes actual synthetic viewport, not only match ordinals');
 check(str_contains($host, 'client->get_find_handler = findHandler') && str_contains($host, 'identifier > page->findFloor && finalUpdate') && str_contains($host, 'Ref<cef_find_handler_t>::live'), 'CEF: native find filters final requests and counts handler ownership');
 check(str_contains($host, '!remoteEnabled || !userGesture') && str_contains($host, 'frame->is_main(frame)') && str_contains($host, 'actual Chromium popup creation remains denied'), 'CEF: new tab routing retains native popup denial and user gesture guard');
 foreach (['zoomIn', 'zoomOut', 'resetZoom'] as $method) {

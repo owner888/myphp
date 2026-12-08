@@ -848,6 +848,92 @@ final class CefStreamingSmoke
     public function passed(): bool { return $this->finished && !$this->failed && $this->verified; }
 }
 
+// CEF #4372: match counts/ordinals can be correct without scrolling. The
+// synthetic document itself reports scrollY through its title; no PHP bridge,
+// injected script, CDP or simulated wheel event is used to make it move.
+final class CefFindScrollSmoke
+{
+    private ?Window $window = null;
+    public ?AppWebView $web = null;
+    private string $title = '';
+    private ?FindResult $result = null;
+    private bool $loaded = false, $failed = false, $finished = false;
+    private int $phase = 0;
+    private float $deadline = 0;
+    private const QUERY = 'scrollfixturematch';
+
+    public function __construct(private readonly ChromiumRuntime $runtime) {}
+
+    private static function url(): string
+    {
+        return 'data:text/html;charset=utf-8,' . rawurlencode(<<<'HTML'
+<!doctype html><meta charset="utf-8"><title>Find scroll top</title>
+<style>body{margin:24px;font:24px system-ui}section+section{margin-top:2400px}</style>
+<section><h1>First scrollfixturematch</h1></section>
+<section><h1>Second scrollfixturematch</h1><p>This match starts far below the viewport.</p></section>
+<script>addEventListener('scroll',()=>{if(scrollY>1000)document.title='Find scroll bottom';else if(scrollY<100)document.title='Find scroll top'})</script>
+HTML);
+    }
+
+    public function start(): void
+    {
+        $this->deadline = microtime(true) + 20;
+        $this->window = new Window(new WindowOptions(title: 'MyPHP native Find scroll fixture', width: 900, height: 600,
+            content: Content::view(fn() => $this->web === null ? ProgressView() : WebView($this->web))));
+        $this->window->on('close', function (CloseEvent $e): void { if (!$this->finished) { $e->cancel(); $this->fail('closed early'); } });
+        App::onBeforeQuit(function (QuitEvent $e): void { if (!$this->finished) { $e->cancel(); $this->fail('quit early'); } });
+        $this->web = $this->window->newWebView(new WebViewOptions(url: self::url(), page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
+        $weak = WeakReference::create($this);
+        $this->web->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak): void { if (($s = $weak->get()) !== null) { $s->title = $e->title; } });
+        $this->web->page()->on('didFinishLoad', static function () use ($weak): void { if (($s = $weak->get()) !== null) { $s->loaded = true; } });
+        $this->window->invalidate();
+        $this->tick();
+    }
+
+    private function query(bool $next = false, bool $backward = false): void
+    {
+        $this->result = null;
+        $weak = WeakReference::create($this);
+        $this->web->page()->findInPageAsync(self::QUERY, static function (FindResult $r) use ($weak): void { if (($s = $weak->get()) !== null) { $s->result = $r; } },
+            new FindOptions(backward: $backward, findNext: $next));
+    }
+
+    private function fail(string $reason): void { if (!$this->failed) { $this->failed = true; Logger::error('CEF find scroll fixture failed: ' . $reason, 'chromium'); } }
+
+    private function tick(): void
+    {
+        if (!$this->failed && $this->phase < 4 && microtime(true) > $this->deadline) {
+            $this->fail($this->phase === 2 && $this->result?->active === 2 ? 'active match advanced to 2, but viewport did not scroll (see CEF #4372)' : 'timed out at phase ' . $this->phase);
+        }
+        if (!$this->failed && $this->phase === 0 && $this->loaded && $this->title === 'Find scroll top' && !$this->web->page()->isLoading()) {
+            $this->phase = 1; $this->query();
+        } elseif (!$this->failed && $this->phase === 1 && $this->result !== null) {
+            if ($this->result->matches !== 2 || $this->result->active !== 1) { $this->fail('initial match count/ordinal differs'); }
+            else { $this->phase = 2; $this->deadline = microtime(true) + 5; $this->query(true); }
+        } elseif (!$this->failed && $this->phase === 2 && $this->result !== null) {
+            if ($this->result->matches !== 2 || $this->result->active !== 2) { $this->fail('next match count/ordinal differs'); }
+            elseif ($this->title === 'Find scroll bottom') { Logger::info('CEF next match scrolled below the fold', 'chromium'); $this->phase = 3; $this->deadline = microtime(true) + 5; $this->query(true, true); }
+        } elseif (!$this->failed && $this->phase === 3 && $this->result !== null) {
+            if ($this->result->matches !== 2 || $this->result->active !== 1) { $this->fail('previous match count/ordinal differs'); }
+            elseif ($this->title === 'Find scroll top') { Logger::info('CEF previous match scrolled back to the top', 'chromium'); $this->phase = 4; }
+        }
+        if ($this->failed || $this->phase === 4) {
+            if ($this->web !== null) { $this->web->page()->stopFindInPage(); $this->web->destroy(); $this->web = null; }
+            if ($this->runtime->pageCount() !== 0) { App::after(0.01, $this->tick(...)); return; }
+            $this->runtime->shutdown();
+            Logger::info('CEF find scroll shutdown returned; live page/runtime handler objects ' . $this->runtime->livePageHandlers() . '/' . $this->runtime->liveRuntimeHandlers(), 'chromium');
+            $this->finished = true;
+            if (!$this->failed && $this->runtime->livePageHandlers() === 0 && $this->runtime->liveRuntimeHandlers() === 0) { Logger::info('CEF native find scroll smoke passed', 'chromium'); }
+            else { $this->failed = true; }
+            App::quit();
+            return;
+        }
+        App::after(0.01, $this->tick(...));
+    }
+
+    public function passed(): bool { return $this->finished && !$this->failed && $this->phase === 4; }
+}
+
 $bundle = Bundle::path() ?? throw new RuntimeException('CEF smoke must run in a MyPHP app bundle');
 $cache = $argv[1] ?? App::path(PathName::Cache) . '/smoke-' . bin2hex(random_bytes(6));
 $idle = ($argv[2] ?? '') === '--idle';
@@ -865,6 +951,7 @@ Logger::info('CEF initialized', 'chromium');
 $smoke = match ($argv[2] ?? '') {
     '--multi' => new CefMultiSmoke($cef),
     '--api' => new CefApiSmoke($cef),
+    '--find-scroll' => new CefFindScrollSmoke($cef),
     '--http' => new CefHttpSmoke($cef),
     '--stop', '--progressive' => new CefStreamingSmoke($cef, $argv[3] ?? '', $argv[2] === '--stop'),
     default => new CefSmoke($cef, $interactive, $composition, $idle, $navigation),
