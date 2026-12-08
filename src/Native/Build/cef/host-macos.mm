@@ -13,6 +13,7 @@
 #include <string_view>
 #include <type_traits>
 #include <unordered_map>
+#include <vector>
 #include "include/cef_application_mac.h"
 #include "include/capi/cef_app_capi.h"
 #include "include/capi/cef_browser_capi.h"
@@ -36,7 +37,7 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
 bool eventsPending = false; // CEF page callbacks and the pump are on the UI thread
 void (*eventWakeup)() = nullptr;
@@ -50,6 +51,7 @@ struct Event {
     std::string url, text;
     uint64_t request = 0; // app find token or CEF download id
     int64_t received = 0, total = -1;
+    std::string bytes; // bounded decoded favicon PNG, not NUL-terminated text
 };
 struct NativeDownload {
     cef_before_download_callback_t* destination = nullptr;
@@ -71,6 +73,11 @@ struct PageState {
     std::atomic<bool> downloadRequests{false}; // also read by the IO-thread policy
     std::string approvedDownloadURL; // one explicit user request, consumed once
     std::unordered_map<uint32_t, NativeDownload> downloads;
+    bool faviconRequests = false, faviconBusy = false;
+    uint64_t faviconRevision = 0;
+    std::string faviconDocument;
+    std::vector<std::string> faviconCandidates;
+    size_t faviconIndex = 0;
     // Bound page-originated title/address churn. Overflow is an explicit
     // error when the consumer next drains, not an unnoticed loss of events.
     static constexpr size_t maxPending = 256;
@@ -100,6 +107,7 @@ template<class T> struct Ref {
     T api{};
     std::atomic<int> refs{1};
     std::shared_ptr<PageState> page;
+    uint64_t generation = 0; // per-request callbacks (favicon)
     static inline std::atomic<int> live{0};
     explicit Ref(std::shared_ptr<PageState> owner) : page(std::move(owner)) {
         ++live;
@@ -250,11 +258,85 @@ cef_browser_process_handler_t* processHandler(cef_app_t*) {
     };
     return handler;
 }
+bool allowedFavicon(const std::string& url) {
+    // CEF's is_favicon fetch sends/accepts no cookies. No file/custom scheme;
+    // a bounded data image may be decoded entirely by the renderer.
+    return url.size() <= 131072 && ((remoteEnabled && httpURL(url)) || url.rfind("data:image/", 0) == 0);
+}
+void startFavicon(const std::shared_ptr<PageState>& page);
+void queueFavicon(const std::shared_ptr<PageState>& page) {
+    dispatch_async(dispatch_get_main_queue(), ^{ startFavicon(page); });
+}
+void startFavicon(const std::shared_ptr<PageState>& page) {
+    if (!page->faviconRequests || page->faviconBusy || page->closing || page->closed || !page->browser
+        || page->faviconIndex >= page->faviconCandidates.size()) return;
+    NativeCall call;
+    const auto target = page->faviconCandidates[page->faviconIndex++];
+    page->faviconBusy = true;
+    auto* callback = Ref<cef_download_image_callback_t>::make(page);
+    Ref<cef_download_image_callback_t>::fromApi(callback)->generation = page->faviconRevision;
+    callback->on_download_image_finished = [](cef_download_image_callback_t* self, const cef_string_t*, int, cef_image_t* image) {
+        auto* ref = Ref<cef_download_image_callback_t>::fromApi(self);
+        auto page = ref->page;
+        page->faviconBusy = false;
+        const bool current = page->faviconRequests && !page->closing && !page->closed && ref->generation == page->faviconRevision;
+        bool delivered = false;
+        if (current && image) {
+            float scale = 0; int width = 0, height = 0;
+            if (image->get_representation_info(image, 2.0f, &scale, &width, &height) && width > 0 && height > 0 && width <= 128 && height <= 128) {
+                auto* png = image->get_as_png(image, 2.0f, 1, &width, &height);
+                if (png) {
+                    const auto size = png->get_size(png);
+                    if (size > 0 && size <= 131072) {
+                        Event event{Favicon, 0, 0, page->faviconDocument, {}};
+                        event.bytes.resize(size);
+                        if (png->get_data(png, event.bytes.data(), size, 0) == size) {
+                            page->post(std::move(event)); delivered = true;
+                            page->faviconIndex = page->faviconCandidates.size();
+                        }
+                    }
+                    release(png);
+                }
+            }
+        }
+        release(image);
+        if (!delivered) queueFavicon(page); // try next candidate or the latest document request
+    };
+    auto* host = page->browser->get_host(page->browser);
+    String address(target.c_str());
+    host->download_image(host, &address.value, 1, 32, 0, callback);
+    release(host);
+}
 cef_display_handler_t* displayHandler(cef_client_t* client) {
     auto* handler = Ref<cef_display_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
     handler->on_address_change = [](cef_display_handler_t* self, cef_browser_t* source, cef_frame_t* frame, const cef_string_t* url) {
         if (frame->is_main(frame)) Ref<cef_display_handler_t>::fromApi(self)->page->post({Address, 0, 0, utf8(url), {}});
         release(frame);
+        release(source);
+    };
+    handler->on_favicon_urlchange = [](cef_display_handler_t* self, cef_browser_t* source, cef_string_list_t list) {
+        auto& page = Ref<cef_display_handler_t>::fromApi(self)->page;
+        auto* frame = source->get_main_frame(source);
+        const auto document = frameURL(frame); release(frame);
+        std::vector<std::string> candidates;
+        if (httpURL(document) || document.rfind("data:text/html;charset=utf-8,", 0) == 0) {
+            // Bounded candidate list and only one active download per page.
+            for (size_t i = 0, n = std::min<size_t>(cef_string_list_size(list), 32); i < n && candidates.size() < 4; ++i) {
+                cef_string_t value{};
+                if (cef_string_list_value(list, i, &value)) {
+                    auto url = utf8(&value);
+                    if (allowedFavicon(url) && std::find(candidates.begin(), candidates.end(), url) == candidates.end()) candidates.push_back(std::move(url));
+                }
+                cef_string_utf16_clear(&value);
+            }
+        }
+        if (page->faviconDocument != document || page->faviconCandidates != candidates) {
+            ++page->faviconRevision;
+            page->faviconDocument = document;
+            page->faviconCandidates = std::move(candidates);
+            page->faviconIndex = 0;
+            if (page->faviconRequests) queueFavicon(page);
+        }
         release(source);
     };
     handler->on_title_change = [](cef_display_handler_t* self, cef_browser_t* source, const cef_string_t* value) {
@@ -276,6 +358,8 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
             auto& page = Ref<cef_load_handler_t>::fromApi(self)->page;
             page->findRequest = 0; // old document's pending search is no longer current
             page->approvedDownloadURL.clear(); // unused approval belongs to the prior document
+            ++page->faviconRevision;
+            page->faviconCandidates.clear(); page->faviconDocument.clear(); page->faviconIndex = 0;
             page->post({Commit, static_cast<int>(transition), 0, frameURL(frame), {}});
         }
         release(frame);
@@ -687,6 +771,14 @@ void myphp_cef_set_event_wakeup(void (*wake)()) {
     if (wake) eventsPending = true;
 }
 int myphp_cef_ready() { return ready; }
+int myphp_cef_favicon_requests(uint64_t id, int enabled) {
+    auto page = findPage(id);
+    if (!page || page->closing || page->closed) return 0;
+    page->faviconRequests = enabled != 0;
+    ++page->faviconRevision; page->faviconIndex = 0;
+    if (enabled) queueFavicon(page);
+    return 1;
+}
 int myphp_cef_download_requests(uint64_t id, int enabled) {
     auto page = findPage(id);
     if (!page || page->closing || page->closed) return 0;
@@ -935,7 +1027,7 @@ int myphp_cef_release_page(uint64_t id) {
 }
 int myphp_cef_page_count() { return [NSThread isMainThread] ? static_cast<int>(pages.size()) : -1; }
 // Strings remain valid until the next take on this page or page release.
-typedef struct { int kind, code, flags; const char* url; const char* text; uint64_t request; int64_t received, total; } myphp_cef_event_t;
+typedef struct { int kind, code, flags; const char* url; const char* text; uint64_t request; int64_t received, total; const void* bytes; uint64_t bytes_size; } myphp_cef_event_t;
 int myphp_cef_take_event(uint64_t id, myphp_cef_event_t* out) {
     auto page = findPage(id);
     if (!page || !out) return -1;
@@ -944,13 +1036,13 @@ int myphp_cef_take_event(uint64_t id, myphp_cef_event_t* out) {
     page->delivered = std::move(page->events.front());
     page->events.pop_front();
     const Event& event = page->delivered;
-    *out = {event.kind, event.code, event.flags, event.url.c_str(), event.text.c_str(), event.request, event.received, event.total};
+    *out = {event.kind, event.code, event.flags, event.url.c_str(), event.text.c_str(), event.request, event.received, event.total, event.bytes.data(), event.bytes.size()};
     return 1;
 }
 // Diagnostic only: count our allocated client/handler objects, not CEF's
 // internal references, which may remain alive until its own shutdown.
 int myphp_cef_live_page_handlers() {
-    return Ref<cef_client_t>::live + Ref<cef_display_handler_t>::live + Ref<cef_load_handler_t>::live + Ref<cef_find_handler_t>::live + Ref<cef_context_menu_handler_t>::live + Ref<cef_download_handler_t>::live + Ref<cef_life_span_handler_t>::live + Ref<cef_request_handler_t>::live + Ref<cef_permission_handler_t>::live + Ref<cef_dialog_handler_t>::live;
+    return Ref<cef_client_t>::live + Ref<cef_display_handler_t>::live + Ref<cef_load_handler_t>::live + Ref<cef_find_handler_t>::live + Ref<cef_context_menu_handler_t>::live + Ref<cef_download_handler_t>::live + Ref<cef_download_image_callback_t>::live + Ref<cef_life_span_handler_t>::live + Ref<cef_request_handler_t>::live + Ref<cef_permission_handler_t>::live + Ref<cef_dialog_handler_t>::live;
 }
 int myphp_cef_live_runtime_handlers() {
     return Ref<cef_app_t>::live + Ref<cef_browser_process_handler_t>::live;

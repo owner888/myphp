@@ -2525,12 +2525,12 @@ final class Context
 
     /**
      * An item of a sidebar choosing $id, showing $label after $icon (an
-     * SVG in the accent, a glyph, a closure making an Image in the color it
-     * is given, a symbol, or null), as mygo's SidebarItem; $trailing builds what sits at
+     * SVG in the accent, a glyph, an original-color bitmap, a closure making
+     * an Image in the color it is given, a symbol, or null), as mygo's SidebarItem; $trailing builds what sits at
      * its end, a badge say. Chosen, it is the accent while the sidebar has
      * the focus and gray otherwise, as AppKit's.
      */
-    public function sidebarItem(string $id, string $label, string|SVG|Closure|null $icon = null, ?Closure $trailing = null, ?int $tint = null): Node
+    public function sidebarItem(string $id, string $label, string|SVG|Image|Closure|null $icon = null, ?Closure $trailing = null, ?int $tint = null): Node
     {
         $t = $this->theme;
         $accent = $tint ?? $t->accent;
@@ -2559,6 +2559,7 @@ final class Context
         }
         $fg = $t->text;
           if ($icon instanceof SVG) { $this->icon($icon, $iconSz, $accent); }
+          elseif ($icon instanceof Image) { $this->image($icon, $iconSz, $iconSz)->role(Role::NONE); }
           elseif ($icon instanceof Closure) { $this->image($icon($accent), $iconSz, $iconSz)->role(Role::NONE); }
           elseif ($icon !== null) { $this->text($icon, $iconSz, $accent)->role(Role::NONE); }
           $this->text($label, $t->fontSize, $fg)->singleLine();

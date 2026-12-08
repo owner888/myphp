@@ -12,14 +12,14 @@ Logger::setLevel(Logger::INFO);
 try {
     $mode = $argv[1] ?? '';
     $flags = array_slice($argv, 2);
-    $runModes = ['smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi', 'smoke-api', 'smoke-http', 'smoke-stop', 'smoke-progressive', 'smoke-find-scroll'];
+    $runModes = ['smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi', 'smoke-api', 'smoke-http', 'smoke-stop', 'smoke-progressive', 'smoke-find-scroll', 'smoke-favicon'];
     if (array_diff($flags, ['--diagnostic', '--fixture-keychain']) !== [] || count(array_unique($flags)) !== count($flags)
         || ($flags !== [] && !in_array($mode, $runModes, true)) || !in_array($mode, ['probe', 'helper', 'smoke-build', 'smoke-package', ...$runModes], true)) {
-        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle|smoke-navigation|smoke-multi|smoke-api|smoke-http|smoke-stop|smoke-progressive|smoke-find-scroll [--diagnostic] [--fixture-keychain]');
+        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle|smoke-navigation|smoke-multi|smoke-api|smoke-http|smoke-stop|smoke-progressive|smoke-find-scroll|smoke-favicon [--diagnostic] [--fixture-keychain]');
     }
     $diagnosticFlag = in_array('--diagnostic', $flags, true);
     $fixtureKeychain = in_array('--fixture-keychain', $flags, true);
-    if (in_array($mode, ['smoke-http', 'smoke-stop', 'smoke-progressive'], true) && $fixtureKeychain) { throw new InvalidArgumentException('HTTP(S) preview requires the real test keychain; do not use --fixture-keychain'); }
+    if (in_array($mode, ['smoke-http', 'smoke-stop', 'smoke-progressive', 'smoke-favicon'], true) && $fixtureKeychain) { throw new InvalidArgumentException('HTTP(S) preview requires the real test keychain; do not use --fixture-keychain'); }
     $home = getenv('HOME');
     if (!is_string($home) || $home === '') { throw new RuntimeException('CEF: HOME is required for the SDK cache'); }
     $cache = "$home/Library/Caches/myphp/cef";
@@ -62,17 +62,18 @@ try {
         $multi = $argv[1] === 'smoke-multi';
         $api = $argv[1] === 'smoke-api';
         $findScroll = $argv[1] === 'smoke-find-scroll';
+        $favicon = $argv[1] === 'smoke-favicon';
         $http = $argv[1] === 'smoke-http';
         $stop = $argv[1] === 'smoke-stop';
         $progressive = $argv[1] === 'smoke-progressive';
         $server = null;
         $streamURL = '';
-        if ($stop || $progressive) {
+        if ($stop || $progressive || $favicon) {
             $socket = stream_socket_server('tcp://127.0.0.1:0');
             if ($socket === false) { throw new RuntimeException('Cannot reserve local fixture port'); }
             $address = stream_socket_get_name($socket, false);
             fclose($socket);
-            $server = proc_open([PHP_BINARY, '-d', 'output_buffering=0', '-d', 'zlib.output_compression=0', '-S', $address, __DIR__ . '/../tests/cef_slow_fixture.php'],
+            $server = proc_open([PHP_BINARY, '-d', 'output_buffering=0', '-d', 'zlib.output_compression=0', '-S', $address, __DIR__ . '/../tests/' . ($favicon ? 'cef_navigation_fixture.php' : 'cef_slow_fixture.php')],
                 [0 => ['file', Cmd::NULL, 'r'], 1 => ['file', "$dir/http.log", 'w'], 2 => ['redirect', 1]], $pipes);
             if ($server === false) { throw new RuntimeException('Cannot launch local streaming fixture'); }
             register_shutdown_function(static function () use (&$server): void { if (is_resource($server)) { proc_terminate($server); proc_close($server); } });
@@ -85,7 +86,7 @@ try {
             }
             if (!$ready) { throw new RuntimeException('Local streaming fixture did not start'); }
             $streamURL = "http://$address/";
-            Logger::info('Testing a slow local page with an early rendering opportunity (real test keychain)', 'chromium');
+            Logger::info($favicon ? 'Testing native favicon PNG and document changes (real test keychain)' : 'Testing a slow local page with an early rendering opportunity (real test keychain)', 'chromium');
         }
         if ($http) { Logger::info('Testing real HTTPS with no account input; dismiss the test keychain prompt promptly', 'chromium'); }
         if ($api) { Logger::info('Testing public WebView/Page local Chromium preview', 'chromium'); }
@@ -103,6 +104,7 @@ try {
             'smoke-http' => ['--http'],
             'smoke-api' => ['--api'],
             'smoke-find-scroll' => ['--find-scroll'],
+            'smoke-favicon' => ['--favicon', $streamURL],
             'smoke-multi' => ['--multi'],
             'smoke-navigation' => ['--navigation'],
             'smoke-idle' => ['--idle'],
@@ -180,14 +182,14 @@ try {
             }
         }
         $cycles = $interactive || $idle || $navigation ? 1 : 3;
-        $passed = $findScroll ? str_contains($output, 'CEF native find scroll smoke passed')
+        $passed = $favicon ? str_contains($output, 'CEF native favicon smoke passed') : ($findScroll ? str_contains($output, 'CEF native find scroll smoke passed')
             : (($stop || $progressive) ? str_contains($output, $stop ? 'CEF public stop-load smoke passed' : 'CEF public progressive-load smoke passed')
             : ($http ? str_contains($output, 'CEF public HTTP(S) preview smoke passed')
             : ($api ? str_contains($output, 'CEF public WebView API smoke passed')
             : ($multi ? str_contains($output, 'CEF multi-page smoke passed; runtime shutdown complete')
             : (substr_count($output, 'CEF real page title and load event received (cycle ') === $cycles
                 && substr_count($output, 'CEF browser closed (cycle ') === $cycles && str_contains($output, 'CEF close callback and shutdown completed')
-                && (!$navigation || str_contains($output, 'CEF navigation reload B and history smoke passed')))))));
+                && (!$navigation || str_contains($output, 'CEF navigation reload B and history smoke passed'))))))));
         if ($timedOut || $code !== 0 || !$passed) {
             throw new RuntimeException('CEF GUI smoke ' . ($timedOut ? 'timed out' : "failed ($termination)") . "; bundle and log retained in $dir for diagnosis");
         }

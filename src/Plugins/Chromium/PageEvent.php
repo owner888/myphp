@@ -15,5 +15,6 @@ final readonly class PageEvent
         public int $request = 0, // find command token or download id
         public int $received = 0,
         public int $total = -1,
+        public string $bytes = '', // bounded favicon PNG
     ) {}
 }

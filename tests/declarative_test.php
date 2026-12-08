@@ -1185,6 +1185,17 @@ $history->canBack = false; $nav->frame(2);
 same(null, $nav->byLabel('History back button')->color, 'disabling while hovered clears the face immediately');
 same('', $nav->rt->hoverTip(), 'disabling while hovered clears the tip');
 
+// A full-color bitmap Label retains the native tagged sidebar path and choice.
+$iconModel = new class { public string $selected = 'two'; };
+$bitmap = \MyPHP\UI\Image::fromPixels(1, 1, "\x28\x78\xd2\xff");
+$iconSidebar = new Headless(fn() => NavigationSplitView(sidebar: ListView(selection: $iconModel->selected)(
+    Label('Bitmap one', image: $bitmap)->tag('one'), Label('Symbol two', systemImage: 'globe')->tag('two'),
+), detail: Text('Detail')), 800, 400);
+$iconSidebar->frame(2);
+$iconSidebar->clickText('Bitmap one'); $iconSidebar->frame(2);
+same('one', $iconModel->selected, 'bitmap Label selects in native sidebar');
+check($iconSidebar->byText('Bitmap one') !== null && $iconSidebar->byText('Symbol two') !== null, 'bitmap and symbol share sidebar layout');
+
 // A LabeledContent too long for its row keeps its title whole and shortens its value, as UIKit's value1 cell.
 $h = new Headless(fn(Context $c) => Content::render(fn() => Form()(Section()(LabeledContent('JNI constructor', str_repeat('Legacy(type,auth,enc,Device,psm,uuid)', 2)))), $c), 393, 300);
 $h->frame(2);

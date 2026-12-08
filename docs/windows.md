@@ -447,6 +447,7 @@ Page events, with `$win->page()->on($event, $fn)`:
 | `audibleChanged` | the page started or stopped making sound (`isAudible()`, `setAudioMuted()`) |
 | `captureStateChanged` | the page started or stopped capturing the camera, the microphone or the display (`captureState()`, `setCaptureState()`) |
 | `willDownload`, `downloadDone` | a download requests a destination or ends (`DownloadEvent`, `Download`); Chromium requires an explicit `path` decision, default empty |
+| `faviconChanged` | Chromium preview, opt-in document URL and bounded favicon PNG bytes (cookie-free) |
 | `downloadProgress` | Chromium native `DownloadProgress` (id/status/bytes/path/quarantine); `pauseDownload($id)`, `resumeDownload($id)`, `cancelDownload($id)` on owning page |
 | `contextMenu` | the system WebView's context menu is about to open (`ContextMenuEvent`); Chromium preview supplies a restricted native menu instead |
 

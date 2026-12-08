@@ -3,7 +3,14 @@
 // Run the PHP server on 127.0.0.1 only. No private data or network dependencies.
 declare(strict_types=1);
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
-if ($path === '/favicon.ico') { http_response_code(204); return; }
+if ($path === '/favicon.ico' || $path === '/favicon-alt.ico') {
+    header('Content-Type: image/png');
+    header('Cache-Control: no-store');
+    echo base64_decode($path === '/favicon.ico'
+        ? 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAGUlEQVR4nGPQqLj0nxLMMGrAqAGjBgwXAwBm3HEfTLMFeQAAAABJRU5ErkJggg=='
+        : 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAGUlEQVR4nGN4VqHxnxLMMGrAqAGjBgwXAwB7UoUf5MtNuQAAAABJRU5ErkJggg==', true);
+    return;
+}
 if ($path === '/redirect') { header('Location: /destination', true, 302); return; }
 if ($path === '/download') {
     header('Content-Type: text/plain; charset=utf-8');
@@ -27,6 +34,7 @@ header('Cache-Control: no-store');
 <!doctype html>
 <meta charset="utf-8">
 <title>MyPHP navigation fixture</title>
+<link rel="icon" type="image/png" sizes="16x16" href="<?= $path === '/favicon-second' ? '/favicon-alt.ico' : '/favicon.ico' ?>">
 <style>body{font:20px system-ui;margin:32px}button,a{margin:8px;padding:8px}#address{overflow-wrap:anywhere}</style>
 <h1>Navigation fixture</h1>
 <p><a href="/redirect">HTTP redirect to /destination</a> <a href="#fragment">Same-document fragment</a></p>

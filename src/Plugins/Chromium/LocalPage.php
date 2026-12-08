@@ -13,7 +13,7 @@ use WeakReference;
 /** @internal Restricted preview adapter; never injects the PHP bridge. */
 final class LocalPage implements Platform\Page
 {
-    public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null, $onAddress = null, $onNewTab = null;
+    public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null, $onAddress = null, $onNewTab = null, $onFavicon = null;
     public ?Closure $onOpen = null, $onClosedByPage = null, $onPanel = null, $onContextMenu = null, $onPermission = null;
     public ?Closure $onDownload = null, $onDownloadDone = null, $onDownloadProgress = null, $onScheme = null, $onSchemeDownload = null, $onAuth = null, $onCertificate = null;
     private bool $closed = false;
@@ -63,6 +63,11 @@ final class LocalPage implements Platform\Page
                     $completion = $this->findCompletion;
                     $this->findCompletion = null;
                     $completion(new FindResult($e->code, $e->flags));
+                }
+                break;
+            case PageEventKind::Favicon:
+                if (str_starts_with($e->bytes, "\x89PNG\r\n\x1a\n") && Runtime::allowsDocumentURL($e->url, Runtime::current()->remoteEnabled())) {
+                    ($this->onFavicon)?->__invoke($e->url, $e->bytes);
                 }
                 break;
             case PageEventKind::DownloadRequest:
@@ -118,6 +123,10 @@ final class LocalPage implements Platform\Page
     public function setDownloadRequests(bool $enabled): void
     {
         if (!$this->closed && !$this->page->setDownloadRequests($enabled)) { throw new RuntimeException('Chromium download request policy refused'); }
+    }
+    public function setFaviconRequests(bool $enabled): void
+    {
+        if (!$this->closed && !$this->page->setFaviconRequests($enabled)) { throw new RuntimeException('Chromium favicon request policy refused'); }
     }
     public function controlDownload(int $id, int $action): bool { return !$this->closed && $this->page->controlDownload($id, $action); }
 

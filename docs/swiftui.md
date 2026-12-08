@@ -152,7 +152,7 @@ $view = fn() => HStack(spacing: 12)(
 | `.multilineTextAlignment(.center)`, `.lineLimit(2)` | `->multilineTextAlignment(TextAlignment::center)`, `->lineLimit(2)` |
 | `.textSelection(.enabled)` | `->textSelection(TextSelectability::enabled)` |
 | Markdown | `Markdown($text)` (and `streaming: true` while it arrives) |
-| `Label("Save", systemImage: "square.and.arrow.down")` | the same: an SF Symbol on Apple platforms, the GTK theme's icon on Linux, a Material Symbol on Android |
+| `Label("Save", systemImage: "square.and.arrow.down")` | the same: an SF Symbol on Apple platforms, the GTK theme's icon on Linux, a Material Symbol on Android; `Label('Title', image: $bitmap)` accepts a full-color `UI\Image` or SVG |
 
 ```php
 $view = fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 4)(

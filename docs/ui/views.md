@@ -148,7 +148,7 @@ by the field's identity; inherited modifiers (`font`, `foregroundStyle`,
 SwiftUI's: a flexible view takes the room it is offered, and a stack around
 one becomes flexible the same way. A disabled `Button` has no hover face,
 press feedback, action or hover tooltip, including icon-only toolbar items;
-changing `disabled` while the pointer is on it removes the hover face.
+changing `disabled` while the pointer is on it removes the hover face. `Label('Title', image: $bitmap)` accepts a `MyPHP\UI\Image` as well as SVG; full-color bitmaps retain their colors and tagged Labels preserve the native sidebar selection/metrics.
 
 ## Beyond the views
 

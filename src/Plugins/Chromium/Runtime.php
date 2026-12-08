@@ -59,6 +59,7 @@ final class Runtime
             int myphp_cef_ready(void);
             int myphp_cef_tab_requests(uint64_t, int);
             int myphp_cef_download_requests(uint64_t, int);
+            int myphp_cef_favicon_requests(uint64_t, int);
             int myphp_cef_download_decide(uint64_t, uint32_t, const char*);
             int myphp_cef_download_control(uint64_t, uint32_t, int);
             uint64_t myphp_cef_open(void*, void*, int, const char*);
@@ -87,7 +88,7 @@ final class Runtime
             int myphp_cef_closed(uint64_t);
             int myphp_cef_release_page(uint64_t);
             int myphp_cef_page_count(void);
-            typedef struct { int kind, code, flags; const char* url; const char* text; uint64_t request; int64_t received, total; } myphp_cef_event_t;
+            typedef struct { int kind, code, flags; const char* url; const char* text; uint64_t request; int64_t received, total; const void* bytes; uint64_t bytes_size; } myphp_cef_event_t;
             int myphp_cef_take_event(uint64_t, myphp_cef_event_t*);
             int myphp_cef_live_page_handlers(void);
             int myphp_cef_live_runtime_handlers(void);

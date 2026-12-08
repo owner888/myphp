@@ -934,6 +934,75 @@ HTML);
     public function passed(): bool { return $this->finished && !$this->failed && $this->phase === 4; }
 }
 
+// Local HTTP fixture with two distinct icon URLs; verifies real CEF-decoded
+// PNG bytes and document association, not a placeholder or PHP HTTP fetch.
+final class CefFaviconSmoke
+{
+    private ?Window $window = null;
+    public ?AppWebView $web = null;
+    private array $icons = [];
+    private string $committed = '';
+    private bool $failed = false, $finished = false;
+    private int $phase = 0;
+    private float $deadline = 0;
+
+    public function __construct(private readonly ChromiumRuntime $runtime, private readonly string $url)
+    {
+        if (!preg_match('~^http://127\\.0\\.0\\.1:[0-9]+/$~D', $url)) { throw new RuntimeException('Favicon smoke requires loopback fixture'); }
+    }
+
+    public function start(): void
+    {
+        $this->deadline = microtime(true) + 20;
+        $this->window = new Window(new WindowOptions(title: 'MyPHP native favicon fixture', width: 900, height: 600,
+            content: Content::view(fn() => $this->web === null ? ProgressView() : WebView($this->web))));
+        $this->window->on('close', function (CloseEvent $e): void { if (!$this->finished) { $e->cancel(); $this->fail('closed early'); } });
+        App::onBeforeQuit(function (QuitEvent $e): void { if (!$this->finished) { $e->cancel(); $this->fail('quit early'); } });
+        $this->web = $this->window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
+        $weak = WeakReference::create($this);
+        $this->web->page()->on('didNavigate', static function (string $url) use ($weak): void { if (($s = $weak->get()) !== null) { $s->committed = $url; } });
+        $this->web->page()->on('faviconChanged', static function (string $url, string $png) use ($weak): void {
+            if (($s = $weak->get()) !== null) { $s->receive($url, $png); }
+        });
+        $this->web->page()->loadURL($this->url);
+        $this->window->invalidate();
+        $this->tick();
+    }
+
+    private function receive(string $url, string $png): void
+    {
+        if (!str_starts_with($png, "\x89PNG\r\n\x1a\n") || strlen($png) > 131072) { $this->fail('invalid favicon PNG'); return; }
+        if ($this->committed === $this->url . 'favicon-second' && $url === $this->url) { $this->fail('stale first-document icon after second navigation'); return; }
+        $this->icons[$url] = hash('sha256', $png);
+    }
+    private function fail(string $reason): void { if (!$this->failed) { $this->failed = true; Logger::error('CEF favicon fixture failed: ' . $reason, 'chromium'); } }
+
+    private function tick(): void
+    {
+        if (!$this->failed && $this->phase < 2 && microtime(true) > $this->deadline) { $this->fail('timed out at phase ' . $this->phase); }
+        if (!$this->failed && $this->phase === 0 && isset($this->icons[$this->url]) && !$this->web->page()->isLoading()) {
+            Logger::info('CEF first document favicon PNG delivered', 'chromium');
+            $this->phase = 1; $this->web->page()->loadURL($this->url . 'favicon-second');
+        } elseif (!$this->failed && $this->phase === 1 && isset($this->icons[$this->url . 'favicon-second'])) {
+            if ($this->icons[$this->url] === $this->icons[$this->url . 'favicon-second']) { $this->fail('different icon URLs yielded same image'); }
+            else { Logger::info('CEF second document distinct favicon PNG delivered', 'chromium'); $this->phase = 2; }
+        }
+        if ($this->failed || $this->phase === 2) {
+            $this->web?->destroy(); $this->web = null;
+            if ($this->runtime->pageCount() !== 0) { App::after(0.01, $this->tick(...)); return; }
+            $this->runtime->shutdown();
+            Logger::info('CEF favicon shutdown returned; live page/runtime handler objects ' . $this->runtime->livePageHandlers() . '/' . $this->runtime->liveRuntimeHandlers(), 'chromium');
+            $this->finished = true;
+            if (!$this->failed && $this->runtime->livePageHandlers() === 0 && $this->runtime->liveRuntimeHandlers() === 0) { Logger::info('CEF native favicon smoke passed', 'chromium'); }
+            else { $this->failed = true; }
+            App::quit();
+            return;
+        }
+        App::after(0.01, $this->tick(...));
+    }
+    public function passed(): bool { return $this->finished && !$this->failed && $this->phase === 2; }
+}
+
 $bundle = Bundle::path() ?? throw new RuntimeException('CEF smoke must run in a MyPHP app bundle');
 $cache = $argv[1] ?? App::path(PathName::Cache) . '/smoke-' . bin2hex(random_bytes(6));
 $idle = ($argv[2] ?? '') === '--idle';
@@ -941,7 +1010,7 @@ $navigation = ($argv[2] ?? '') === '--navigation';
 $composition = $idle || $navigation || ($argv[2] ?? '') === '--composition';
 $interactive = !$idle && !$navigation && ($composition || ($argv[2] ?? '') === '--interactive');
 $fixtureKeychain = in_array('--fixture-keychain', array_slice($argv, 2), true);
-$remote = in_array($argv[2] ?? '', ['--http', '--stop', '--progressive'], true);
+$remote = in_array($argv[2] ?? '', ['--http', '--stop', '--progressive', '--favicon'], true);
 if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('CEF smoke cannot create profile'); }
 $_SERVER['argv'] = [$argv[0]]; // smoke profile is not a document to open
 $library = "$bundle/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework";
@@ -952,6 +1021,7 @@ $smoke = match ($argv[2] ?? '') {
     '--multi' => new CefMultiSmoke($cef),
     '--api' => new CefApiSmoke($cef),
     '--find-scroll' => new CefFindScrollSmoke($cef),
+    '--favicon' => new CefFaviconSmoke($cef, $argv[3] ?? ''),
     '--http' => new CefHttpSmoke($cef),
     '--stop', '--progressive' => new CefStreamingSmoke($cef, $argv[3] ?? '', $argv[2] === '--stop'),
     default => new CefSmoke($cef, $interactive, $composition, $idle, $navigation),

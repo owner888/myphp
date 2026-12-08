@@ -66,7 +66,7 @@ try { new PageHandle(\FFI::cdef(''), 0); }
 catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'Invalid Chromium page handle'); }
 check($rejected, 'CEF: typed page rejects zero native handle');
 check(!str_contains($smoke, 'FFI::cdef') && str_contains($smoke, 'ChromiumRuntime::start'), 'CEF: smoke uses the reusable PHP runtime rather than its own FFI declarations');
-same([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
+same([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
 check(str_contains($host, 'if (page->overflow) return -2;') && str_contains($host, 'maxPending = 256'), 'CEF: event queue overflow is bounded and explicit');
 check(str_contains($host, 'if (eventsPending && eventWakeup)') && str_contains($host, 'eventWakeup = nullptr;'), 'CEF: native wakeup only after pump and cleared at shutdown');
 check(str_contains($host, 'CEF_RESULT_CODE_NORMAL_EXIT_PROCESS_NOTIFIED') && str_contains($runtimeSource, 'catch (AlreadyRunning $e)'), 'CEF: forwarded singleton is a normal app exit');
@@ -115,6 +115,8 @@ check(in_array('addressChanged', \MyPHP\Page::EVENTS, true), 'CEF: public Page e
 check(in_array('newTabRequested', \MyPHP\Page::EVENTS, true), 'CEF: public Page exposes opt-in URL-only tab request');
 check(method_exists(\MyPHP\Page::class, 'findInPageAsync'), 'CEF: public async find uses native results');
 check(str_contains($smoke, 'CefFindScrollSmoke') && str_contains($smoke, 'scrollY>1000') && str_contains($smoke, "'Find scroll bottom'") && str_contains($smoke, 'viewport did not scroll'), 'CEF: find-scroll gate observes actual synthetic viewport, not only match ordinals');
+check(in_array('faviconChanged', \MyPHP\Page::EVENTS, true) && str_contains($host, 'host->download_image(host, &address.value, 1, 32, 0, callback)') && str_contains($host, 'ref->generation == page->faviconRevision'), 'CEF: opt-in native cookie-free bounded favicon and stale document guard');
+check(str_contains($host, 'faviconBusy') && str_contains($host, 'Ref<cef_download_image_callback_t>::live') && str_contains($smoke, 'CEF native favicon smoke passed'), 'CEF: one in-flight icon, callback ownership, actual PNG smoke gate');
 check(in_array('downloadProgress', \MyPHP\Page::EVENTS, true) && method_exists(\MyPHP\Page::class, 'cancelDownload') && method_exists(\MyPHP\Page::class, 'pauseDownload') && method_exists(\MyPHP\Page::class, 'resumeDownload'), 'CEF: download progress and controls exposed');
 same([0, 1, 2, 3, 4, 5], array_map(fn(\MyPHP\DownloadStatus $s) => $s->value, \MyPHP\DownloadStatus::cases()), 'CEF: download status ABI');
 check(str_contains($host, 'downloadRequests{false}') && str_contains($host, 'approvedDownloadURL') && str_contains($host, 'never delegate to an unattended default download') && str_contains($host, 'cancelDownloads(page)'), 'CEF: download opt-in, user approval, no default destination and close cleanup');

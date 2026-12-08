@@ -21,6 +21,7 @@ use RuntimeException;
  * the page's script; not loadURL() and friends), didNavigate (the URL: a
  * navigation committed, a new document started), addressChanged (Chromium
  * preview only: main-frame address, including same-document history changes),
+ * faviconChanged (Chromium preview only: document URL and bounded PNG bytes),
  * newTabRequested (Chromium preview only: user-initiated HTTP(S) tab URL
  * and background flag, native popup canceled), domReady, didFinishLoad,
  * didFailLoad (a LoadError), renderProcessGone (the reason), willDownload
@@ -55,7 +56,7 @@ use RuntimeException;
  */
 final class Page
 {
-    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'newTabRequested', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'downloadProgress', 'themeColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message'];
+    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'faviconChanged', 'newTabRequested', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'downloadProgress', 'themeColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message'];
     /** How many events wait for a page that never gets ready, as an image (mygo's maxHeldEvents). */
     private const MAX_HELD = 1024;
     /** The forms Page::eval tries, an expression first: one that does not compile is no expression (mygo's evalExpr, evalBody). */
@@ -170,14 +171,17 @@ final class Page
         $chromium = $this->web instanceof Plugins\Chromium\LocalPage;
         $tabRequests = $chromium && $event === 'newTabRequested';
         $downloadRequests = $chromium && $event === 'willDownload';
+        $faviconRequests = $chromium && $event === 'faviconChanged';
         if ($tabRequests && empty($this->listeners[$event])) { $this->web->setTabRequests(true); }
         if ($downloadRequests && empty($this->listeners[$event])) { $this->web->setDownloadRequests(true); }
+        if ($faviconRequests && empty($this->listeners[$event])) { $this->web->setFaviconRequests(true); }
         $this->listeners[$event][$k] = $fn;
-        return function () use ($event, $k, $tabRequests, $downloadRequests): void {
+        return function () use ($event, $k, $tabRequests, $downloadRequests, $faviconRequests): void {
             unset($this->listeners[$event][$k]);
             if (!$this->destroyed && empty($this->listeners[$event])) {
                 if ($tabRequests) { $this->web->setTabRequests(false); }
                 if ($downloadRequests) { $this->web->setDownloadRequests(false); }
+                if ($faviconRequests) { $this->web->setFaviconRequests(false); }
             }
         };
     }
@@ -990,6 +994,7 @@ final class Page
             // history.pushState must not reset DOM readiness or document state.
             $w->onAddress = fn(string $url) => $this->emit('addressChanged', $url);
             $w->onNewTab = fn(string $url, bool $background) => $this->emit('newTabRequested', $url, $background);
+            $w->onFavicon = fn(string $url, string $png) => $this->emit('faviconChanged', $url, $png);
             $w->onDownloadProgress = fn(DownloadProgress $progress) => $this->emit('downloadProgress', $progress);
         }
         $w->onNavigate = function (string $url, bool $user, bool $reload, bool $unasked) use ($w): bool {

@@ -514,7 +514,7 @@ function Section(string $header = '', string $footer = ''): D\Section { return n
 /** SwiftUI's Form: sections of controls, an inset grouped list. */
 function Form(): D\ListView { return new D\ListView(); }
 
-function Label(string $title, ?string $systemImage = null, ?SVG $image = null): D\Label { return new D\Label($title, $systemImage, $image); }
+function Label(string $title, ?string $systemImage = null, SVG|UIImage|null $image = null): D\Label { return new D\Label($title, $systemImage, $image); }
 
 /** SwiftUI's NavigationStack(path:): NavigationStack(path: $this->path)( Root… )->navigationDestination(for: '/notes/{id}', destination: __DIR__ . '/pages/note.php'). */
 function NavigationStack(?MyPHP\UI\Router $path = null): D\NavigationStack { return new D\NavigationStack($path); }
