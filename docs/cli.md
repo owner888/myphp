@@ -32,7 +32,7 @@ interface MyPHP draws on the GPU; the `3d` template scaffolds a 5-platform
 3D scene (`SceneView` with Cook-Torrance PBR material, PCF soft shadows,
 orbit controls and 3D particles). Both templates include `resources/icon.png`
 and `tests/ui_test.php`, plus shared `README.md`, `AGENTS.md`, `ROADMAP.md`
-and `docs/architecture.md` for the [standard development workflow](project-workflow.md).
+and `docs/architecture.md`, `docs/development-log.md` for the [standard development workflow](project-workflow.md).
 `init` and `create` are aliases and require an empty directory; existing
 project documents are never overwritten. The global `myphp-app` skill is
 installed separately (`myphp install-skills`), without copying `.agents/`

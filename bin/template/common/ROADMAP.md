@@ -42,6 +42,7 @@ when the developer requests it.
 - Verification: not yet run.
 
 For each task, record relevant commands/results, target platforms and any
-blockers or open checks. A build is not proof of correct runtime behavior.
+blockers or open checks. Record the feature/problem/cause/fix and actual
+verification in [docs/development-log.md](docs/development-log.md). A build is not proof of correct runtime behavior.
 Do not mark a milestone complete until its acceptance criteria pass. Adjust
 the roadmap and note why when new evidence changes the plan.

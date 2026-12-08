@@ -10,6 +10,7 @@ a headless UI test, and the same development documents:
 | `AGENTS.md` | Shared implementation and verification rules for humans and AI agents |
 | `ROADMAP.md` | Ordered milestones, concrete tasks, acceptance gates, evidence and blockers |
 | `docs/architecture.md` | Technical decisions, reasons, alternatives and lessons |
+| `docs/development-log.md` | Searchable feature / problem / cause / fix / verification comparison |
 | `tests/ui_test.php` | Executable starting point for headless interaction verification |
 
 These files belong to your project and should be committed with it. The
@@ -38,7 +39,7 @@ running create over it.
    results, platform/environment and limitations. If there is no display or
    device, record that check as pending, not passed.
 6. **Update and submit:** update the roadmap's evidence, blockers and next task
-   and document solved problems in the architecture log. Review and commit when
+   and document solved problems in the architecture log. Add/update a development-log row for each feature, defect or regression: problem, cause, fix, actual test/commit, platform and verification status. Preserve failed attempts and pending checks; link detailed decisions rather than duplicating them. Review and commit when
    requested. Complete a milestone only when its acceptance gate passes;
    release only when requested.
 
@@ -57,7 +58,7 @@ project can split milestones into more stages. Update the plan when evidence
 changes, recording why. Do not spend more effort maintaining the plan than
 building the product.
 
-A roadmap is not a runtime feature or a substitute for tests. A compiled
+The three engineering records have different roles: ROADMAP is the remaining plan and acceptance gates; architecture explains why; development-log indexes what changed, what went wrong, the repair and real evidence. Keep the log compact and use Verified/Partial/Pending for the stated scope. A roadmap is not a runtime feature or a substitute for tests. A compiled
 binary is not evidence of correct GUI behavior, a headless test is not a
 device test, and a screenshot is not proof of all interactions. The goal is a
 persistent, verifiable engineering record that another contributor or AI

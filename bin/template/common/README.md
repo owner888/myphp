@@ -25,9 +25,10 @@ display is available. `myphp build` packages the app; it does not publish it.
 - [AGENTS.md](AGENTS.md): development rules for people and AI agents.
 - [ROADMAP.md](ROADMAP.md): milestones, tasks, acceptance criteria, and evidence.
 - [docs/architecture.md](docs/architecture.md): design decisions and lessons.
+- [docs/development-log.md](docs/development-log.md): feature, problem, cause, fix, verification comparison.
 - `myphp.json`: app identity, minimum MyPHP version, and build configuration.
 - `app.php`, `src/`, `view.php`: entry, state/actions, and declarative views.
 - `tests/`: headless interaction and business logic tests.
 
 Begin with the roadmap, implement one testable slice, verify it, and update
-the roadmap before moving on. See the [MyPHP guides](https://github.com/owner888/myphp/tree/main/docs).
+the roadmap and development log before moving on. See the [MyPHP guides](https://github.com/owner888/myphp/tree/main/docs).

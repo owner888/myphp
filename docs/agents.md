@@ -29,10 +29,10 @@ myphp create -template 3d my-3d-app
 ```
 
 Both `myphp create` and `myphp init` include `README.md`, `AGENTS.md`,
-`ROADMAP.md`, `docs/architecture.md` and `tests/ui_test.php`. Read them before
+`ROADMAP.md`, `docs/architecture.md`, `docs/development-log.md` and `tests/ui_test.php`. Read them before
 starting. Agree on the product goal and architectural choices, prioritize
 risks, implement one milestone task, verify, and update the roadmap with the
-actual results and blockers. See the [standard project workflow](project-workflow.md).
+actual results and blockers; update the feature/problem/cause/fix/verification log for each change. See the [standard project workflow](project-workflow.md).
 The roadmap stays with the project; the global skill stays with the SDK.
 
 ### What the `myphp-app` skill gives your agent

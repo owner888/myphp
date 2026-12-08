@@ -289,9 +289,9 @@ myphp install-skills               # install bundled agent skills globally
 ```
 
 Start new apps with `myphp init <dir>` or `myphp create <dir>`. Both generate
-`README.md`, `AGENTS.md`, `ROADMAP.md`, `docs/architecture.md` and headless tests,
-so people and agents share a product goal, architecture, milestones and evidence.
-See the [standard project workflow](docs/project-workflow.md) and [CLI](docs/cli.md).
+`README.md`, `AGENTS.md`, `ROADMAP.md`, `docs/architecture.md`, `docs/development-log.md` and headless tests,
+so people and agents share a product goal, architecture, milestones, feature/fix history and evidence.
+See the [standard project workflow](docs/project-workflow.md), [framework development log](docs/development-log.md) and [CLI](docs/cli.md).
 
 ### Requirements
 
@@ -685,7 +685,7 @@ myphp screenshot                   # 跑一次应用，存窗口的 PNG 和元�
 myphp install-skills               # 全局安装内置的 agent skill
 ```
 
-新项目统一使用 `myphp init <dir>` 或 `myphp create <dir>` 创建，两者都会生成 `README.md`、`AGENTS.md`、`ROADMAP.md`、`docs/architecture.md` 及无头测试，使人类与 AI 共用产品目标、架构、里程碑和验收证据。见[标准开发流程](docs/project-workflow.md)与[命令行](docs/cli.md)。
+新项目统一使用 `myphp init <dir>` 或 `myphp create <dir>` 创建，两者都会生成 `README.md`、`AGENTS.md`、`ROADMAP.md`、`docs/architecture.md`、`docs/development-log.md` 及无头测试，使人类与 AI 共用产品目标、架构、里程碑和验收证据。见[标准开发流程](docs/project-workflow.md)与[命令行](docs/cli.md)。
 
 ### 环境要求
 

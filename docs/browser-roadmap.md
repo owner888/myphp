@@ -1,6 +1,8 @@
 # Roadmap: Native Chromium browser
 
-**Status: M0 and M1.1–M1.8 measured regression passed. AGC Browser first product prototype displayed a real external page in interactive native UI; sidebar polish and native keyboard shortcut regression pending. Production M1 qualification remains open.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
+**Status: M0 and M1.1–M1.8 measured regression passed. AGC Browser first product prototype displayed a real external page in interactive native UI; sidebar polish and native keyboard shortcut regression pending. Multi-tab quit, continuous zoom, progressive paint/Stop and LaunchServices foreground launch have since passed measured interactive checks. Production M1 qualification remains open.** The initial target is an Arc-style desktop browser with a native MyPHP interface and Chromium web content. Nook is a reference for interaction and architecture, not an upstream codebase to port. The project is named AGC Browser; the icon and final branding are independent of Arc and Nook.
+
+For a compact feature/problem/cause/fix/verification comparison, see the [development log](development-log.md).
 
 ## Scope and decisions
 

@@ -19,7 +19,7 @@ Desktop micro runtime source builds use StaticPHP 3.0.0 (Zig/glibc on Linux); pr
 
 ## 1. Canonical App Shape (Copy This First)
 
-Always start new projects with `myphp create <dir>` or `myphp init <dir>` (or `-template 3d` for 3D `SceneView`). Both generate the standard workflow documents. Read `README.md`, `AGENTS.md`, `ROADMAP.md` and `docs/architecture.md` before coding; agree on scope, record decisions, choose the current milestone and a testable task, verify actual behavior, then update the roadmap's evidence and blockers. Never mark unrun checks as passed. Use `myphp install-skills` globally, not a copy per project. See MyPHP's `docs/project-workflow.md`.
+Always start new projects with `myphp create <dir>` or `myphp init <dir>` (or `-template 3d` for 3D `SceneView`). Both generate the standard workflow documents. Read `README.md`, `AGENTS.md`, `ROADMAP.md`, `docs/architecture.md` and `docs/development-log.md` before coding; agree on scope, record decisions, choose the current milestone and a testable task, verify actual behavior, then update the roadmap's evidence/blockers and the development log's feature/problem/cause/fix/verification rows. Preserve failed attempts and pending checks. Never mark unrun checks as passed. Use `myphp install-skills` globally, not a copy per project. See MyPHP's `docs/project-workflow.md`.
 
 ```
 my-app/
@@ -27,6 +27,7 @@ my-app/
   AGENTS.md         shared human/AI development rules
   ROADMAP.md        milestones, acceptance criteria and evidence
   docs/architecture.md  decisions, reasons, lessons
+  docs/development-log.md feature/problem/cause/fix/verification index
   myphp.json        {"name":"MyApp","displayName":"My App","identifier":"com.example.myapp","entry":"app.php","myphp":"1.208.3"}
   boot.php          loads MyPHP
   app.php           creates state, opens Window, calls App::run()

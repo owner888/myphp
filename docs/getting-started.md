@@ -34,6 +34,7 @@ my-app/
 ├── AGENTS.md                  shared development and verification rules
 ├── ROADMAP.md                 milestones, tasks, acceptance criteria and evidence
 ├── docs/architecture.md       decisions, reasons and lessons
+├── docs/development-log.md    feature/problem/cause/fix/verification index
 ├── app.php                    the app: creates the state and opens its window
 ├── src/Counter.php            the state and its actions, with no view
 ├── view.php                   the window's declarative view ($this is the state)
@@ -47,7 +48,7 @@ my-app/
 Both templates carry the [standard project workflow](project-workflow.md).
 Before implementing features, agree on the product goal, record architecture
 choices and fill in the roadmap. Verify each task, update its evidence and
-blockers, and only close a milestone when its acceptance criteria pass.
+blockers and development log, and only close a milestone when its acceptance criteria pass.
 The starter does not claim that any checks have run.
 
 Run the headless UI test (needs no window or display, `< 50 ms`):

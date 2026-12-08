@@ -4,7 +4,9 @@ Companion to AGENTS.md: the reasoning behind its rules, with the numbers.
 
 ## Project creation and a persistent development workflow
 
-`myphp init` and `myphp create` already share the same implementation. Write `bin/template/common/` before the selected `native` or `3d` template, so README, AGENTS, ROADMAP and the architecture log have a single maintained source rather than drifting copies. The project still starts in an empty directory, and no framework path or local agent skill copy is embedded. These documents are project-owned planning and evidence, not generated runtime state; initial verification remains unchecked. `tests/test_command_test.php` compares the generated files for both templates and the alias, runs the starter tests, and checks that recreating an existing project refuses to overwrite the roadmap. See [project workflow](project-workflow.md).
+`myphp init` and `myphp create` already share the same implementation. Write `bin/template/common/` before the selected `native` or `3d` template, so README, AGENTS, ROADMAP, architecture and development log have a single maintained source rather than drifting copies. The project still starts in an empty directory, and no framework path or local agent skill copy is embedded. These documents are project-owned planning and evidence, not generated runtime state; initial verification remains unchecked. `tests/test_command_test.php` compares the generated files for both templates and the alias, runs the starter tests, and checks that recreating an existing project refuses to overwrite the roadmap or development log. See [project workflow](project-workflow.md).
+
+The developer requested a compact feature/problem/cause/fix/verification comparison. `docs/development-log.md` is the searchable evidence index; roadmap remains the plan/acceptance record and architecture retains technical reasoning. Add the empty log scaffold to both templates and require updates in AGENTS and the app skill. Existing projects retain their history; no checks are pre-marked passed.
 
 ## Chromium feasibility: SDK and subprocess before page hosting
 

@@ -1,7 +1,8 @@
 # AGENTS.md — Project development rules
 
-Read [README.md](README.md), [ROADMAP.md](ROADMAP.md), and
-[docs/architecture.md](docs/architecture.md) before implementation. Use the
+Read [README.md](README.md), [ROADMAP.md](ROADMAP.md),
+[docs/architecture.md](docs/architecture.md), and
+[docs/development-log.md](docs/development-log.md) before implementation. Use the
 globally installed `myphp-app` skill for exact MyPHP APIs
 (`myphp install-skills` once per machine). See the official [project workflow](https://github.com/owner888/myphp/blob/main/docs/project-workflow.md).
 
@@ -26,7 +27,9 @@ globally installed `myphp-app` skill for exact MyPHP APIs
 5. **Record:** update ROADMAP with actual results, blockers, and the next task.
    Mark a milestone complete only when its acceptance criteria are met.
    Document significant decisions, solved pitfalls and measurements in
-   `docs/architecture.md`. Keep the plan proportionate to the project's size;
+   `docs/architecture.md`. Update `docs/development-log.md` for each feature,
+   defect or regression with the problem, cause, fix, actual test/commit,
+   platform and status; preserve failed attempts and pending checks. Keep the plan proportionate to the project's size;
    revise it when evidence changes, with the reason.
 6. **Submit and release:** review the diff and test evidence before committing.
    Commit/push and publish only as requested; never include secrets, personal

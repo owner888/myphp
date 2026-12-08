@@ -55,10 +55,11 @@ try {
         $all = '';
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($made, \FilesystemIterator::SKIP_DOTS)) as $f) { if ($f->getExtension() !== 'png') { $all .= file_get_contents($f->getPathname()); } }
         check(!str_contains($all, dirname(__DIR__)), 'and none of its files has the path of this checkout');
-        check(str_contains($out, 'myphp test') && str_contains($out, 'ROADMAP.md'), 'init says how to test and plan it');
-        foreach (['README.md', 'AGENTS.md', 'ROADMAP.md', 'docs/architecture.md'] as $file) {
+        check(str_contains($out, 'myphp test') && str_contains($out, 'ROADMAP.md') && str_contains($out, 'docs/development-log.md'), 'init says how to test, plan and record it');
+        foreach (['README.md', 'AGENTS.md', 'ROADMAP.md', 'docs/architecture.md', 'docs/development-log.md'] as $file) {
             same(file_get_contents(dirname(__DIR__) . '/bin/template/common/' . $file), file_get_contents("$made/$file"), "init $template includes shared development document $file");
         }
+        check(str_contains((string)file_get_contents("$made/docs/development-log.md"), 'No project checks have run yet.'), 'starter development log claims no unrun checks');
         $roadmap = (string)file_get_contents("$made/ROADMAP.md");
         check(str_contains($roadmap, 'Acceptance:') && str_contains($roadmap, 'Verification: not yet run.') && !str_contains($roadmap, '[x]'), 'starter roadmap defines acceptance without claiming unrun checks');
         $p = proc_open([PHP_BINARY, $bin, 'test'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $made);
@@ -81,14 +82,17 @@ try {
     $p = proc_open([PHP_BINARY, $bin, 'create', $created], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
     $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
     same([0, false, true], [proc_close($p), is_dir("$created/.agents"), is_file("$created/app.php")], "myphp create scaffolds a clean project: $out");
-    foreach (['README.md', 'AGENTS.md', 'ROADMAP.md', 'docs/architecture.md'] as $file) {
+    foreach (['README.md', 'AGENTS.md', 'ROADMAP.md', 'docs/architecture.md', 'docs/development-log.md'] as $file) {
         same(file_get_contents("$dir/native/$file"), file_get_contents("$created/$file"), "create includes the same workflow document $file as init");
     }
     // Existing project documents are never overwritten by another create.
+    $customLog = "# Actual project history\n";
+    file_put_contents("$created/docs/development-log.md", $customLog);
     $p = proc_open([PHP_BINARY, $bin, 'create', $created], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
     $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
     check(proc_close($p) !== 0 && str_contains($out, 'not empty'), 'create refuses to overwrite an existing project');
     same(file_get_contents("$dir/native/ROADMAP.md"), file_get_contents("$created/ROADMAP.md"), 'existing roadmap remains unchanged');
+    same($customLog, file_get_contents("$created/docs/development-log.md"), 'existing development log remains unchanged');
 
     $p = proc_open([PHP_BINARY, $bin, 'help', 'analyze'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
     $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
