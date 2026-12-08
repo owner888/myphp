@@ -12,14 +12,14 @@ Logger::setLevel(Logger::INFO);
 try {
     $mode = $argv[1] ?? '';
     $flags = array_slice($argv, 2);
-    $runModes = ['smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi', 'smoke-api', 'smoke-http', 'smoke-stop'];
+    $runModes = ['smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi', 'smoke-api', 'smoke-http', 'smoke-stop', 'smoke-progressive'];
     if (array_diff($flags, ['--diagnostic', '--fixture-keychain']) !== [] || count(array_unique($flags)) !== count($flags)
         || ($flags !== [] && !in_array($mode, $runModes, true)) || !in_array($mode, ['probe', 'helper', 'smoke-build', 'smoke-package', ...$runModes], true)) {
-        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle|smoke-navigation|smoke-multi|smoke-api|smoke-http|smoke-stop [--diagnostic] [--fixture-keychain]');
+        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle|smoke-navigation|smoke-multi|smoke-api|smoke-http|smoke-stop|smoke-progressive [--diagnostic] [--fixture-keychain]');
     }
     $diagnosticFlag = in_array('--diagnostic', $flags, true);
     $fixtureKeychain = in_array('--fixture-keychain', $flags, true);
-    if (in_array($mode, ['smoke-http', 'smoke-stop'], true) && $fixtureKeychain) { throw new InvalidArgumentException('HTTP(S) preview requires the real test keychain; do not use --fixture-keychain'); }
+    if (in_array($mode, ['smoke-http', 'smoke-stop', 'smoke-progressive'], true) && $fixtureKeychain) { throw new InvalidArgumentException('HTTP(S) preview requires the real test keychain; do not use --fixture-keychain'); }
     $home = getenv('HOME');
     if (!is_string($home) || $home === '') { throw new RuntimeException('CEF: HOME is required for the SDK cache'); }
     $cache = "$home/Library/Caches/myphp/cef";
@@ -63,9 +63,10 @@ try {
         $api = $argv[1] === 'smoke-api';
         $http = $argv[1] === 'smoke-http';
         $stop = $argv[1] === 'smoke-stop';
+        $progressive = $argv[1] === 'smoke-progressive';
         $server = null;
-        $stopURL = '';
-        if ($stop) {
+        $streamURL = '';
+        if ($stop || $progressive) {
             $socket = stream_socket_server('tcp://127.0.0.1:0');
             if ($socket === false) { throw new RuntimeException('Cannot reserve local fixture port'); }
             $address = stream_socket_get_name($socket, false);
@@ -82,8 +83,8 @@ try {
                 usleep(100_000);
             }
             if (!$ready) { throw new RuntimeException('Local streaming fixture did not start'); }
-            $stopURL = "http://$address/";
-            Logger::info('Testing Stop on a committed slow local page (real test keychain)', 'chromium');
+            $streamURL = "http://$address/";
+            Logger::info('Testing a slow local page with an early rendering opportunity (real test keychain)', 'chromium');
         }
         if ($http) { Logger::info('Testing real HTTPS with no account input; dismiss the test keychain prompt promptly', 'chromium'); }
         if ($api) { Logger::info('Testing public WebView/Page local Chromium preview', 'chromium'); }
@@ -95,7 +96,8 @@ try {
         if ($interactive) { Logger::info('Try resize and keyboard/IME, then close the window (3 minute test limit)', 'chromium'); }
         if ($composition) { Logger::info('Open the native sheet, check it covers Chromium and accepts input, then dismiss it', 'chromium'); }
         $smokeArgs = match ($mode) {
-            'smoke-stop' => ['--stop', $stopURL],
+            'smoke-stop' => ['--stop', $streamURL],
+            'smoke-progressive' => ['--progressive', $streamURL],
             'smoke-http' => ['--http'],
             'smoke-api' => ['--api'],
             'smoke-multi' => ['--multi'],
@@ -175,7 +177,7 @@ try {
             }
         }
         $cycles = $interactive || $idle || $navigation ? 1 : 3;
-        $passed = $stop ? str_contains($output, 'CEF public stop-load smoke passed')
+        $passed = ($stop || $progressive) ? str_contains($output, $stop ? 'CEF public stop-load smoke passed' : 'CEF public progressive-load smoke passed')
             : ($http ? str_contains($output, 'CEF public HTTP(S) preview smoke passed')
             : ($api ? str_contains($output, 'CEF public WebView API smoke passed')
             : ($multi ? str_contains($output, 'CEF multi-page smoke passed; runtime shutdown complete')

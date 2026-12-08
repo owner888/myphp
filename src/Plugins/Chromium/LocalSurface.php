@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Chromium;
 
+use MyPHP\Logger;
 use MyPHP\Native\{Mem, ObjC};
 use MyPHP\Platform;
 use MyPHP\Platform\Darwin\Window;
@@ -59,6 +60,11 @@ final class LocalSurface implements Platform\WebView
             $ok = $this->page->placeClipped($frame, $clip);
         }
         if (!$ok) { throw new RuntimeException('Chromium preview placement failed'); }
+        $visible = $frame !== null && $clip !== null;
+        $wasVisible = $this->placed !== null && $this->placed[0] !== null && $this->placed[1] !== null;
+        if ($visible !== $wasVisible) {
+            Logger::debug('Chromium page ' . $this->page->id . ' surface ' . ($visible ? 'shown' : 'hidden'), 'chromium');
+        }
         $this->placed = $key;
     }
 
