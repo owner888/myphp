@@ -146,7 +146,9 @@ cursor, selection and input method live in a `TextState` the runtime keeps
 by the field's identity; inherited modifiers (`font`, `foregroundStyle`,
 `tint`, `disabled`) flow down through an environment (`Env`). Sizing is
 SwiftUI's: a flexible view takes the room it is offered, and a stack around
-one becomes flexible the same way.
+one becomes flexible the same way. A disabled `Button` has no hover face,
+press feedback, action or hover tooltip, including icon-only toolbar items;
+changing `disabled` while the pointer is on it removes the hover face.
 
 ## Beyond the views
 

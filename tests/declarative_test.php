@@ -1162,6 +1162,29 @@ $h = new Headless(fn() => HSplitView()(Text('List'), Text('Editor'))->toolbar(Bu
 $h->frame(2);
 same([true, false, true], [$icon !== null && str_starts_with($icon->png, "\x89PNG"), in_array('New note', $h->texts(), true), $h->byLabel('New note') !== null], 'a menu item\'s symbol; a toolbar\'s icon alone');
 
+// A disabled icon-only toolbar button never acquires a face or a tip, even
+// if history changes while the pointer is already resting on it.
+$history = new class { public bool $canBack = false; public int $clicks = 0; };
+$nav = new Headless(fn() => HSplitView()(Text('List'), Text('Page'))->toolbar(
+    Button(action: fn() => $history->clicks++, label: Label('Back', systemImage: 'chevron.left'))
+        ->disabled(!$history->canBack)->help('Back')->accessibilityLabel('History back button'),
+), 600, 400);
+$nav->frame(2);
+[$nx, $ny] = $nav->middle($nav->byLabel('History back button'));
+$nav->hover($nx, $ny);
+$disabledBack = $nav->byLabel('History back button');
+check($disabledBack->isDisabled() && $disabledBack->color === null, 'disabled toolbar icon has no hover face');
+same(['', \MyPHP\UI\Cursor::Default], [$nav->rt->hoverTip(), $nav->rt->cursor], 'disabled toolbar icon has no hover tip or interactive cursor');
+$nav->click($nx, $ny);
+same(0, $history->clicks, 'disabled toolbar action cannot run');
+$history->canBack = true; $nav->frame(2); $nav->hover($nx, $ny);
+$enabledBack = $nav->byLabel('History back button');
+check(!$enabledBack->isDisabled() && $enabledBack->color !== null, 'enabled toolbar icon has native hover face');
+same('Back', $nav->rt->hoverTip(), 'enabled toolbar icon has its tip');
+$history->canBack = false; $nav->frame(2);
+same(null, $nav->byLabel('History back button')->color, 'disabling while hovered clears the face immediately');
+same('', $nav->rt->hoverTip(), 'disabling while hovered clears the tip');
+
 // A LabeledContent too long for its row keeps its title whole and shortens its value, as UIKit's value1 cell.
 $h = new Headless(fn(Context $c) => Content::render(fn() => Form()(Section()(LabeledContent('JNI constructor', str_repeat('Legacy(type,auth,enc,Device,psm,uuid)', 2)))), $c), 393, 300);
 $h->frame(2);

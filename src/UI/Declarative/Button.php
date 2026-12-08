@@ -48,7 +48,7 @@ final class Button extends View
                 $n->bordered = !$prominent;
             } elseif ($env->labelStyle === \LabelStyle::iconOnly) { // an icon of a toolbar: room around it to click, a face while hovered, as AppKit's toolbar items
                 $n->padding($t->space(1.5), $t->space(2))->radius($t->radius);
-                if ($c->hovered($n)) { $n->color = $t->surfaceHover; }
+                if (!$env->disabled && $c->hovered($n)) { $n->color = $t->surfaceHover; }
             }
             $labelEnv = $prominent ? $env->along(Node::ROW)->with(['color' => new ColorValue(null, $t->accentText)]) : $env->along(Node::ROW);
             $kid = $this->label->render($c, $labelEnv);
@@ -72,14 +72,14 @@ final class Button extends View
         }
         if ($style === \ButtonStyle::borderless || $style === \ButtonStyle::plain) {
             $n->bordered = false;
-            if (!($this->label !== null && $env->labelStyle === \LabelStyle::iconOnly && $c->hovered($n))) { $n->color = null; }
+            if ($env->disabled || !($this->label !== null && $env->labelStyle === \LabelStyle::iconOnly && $c->hovered($n))) { $n->color = null; }
             $n->fg = $style === \ButtonStyle::plain ? ($env->color?->rgb($env) ?? $env->theme->text) : ($env->tint?->rgb($env) ?? $env->theme->accent);
-        } elseif (!($this->label === null && ($c->runtime?->isTouchFlashing($n->id) ?? false))) { // a title's flash under a finger is makeButtonNode's
+        } elseif (!(!$env->disabled && $this->label === null && ($c->runtime?->isTouchFlashing($n->id) ?? false))) { // a title's flash under a finger is makeButtonNode's
             $t = $env->theme;
             $prominent = $filled;
             $tinted = $this->role === \ButtonRole::destructive ? $t->danger : ($env->tint?->rgb($env) ?? $t->accent);
             $over = !$env->disabled && $c->hovered($n);
-            $down = $over && ($c->runtime?->input->mouseDown ?? false) || ($c->runtime?->isTouchFlashing($n->id) ?? false);
+            $down = !$env->disabled && ($over && ($c->runtime?->input->mouseDown ?? false) || ($c->runtime?->isTouchFlashing($n->id) ?? false));
             if ($c->runtime?->touch ?? false) { // under a finger: the shades the theme has, of the tint or the destructive red where they color it
                 $base = $prominent ? $tinted : $t->surface;
                 [$hover, $pressed] = !$prominent ? [$t->surfaceHover, $t->surfacePressed] : ($base === $t->accent ? [$t->accentHover, $t->accentPressed] : $t->shades($base));
@@ -95,7 +95,7 @@ final class Button extends View
         $n->keepFocus(); // a click leaves the keyboard focus where it is, as a macOS button's: the field or editor typed in keeps it
         if ($env->disabled) { $n->disabled(); }
         if ($this->label === null) { $n->label(Localized::string($this->title, $env)); }
-        if ($c->clicked($n) && $this->action !== null) { ($this->action)(); }
+        if (!$env->disabled && $c->clicked($n) && $this->action !== null) { ($this->action)(); }
         return $n;
     }
 
@@ -120,7 +120,7 @@ final class Button extends View
         $n->bordered = $bordered;
         $n->metrics = $metrics;
         $n->focused = $c->runtime?->focused($n->id) ?? false;
-        if ($c->runtime?->isTouchFlashing($n->id) ?? false) {
+        if (!$env->disabled && ($c->runtime?->isTouchFlashing($n->id) ?? false)) {
             $n->color = $primary ? 0x1d4ed8 : $t->accent;
             $n->fg = $t->accentText;
             $n->bordered = true;
