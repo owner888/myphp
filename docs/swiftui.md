@@ -79,7 +79,7 @@ MyPHP's **Automatic Observation** is the counterpart of SwiftUI's `@Observable`.
 | Explicit observation of deeper state | `State<T>` or PHP 8.4 Property Hooks (`Observer::get` / `Observer::set`) |
 | `@Environment(\.colorScheme)` | `->preferredColorScheme()` to set it; the theme follows the system |
 | `@Environment(\.undoManager)` | `App::undoManager()`, Foundation's `UndoManager`, which the Edit menu's Undo and Redo act on outside text fields |
-| `@FocusState` | `->focused($app->editing)`, `->defaultFocus()` |
+| `@FocusState` | `->focused($app->editing)` (`true` focuses, `false` resigns), `->defaultFocus()` |
 | `onChange(of: value) { }` | `->onChange(of: $app->value, action: fn() => …)` |
 | `@AppStorage` | A file under `App::path(PathName::UserData)`, read when the state is made, written from its methods |
 

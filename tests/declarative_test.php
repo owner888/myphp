@@ -304,6 +304,11 @@ $walk($h->root); $walk = null;
 check($h->rt->focus === $fields[0]->id && !$f->a, 'defaultFocus focuses the first field as it shows');
 $f->a = true; $h->frame(2);
 same($fields[1]->id, $h->rt->focus, 'focused(true) moves the focus to the second');
+same($fields[1]->id, $h->rt->nativeFocusRequest, 'explicit native focus can reclaim a web view keyboard');
+$f->a = false; $h->frame(2);
+same(null, $h->rt->focus, 'focused(false) explicitly resigns its own focus');
+$f->a = true; $h->frame(2);
+same($fields[1]->id, $h->rt->focus, 'native focus can be requested again');
 $h->clickOn($fields[0]); $h->frame(2);
 check(!$f->a, 'a click on the first makes the binding false');
 

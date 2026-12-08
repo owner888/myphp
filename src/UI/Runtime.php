@@ -337,6 +337,8 @@ final class Runtime
 
     /** Keyboard focus: the node id, the ids that can take it (last frame, in order) and the fields. */
     public ?int $focus = null;
+    /** Explicit FocusState request for native UI; a desktop host can reclaim keyboard from an embedded page. @internal */
+    public ?int $nativeFocusRequest = null;
     /** Whether the focus came from the keyboard (Tab, the arrows, Enter, Space) and so shows a ring, as mygo's focusVisible; a press hides it. */
     private bool $focusVisible = false;
     private array $focusables = [];

@@ -23,5 +23,5 @@ $view = fn() => Form()(
 - **`->textFieldStyle(TextFieldStyle::roundedBorder)`** (the default) or **`TextFieldStyle::plain`** (borderless, for custom pill or toolbar search fields).
 - **`->textInputSuggestions($items)`** shows an autocomplete popup filtered as the user types ([suggestions](autocomplete.md)).
 - **`->onSubmit(fn() => …)`** runs when the user presses Return in a `TextField` or `SearchField`.
-- **`->defaultFocus()`** focuses the field when it first appears; **`->focused($boolProp)`** reads and writes whether it has focus.
+- **`->defaultFocus()`** focuses the field when it first appears; **`->focused($boolProp)`** reads and writes whether it has focus (`false` resigns it). On macOS an explicit native focus request can reclaim the keyboard from an embedded WebView.
 - **`TextEditor(buffer: $textBuffer)`** edits a million-line indexed `TextBuffer` in $O(\log N)$ time without copying the document string ([text-input-client](text-input-client.md)); **`TextEditor(document: $richDoc)`** edits formatted rich text ([rich-text-editor](rich-text-editor.md)).

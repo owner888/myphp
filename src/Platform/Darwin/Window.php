@@ -250,6 +250,16 @@ final class Window implements Platform\Window, Platform\NativeTips
         if ($this->w->webViewList() !== [] || $this->videoHosts !== [] || $rt->videoPlaces !== [] || $this->materials !== [] || $rt->materialPlaces !== [] || $this->underNew) {
             $this->placeViews(ObjC::msg('r:', $this->view, 'bounds')->h);
         }
+        // An explicit FocusState request (e.g. a native menu focuses the
+        // address field) must reclaim AppKit's keyboard from a web view.
+        // Do not do this for ordinary redraws while a page owns the keyboard.
+        $requested = $rt->nativeFocusRequest;
+        $rt->nativeFocusRequest = null;
+        if ($requested !== null && $requested === $rt->focus) {
+            foreach ($this->w->webViewList() as $web) {
+                if ($web->hasKeyboard()) { ObjC::msg('b:p', $this->ns, 'makeFirstResponder:', $this->view); break; }
+            }
+        }
     }
 
     /** Shows the players' pictures where the last frame placed them: a video given back (picture in picture) in its place at once, which the system animates into before a frame comes. */

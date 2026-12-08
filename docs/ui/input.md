@@ -58,4 +58,4 @@ $view = fn() => Circle()
 ## Focus management
 
 - **`->defaultFocus()`** gives a control the initial keyboard focus when the window or sheet opens.
-- **`->focused($app->isFieldFocused)`** binds a `bool` property to whether the control currently holds keyboard focus; setting the property to `true` moves focus to it.
+- **`->focused($app->isFieldFocused)`** binds a `bool` property to whether the control currently holds keyboard focus; setting the property to `true` moves focus to it, and setting it to `false` explicitly resigns its own focus. On macOS, an explicit native focus request also returns the actual AppKit keyboard to the native surface when an embedded WebView owns it. Ordinary redraws do not steal focus from the page.

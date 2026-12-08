@@ -96,10 +96,10 @@ final class Lifecycle
     }
 
     /** Whether the view has the keyboard focus, $wanted the binding: the app's change of it moves the focus, the user's writes it back. @internal */
-    public function focus(bool $wanted, bool $has, ?\Closure $take): bool
+    public function focus(bool $wanted, bool $has, ?\Closure $change): bool
     {
         if ($wanted !== $this->focusWas) { // the app set it (or the first frame): the focus follows
-            if ($wanted && !$has && $take !== null) { $take(); }
+            if ($wanted || $has) { $change?->__invoke($wanted); }
             $now = $wanted;
         } else {
             $now = $has; // the user moved it

@@ -1247,7 +1247,13 @@ abstract class View
                     $kept = Lifecycle::of($c, $node);
                     if ($rt !== null && $kept !== null) {
                         $id = $node->id;
-                        $a[0] = $kept->focus($a[0], $rt->focus === $id, static function () use ($rt, $id): void { $rt->focus = $id; }); // $a[0] the binding
+                        $native = $node->webView === null;
+                        $a[0] = $kept->focus($a[0], $rt->focus === $id, static function (bool $take) use ($rt, $id, $native): void {
+                            if ($take) {
+                                $rt->focus = $id;
+                                if ($native) { $rt->nativeFocusRequest = $id; }
+                            } elseif ($rt->focus === $id) { $rt->focus = null; }
+                        }); // $a[0] the binding
                     }
                     break;
                 case 'menu':
