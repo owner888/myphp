@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Chromium;
 
+use Closure;
 use FFI;
 use MyPHP\{App, Logger, PathName};
 use MyPHP\Native\{Bundle, Mem};
@@ -15,7 +16,9 @@ use RuntimeException;
 final class Runtime
 {
     private static ?self $active = null; // retains the native callback holder until explicit shutdown
-    private bool $stopped = false, $dispatchQueued = false;
+    private bool $stopped = false, $dispatchQueued = false, $quitWaiting = false;
+    /** @var array<int, array{page: PageHandle, after: Closure}> Strong ownership until native close acknowledgement. */
+    private array $closingPages = [];
     /** @var WeakMap<PageHandle, true> */
     private readonly WeakMap $pages;
     private readonly \FFI\CData $wakeHolder;
@@ -102,6 +105,11 @@ final class Runtime
             exit(0); // CEF explicitly requires immediate exit after singleton forwarding
         }
         Logger::debug('Chromium bundled runtime initialized', 'chromium');
+        // A tab may already be closing when the user asks the system to
+        // quit. Do not enter CEF shutdown until that acknowledgement arrives.
+        App::onBeforeQuit(static function (\MyPHP\QuitEvent $event) use ($runtime): void {
+            if ($runtime->closingPages !== []) { $runtime->quitWaiting = true; $event->cancel(); }
+        });
         App::onQuit(static function () use ($runtime): void {
             if (self::$active === $runtime) {
                 $runtime->shutdown();
@@ -157,6 +165,40 @@ final class Runtime
         return $page;
     }
 
+    /** @internal Initiate asynchronous destruction without spinning a Cocoa loop inside a native delegate. */
+    public function closePage(PageHandle $page, Closure $after): void
+    {
+        $id = $page->id;
+        if (isset($this->closingPages[$id])) { throw new RuntimeException('Chromium page is already queued for close'); }
+        $this->closingPages[$id] = ['page' => $page, 'after' => $after];
+        $weak = WeakReference::create($this);
+        $page->onEvent(null); // the document's UI listener is no longer alive
+        if ($page->closed()) {
+            App::later(static fn() => $weak->get()?->finishClose($id));
+        } else {
+            if (!$page->place(0, 0, 0, 0)) { Logger::debug('Chromium closing page is no longer placeable', 'chromium'); }
+            $page->close();
+        }
+        App::after(10, static function () use ($weak, $id): void {
+            if (isset($weak->get()?->closingPages[$id])) { Logger::warn('Chromium page still closing; waiting for native acknowledgement', 'chromium'); }
+        });
+    }
+
+    private function finishClose(int $id): void
+    {
+        $pending = $this->closingPages[$id] ?? null;
+        if ($pending === null || !$pending['page']->closed()) { return; }
+        try { $pending['page']->release(); }
+        catch (Throwable $e) { Logger::error($e->getMessage(), 'chromium'); return; }
+        unset($this->closingPages[$id]);
+        try { ($pending['after'])(); }
+        catch (Throwable $e) { Logger::error($e->getMessage(), 'chromium'); }
+        if ($this->quitWaiting && $this->closingPages === []) {
+            $this->quitWaiting = false;
+            App::later(App::quit(...));
+        }
+    }
+
     private function queueDispatch(): void
     {
         if ($this->stopped || $this->dispatchQueued || !App::running()) { return; }
@@ -168,6 +210,11 @@ final class Runtime
     {
         $this->dispatchQueued = false;
         if ($this->stopped) { return; }
+        // Closed is an authoritative native state, even if its ordinary
+        // document event queue overflowed. The native wakeup drives this.
+        foreach ($this->closingPages as $id => $pending) {
+            if ($pending['page']->closed()) { $this->finishClose($id); }
+        }
         foreach ($this->pages as $page => $_) { $page->dispatchEvents(); }
     }
 

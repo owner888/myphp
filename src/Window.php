@@ -69,6 +69,8 @@ final class Window
     private ?Page $page = null;
     /** @var list<WebView> the web views of native UI (newWebView) */
     private array $webViews = [];
+    private int $chromiumPending = 0;
+    private bool $deferredChromiumClose = false, $resumeQuit = false;
     /** The WKWebViewConfiguration WebKit hands over for window.open(), while Window::opened() makes the window. */
     private static $opening = null;
     /** @var array<int, Window> the open windows by id */
@@ -482,12 +484,49 @@ final class Window
     /** @internal asks the 'close' listeners whether the window closes, as the user closing it */
     public function shouldClose(): bool
     {
+        if ($this->deferredChromiumClose) { $this->resumeQuit = $this->resumeQuit || App::quitting(); return false; }
         $e = new CloseEvent($this);
         foreach ($this->listeners['close'] ?? [] as $fn) {
             $fn($e);
         }
         UI\Reactive\Observer::sync();
-        return !$e->canceled;
+        return !$e->canceled && !$this->deferChromiumClose();
+    }
+
+    /** @internal Chromium must acknowledge page closes before native window teardown. */
+    public function chromiumPageClosing(): void { $this->chromiumPending++; }
+
+    /** @internal Called on the later PHP event turn when CEF closed and released a child page. */
+    public function chromiumPageClosed(): void
+    {
+        $this->chromiumPending--;
+        if ($this->deferredChromiumClose) { App::later($this->completeChromiumClose(...)); }
+    }
+
+    private function deferChromiumClose(): bool
+    {
+        if ($this->deferredChromiumClose) { $this->resumeQuit = $this->resumeQuit || App::quitting(); return true; }
+        $hasPages = $this->chromiumPending > 0 || array_any($this->webViews, static fn(WebView $v) => $v->engine() === WebEngine::Chromium);
+        if (!$hasPages) { return false; }
+        $this->deferredChromiumClose = true;
+        $this->resumeQuit = App::quitting();
+        // Return from windowShouldClose/applicationShouldTerminate first;
+        // CEF's native close must run on ordinary Cocoa turns, not nested waits.
+        App::later(function (): void {
+            try {
+                foreach ($this->webViews as $v) { if ($v->engine() === WebEngine::Chromium) { $v->destroy(); } }
+                $this->completeChromiumClose();
+            } catch (\Throwable $e) { Logger::error($e->getMessage(), 'chromium'); }
+        });
+        return true;
+    }
+
+    private function completeChromiumClose(): void
+    {
+        if ($this->destroyed || !$this->deferredChromiumClose || $this->chromiumPending !== 0
+            || array_any($this->webViews, static fn(WebView $v) => $v->engine() === WebEngine::Chromium)) { return; }
+        $this->deferredChromiumClose = false;
+        $this->native->close(); // the accepted close request has already run its listeners
     }
 
     /** @internal the window closed (mygo's Closed): its children close with it, and the app quits after the last window when it should */
@@ -505,8 +544,9 @@ final class Window
         self::$closingParents--;
         foreach ($this->runtime?->windowListeners ?? [] as $listen) { $listen('closed'); } // the view's own (a player's plugins unloaded)
         if ($this->runtime !== null) { $this->cancelDataDrag(); }
-        // The Chromium child closes asynchronously and must finish before its
-        // native host is released. Existing system WebViews keep their order.
+        // Normal Chromium close paths defer native teardown until children
+        // acknowledge. An externally closed window still queues any remaining
+        // CEF children before releasing its host. System views keep their order.
         foreach ($this->webViews as $v) { if ($v->engine() === WebEngine::Chromium) { $v->destroy(); } }
         $this->native->release();
         $this->page?->destroy(); // the page goes with the window, its web views' too
@@ -514,7 +554,8 @@ final class Window
         $this->captureState();
         WindowStates::save();
         $this->emit('closed');
-        if (self::$closingParents === 0 && self::$open === []) {
+        if ($this->resumeQuit) { App::later(App::quit(...)); }
+        elseif (self::$closingParents === 0 && self::$open === []) {
             App::lastWindowClosed();
         }
     }
@@ -673,9 +714,7 @@ final class Window
     /** Closes the window without asking its 'close' listeners. */
     public function destroy(): void
     {
-        if ($this->destroyed) {
-            return;
-        }
+        if ($this->destroyed || $this->deferChromiumClose()) { return; }
         $this->native->close();
     }
 
@@ -1495,8 +1534,8 @@ final class Window
         if ($this->runtime === null) {
             throw new RuntimeException('myphp: web views go in windows showing native UI (WindowOptions::$content)');
         }
-        if ($this->destroyed) {
-            throw new RuntimeException('myphp: the window has been destroyed');
+        if ($this->destroyed || $this->deferredChromiumClose) {
+            throw new RuntimeException('myphp: the window is closing or has been destroyed');
         }
         $v = new WebView($this, $o);
         $this->webViews[] = $v;

@@ -70,6 +70,11 @@ same([1, 2, 3, 4, 5, 6, 7], array_map(fn(PageEventKind $kind) => $kind->value, P
 check(str_contains($host, 'if (page->overflow) return -2;') && str_contains($host, 'maxPending = 256'), 'CEF: event queue overflow is bounded and explicit');
 check(str_contains($host, 'if (eventsPending && eventWakeup)') && str_contains($host, 'eventWakeup = nullptr;'), 'CEF: native wakeup only after pump and cleared at shutdown');
 check(str_contains($host, 'CEF_RESULT_CODE_NORMAL_EXIT_PROCESS_NOTIFIED') && str_contains($runtimeSource, 'catch (AlreadyRunning $e)'), 'CEF: forwarded singleton is a normal app exit');
+$localPage = (string)file_get_contents(__DIR__ . '/../src/Plugins/Chromium/LocalPage.php');
+$windowSource = (string)file_get_contents(__DIR__ . '/../src/Window.php');
+check(!str_contains($localPage, 'App::wait(') && str_contains($localPage, 'closePage($this->page'), 'CEF: page destruction never nests the Cocoa run loop');
+check(str_contains($runtimeSource, 'private array $closingPages') && str_contains($runtimeSource, 'if ($pending[\'page\']->closed())'), 'CEF: runtime retains pending pages until native acknowledgement');
+check(str_contains($windowSource, 'deferChromiumClose()') && str_contains($windowSource, 'App::later($this->completeChromiumClose(...))'), 'CEF: window close is deferred to later native turns');
 $binary = '/fixture/Browser.app/Contents/MacOS/Browser';
 check(CefSdk::bundleRunning("/fixture/unrelated\n$binary\n", $binary), 'CEF: running bundle executable is detected before replacement');
 check(!CefSdk::bundleRunning("/fixture/Browser Helper.app/Contents/MacOS/Browser Helper\n/other/Browser.app/Contents/MacOS/Browser\n", $binary), 'CEF: unrelated copies/helpers do not match the bundle path');

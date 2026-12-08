@@ -33,6 +33,6 @@ final class Preview
         $host = $window->native();
         if (!$host instanceof DarwinWindow) { throw new Unsupported('Chromium preview requires macOS arm64'); }
         $page = $runtime->open($host->container, $host->contentView(), 0, 'about:blank');
-        return [new LocalPage($page), new LocalSurface($host, $page)];
+        return [new LocalPage($page, $window), new LocalSurface($host, $page)];
     }
 }

@@ -15,6 +15,7 @@ final class ChromiumPreview
 {
     public ?Window $window = null;
     public ?WebView $web = null;
+    private ?WebView $hidden = null;
     public string $title = 'Chromium preview', $url = '';
     private bool $smoke, $passed = false;
     private string $finishedURL = '';
@@ -32,6 +33,9 @@ final class ChromiumPreview
         $this->web->page()->on('didFinishLoad', static function () use ($weak): void { $weak->get()?->finished(); });
         $this->web->page()->on('didFailLoad', static function (LoadError $e) use ($weak): void { $weak->get()?->failed($e); });
         if ($this->smoke) {
+            // Reproduce quitting with a visible real page and a hidden blank
+            // sibling through the actual application's native window lifecycle.
+            $this->hidden = $this->window->newWebView(new WebViewOptions(url: 'about:blank', page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
             App::after(20, function (): void {
                 if (!$this->passed) { Logger::error('Chromium packaged smoke timed out', 'chromium'); App::quit(); }
             });
@@ -45,7 +49,7 @@ final class ChromiumPreview
     {
         if ($this->smoke && !$this->passed && $this->title === 'Example Domain' && $this->finishedURL === 'https://example.com/') {
             $this->passed = true;
-            Logger::info('Chromium packaged WebView HTTPS smoke passed', 'chromium');
+            Logger::info('Chromium packaged WebView HTTPS smoke passed; quitting with visible and hidden pages', 'chromium');
             // Test actual window-driven destruction and automatic App shutdown.
             App::later(App::quit(...));
         }

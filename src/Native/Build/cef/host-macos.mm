@@ -57,8 +57,8 @@ struct PageState {
     Event delivered;
     bool overflow = false;
     void post(Event event) {
+        eventsPending = true; // close acknowledgement still wakes even if the event queue overflowed
         if (overflow) return;
-        eventsPending = true;
         if (events.size() >= maxPending) { overflow = true; return; }
         events.push_back(std::move(event));
     }

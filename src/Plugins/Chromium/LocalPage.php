@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Chromium;
 
 use Closure;
-use MyPHP\App;
+use MyPHP\Window;
 use MyPHP\Platform;
 use MyPHP\Platform\Unsupported;
 use RuntimeException;
@@ -17,9 +17,11 @@ final class LocalPage implements Platform\Page
     public ?Closure $onOpen = null, $onClosedByPage = null, $onPanel = null, $onContextMenu = null, $onPermission = null;
     public ?Closure $onDownload = null, $onDownloadDone = null, $onScheme = null, $onSchemeDownload = null, $onAuth = null, $onCertificate = null;
     private bool $closed = false;
+    private readonly WeakReference $window;
 
-    public function __construct(public readonly PageHandle $page)
+    public function __construct(public readonly PageHandle $page, Window $window)
     {
+        $this->window = WeakReference::create($window);
         $weak = WeakReference::create($this);
         $page->onEvent(static fn(PageEvent $event) => $weak->get()?->dispatch($event));
     }
@@ -71,12 +73,9 @@ final class LocalPage implements Platform\Page
     {
         if ($this->closed) { return; }
         $this->closed = true;
-        $this->page->onEvent(null);
-        $this->page->close();
-        $deadline = microtime(true) + 10;
-        App::wait(fn() => $this->page->closed() || microtime(true) >= $deadline);
-        if (!$this->page->closed()) { throw new RuntimeException('Chromium page close timed out'); }
-        $this->page->release();
+        $window = $this->window->get();
+        $window?->chromiumPageClosing();
+        Runtime::current()->closePage($this->page, static fn() => $window?->chromiumPageClosed());
         foreach (get_object_vars($this) as $name => $value) { if ($value instanceof Closure) { $this->$name = null; } }
     }
 

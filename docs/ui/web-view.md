@@ -33,7 +33,7 @@ with navigation/history and explicit destruction. No PHP bridge/preload,
 file/custom-scheme navigation, credential URLs, popups, downloads, page
 permission grants or local file chooser are enabled; external requests
 require remote mode. Unsupported options/operations throw. No silent
-fallback to the system engine. See the [browser roadmap](../browser-roadmap.md)
+fallback to the system engine. Chromium destruction is asynchronous: destroying a WebView removes/hides it immediately, and native ownership is retained until CEF acknowledges close. Window and app quit defer native teardown until all CEF pages acknowledge; do not spin a nested Cocoa event loop waiting for pages. See the [browser roadmap](../browser-roadmap.md)
 and `examples/chromium-preview` (`myphp run -d macos examples/chromium-preview --smoke`) for normal CLI packaging/HTTPS verification; `scripts/cef-sdk.php` still supplies internal fixture tests.
 
 ## Creating and controlling a `WebView`

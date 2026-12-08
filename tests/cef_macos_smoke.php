@@ -556,17 +556,19 @@ final class CefApiSmoke
             else {
                 $this->left->destroy(); $this->left = null;
                 $this->window->invalidate();
-                if ($this->runtime->pageCount() !== 1) { $this->fail('public destroy did not release handle'); }
-                else { $this->phase = 2; $this->right->page()->loadURL(self::url('Page B2')); }
+                $this->phase = 2;
             }
-        } elseif (!$this->failed && $this->phase === 2 && $this->ready('B', 'Page B2')) {
-            Logger::info('CEF public WebView surviving page navigates after sibling destroy', 'chromium');
+        } elseif (!$this->failed && $this->phase === 2 && $this->runtime->pageCount() === 1) {
             $this->phase = 3;
+            $this->right->page()->loadURL(self::url('Page B2'));
+        } elseif (!$this->failed && $this->phase === 3 && $this->ready('B', 'Page B2')) {
+            Logger::info('CEF public WebView surviving page navigates after sibling destroy', 'chromium');
+            $this->phase = 4;
         }
-        if ($this->failed || $this->phase === 3) {
+        if ($this->failed || $this->phase === 4) {
             $this->left?->destroy(); $this->right?->destroy();
             $this->left = $this->right = null;
-            if ($this->runtime->pageCount() !== 0) { throw new RuntimeException('CEF public preview has outstanding pages'); }
+            if ($this->runtime->pageCount() !== 0) { App::after(0.01, $this->tick(...)); return; }
             Logger::info('CEF shutdown requested; public preview zero page handles', 'chromium');
             $this->runtime->shutdown();
             Logger::info('CEF shutdown returned; live page/runtime handler objects ' . $this->runtime->livePageHandlers() . '/' . $this->runtime->liveRuntimeHandlers(), 'chromium');
@@ -651,6 +653,7 @@ final class CefHttpSmoke
         }
         if ($this->failed || $this->phase === 3) {
             $this->web?->destroy(); $this->web = null;
+            if ($this->runtime->pageCount() !== 0) { App::after(0.01, $this->tick(...)); return; }
             Logger::info('CEF shutdown requested; HTTP preview zero page handles', 'chromium');
             $this->runtime->shutdown();
             Logger::info('CEF shutdown returned; live page/runtime handler objects ' . $this->runtime->livePageHandlers() . '/' . $this->runtime->liveRuntimeHandlers(), 'chromium');
