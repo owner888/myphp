@@ -18,52 +18,35 @@ $music->setLoop(true)->setVolume(0.6)->play();
 
 Android ARM64 uses the system AAudio output through FFI (48 kHz stereo float PCM). The PHP mixer feeds it with nonblocking writes from the app loop, requests low-latency mode, and follows the actual buffer size the system grants. The usual `Audio::newSound()`, WAV/Vorbis playback, custom decoders and `PcmStream` use the same mixer. Android-specific compressed codecs, microphone capture, output-device selection and `Media\Player` video decoding are not implemented by this backend. See `examples/piano` for synthesized notes and automatic songs; narrow screens show one octave at a time.
 
-## Live Translation on macOS
+## Live Translation on macOS and Android
 
-The [Live Translation example](https://github.com/owner888/myphp/tree/main/examples/airpods-translate)
-shows bilingual captions and can speak translations through the Mac's
-current output, including AirPods. Its app code is entirely PHP: `Capture`
-records through FFI and `PcmStream` feeds the existing mixer. With
-`GEMINI_API_KEY` set, run `bin/myphp dev examples/airpods-translate` from
-the MyPHP checkout. Select the source language hint, target language and
-system output (default Mandarin Chinese to English), opt in to translated
-audio playback if wanted, click Start and grant microphone access. Source
-`auto` leaves recognition unrestricted; a selected language sends a
-`languageCodes` hint, not a guarantee of recognition.
-Apple `Speech.framework` (`MyPHP\Audio\SpeechRecognizer`) transcribes 16 kHz PCM locally for instant captions while Gemini Flash streams text translations asynchronously; or the `gemini-3.5-live-translate-preview` model receives continuous 16 kHz PCM
+The independent [Live Translation app](https://github.com/owner888/live-translation)
+shows real-time bilingual captions and optionally plays translated speech.
+Its app code is entirely PHP: macOS uses `Capture`, `PcmStream` and
+`DevicePcmStream`; Android uses a JNI audio bridge. Clone the app's repository
+and run `myphp dev` on macOS or `myphp run -d android` on Android from its root. Configure the Gemini API key in settings (or through
+`GEMINI_API_KEY` on macOS), select both languages, and tap a microphone
+button to grant permission and start the conversation.
+
+The default `gemini-3.5-live-translate-preview` model receives 16 kHz PCM
 in 100 ms chunks over a WebSocket and returns translated 24 kHz audio and
-independent input/output captions. The target language is fixed for a session;
-in single translation mode, stop and restart to change direction. Wear headphones during playback to
-avoid acoustic feedback, as capture continues. Audio, including silence,
-goes to Gemini while connected; each caption stream keeps its last 20 rows in
-memory only by default. `GEMINI_LIVE_MODEL` may override the model with a short ID for
-a Live Translation model; the ordinary `GEMINI_MODEL` is not used.
-The opt-in synthetic-speech smoke check reports separate setup, source
-caption, translated caption and PCM arrival times; these do not include
-microphone or Bluetooth playback delay.
-The two caption headings show the last `languageCode` returned by Gemini
-(or `-` if absent). Development logs record source/output language codes
-separately from the requested source hint and target. Set `GEMINI_LIVE_LOG_TRANSCRIPTS=1`
-only if you also want transcript fragments printed; the terminal/logs may
-then retain speech text. Audio and API keys are never logged.
-
+independent input/output captions. `GEMINI_LIVE_MODEL` can override the
+model with a short model ID. The app keeps the latest 50 chat bubbles in memory.
 
 ### Face-to-face conversation
 
-The app opens directly to a full-window bilingual chat feed and preconnects two reciprocal
-Live sessions with separate language hints, captions and audio streams.
-Select the speaker for each turn and end the turn with the same button.
-Only that direction receives real microphone PCM; the other receives
-equal-duration silence to keep the stream continuous. Both sessions may
-consume API quota. This is explicit turn-taking, not automatic diarization.
+The app opens two reciprocal Live sessions with separate source hints and
+fixed target languages. Tap either microphone button to select or switch
+the speaker; tap the active button again to pause. Only the active direction
+receives real microphone PCM; other directions send silence to keep the
+connections open. Audio is sent to Gemini during the session, and both
+connections may consume API quota. This is explicit turn-taking, not
+automatic diarization.
 
-Choose the output for yourself (e.g. AirPods) and the output for the other
-person (e.g. the Mac's speakers), or leave either at captions only. The
-headphone route streams translation as it arrives; the partner's
-loudspeaker route buffers up to 30 seconds during a turn and plays after
-End Turn to reduce acoustic feedback. Wait for playback to finish before
-the next turn. Use short utterances. Neither route changes the system
-default; an unavailable selected device stops the conversation.
+Automatic speech playback is optional. On macOS, choose independent output
+devices for the two participants or use the system default. Android plays
+through the system output. No particular headset is required, though
+headphones can help avoid acoustic feedback when playback is enabled.
 
 ## Microphone capture and live PCM
 
