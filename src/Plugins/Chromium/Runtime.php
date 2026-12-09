@@ -16,14 +16,14 @@ use RuntimeException;
 final class Runtime
 {
     private static ?self $active = null; // retains the native callback holder until explicit shutdown
-    private bool $stopped = false, $dispatchQueued = false, $quitWaiting = false;
+    private bool $stopped = false, $dispatchQueued = false, $quitWaiting = false, $resetProfile = false;
     /** @var array<int, array{page: PageHandle, after: Closure}> Strong ownership until native close acknowledgement. */
     private array $closingPages = [];
     /** @var WeakMap<PageHandle, true> */
     private readonly WeakMap $pages;
     private readonly \FFI\CData $wakeHolder;
 
-    private function __construct(private readonly FFI $ffi, private readonly bool $remote)
+    private function __construct(private readonly FFI $ffi, private readonly bool $remote, private readonly ?ProfileDirectory $profile)
     {
         $this->pages = new WeakMap();
         $this->wakeHolder = $ffi->new('struct { void (*wake)(void); }');
@@ -51,6 +51,8 @@ final class Runtime
         if ($fixtureKeychain && (!is_dir($cache) || count(scandir($cache) ?: []) !== 2)) {
             throw new RuntimeException('Chromium fixture keychain requires a new empty test profile');
         }
+        $profile = $remote ? ProfileDirectory::open($cache) : null;
+        if ($profile !== null) { $cache = $profile->path; }
         $ffi = FFI::cdef(<<<'C'
             int myphp_cef_init(const char*, const char*, const char*, const char*, const char*, const char*, int, int);
             int myphp_cef_init_exit_code(void);
@@ -98,7 +100,7 @@ final class Runtime
         $result = $ffi->myphp_cef_init($cefLibrary, $bundle, $cache, $executable, $keychainService, $keychainAccount, $fixtureKeychain ? 1 : 0, $remote ? 1 : 0);
         if ($result === 2) { throw new AlreadyRunning('Chromium forwarded the launch to the existing browser session'); }
         if ($result !== 1) { throw new RuntimeException('Chromium initialization failed (CEF result ' . $ffi->myphp_cef_init_exit_code() . ')'); }
-        return self::$active = new self($ffi, $remote);
+        return self::$active = new self($ffi, $remote, $profile);
     }
 
     /** @internal App::run only for an explicitly opted-in static app bundle. */
@@ -109,7 +111,6 @@ final class Runtime
         // Persistent website data must not live in the OS-evictable cache.
         // The old preview root held installation data only; leave it intact.
         $cache = App::path(PathName::UserData) . '/Chromium';
-        if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('Chromium cannot create app profile'); }
         $frameworks = "$bundle/Contents/Frameworks";
         try {
             $runtime = self::start("$frameworks/myphp-cef-host.dylib", "$frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework",
@@ -232,6 +233,15 @@ final class Runtime
         foreach ($this->pages as $page => $_) { $page->dispatchEvents(); }
     }
 
+    /** @internal Profile is the trusted application's reset API. */
+    public function requestProfileReset(bool $reset): void
+    {
+        if ($this->profile === null || !$this->ready()) { throw new RuntimeException('No persistent Chromium profile is running'); }
+        $this->resetProfile = $reset;
+    }
+    public function profileResetPending(): bool { return $this->resetProfile; }
+    public function takeProfileResetResult(): ?bool { return $this->profile?->takeResetResult(); }
+
     /** Explicit shutdown; the native registry refuses outstanding handles. */
     public function shutdown(): void
     {
@@ -239,5 +249,22 @@ final class Runtime
         if (!$this->ffi->myphp_cef_shutdown()) { throw new RuntimeException('Chromium shutdown refused: close and release all pages first'); }
         $this->stopped = true;
         self::$active = null;
+        if ($this->profile !== null) {
+            try {
+                if ($this->resetProfile) {
+                    $complete = false;
+                    try {
+                        if ($this->pageCount() !== 0 || $this->livePageHandlers() !== 0 || $this->liveRuntimeHandlers() !== 0) {
+                            throw new RuntimeException('Chromium profile reset refused: native handlers remain');
+                        }
+                        $this->profile->resetAfterShutdown();
+                        $complete = true;
+                        Logger::info('Chromium profile reset complete after native shutdown', 'chromium');
+                    } catch (Throwable $e) { Logger::error('Chromium profile reset incomplete: ' . $e->getMessage(), 'chromium'); }
+                    try { $this->profile->recordResetResult($complete); }
+                    catch (Throwable $e) { Logger::error('Chromium profile reset outcome could not be recorded', 'chromium'); }
+                }
+            } finally { $this->profile->close(); }
+        }
     }
 }

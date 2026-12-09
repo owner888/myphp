@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 use MyPHP\{App, CloseEvent, FindOptions, FindResult, LoadError, Logger, PathName, PageOptions, QuitEvent, TitleEvent, WebEngine, WebView as AppWebView, WebViewOptions, Window, WindowOptions};
 use MyPHP\Native\{Bundle, ObjC};
-use MyPHP\Plugins\Chromium\{Runtime as ChromiumRuntime, PageHandle, PageEvent, PageEventKind};
+use MyPHP\Plugins\Chromium\{Runtime as ChromiumRuntime, PageHandle, PageEvent, PageEventKind, Profile};
 use MyPHP\Platform\Darwin\Window as DarwinWindow;
 use MyPHP\UI\{Content, Context, Node};
 
@@ -1011,11 +1011,11 @@ final class CefProfileSmoke
     public ?AppWebView $web = null;
     private string $title = '';
     private float $deadline = 0;
-    private bool $finished = false, $ok = false;
+    private bool $finished = false, $ok = false, $resetResultOk = true;
 
     public function __construct(private readonly ChromiumRuntime $runtime, private readonly string $url, private readonly string $phase)
     {
-        if (!preg_match('~^http://127\\.0\\.0\\.1:[0-9]+/$~D', $url) || !in_array($phase, ['seed', 'restore', 'empty'], true)) {
+        if (!preg_match('~^http://127\\.0\\.0\\.1:[0-9]+/$~D', $url) || !in_array($phase, ['seed', 'restore', 'empty', 'reset', 'reset-check'], true)) {
             throw new RuntimeException('Profile smoke requires a loopback fixture and known phase');
         }
     }
@@ -1023,6 +1023,9 @@ final class CefProfileSmoke
     public function start(): void
     {
         $this->deadline = microtime(true) + 25;
+        if ($this->phase === 'reset-check') {
+            $this->resetResultOk = Profile::takeResetResult() === true && Profile::takeResetResult() === null;
+        }
         $this->window = new Window(new WindowOptions(title: 'MyPHP profile fixture', width: 800, height: 500,
             content: Content::view(fn() => $this->web === null ? ProgressView() : WebView($this->web))));
         $this->web = $this->window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
@@ -1030,7 +1033,9 @@ final class CefProfileSmoke
         $this->web->page()->on('pageTitleUpdated', static function (TitleEvent $event) use ($weak): void {
             if (($s = $weak->get()) !== null) { $s->title = $event->title; }
         });
-        $this->web->page()->loadURL($this->url . ($this->phase === 'seed' ? 'seed' : 'check'));
+        $this->web->page()->loadURL($this->url . match ($this->phase) {
+            'seed' => 'seed', 'reset' => 'site-seed', 'reset-check' => 'site-check', default => 'check',
+        });
         $this->window->invalidate();
         $this->tick();
     }
@@ -1038,10 +1043,21 @@ final class CefProfileSmoke
     private function tick(): void
     {
         if ($this->web !== null) {
-            $expected = $this->phase === 'empty' ? 'Profile 000' : 'Profile 111';
-            if ($this->web->page()->url() === $this->url . 'check' && !$this->web->page()->isLoading() && preg_match('/^Profile [01]{3}$/D', $this->title)) {
-                $this->ok = $this->title === $expected;
-                Logger::info('CEF profile ' . $this->phase . ': ' . $this->title . ' (persistent cookie, session cookie, LocalStorage)', 'chromium');
+            $reset = $this->phase === 'reset' || $this->phase === 'reset-check';
+            $expected = match ($this->phase) { 'empty' => 'Profile 000', 'reset' => 'Site 111111', 'reset-check' => 'Site 000000', default => 'Profile 111' };
+            if ($this->web->page()->url() === $this->url . ($reset ? 'site-check' : 'check') && !$this->web->page()->isLoading()
+                && preg_match($reset ? '/^Site [01]{6}$/D' : '/^Profile [01]{3}$/D', $this->title)) {
+                $this->ok = $this->title === $expected && $this->resetResultOk;
+                Logger::info('CEF profile ' . $this->phase . ': ' . $this->title, 'chromium');
+                if ($this->ok && $this->phase === 'reset') {
+                    Profile::resetOnQuit(); Profile::cancelResetOnQuit();
+                    $this->ok = !Profile::resetPending();
+                    Profile::resetOnQuit();
+                    $refused = false;
+                    try { $this->runtime->shutdown(); } catch (RuntimeException) { $refused = true; }
+                    $this->ok = $this->ok && $refused && Profile::resetPending();
+                    if (!$this->ok) { Profile::cancelResetOnQuit(); }
+                }
             } elseif (microtime(true) <= $this->deadline) {
                 App::after(0.05, $this->tick(...)); return;
             } else { Logger::error('CEF profile ' . $this->phase . ' did not reach expected state: ' . $this->title, 'chromium'); }
