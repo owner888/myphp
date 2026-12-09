@@ -279,7 +279,7 @@ $view = fn() => ListView($app->files, id: 'id')(fn(array $f) => HStack()(
 | `dismiss()`, the back button | `$app->path->back()`; the bar's back button and the edge swipe are built in |
 | `.navigationTitle("Notes")`, `.toolbar { }` | the same: `->navigationTitle('Notes')`, `->toolbar(Button(…), …)` |
 | `.navigationBarTitleDisplayMode(.large)` | `->navigationBarTitleDisplayMode(TitleDisplayMode::large)` |
-| `NavigationSplitView { sidebar } detail: { }` | `NavigationSplitView(ListView(…), $detail)`, for a sidebar of the app's data; on a phone it collapses into a stack, as on an iPhone |
+| `NavigationSplitView { sidebar } detail: { }` | `NavigationSplitView(ListView(…), $detail)`, for a sidebar of the app's data; desktop sidebar toolbar/top inset and detail toolbarVisibility; on a phone it collapses into a stack, as on an iPhone |
 | `TabView { Tab("A", systemImage:, value:) { } }` | `TabView(selection: $app->tab)(Tab('A', systemImage: 'house', value: 'a')( … ), …)`; `->tabViewStyle(TabViewStyle::sidebarAdaptable)` for every screen; `->tabBarMinimizeBehavior(TabBarMinimizeBehavior::onScrollDown)` |
 | `TabSection("Tools") { Tab… }` | `TabSection('Tools')(Tab(…), Tab(…))`: tabs grouped under a title, in a sidebar and in a phone's More list |
 | more than five tabs | by itself: a phone's bar has the first four and a More tab (a list of the others, grouped as the sections were; a tap on More again goes back to it), a sidebar has them all |

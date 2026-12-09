@@ -61,7 +61,9 @@ final class NavigationSplitView extends View
         $width = $this->sidebar->columnWidth ?? ($touch ? 260.0 : 220.0); // iPadOS primary column width (260pt at 17pt UIKit text) vs macOS 220pt
         $button = $touch ? 36.0 : 28.0;
         $iconSz = $touch ? 18 : 16;
-        [$open, $closed] = [$width - 12 - $button, ($inset ? $bar['left'] : $safeLeft) + 12];
+        $sidebarToolbar = !$touch ? ($this->sidebar->sets['toolbar'] ?? null) : null;
+        $closed = ($inset ? $bar['left'] : $safeLeft) + 12;
+        $open = $sidebarToolbar !== null ? $closed : $width - 12 - $button;
         $n = $c->open(new Node(Node::CONTAINER, Node::ROW))->alignItems(Node::STRETCH);
           $visible = !$this->hasVisibility || $this->visibility !== \NavigationSplitViewVisibility::detailOnly;
           $shown = $c->animate($n, 'sidebar', $visible ? 1 : 0, 0.25);
@@ -70,21 +72,40 @@ final class NavigationSplitView extends View
             $side = $c->open(new Node(Node::CONTAINER, Node::COLUMN))->size($width, 0)->shrink(0)->margin(0, 0, 0, $w - $width);
             if (!$vibrant) { $side->background($t->dark ? \MyPHP\UI\Theme::mix($t->background, $t->surface, 0.55) : $t->surface); }
               $sideTop = $inset ? $barH : ($showToggle ? $topOffset + $barH : $topOffset);
+              if ($sidebarToolbar !== null && !$inset && !$showToggle) { $sideTop = $topOffset + 44; }
               if ($sideTop > 0) {
-                  $hdr = $c->attach(new Node(Node::BOX, 0, 0, 0, 0, $sideTop))->fillWidth()->shrink(0);
-                  if ($inset) { $hdr->dragWindow(); } // under the window controls: the window moves by it
+                  if ($sidebarToolbar !== null) {
+                      // A sidebar's own toolbar lives beside the window controls;
+                      // reserve the toggle's space just after the traffic lights.
+                      $lead = ($inset ? $bar['left'] : $safeLeft) + ($showToggle ? 12 + $button : 8);
+                      $hdr = $c->open(new Node(Node::CONTAINER, Node::ROW))->size(0, $sideTop)->fillWidth()->shrink(0)->alignItems(Node::CENTER)
+                          ->padding($inset ? 0 : $topOffset, 8, 0, $lead);
+                      if ($inset) { $hdr->dragWindow(); }
+                      $c->toolbar(function () use ($c, $env, $sidebarToolbar): void {
+                          View::renderAll($c, $env->along(Node::ROW)->with(['buttonStyle' => \ButtonStyle::borderless, 'labelStyle' => Label::inToolbar($env)]), $sidebarToolbar);
+                      })->grow(1)->minWidth(0)->justify(Node::END);
+                      $c->end();
+                  } else {
+                      $hdr = $c->attach(new Node(Node::BOX, 0, 0, 0, 0, $sideTop))->fillWidth()->shrink(0);
+                      if ($inset) { $hdr->dragWindow(); } // under the window controls: the window moves by it
+                  }
               }
               if ($asList) { // a list of the app's data, or one with modifiers (searchable, contextMenu): the ListView itself in the sidebar, as SwiftUI's
                   $c->open(new Node(Node::CONTAINER, Node::COLUMN, 0, 0, 0, 0, 1))->alignSelf(Node::STRETCH)->minHeight(0)->padding(0, 0, $safeBottom, $safeLeft);
-                    $list = $this->sidebar->render($c, $env->along(Node::COLUMN));
+                    $list = $this->sidebar->render($c, $env->along(Node::COLUMN)->with(['toolbarTaken' => $sidebarToolbar !== null]));
                   $c->end();
                   if ($list !== null) { $list->color = null; }
               } else {
+                  // Preserve native tagged-row choice with SwiftUI's safeAreaInset
+                  // headers/footers; the pinned content is not part of the list.
+                  $insets = array_column(array_filter($this->sidebar->wraps, static fn(array $w): bool => $w[0] === 'safeAreaInset'), 1);
+                  self::sidebarInsets($c, $env, $insets, 0);
                   $list = $c->sidebar($chosen, function () use ($c, $env): void { self::items($c, $env, $this->sidebar->content()); }, $width)->grow(1);
                   $list->color = null;
                   if ($safeBottom > 0 || $safeLeft > 0) {
                       $list->padding($t->space(2.5), $t->space(2.5), $t->space(2.5) + $safeBottom, $t->space(2.5) + $safeLeft);
                   }
+                  self::sidebarInsets($c, $env, $insets, 2);
               }
               if ($this->accessory !== null && !$touch) { // desktop: pinned at the bottom of the sidebar, as Arc's update pill
                   $acc = ($this->accessory)();
@@ -113,7 +134,13 @@ final class NavigationSplitView extends View
             } elseif ($vibrant) {
                 $detail->background($t->background);
             }
-            $hasDetailBar = $inset || $showToggle || ($touch && ($title !== null || $items !== null));
+            $hideDetailBar = false;
+            if (count($views) === 1 && $views[0] instanceof View) {
+                foreach ($views[0]->wraps as [$kind, $args]) {
+                    if ($kind === 'toolbarVisibility' && $args[1] === \ToolbarPlacement::navigationBar) { $hideDetailBar = $args[0] === \Visibility::hidden; }
+                }
+            }
+            $hasDetailBar = !$hideDetailBar && ($inset || $showToggle || ($touch && ($title !== null || $items !== null)));
             if ($hasDetailBar) { // macOS hiddenInset unified toolbar or iPadOS UISplitViewController detail navigation bar
                 $leadBase = $inset ? $bar['left'] : $safeLeft;
                 $leadPad = 20 + (1 - $shown) * ($showToggle ? $closed + $button + 12 - 20 : $leadBase);
@@ -123,16 +150,16 @@ final class NavigationSplitView extends View
                   if ($title !== null) { (new Text($title))->font($touch ? \Font::headline : \Font::title3)->bold()->lineLimit(1)->render($c, $env->along(Node::ROW)); }
                   if ($items !== null) { $c->toolbar($items)->grow(1)->minWidth(0)->justify(Node::END); }
                 $c->end();
-            } elseif ($title !== null || $items !== null) { // a title bar of the system's: the detail's title and toolbar a row under it
+            } elseif (!$hideDetailBar && ($title !== null || $items !== null)) { // a title bar of the system's: the detail's title and toolbar a row under it
                 $c->open(new Node(Node::CONTAINER, Node::ROW))->size(0, 44)->fillWidth()->shrink(0)->alignItems(Node::CENTER)->padding(0, 20, 0, 20);
                   if ($title !== null) { (new Text($title))->font(\Font::title3)->bold()->lineLimit(1)->render($c, $env->along(Node::ROW)); }
                   if ($items !== null) { $c->toolbar($items)->grow(1)->minWidth(0)->justify(Node::END); }
                 $c->end();
             }
             $savedSafe = $c->safeArea;
-            if ($hasDetailBar) { $c->safeArea[0] = 0.0; }
+            if ($hasDetailBar || ($hideDetailBar && $inset && $w > 0)) { $c->safeArea[0] = 0.0; }
             if ($w > 0) { $c->safeArea[3] = 0.0; }
-            View::renderAll($c, $env->along(Node::COLUMN)->with(['toolbarTaken' => $toolbar !== null]), $views);
+            View::renderAll($c, $env->along(Node::COLUMN)->with(['toolbarTaken' => $toolbar !== null || $hideDetailBar]), $views);
             $c->safeArea = $savedSafe;
             if ($this->accessory !== null && $touch) { // tablet: floating centered over the detail's bottom
                 $acc = ($this->accessory)();
@@ -193,6 +220,18 @@ final class NavigationSplitView extends View
             ->render($c, $env);
     }
 
+    /** Render fixed safeAreaInset content outside the native sidebar rows. */
+    private static function sidebarInsets(Context $c, Env $env, array $insets, int $edge): void
+    {
+        foreach ($insets as $i => [$side, $view]) {
+            if ($side !== $edge) { continue; }
+            $c->key('sidebar inset ' . $i);
+            $c->open(new Node(Node::CONTAINER, Node::COLUMN))->alignSelf(Node::STRETCH)->shrink(0);
+            View::renderAll($c, $env->along(Node::COLUMN)->with(['toolbarTaken' => true]), [$view]);
+            $c->end();
+        }
+    }
+
     /** The sidebar's rows of $content: Sections fold, Labels and Texts are items choosing their tags. @param array<mixed> $content */
     /**
      * Whether the sidebar is drawn as its ListView rather than as AppKit's source list of tagged Labels and Texts: a list
@@ -234,7 +273,10 @@ final class NavigationSplitView extends View
             };
             $badge = $v->badgeValue === null ? null : static fn() => $c->badge(is_int($v->badgeValue) ? number_format($v->badgeValue) : Localized::string($v->badgeValue, $env));
             $item = $c->sidebarItem((string)$v->tagValue, Localized::string($title, $env), $icon, $badge, $env->tint?->rgb($env));
-            foreach ($v->events as [$kind, $a]) { if ($kind === 'help') { $item->tooltip(Localized::string($a, $env)); } } // help(), as an item's
+            foreach ($v->events as [$kind, $a]) {
+                if ($kind === 'help') { $item->tooltip(Localized::string($a, $env)); }
+                elseif ($kind === 'menu') { $item->contextMenu(static fn(\MyPHP\UI\Menu $m) => Menu::items($m, $a, $env)); }
+            }
         }
     }
 }

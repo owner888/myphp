@@ -17,7 +17,7 @@ $view = fn() => NavigationStack()(
 ```
 
 On a `NavigationSplitView`'s detail the items go at the end of the
-window's toolbar, as SwiftUI's on the Mac. On a view outside a stack and a
+window's toolbar, as SwiftUI's on the Mac. A desktop sidebar `ListView`'s own toolbar can instead place its buttons beside the window controls; `toolbarVisibility(Visibility::hidden, for: ToolbarPlacement::navigationBar)` on the detail hides its bar. On a view outside a stack and a
 split view they are a bar of their own over it, a divider under the bar.
 
 A button with a `systemImage` shows its icon alone there, its title on

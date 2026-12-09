@@ -7,7 +7,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\UI\{Content, Context, Key, Node};
-use View, Font, Color, ButtonStyle, KeyEquivalent, Edge, PickerStyle, DatePickerComponents, Axis, Alignment, ToggleStyle, HorizontalAlignment, GridItem, GeometryProxy, ScrollViewProxy, UnitPoint, Binding, ListStyle, ButtonRole;
+use View, Font, Color, ButtonStyle, KeyEquivalent, Edge, PickerStyle, DatePickerComponents, Axis, Alignment, ToggleStyle, HorizontalAlignment, GridItem, GeometryProxy, ScrollViewProxy, UnitPoint, Binding, ListStyle, ButtonRole, NavigationSplitViewVisibility, Visibility, ToolbarPlacement;
 
 require_once __DIR__ . '/../src/UI/Declarative/functions.php';
 require __DIR__ . '/../src/UI/Declarative/functions.php'; // regression: plain `require` (as Composer autoload.files uses) must be idempotent
@@ -1097,6 +1097,26 @@ $h->clickText('Ideas'); $h->frame(2);
 $shownIdeas = in_array('Showing 2', $h->texts(), true);
 $splitApp->query = 'gro'; $h->frame(2);
 same([2, true, true, false], [$splitApp->chosen, $shownIdeas, in_array('Groceries', $h->texts(), true), in_array('A notepad', $h->texts(), true)], 'a sidebar of data rows: two-line rows chosen, the detail following, the search filtering');
+
+// A desktop sidebar can own its toolbar and fixed top inset while keeping
+// native tagged-row selection; hiding the detail bar does not duplicate it.
+$chrome = new class { public string $selection = 'a', $address = ''; public NavigationSplitViewVisibility $visibility = NavigationSplitViewVisibility::all; public int $clicks = 0, $closed = 0; };
+$chromeUI = new Headless(fn() => NavigationSplitView(
+    ListView(selection: $chrome->selection)(Label('First Row', systemImage: 'globe')->tag('a')->contextMenu(Button('Close Row', action: fn() => $chrome->closed++)), Text('Second Row')->tag('b'))
+        ->toolbar(Button('Sidebar Action', action: fn() => $chrome->clicks++))
+        ->safeAreaInset(Edge::top, content: fn() => TextField('Sidebar Address', text: $chrome->address)->labelsHidden()),
+    Text('Page Body')->navigationTitle('Hidden Detail Title')->toolbar(Button('Hidden Detail Action', action: fn() => null))
+        ->toolbarVisibility(Visibility::hidden, for: ToolbarPlacement::navigationBar),
+    columnVisibility: $chrome->visibility,
+), 800, 500);
+$chromeUI->frame(3);
+$sidebarField = $chromeUI->byLabel('Sidebar Address');
+check($sidebarField !== null && $chromeUI->rect($sidebarField)[0] < 220 && $chromeUI->byText('Sidebar Action') !== null, 'sidebar toolbar and top inset render in sidebar');
+check($chromeUI->byText('Hidden Detail Title') === null && $chromeUI->byText('Hidden Detail Action') === null && $chromeUI->byText('Page Body') !== null, 'hidden detail navigation toolbar is not rendered elsewhere');
+$chromeUI->clickText('Sidebar Action'); $chromeUI->frame(2); same(1, $chrome->clicks, 'sidebar toolbar action works');
+$chromeUI->clickText('Second Row'); $chromeUI->frame(2); same('b', $chrome->selection, 'fixed inset retains native tagged sidebar selection');
+$row = $chromeUI->byText('First Row'); $chromeUI->rightClick(...$chromeUI->middle($row)); $chromeUI->chooseMenuItem('Close Row');
+same(1, $chrome->closed, 'tagged sidebar row context menu reaches its declarative action');
 
 // On a phone a NavigationSplitView collapses, as SwiftUI's on an iPhone: the sidebar alone, a choice pushing the detail,
 // Back choosing nothing; and the app choosing nothing (it deleted the note) goes back too.
