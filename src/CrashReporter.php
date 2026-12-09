@@ -11,7 +11,7 @@ final class CrashReporter
 {
     private static ?self $active = null;
     private string $reserve = '';
-    private bool $recorded = false, $uploading = false, $exceptionSeen = false;
+    private bool $recorded = false, $uploading = false, $sharing = false, $exceptionSeen = false;
     private mixed $marker = null;
     private mixed $previousExceptionHandler = null;
 
@@ -76,12 +76,50 @@ final class CrashReporter
     /** Local sanitized reports waiting for upload; applications may show this in privacy settings. */
     public static function pendingCount(): int { return self::$active === null ? 0 : count(self::$active->queue->reports()); }
 
-    /** Delete queued reports without uploading (not the live session marker). */
+    /** Delete queued reports and retained latest report (not the live run marker). */
     public static function discardPending(): void
     {
         $self = self::$active;
-        if ($self === null || $self->uploading) { return; }
-        foreach ($self->queue->reports() as $file) { @unlink($file); }
+        if ($self === null || $self->uploading || $self->sharing) { return; }
+        $self->queue->discard();
+    }
+
+    public static function canShare(): bool
+    {
+        $self = self::$active;
+        return $self !== null && $self->options->shareEndpoint !== '' && $self->queue->latestReport($self->session['app']['package']) !== null;
+    }
+
+    /** User-triggered only: call after explicit sharing consent, inside a
+     * fiber. Return a validated share link, or null; never auto-share. */
+    public static function shareLatest(): ?string
+    {
+        $self = self::$active;
+        if ($self === null || $self->options->shareEndpoint === '' || $self->sharing) { return null; }
+        $report = $self->queue->latestReport($self->session['app']['package']);
+        if ($report === null) { return null; }
+        $self->sharing = true;
+        try {
+            $report['share'] = true;
+            $body = json_encode($report, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+            if (strlen($body) > CrashQueue::MAX_REPORT_BYTES) { return null; }
+            $response = Http::send('POST', $self->options->shareEndpoint, ['Content-Type' => 'application/json'],
+                $body, 10.0, 'https', 'MyPHP CrashReporter', 'crash-share', followRedirects: false);
+            return $response->ok() ? self::shareLink($self->options->shareEndpoint, $report['id'], $response->json()) : null;
+        } catch (Throwable $e) { Logger::debug('Crash sharing failed', 'crash'); return null; }
+        finally { $self->sharing = false; }
+    }
+
+    /** @internal Construct only the acknowledged report path on configured origin. */
+    public static function shareLink(string $endpoint, string $id, mixed $ack): ?string
+    {
+        if (!preg_match('/\A[a-f0-9]{32}\z/D', $id)) { return null; }
+        $serverId = 'myphp_share_' . $id;
+        $path = '/api/crash-report/' . $serverId;
+        if (!is_array($ack) || ($ack['success'] ?? false) !== true || ($ack['id'] ?? null) !== $serverId || ($ack['view_path'] ?? null) !== $path) { return null; }
+        $url = parse_url($endpoint);
+        if (!is_array($url) || ($url['scheme'] ?? '') !== 'https' || empty($url['host']) || isset($url['user']) || isset($url['pass'])) { return null; }
+        return 'https://' . $url['host'] . (isset($url['port']) ? ':' . $url['port'] : '') . $path;
     }
 
     /** Retry up to eight retained records; no redirects, delete only a matching ACK. */

@@ -48,13 +48,44 @@ final class CrashQueue
         if (is_file($file)) { return true; }
         $json = json_encode($report, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         if (strlen($json) > self::MAX_REPORT_BYTES) { return false; }
-        $tmp = $file . '.' . bin2hex(random_bytes(6)) . '.tmp';
-        try {
-            if (file_put_contents($tmp, $json, LOCK_EX) !== strlen($json) || !chmod($tmp, 0600) || !rename($tmp, $file)) { return false; }
-        } finally { if (is_file($tmp)) { @unlink($tmp); } }
+        if (!$this->writeAtomic($file, $json)) { return false; }
         $files = $this->reports();
         while (count($files) > self::MAX_REPORTS) { @unlink(array_shift($files)); }
         return true;
+    }
+
+    private function writeAtomic(string $file, string $json): bool
+    {
+        $tmp = $file . '.' . bin2hex(random_bytes(6)) . '.tmp';
+        try { return file_put_contents($tmp, $json, LOCK_EX) === strlen($json) && chmod($tmp, 0600) && rename($tmp, $file); }
+        finally { if (is_file($tmp)) { @unlink($tmp); } }
+    }
+
+    private function readReport(string $file): ?array
+    {
+        if (!is_file($file) || is_link($file)) { return null; }
+        $raw = @file_get_contents($file, false, null, 0, self::MAX_REPORT_BYTES + 1);
+        if (!is_string($raw) || strlen($raw) > self::MAX_REPORT_BYTES) { return null; }
+        $report = json_decode($raw, true);
+        return is_array($report) && is_string($report['id'] ?? null) && preg_match('/\A[a-f0-9]{32}\z/D', $report['id'])
+            && is_string($report['occurredAt'] ?? null) ? $report : null;
+    }
+
+    /** Latest sanitized report even after private upload; no unbounded history. */
+    public function latestReport(string $package): ?array
+    {
+        $latest = null;
+        foreach ([$this->directory . '/recent.json', ...$this->reports()] as $file) {
+            $report = $this->readReport($file);
+            if ($report === null || ($report['app']['package'] ?? null) !== $package) { continue; }
+            if ($latest === null || $report['occurredAt'] >= $latest['occurredAt']) { $latest = $report; }
+        }
+        return $latest;
+    }
+
+    public function discard(): void
+    {
+        foreach ([$this->directory . '/recent.json', ...$this->reports()] as $file) { if (is_file($file)) { @unlink($file); } }
     }
 
     /** Unlocked previous sessions are abnormal exits, not necessarily crashes. */
@@ -108,7 +139,17 @@ final class CrashQueue
     {
         if (!is_array($ack) || ($ack['success'] ?? false) !== true || !is_string($ack['id'] ?? null)
             || !preg_match('/\A[a-f0-9]{32}\z/D', $ack['id']) || $file !== $this->reportPath($ack['id'])) { return false; }
-        return !is_file($file) || @unlink($file);
+        if (!is_file($file)) { return true; }
+        $report = $this->readReport($file);
+        if ($report === null || $report['id'] !== $ack['id']) { return false; }
+        // Retain one sanitized report after private ACK for user-triggered
+        // sharing. A failed archive leaves the pending record for retry.
+        $recentFile = $this->directory . '/recent.json';
+        $recent = $this->readReport($recentFile);
+        if ($recent === null || $report['occurredAt'] >= $recent['occurredAt']) {
+            if (!$this->writeAtomic($recentFile, json_encode($report, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE))) { return false; }
+        }
+        return @unlink($file);
     }
 
     /** @return list<string> oldest first */

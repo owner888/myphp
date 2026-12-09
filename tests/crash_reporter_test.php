@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use MyPHP\{CrashReporterOptions};
+use MyPHP\{CrashReporter, CrashReporterOptions};
 use MyPHP\Native\{CrashQueue, CrashReportData};
 use function MyPHP\Tests\{check, same};
 
@@ -16,6 +16,11 @@ try {
         catch (InvalidArgumentException) { $rejected = true; }
         check($rejected, 'reject unsafe upload endpoint');
     }
+    $share = new CrashReporterOptions(enabled: true, shareEndpoint: 'https://example.invalid/api/crash-report');
+    check(!$share->upload && $share->shareEndpoint !== '', 'manual sharing does not enable automatic upload');
+    $badShare = false;
+    try { new CrashReporterOptions(enabled: true, shareEndpoint: 'http://example.invalid/api/crash-report'); } catch (InvalidArgumentException) { $badShare = true; }
+    check($badShare, 'manual share also requires HTTPS');
     $queue = new CrashQueue($dir . '/queue');
     $now = time();
     $session = ['id' => str_repeat('a', 32), 'pid' => 42, 'started' => $now - 5, 'executable' => 'Fixture App',
@@ -59,7 +64,19 @@ try {
     $first = $queue->directory . '/report-' . str_repeat('a', 32) . '.json';
     check(!$queue->acknowledge($first, ['success' => true, 'id' => str_repeat('b', 32)]) && is_file($first), 'wrong ACK retains report');
     check(!$queue->acknowledge($first, ['success' => false, 'id' => str_repeat('a', 32)]) && is_file($first), 'failed ACK retains report');
-    check($queue->acknowledge($first, ['success' => true, 'id' => str_repeat('a', 32)]) && !is_file($first), 'matching ACK removes report');
+    check($queue->acknowledge($first, ['success' => true, 'id' => str_repeat('a', 32)]) && !is_file($first), 'matching ACK removes pending report');
+    $second = $queue->directory . '/report-' . str_repeat('b', 32) . '.json';
+    check($queue->acknowledge($second, ['success' => true, 'id' => str_repeat('b', 32)]) && $queue->reports() === [], 'all private uploads can be acknowledged');
+    $recent = $queue->latestReport('com.example.fixture');
+    check($recent !== null && $recent['id'] === str_repeat('b', 32), 'one latest sanitized report retained for manual share after ACK');
+    same(null, $queue->latestReport('other.app'), 'retained report does not cross application package');
+    $shareId = str_repeat('b', 32); $serverId = 'myphp_share_' . $shareId;
+    $ack = ['success' => true, 'id' => $serverId, 'view_path' => '/api/crash-report/' . $serverId, 'view_url' => 'https://wrong.invalid/unsafe'];
+    same('https://example.invalid/api/crash-report/' . $serverId, CrashReporter::shareLink($share->shareEndpoint, $shareId, $ack), 'share link uses exact ACK path and configured origin, not arbitrary returned host');
+    same(null, CrashReporter::shareLink($share->shareEndpoint, $shareId, array_replace($ack, ['view_path' => '/other'])), 'wrong share path rejected');
+    same(null, CrashReporter::shareLink($share->shareEndpoint, $shareId, array_replace($ack, ['id' => 'other'])), 'wrong share id rejected');
+    $queue->discard();
+    same(null, $queue->latestReport('com.example.fixture'), 'discard clears retained share evidence too');
     $fatal = CrashReportData::fatal($session, ['type' => E_ERROR, 'message' => 'private error', 'file' => '/private/file', 'line' => 12]);
     same('fatal', $fatal['kind'], 'fatal error classified');
     check(!str_contains(json_encode($fatal), 'private'), 'fatal only type and line');
