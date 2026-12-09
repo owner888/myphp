@@ -41,7 +41,10 @@ final class ProfileDirectory
         if ($this->lock === null || !Profile::validId($id)) { throw new RuntimeException('Invalid Chromium profile ID'); }
         clearstatcache(true, $this->path);
         if (is_link($this->path) || !is_dir($this->path)) { throw new RuntimeException('Invalid Chromium profile root'); }
+        $result = $this->namedResetResult();
+        if ($result !== null && $result->id === $id && $result->completed) { throw new RuntimeException('Acknowledge the Chromium profile reset before reopening it'); }
         $path = $this->path . '/profile-' . $id;
+        if (file_exists($path . '.reset-retired') || is_link($path . '.reset-retired')) { throw new RuntimeException('Named Chromium profile cleanup is incomplete; retry reset or delete'); }
         if (is_link($path) || (file_exists($path) && !is_dir($path))) { throw new RuntimeException('Invalid named Chromium profile directory'); }
         if (!is_dir($path) && !@mkdir($path, 0700) && !is_dir($path)) { throw new RuntimeException('Cannot create named Chromium profile directory'); }
         if (is_link($path)) { throw new RuntimeException('Invalid named Chromium profile directory'); }
@@ -52,20 +55,45 @@ final class ProfileDirectory
      * leave the next CEF process opening a half-deleted database. */
     public function resetAfterShutdown(): void
     {
+        $device = $this->exclusiveRootDevice();
+        self::retireAndRemove($this->path, $device, false);
+    }
+
+    /** Only a named direct child is removed. Commit the incomplete outcome
+     * before mutating disk, then write success after all retired data is gone. */
+    public function resetNamedAfterShutdown(NamedProfileResetResult $request): void
+    {
+        if ($request->completed) { throw new RuntimeException('Named profile reset is already completed'); }
+        $device = $this->exclusiveRootDevice();
+        $this->recordNamedResetResult($request);
+        self::retireAndRemove($this->path . '/profile-' . $request->id, $device, true);
+        $this->recordNamedResetResult($request->complete());
+    }
+
+    private function exclusiveRootDevice(): int
+    {
         if ($this->lock === null || !flock($this->lock, LOCK_EX | LOCK_NB)) { throw new RuntimeException('Chromium profile is still in use; reset refused'); }
         clearstatcache();
-        $retired = $this->path . '.reset-retired';
         $parent = @stat(dirname($this->path));
         $root = @lstat($this->path);
         if ($parent === false || $root === false || is_link($this->path) || !is_dir($this->path) || $root['dev'] !== $parent['dev']) {
             throw new RuntimeException('Chromium profile root is not a local directory');
         }
-        // This reserved sibling can remain after an interrupted earlier
-        // explicitly requested reset. Never follow a substituted symlink.
+        return $root['dev'];
+    }
+
+    private static function retireAndRemove(string $path, int $device, bool $missingOK): void
+    {
+        $retired = $path . '.reset-retired';
+        // The reserved sibling can remain after an earlier interrupted
+        // explicit reset. Never follow a substituted symlink or mount.
+        if (is_link($path) || (file_exists($path) && !is_dir($path))) { throw new RuntimeException('Invalid Chromium profile directory'); }
         if (is_link($retired) || (file_exists($retired) && !is_dir($retired))) { throw new RuntimeException('Invalid retired Chromium profile'); }
-        if (is_dir($retired)) { self::removeTree($retired, $parent['dev']); }
-        if (!@rename($this->path, $retired)) { throw new RuntimeException('Could not retire Chromium profile'); }
-        self::removeTree($retired, $parent['dev']);
+        if (is_dir($retired)) { self::removeTree($retired, $device); }
+        if (!file_exists($path) && $missingOK) { return; } // unused named identity: nothing on disk
+        $stat = @lstat($path);
+        if ($stat === false || $stat['dev'] !== $device || !@rename($path, $retired)) { throw new RuntimeException('Could not retire Chromium profile'); }
+        self::removeTree($retired, $device);
     }
 
     private static function removeTree(string $path, int $device): void
@@ -88,10 +116,49 @@ final class ProfileDirectory
     /** The result contains only an outcome, no URLs, credentials or paths. */
     public function recordResetResult(bool $complete): void
     {
+        $this->writeResult($this->path . '.reset-result', $complete ? 'complete' : 'failed');
+    }
+
+    public function recordNamedResetResult(NamedProfileResetResult $result): void
+    {
+        $this->writeResult($this->path . '.named-reset-result', json_encode($result, JSON_THROW_ON_ERROR));
+    }
+
+    /** Non-consuming result: the app saves its catalog before acknowledging. */
+    public function namedResetResult(): ?NamedProfileResetResult
+    {
+        $path = $this->path . '.named-reset-result';
+        clearstatcache(true, $path);
+        if (is_link($path) || (file_exists($path) && !is_file($path))) { throw new RuntimeException('Invalid named Chromium reset result'); }
+        if (!is_file($path)) { return null; }
+        $bytes = @file_get_contents($path, false, null, 0, 512);
+        $data = is_string($bytes) ? json_decode($bytes, true) : null;
+        if (!is_array($data) || count($data) !== 4 || !is_string($data['id'] ?? null) || !is_string($data['token'] ?? null)
+            || !is_bool($data['deleteIdentity'] ?? null) || !is_bool($data['completed'] ?? null)) { throw new RuntimeException('Invalid named Chromium reset result'); }
+        $result = new NamedProfileResetResult($data['id'], $data['token'], $data['deleteIdentity'], $data['completed']);
+        // Never authorize removal of the catalog using a stale success file
+        // if a crash or non-cooperating process left/recreated the target.
+        $target = $this->path . '/profile-' . $result->id;
+        clearstatcache(true, $target); clearstatcache(true, $target . '.reset-retired');
+        if ($result->completed && (file_exists($target) || is_link($target) || file_exists($target . '.reset-retired') || is_link($target . '.reset-retired'))) {
+            return new NamedProfileResetResult($result->id, $result->token, $result->deleteIdentity, false);
+        }
+        return $result;
+    }
+
+    public function ackNamedResetResult(string $token): void
+    {
+        if ($this->namedResetResult()?->token !== $token || !@unlink($this->path . '.named-reset-result')) {
+            throw new RuntimeException('Could not acknowledge named Chromium reset result');
+        }
+    }
+
+    private function writeResult(string $path, string $bytes): void
+    {
         $tmp = @tempnam(dirname($this->path), '.myphp-profile-');
         if ($tmp === false) { throw new RuntimeException('Cannot write Chromium reset result'); }
         try {
-            if (@file_put_contents($tmp, $complete ? 'complete' : 'failed') === false || !@rename($tmp, $this->path . '.reset-result')) {
+            if (@file_put_contents($tmp, $bytes) !== strlen($bytes) || !@rename($tmp, $path)) {
                 throw new RuntimeException('Cannot write Chromium reset result');
             }
         } finally { if (is_file($tmp)) { @unlink($tmp); } }

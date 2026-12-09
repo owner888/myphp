@@ -17,6 +17,7 @@ final class Runtime
 {
     private static ?self $active = null; // retains the native callback holder until explicit shutdown
     private bool $stopped = false, $dispatchQueued = false, $quitWaiting = false, $resetProfile = false;
+    private ?NamedProfileResetResult $namedReset = null;
     /** @var array<int, array{page: PageHandle, after: Closure}> Strong ownership until native close acknowledgement. */
     private array $closingPages = [];
     /** @var WeakMap<PageHandle, true> */
@@ -259,10 +260,31 @@ final class Runtime
     public function requestProfileReset(bool $reset): void
     {
         if ($this->profile === null || !$this->ready()) { throw new RuntimeException('No persistent Chromium profile is running'); }
+        if ($reset && ($this->namedReset !== null || $this->profile->namedResetResult() !== null)) { throw new RuntimeException('A named profile reset is pending acknowledgement'); }
         $this->resetProfile = $reset;
+        if (!$reset) { $this->namedReset = null; }
     }
-    public function profileResetPending(): bool { return $this->resetProfile; }
+    public function requestNamedProfileReset(string $id, bool $deleteIdentity): void
+    {
+        if ($this->profile === null || !$this->ready() || !Profile::validId($id)) { throw new RuntimeException('A valid named persistent Chromium profile is required'); }
+        if ($this->profileResetPending() || $this->profile->namedResetResult() !== null) { throw new RuntimeException('A Chromium profile reset is already pending or unacknowledged'); }
+        $this->namedReset = new NamedProfileResetResult($id, Profile::newId(), $deleteIdentity, false);
+    }
+    public function profileResetPending(): bool { return $this->resetProfile || $this->namedReset !== null; }
     public function takeProfileResetResult(): ?bool { return $this->profile?->takeResetResult(); }
+    public function namedProfileResetResult(): ?NamedProfileResetResult { return $this->profile?->namedResetResult(); }
+    public function ackNamedProfileResetResult(string $token): void
+    {
+        if ($this->profile === null || !$this->ready()) { throw new RuntimeException('No persistent Chromium profile is running'); }
+        $this->profile->ackNamedResetResult($token);
+    }
+
+    private function assertProfileTeardown(): void
+    {
+        if ($this->pageCount() !== 0 || $this->livePageHandlers() !== 0 || $this->liveRuntimeHandlers() !== 0) {
+            throw new RuntimeException('Chromium profile reset refused: native handlers remain');
+        }
+    }
 
     /** Explicit shutdown; the native registry refuses outstanding handles. */
     public function shutdown(): void
@@ -276,15 +298,23 @@ final class Runtime
                 if ($this->resetProfile) {
                     $complete = false;
                     try {
-                        if ($this->pageCount() !== 0 || $this->livePageHandlers() !== 0 || $this->liveRuntimeHandlers() !== 0) {
-                            throw new RuntimeException('Chromium profile reset refused: native handlers remain');
-                        }
+                        $this->assertProfileTeardown();
                         $this->profile->resetAfterShutdown();
                         $complete = true;
                         Logger::info('Chromium profile reset complete after native shutdown', 'chromium');
                     } catch (Throwable $e) { Logger::error('Chromium profile reset incomplete: ' . $e->getMessage(), 'chromium'); }
                     try { $this->profile->recordResetResult($complete); }
                     catch (Throwable $e) { Logger::error('Chromium profile reset outcome could not be recorded', 'chromium'); }
+                } elseif ($this->namedReset !== null) {
+                    try {
+                        $this->assertProfileTeardown();
+                        $this->profile->resetNamedAfterShutdown($this->namedReset);
+                        Logger::info('Chromium named profile reset complete after native shutdown', 'chromium');
+                    } catch (Throwable $e) {
+                        Logger::error('Chromium named profile reset incomplete: ' . $e->getMessage(), 'chromium');
+                        try { $this->profile->recordNamedResetResult($this->namedReset); }
+                        catch (Throwable $error) { Logger::error('Chromium named profile reset outcome could not be recorded', 'chromium'); }
+                    }
                 }
             } finally { $this->profile->close(); }
         }

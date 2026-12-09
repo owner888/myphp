@@ -1182,31 +1182,54 @@ final class CefProfileIsolationSmoke
 
     public function __construct(private readonly ChromiumRuntime $runtime, private readonly string $url, private readonly string $phase)
     {
-        if (!preg_match('~^http://127\\.0\\.0\\.1:[0-9]+/$~D', $url) || !in_array($phase, ['seed', 'restore', 'reset', 'empty'], true)) { throw new RuntimeException('Profile isolation requires loopback fixture and known phase'); }
-        $this->steps = in_array($phase, ['restore', 'empty'], true) ? [
-            ['default', 'site-check', 'site-check', $phase === 'empty' ? 'Site 000000' : 'Site 111111'],
-            ['a', 'site-check', 'site-check', $phase === 'empty' ? 'Site 000000' : 'Site 111000'],
-            ['b', 'site-check', 'site-check', $phase === 'empty' ? 'Site 000000' : 'Site 001000'],
-        ] : [
-            ['default', 'site-seed', 'site-check', 'Site 111111'],
-            ['a', 'site-check', 'site-check', 'Site 000000'],
-            ['a', 'seed', 'check', 'Profile 111'],
-            ['a', 'site-check', 'site-check', 'Site 111000'],
-            ['b', 'site-check', 'site-check', 'Site 000000'],
-            ['b', 'local-seed', 'site-check', 'Site 001000'],
-            ['a2', 'site-check', 'site-check', 'Site 111000'],
-            ['a2', 'clear', 'site-check', 'Site 000000'],
-            ['a', 'site-check', 'site-check', 'Site 000000'],
-            ['default', 'site-check', 'site-check', 'Site 111111'],
-            ['b', 'site-check', 'site-check', 'Site 001000'],
-            ['a', 'seed', 'check', 'Profile 111'],
-            ['a', 'site-check', 'site-check', 'Site 111000'],
-        ];
+        if (!preg_match('~^http://127\\.0\\.0\\.1:[0-9]+/$~D', $url) || !in_array($phase, ['seed', 'restore', 'reset', 'empty', 'named-reset', 'named-delete', 'named-check'], true)) { throw new RuntimeException('Profile isolation requires loopback fixture and known phase'); }
+        $this->steps = match ($phase) {
+            'named-reset' => [
+                ['default', 'storage-seed', 'site-check', 'Site 001111'],
+                ['a', 'storage-seed', 'site-check', 'Site 001111'],
+                ['b', 'local-seed', 'site-check', 'Site 001000'],
+            ],
+            'named-delete' => [
+                ['default', 'site-check', 'site-check', 'Site 001111'],
+                ['a', 'site-check', 'site-check', 'Site 000000'],
+                ['b', 'site-check', 'site-check', 'Site 001000'],
+                ['a', 'local-seed', 'site-check', 'Site 001000'],
+            ],
+            'named-check' => [
+                ['default', 'site-check', 'site-check', 'Site 001111'],
+                ['b', 'site-check', 'site-check', 'Site 001000'],
+            ],
+            'restore', 'empty' => [
+                ['default', 'site-check', 'site-check', $phase === 'empty' ? 'Site 000000' : 'Site 111111'],
+                ['a', 'site-check', 'site-check', $phase === 'empty' ? 'Site 000000' : 'Site 111000'],
+                ['b', 'site-check', 'site-check', $phase === 'empty' ? 'Site 000000' : 'Site 001000'],
+            ],
+            default => [
+                ['default', 'site-seed', 'site-check', 'Site 111111'],
+                ['a', 'site-check', 'site-check', 'Site 000000'],
+                ['a', 'seed', 'check', 'Profile 111'],
+                ['a', 'site-check', 'site-check', 'Site 111000'],
+                ['b', 'site-check', 'site-check', 'Site 000000'],
+                ['b', 'local-seed', 'site-check', 'Site 001000'],
+                ['a2', 'site-check', 'site-check', 'Site 111000'],
+                ['a2', 'clear', 'site-check', 'Site 000000'],
+                ['a', 'site-check', 'site-check', 'Site 000000'],
+                ['default', 'site-check', 'site-check', 'Site 111111'],
+                ['b', 'site-check', 'site-check', 'Site 001000'],
+                ['a', 'seed', 'check', 'Profile 111'],
+                ['a', 'site-check', 'site-check', 'Site 111000'],
+            ],
+        };
     }
 
     public function start(): void
     {
         $this->deadline = microtime(true) + 40;
+        if (in_array($this->phase, ['named-delete', 'named-check'], true)) {
+            $result = Profile::namedResetResult();
+            if ($result === null || !$result->completed || $result->id !== str_repeat('a', 32) || $result->deleteIdentity !== ($this->phase === 'named-check')) { $this->failed = true; }
+            else { Profile::ackNamedResetResult($result->token); if (Profile::namedResetResult() !== null) { $this->failed = true; } }
+        }
         if ($this->phase === 'empty' && (Profile::takeResetResult() !== true || Profile::takeResetResult() !== null)) { $this->failed = true; }
         $this->window = new Window(new WindowOptions(title: 'MyPHP profile isolation fixture', width: 800, height: 500,
             content: Content::view(fn() => $this->active === null ? ProgressView() : WebView($this->active))));
@@ -1262,7 +1285,20 @@ final class CefProfileIsolationSmoke
             }
         }
         if ($this->step === count($this->steps)) {
-            if ($this->phase === 'reset' && !$this->failed && $this->views !== []) { Profile::resetOnQuit(); }
+            if (!$this->failed && $this->views !== []) {
+                if ($this->phase === 'reset') { Profile::resetOnQuit(); }
+                elseif ($this->phase === 'named-reset' || $this->phase === 'named-delete') {
+                    $id = str_repeat('a', 32);
+                    Profile::resetNamedOnQuit($id); Profile::cancelResetOnQuit();
+                    if (Profile::resetPending()) { $this->failed = true; }
+                    else {
+                        if ($this->phase === 'named-delete') { Profile::deleteNamedOnQuit($id); } else { Profile::resetNamedOnQuit($id); }
+                        $refused = false;
+                        try { $this->runtime->shutdown(); } catch (RuntimeException) { $refused = true; }
+                        if (!$refused) { $this->failed = true; }
+                    }
+                }
+            }
             foreach ($this->views as $view) { $view->destroy(); }
             $this->views = []; $this->active = null;
             if ($this->runtime->pageCount() !== 0) { App::after(0.05, $this->tick(...)); return; }

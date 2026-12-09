@@ -10,10 +10,14 @@ if ($path === '/site-worker.js') {
     echo 'self.addEventListener("install", () => self.skipWaiting());';
 } elseif ($path === '/local-seed') {
     echo '<!doctype html><title>Local seeding</title><script>localStorage.setItem("myphp_fixture", "fixture"); location.replace("/site-check");</script>';
-} elseif ($path === '/seed' || $path === '/site-seed') {
-    setcookie('myphp_persistent', 'fixture', ['expires' => time() + 3600, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
-    setcookie('myphp_session', 'fixture', ['path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
-    if ($path === '/site-seed') {
+} elseif (in_array($path, ['/seed', '/site-seed', '/storage-seed'], true)) {
+    // Non-cookie fixture for restart/reset tests on a background session
+    // where the real OS keychain is unavailable. No mock or crypto bypass.
+    if ($path !== '/storage-seed') {
+        setcookie('myphp_persistent', 'fixture', ['expires' => time() + 3600, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
+        setcookie('myphp_session', 'fixture', ['path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
+    }
+    if ($path !== '/seed') {
         echo <<<'HTML'
 <!doctype html><title>Site seeding</title><script>
 (async () => {

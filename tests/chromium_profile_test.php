@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Plugins\Chromium\{Profile, ProfileDirectory};
+use MyPHP\Plugins\Chromium\{NamedProfileResetResult, Profile, ProfileDirectory};
 
 // Chromium's current persistent backend runs on macOS; POSIX lock/symlink
 // behavior is also testable headlessly on Linux. Never use an app profile.
@@ -72,6 +72,60 @@ symlink($base . '/app-settings', $root . '.myphp-lock');
 $refused = false;
 try { ProfileDirectory::open($root); } catch (\RuntimeException) { $refused = true; }
 check($refused && file_get_contents($base . '/app-settings') === 'keep', 'substituted lock symlink is refused');
+unlink($root . '.myphp-lock');
+// Named operations must never retire the whole engine root or another ID.
+$owner = ProfileDirectory::open($root);
+$a = Profile::newId(); $b = Profile::newId();
+$owner->prepareNamed($a); $owner->prepareNamed($b);
+$pathA = $root . '/profile-' . $a; $pathB = $root . '/profile-' . $b;
+file_put_contents($pathA . '/storage', 'a'); file_put_contents($pathB . '/storage', 'b');
+mkdir($root . '/Default'); file_put_contents($root . '/Default/storage', 'default');
+$request = new NamedProfileResetResult($a, Profile::newId(), false, false);
+$other = ProfileDirectory::open($root);
+$refused = false; try { $owner->resetNamedAfterShutdown($request); } catch (\RuntimeException) { $refused = true; }
+check($refused && is_file($pathA . '/storage') && $owner->namedResetResult() === null, 'competing lock prevents named reset before any mutation');
+$owner->close();
+$other->resetNamedAfterShutdown($request); $other->close();
+$owner = ProfileDirectory::open($root);
+clearstatcache();
+check(!file_exists($pathA) && is_dir($root) && !file_exists($pathA . '.reset-retired'), 'only named target is removed');
+same(['b', 'default'], [file_get_contents($pathB . '/storage'), file_get_contents($root . '/Default/storage')], 'Default and other named store untouched');
+$result = $owner->namedResetResult();
+check($result !== null && $result->completed && !$result->deleteIdentity && $result->id === $a, 'successful named reset result retains identity');
+same($result->token, $owner->namedResetResult()?->token, 'result persists until acknowledgement');
+$refused = false; try { $owner->ackNamedResetResult(Profile::newId()); } catch (\RuntimeException) { $refused = true; }
+check($refused && $owner->namedResetResult() !== null, 'wrong result token cannot acknowledge another operation');
+$owner->ackNamedResetResult($result->token);
+same(null, $owner->namedResetResult(), 'matching acknowledgement removes outcome');
+$owner->prepareNamed($a); check(is_dir($pathA) && !is_file($pathA . '/storage'), 'reset named identity reopens empty');
+$delete = new NamedProfileResetResult($a, Profile::newId(), true, false);
+$owner->resetNamedAfterShutdown($delete); $owner->close();
+$owner = ProfileDirectory::open($root);
+$result = $owner->namedResetResult();
+check($result?->completed && $result->deleteIdentity, 'delete outcome distinguishes metadata removal');
+$refused = false; try { $owner->prepareNamed($a); } catch (\RuntimeException) { $refused = true; }
+check($refused && !is_dir($pathA), 'deleted identity cannot recreate disk store before catalog ack');
+mkdir($pathA); file_put_contents($pathA . '/reappeared', 'fixture');
+check(!$owner->namedResetResult()->completed, 'a stale success with reappearing storage is downgraded before catalog deletion');
+$owner->ackNamedResetResult($result->token);
+$owner->prepareNamed($a); rename($pathA, $pathA . '.reset-retired');
+$failedRequest = new NamedProfileResetResult($a, Profile::newId(), true, false);
+$owner->recordNamedResetResult($failedRequest);
+check(!$owner->namedResetResult()->completed, 'interrupted deletion result never authorizes catalog removal');
+$owner->ackNamedResetResult($failedRequest->token);
+$refused = false; try { $owner->prepareNamed($a); } catch (\RuntimeException) { $refused = true; }
+check($refused, 'retired named data blocks reopening until explicit retry');
+$owner->resetNamedAfterShutdown($failedRequest); $owner->ackNamedResetResult($failedRequest->token);
+check(!file_exists($pathA . '.reset-retired'), 'retry cleans retired named root');
+symlink($base, $pathA);
+$refused = false; try { $owner->resetNamedAfterShutdown($failedRequest); } catch (\RuntimeException) { $refused = true; }
+check($refused && !$owner->namedResetResult()->completed && is_file($base . '/app-settings'), 'named symlink refusal records incomplete outcome without following link');
+$owner->ackNamedResetResult($failedRequest->token); unlink($pathA);
+$unused = new NamedProfileResetResult(Profile::newId(), Profile::newId(), true, false);
+$owner->resetNamedAfterShutdown($unused);
+check($owner->namedResetResult()->completed && is_dir($pathB), 'unused named identity can be deleted without touching other profiles');
+$owner->ackNamedResetResult($unused->token);
+$owner->resetAfterShutdown(); $owner->close();
 unlink($root . '.myphp-lock');
 unlink($base . '/app-settings');
 rmdir($base);

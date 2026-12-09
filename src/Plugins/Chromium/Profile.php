@@ -20,6 +20,14 @@ final class Profile
      * canceled, the request stays pending in this process; cancel explicitly
      * if it should no longer run. An abnormal exit never schedules deletion. */
     public static function resetOnQuit(): void { Runtime::current()->requestProfileReset(true); }
+    /** Reset only this named store on successful shutdown; keep its ID. */
+    public static function resetNamedOnQuit(string $id): void { Runtime::current()->requestNamedProfileReset($id, false); }
+    /** Same disk removal, with a successful result authorizing the app to
+     * remove its own catalog record. Default cannot be individually deleted. */
+    public static function deleteNamedOnQuit(string $id): void { Runtime::current()->requestNamedProfileReset($id, true); }
+    public static function namedResetResult(): ?NamedProfileResetResult { return Runtime::current()->namedProfileResetResult(); }
+    public static function ackNamedResetResult(string $token): void { Runtime::current()->ackNamedProfileResetResult($token); }
+
     public static function cancelResetOnQuit(): void { Runtime::current()->requestProfileReset(false); }
     public static function resetPending(): bool { return Runtime::current()->profileResetPending(); }
 
