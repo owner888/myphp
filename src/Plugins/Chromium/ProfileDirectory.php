@@ -35,6 +35,18 @@ final class ProfileDirectory
         } catch (\Throwable $e) { $self->close(); throw $e; }
     }
 
+    /** Direct child of the held runtime root, never a caller-selected path. */
+    public function prepareNamed(string $id): void
+    {
+        if ($this->lock === null || !Profile::validId($id)) { throw new RuntimeException('Invalid Chromium profile ID'); }
+        clearstatcache(true, $this->path);
+        if (is_link($this->path) || !is_dir($this->path)) { throw new RuntimeException('Invalid Chromium profile root'); }
+        $path = $this->path . '/profile-' . $id;
+        if (is_link($path) || (file_exists($path) && !is_dir($path))) { throw new RuntimeException('Invalid named Chromium profile directory'); }
+        if (!is_dir($path) && !@mkdir($path, 0700) && !is_dir($path)) { throw new RuntimeException('Cannot create named Chromium profile directory'); }
+        if (is_link($path)) { throw new RuntimeException('Invalid named Chromium profile directory'); }
+    }
+
     /** Called only after CEF has shut down. A competing startup/lifetime
      * lock refuses deletion; rename first so an interrupted delete cannot
      * leave the next CEF process opening a half-deleted database. */

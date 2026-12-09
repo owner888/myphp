@@ -104,6 +104,14 @@ foreach (['file:///fixture', 'javascript:fixture', 'https://user@example.invalid
 }
 $remote = new WebViewOptions(url: 'https://example.com/', page: new PageOptions(untrusted: true), engine: WebEngine::Chromium);
 Preview::validate($remote, true);
+$named = new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium, chromiumProfile: str_repeat('a', 32));
+Preview::validate($named, true);
+foreach ([[$named, false], [new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium, chromiumProfile: '../Default'), true]] as [$options, $remoteEnabled]) {
+    $rejected = false; try { Preview::validate($options, $remoteEnabled); } catch (\MyPHP\Platform\Unsupported) { $rejected = true; }
+    check($rejected, 'CEF: named profile requires persistent remote runtime and opaque ID');
+}
+check(str_contains($host, 'on_request_context_initialized') && str_contains($host, 'context->is_sharing_with')
+    && str_contains($host, 'if (profileId && !context) return 0;') && str_contains($host, 'releaseContext(entry.second.context)'), 'CEF: verifies asynchronously initialized independent context, refuses fallback, releases registry before shutdown');
 $rejected = false;
 try { ChromiumRuntime::start('', '', '', '', '', fixtureKeychain: true, remote: true); }
 catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'real keychain'); }

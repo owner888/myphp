@@ -25,5 +25,7 @@ final class WebViewOptions
         public bool $scrollToContainer = false,
         /** System is unchanged; Chromium preview needs an explicit bundled runtime and untrusted documents under its enabled URL policy. */
         public WebEngine $engine = WebEngine::System,
+        /** Chromium only: an opaque stable ID from Profile::newId(); null uses the default context. */
+        public ?string $chromiumProfile = null,
     ) {}
 }

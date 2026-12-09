@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Plugins\Chromium\ProfileDirectory;
+use MyPHP\Plugins\Chromium\{Profile, ProfileDirectory};
 
 // Chromium's current persistent backend runs on macOS; POSIX lock/symlink
 // behavior is also testable headlessly on Linux. Never use an app profile.
@@ -13,6 +13,15 @@ mkdir($base, 0700);
 $root = $base . '/Chromium';
 file_put_contents($base . '/app-settings', 'keep');
 $first = ProfileDirectory::open($root);
+$named = Profile::newId();
+check(Profile::validId($named) && !Profile::validId('../Default'), 'profile IDs are opaque 32-character lowercase hex, not paths');
+$first->prepareNamed($named);
+check(is_dir($root . '/profile-' . $named), 'named storage is a dedicated direct child of the persistent root');
+$linkedId = str_repeat('f', 32);
+symlink($base, $root . '/profile-' . $linkedId);
+$refused = false;
+try { $first->prepareNamed($linkedId); } catch (\RuntimeException) { $refused = true; }
+check($refused, 'named profile symlink is refused');
 mkdir($root . '/Default');
 file_put_contents($root . '/Default/Cookies', 'fixture');
 symlink($base . '/app-settings', $root . '/external-file');

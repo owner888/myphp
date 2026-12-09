@@ -22,6 +22,9 @@
 #include "include/capi/cef_devtools_message_observer_capi.h"
 #include "include/capi/cef_parser_capi.h"
 #include "include/capi/cef_values_capi.h"
+#include "include/capi/cef_request_context_capi.h"
+#include "include/capi/cef_request_context_handler_capi.h"
+#include <sys/stat.h>
 #include "include/capi/cef_find_handler_capi.h"
 #include "include/capi/cef_download_handler_capi.h"
 #include "include/wrapper/cef_library_loader.h"
@@ -203,7 +206,62 @@ template<class T> void release(T* value) {
 bool initialized = false, ready = false, pumping = false;
 int initExitCode = -1; // preflight failure until cef_initialize has a result
 std::unordered_map<uint64_t, std::shared_ptr<PageState>> pages;
+std::string profileRoot;
+struct ProfileContext { cef_request_context_t* context = nullptr; uint64_t token = 0; int status = 0; };
+std::unordered_map<std::string, ProfileContext> profileContexts;
+uint64_t nextProfileContext = 1;
 uint64_t nextPage = 1; // never reuse a handle during this runtime
+
+// A named persistent context is selected only by an opaque ID. Never let
+// a website or an app-supplied path choose the native storage directory.
+void releaseContext(cef_request_context_t* context) {
+    if (context) context->base.base.release(&context->base.base);
+}
+void retainContext(cef_request_context_t* context) {
+    context->base.base.add_ref(&context->base.base);
+}
+int prepareProfileContext(const std::string& id) {
+    if (!remoteEnabled || id.size() != 32 || !std::all_of(id.begin(), id.end(), [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); })) return -1;
+    if (auto it = profileContexts.find(id); it != profileContexts.end()) { return it->second.status; }
+    const std::string path = profileRoot + "/profile-" + id;
+    struct stat dir{}, root{};
+    if (lstat(path.c_str(), &dir) || lstat(profileRoot.c_str(), &root) || !S_ISDIR(dir.st_mode) || !S_ISDIR(root.st_mode) || dir.st_dev != root.st_dev) return -1;
+    auto [it, inserted] = profileContexts.emplace(id, ProfileContext{nullptr, nextProfileContext++, 0});
+    auto* handler = Ref<cef_request_context_handler_t>::make();
+    Ref<cef_request_context_handler_t>::fromApi(handler)->generation = it->second.token;
+    handler->on_request_context_initialized = [](cef_request_context_handler_t* self, cef_request_context_t* context) {
+        const auto token = Ref<cef_request_context_handler_t>::fromApi(self)->generation;
+        for (auto& [key, state] : profileContexts) {
+            if (state.token != token) continue;
+            auto* actual = context->get_cache_path(context);
+            const bool correctPath = utf8(actual) == profileRoot + "/profile-" + key;
+            if (actual) cef_string_userfree_utf16_free(actual);
+            // is_sharing_with consumes its other context reference.
+            auto* global = cef_request_context_get_global_context();
+            bool separate = global && !context->is_sharing_with(context, global);
+            for (const auto& [otherKey, other] : profileContexts) {
+                if (key == otherKey || !other.context || other.status != 1) continue;
+                retainContext(other.context);
+                if (context->is_sharing_with(context, other.context)) separate = false;
+            }
+            state.status = correctPath && separate && !context->is_global(context) ? 1 : -3;
+            break;
+        }
+        releaseContext(context);
+    };
+    cef_request_context_settings_t settings{};
+    settings.size = sizeof(settings);
+    String cache(path.c_str());
+    settings.cache_path = cache.value;
+    settings.persist_session_cookies = 1;
+    it->second.context = cef_request_context_create_context(&settings, handler);
+    if (!it->second.context) it->second.status = -2;
+    return it->second.status;
+}
+cef_request_context_t* profileContext(const std::string& id) {
+    auto it = profileContexts.find(id);
+    return it != profileContexts.end() && it->second.status == 1 ? it->second.context : nullptr;
+}
 
 std::shared_ptr<PageState> findPage(uint64_t id) {
     if (![NSThread isMainThread]) return {};
@@ -759,6 +817,7 @@ int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* 
 #endif
     if (![NSThread isMainThread] || initialized || NSApp) return 0;
     remoteEnabled = remote != 0;
+    profileRoot = remoteEnabled ? cachePath : "";
     if (!cef_load_library(libraryPath)) return 0;
     const char* hash = cef_api_hash(CEF_API_VERSION, 0);
     if (!hash || std::strcmp(hash, CEF_API_HASH_PLATFORM) != 0) return 0;
@@ -816,6 +875,11 @@ void myphp_cef_set_event_wakeup(void (*wake)()) {
     if (wake) eventsPending = true;
 }
 int myphp_cef_ready() { return ready; }
+int myphp_cef_prepare_profile(const char* id) {
+    if (!ready || ![NSThread isMainThread] || !id) return -1;
+    NativeCall call;
+    return prepareProfileContext(id);
+}
 // Only this fixed storage-management command is exposed to trusted PHP.
 // No generic protocol transport, DevTools front-end, or remote debug port.
 int myphp_cef_clear_site_data(uint64_t id, const char* expectedURL, uint64_t request) {
@@ -882,9 +946,11 @@ int myphp_cef_tab_requests(uint64_t id, int enabled) {
     page->tabRequests = enabled != 0;
     return 1;
 }
-uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const char* url) {
+uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const char* url, const char* profileId) {
     if (!ready || ![NSThread isMainThread] || !url || !allowedDocument(url)) return 0;
     NativeCall call;
+    auto* context = profileId ? profileContext(profileId) : nullptr;
+    if (profileId && !context) return 0; // never fall back to the global store
     auto page = std::make_shared<PageState>();
     NSView* host = (__bridge NSView*)container;
     NSRect bounds = host.bounds;
@@ -910,7 +976,8 @@ uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const ch
     client->get_dialog_handler = dialogHandler;
     String address(url);
     // CEF receives the client reference; each handler retains its page state.
-    page->browser = cef_browser_host_create_browser_sync(&info, client, &address.value, &settings, nullptr, nullptr);
+    if (context) retainContext(context); // create_browser_sync consumes this reference
+    page->browser = cef_browser_host_create_browser_sync(&info, client, &address.value, &settings, nullptr, context);
     if (!page->browser) { [page->parent removeFromSuperview]; page->parent = nil; return 0; }
     auto* browserHost = page->browser->get_host(page->browser);
     NSView* view = (__bridge NSView*)browserHost->get_window_handle(browserHost);
@@ -1135,11 +1202,14 @@ int myphp_cef_live_page_handlers() {
     return Ref<cef_dev_tools_message_observer_t>::live + Ref<cef_client_t>::live + Ref<cef_display_handler_t>::live + Ref<cef_load_handler_t>::live + Ref<cef_find_handler_t>::live + Ref<cef_context_menu_handler_t>::live + Ref<cef_download_handler_t>::live + Ref<cef_download_image_callback_t>::live + Ref<cef_life_span_handler_t>::live + Ref<cef_request_handler_t>::live + Ref<cef_permission_handler_t>::live + Ref<cef_dialog_handler_t>::live;
 }
 int myphp_cef_live_runtime_handlers() {
-    return Ref<cef_app_t>::live + Ref<cef_browser_process_handler_t>::live;
+    return Ref<cef_app_t>::live + Ref<cef_browser_process_handler_t>::live + Ref<cef_request_context_handler_t>::live;
 }
 int myphp_cef_shutdown() {
     if (!initialized || !pages.empty() || ![NSThread isMainThread]) return 0;
     stopPump();
+    for (const auto& entry : profileContexts) releaseContext(entry.second.context);
+    profileContexts.clear();
+    profileRoot.clear();
     eventWakeup = nullptr;
     eventsPending = false;
     cef_shutdown();

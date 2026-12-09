@@ -8,6 +8,8 @@ $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 if ($path === '/site-worker.js') {
     header('Content-Type: application/javascript');
     echo 'self.addEventListener("install", () => self.skipWaiting());';
+} elseif ($path === '/local-seed') {
+    echo '<!doctype html><title>Local seeding</title><script>localStorage.setItem("myphp_fixture", "fixture"); location.replace("/site-check");</script>';
 } elseif ($path === '/seed' || $path === '/site-seed') {
     setcookie('myphp_persistent', 'fixture', ['expires' => time() + 3600, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
     setcookie('myphp_session', 'fixture', ['path' => '/', 'httponly' => true, 'samesite' => 'Lax']);

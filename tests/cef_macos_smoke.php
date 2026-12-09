@@ -1169,6 +1169,115 @@ final class CefSiteDataSmoke
     public function passed(): bool { return $this->finished && !$this->failed && $this->step === 5; }
 }
 
+// Same origin in three distinct native request contexts. The second view of
+// A must share A, not the default or B. Restart repeats the persisted reads.
+final class CefProfileIsolationSmoke
+{
+    private ?Window $window = null;
+    private array $views = [], $titles = [], $steps;
+    private ?AppWebView $active = null;
+    private int $step = 0;
+    private float $deadline = 0;
+    private bool $failed = false, $finished = false, $preparing = false;
+
+    public function __construct(private readonly ChromiumRuntime $runtime, private readonly string $url, private readonly string $phase)
+    {
+        if (!preg_match('~^http://127\\.0\\.0\\.1:[0-9]+/$~D', $url) || !in_array($phase, ['seed', 'restore', 'reset', 'empty'], true)) { throw new RuntimeException('Profile isolation requires loopback fixture and known phase'); }
+        $this->steps = in_array($phase, ['restore', 'empty'], true) ? [
+            ['default', 'site-check', 'site-check', $phase === 'empty' ? 'Site 000000' : 'Site 111111'],
+            ['a', 'site-check', 'site-check', $phase === 'empty' ? 'Site 000000' : 'Site 111000'],
+            ['b', 'site-check', 'site-check', $phase === 'empty' ? 'Site 000000' : 'Site 001000'],
+        ] : [
+            ['default', 'site-seed', 'site-check', 'Site 111111'],
+            ['a', 'site-check', 'site-check', 'Site 000000'],
+            ['a', 'seed', 'check', 'Profile 111'],
+            ['a', 'site-check', 'site-check', 'Site 111000'],
+            ['b', 'site-check', 'site-check', 'Site 000000'],
+            ['b', 'local-seed', 'site-check', 'Site 001000'],
+            ['a2', 'site-check', 'site-check', 'Site 111000'],
+            ['a2', 'clear', 'site-check', 'Site 000000'],
+            ['a', 'site-check', 'site-check', 'Site 000000'],
+            ['default', 'site-check', 'site-check', 'Site 111111'],
+            ['b', 'site-check', 'site-check', 'Site 001000'],
+            ['a', 'seed', 'check', 'Profile 111'],
+            ['a', 'site-check', 'site-check', 'Site 111000'],
+        ];
+    }
+
+    public function start(): void
+    {
+        $this->deadline = microtime(true) + 40;
+        if ($this->phase === 'empty' && (Profile::takeResetResult() !== true || Profile::takeResetResult() !== null)) { $this->failed = true; }
+        $this->window = new Window(new WindowOptions(title: 'MyPHP profile isolation fixture', width: 800, height: 500,
+            content: Content::view(fn() => $this->active === null ? ProgressView() : WebView($this->active))));
+        $this->loadStep(); $this->tick();
+    }
+
+    private function loadStep(): void
+    {
+        $step = $this->step;
+        [$key, $path] = $this->steps[$step];
+        $this->preparing = true;
+        App::go(function () use ($step, $key, $path): void {
+            try {
+                if (!isset($this->views[$key])) {
+                    $id = match ($key) { 'default' => null, 'a', 'a2' => str_repeat('a', 32), 'b' => str_repeat('b', 32) };
+                    if ($id !== null) { Profile::prepare($id); }
+                    if ($step !== $this->step) { return; }
+                    $view = $this->window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium, chromiumProfile: $id));
+                    $this->views[$key] = $view;
+                    $weak = WeakReference::create($this);
+                    $view->page()->on('pageTitleUpdated', static function (TitleEvent $event) use ($weak, $key): void {
+                        if (($s = $weak->get()) !== null) { $s->titles[$key] = $event->title; }
+                    });
+                }
+                $this->active = $this->views[$key];
+                $this->titles[$key] = '';
+                if ($path === 'clear') {
+                    $this->active->page()->clearSiteData($this->url . 'site-check', function (bool $ok) use ($step, $key): void {
+                        if ($step !== $this->step) { return; }
+                        if (!$ok) { $this->failed = true; $this->step = count($this->steps); return; }
+                        $this->views[$key]->page()->reloadIgnoringCache();
+                    });
+                } else { $this->active->page()->loadURL($this->url . $path); }
+                $this->window->invalidate();
+            } catch (Throwable $e) { Logger::error('CEF profile isolation load failed: ' . $e->getMessage(), 'chromium'); $this->failed = true; $this->step = count($this->steps); }
+            finally { $this->preparing = false; }
+        });
+    }
+
+    private function tick(): void
+    {
+        if ($this->step < count($this->steps)) {
+            [$key, , $path, $expected] = $this->steps[$this->step];
+            $title = $this->titles[$key] ?? '';
+            $page = $this->active?->page();
+            if (!$this->preparing && $page !== null && $page->url() === $this->url . $path && !$page->isLoading() && preg_match('/^(Site [01]{6}|Profile [01]{3})$/D', $title)) {
+                Logger::info("CEF context $key: $title (expected $expected)", 'chromium');
+                $this->failed = $this->failed || $title !== $expected;
+                if (++$this->step < count($this->steps)) { $this->loadStep(); }
+            } elseif (microtime(true) > $this->deadline) {
+                Logger::error('CEF profile isolation timed out at step ' . $this->step . ': ' . $title, 'chromium');
+                $this->failed = true; $this->step = count($this->steps);
+            }
+        }
+        if ($this->step === count($this->steps)) {
+            if ($this->phase === 'reset' && !$this->failed && $this->views !== []) { Profile::resetOnQuit(); }
+            foreach ($this->views as $view) { $view->destroy(); }
+            $this->views = []; $this->active = null;
+            if ($this->runtime->pageCount() !== 0) { App::after(0.05, $this->tick(...)); return; }
+            $this->runtime->shutdown();
+            $this->finished = true;
+            $handlers = $this->runtime->livePageHandlers() . '/' . $this->runtime->liveRuntimeHandlers();
+            $this->failed = $this->failed || $handlers !== '0/0';
+            Logger::info('CEF profile isolation ' . ($this->failed ? 'failed' : 'passed') . '; handlers ' . $handlers, 'chromium');
+            App::quit(); return;
+        }
+        App::after(0.05, $this->tick(...));
+    }
+    public function passed(): bool { return $this->finished && !$this->failed; }
+}
+
 $bundle = Bundle::path() ?? throw new RuntimeException('CEF smoke must run in a MyPHP app bundle');
 $cache = $argv[1] ?? App::path(PathName::Cache) . '/smoke-' . bin2hex(random_bytes(6));
 $idle = ($argv[2] ?? '') === '--idle';
@@ -1176,7 +1285,7 @@ $navigation = ($argv[2] ?? '') === '--navigation';
 $composition = $idle || $navigation || ($argv[2] ?? '') === '--composition';
 $interactive = !$idle && !$navigation && ($composition || ($argv[2] ?? '') === '--interactive');
 $fixtureKeychain = in_array('--fixture-keychain', array_slice($argv, 2), true);
-$remote = in_array($argv[2] ?? '', ['--http', '--stop', '--progressive', '--favicon', '--profile', '--site-data'], true);
+$remote = in_array($argv[2] ?? '', ['--http', '--stop', '--progressive', '--favicon', '--profile', '--site-data', '--profiles'], true);
 if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('CEF smoke cannot create profile'); }
 $_SERVER['argv'] = [$argv[0]]; // smoke profile is not a document to open
 $library = "$bundle/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework";
@@ -1190,6 +1299,7 @@ $smoke = match ($argv[2] ?? '') {
     '--favicon' => new CefFaviconSmoke($cef, $argv[3] ?? ''),
     '--profile' => new CefProfileSmoke($cef, $argv[3] ?? '', $argv[4] ?? ''),
     '--site-data' => new CefSiteDataSmoke($cef, $argv[3] ?? ''),
+    '--profiles' => new CefProfileIsolationSmoke($cef, $argv[3] ?? '', $argv[4] ?? 'seed'),
     '--http' => new CefHttpSmoke($cef),
     '--stop', '--progressive' => new CefStreamingSmoke($cef, $argv[3] ?? '', $argv[2] === '--stop'),
     default => new CefSmoke($cef, $interactive, $composition, $idle, $navigation),

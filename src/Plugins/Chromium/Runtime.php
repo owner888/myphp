@@ -59,13 +59,14 @@ final class Runtime
             uint64_t myphp_cef_pump_count(void);
             void myphp_cef_set_event_wakeup(void (*wake)(void));
             int myphp_cef_ready(void);
+            int myphp_cef_prepare_profile(const char*);
             int myphp_cef_tab_requests(uint64_t, int);
             int myphp_cef_download_requests(uint64_t, int);
             int myphp_cef_favicon_requests(uint64_t, int);
             int myphp_cef_clear_site_data(uint64_t, const char*, uint64_t);
             int myphp_cef_download_decide(uint64_t, uint32_t, const char*);
             int myphp_cef_download_control(uint64_t, uint32_t, int);
-            uint64_t myphp_cef_open(void*, void*, int, const char*);
+            uint64_t myphp_cef_open(void*, void*, int, const char*, const char*);
             int myphp_cef_place(uint64_t, double, double, double, double);
             int myphp_cef_place_clipped(uint64_t, double, double, double, double, double, double, double, double);
             void* myphp_cef_clip_view(uint64_t);
@@ -166,15 +167,36 @@ final class Runtime
     public function livePageHandlers(): int { return $this->ffi->myphp_cef_live_page_handlers(); }
     public function liveRuntimeHandlers(): int { return $this->ffi->myphp_cef_live_runtime_handlers(); }
 
+    /** @internal Named contexts initialize asynchronously in CEF. This
+     * wait must suspend a Fiber, never enter a nested native run loop. */
+    public function prepareProfile(string $id): void
+    {
+        if (!$this->ready() || $this->profile === null) { throw new RuntimeException('No persistent Chromium runtime is ready'); }
+        if (\Fiber::getCurrent() === null) { throw new RuntimeException('Prepare Chromium profiles inside App::go or whenReady'); }
+        $this->profile->prepareNamed($id);
+        $deadline = microtime(true) + 25;
+        while ($this->ready()) {
+            $status = $this->ffi->myphp_cef_prepare_profile($id);
+            if ($status === 1) { return; }
+            if ($status < 0) { throw new RuntimeException('Chromium profile initialization refused (' . $status . ')'); }
+            if (microtime(true) >= $deadline) { break; }
+            App::sleep(0.02);
+        }
+        throw new RuntimeException('Chromium profile initialization did not complete');
+    }
+
     /** The two native NSView pointers are imported by address into this FFI instance. */
-    public function open(mixed $container, mixed $below, int $sidebarWidth, string $url): PageHandle
+    public function open(mixed $container, mixed $below, int $sidebarWidth, string $url, ?string $profileId = null): PageHandle
     {
         if (!$this->ready()) { throw new RuntimeException('Chromium is not ready'); }
         if (!self::allowsDocumentURL($url, $this->remote)) { throw new RuntimeException('Chromium preview URL is outside the enabled local fixture/HTTP(S) policy'); }
+        if ($profileId !== null && ($this->profile === null || !Profile::validId($profileId))) {
+            throw new RuntimeException('Named Chromium profiles require a valid persistent ID');
+        }
         $parent = $this->ffi->cast('void*', Mem::addr($container));
         $under = $below !== null ? $this->ffi->cast('void*', Mem::addr($below)) : null;
-        $id = $this->ffi->myphp_cef_open($parent, $under, $sidebarWidth, $url);
-        if ($id === 0) { throw new RuntimeException('Chromium browser creation failed'); }
+        $id = $this->ffi->myphp_cef_open($parent, $under, $sidebarWidth, $url, $profileId);
+        if ($id === 0) { throw new RuntimeException($profileId === null ? 'Chromium browser creation failed' : 'Chromium named browser creation failed; prepare its profile first'); }
         $page = new PageHandle($this->ffi, $id, $this->remote);
         $this->pages[$page] = true;
         return $page;

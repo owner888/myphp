@@ -13,6 +13,9 @@ final class Preview
     public static function validate(WebViewOptions $o, bool $remote = false): void
     {
         $p = $o->page;
+        if ($o->chromiumProfile !== null && (!$remote || !Profile::validId($o->chromiumProfile))) {
+            throw new Unsupported('Named Chromium profiles require a valid ID and persistent remote runtime');
+        }
         if (!$p->untrusted || $p->trustedOrigins !== [] || $p->preloadScript !== '' || $p->preloadAllFrames) {
             throw new Unsupported('Chromium preview requires untrusted pages and no PHP bridge or preload');
         }
@@ -32,7 +35,7 @@ final class Preview
         self::validate($o, $runtime->remoteEnabled());
         $host = $window->native();
         if (!$host instanceof DarwinWindow) { throw new Unsupported('Chromium preview requires macOS arm64'); }
-        $page = $runtime->open($host->container, $host->contentView(), 0, 'about:blank');
+        $page = $runtime->open($host->container, $host->contentView(), 0, 'about:blank', $o->chromiumProfile);
         return [new LocalPage($page, $window), new LocalSurface($host, $page)];
     }
 }
