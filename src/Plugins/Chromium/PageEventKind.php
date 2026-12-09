@@ -18,4 +18,5 @@ enum PageEventKind: int
     case DownloadRequest = 10;
     case DownloadUpdate = 11;
     case Favicon = 12;
+    case SiteDataCleared = 13;
 }

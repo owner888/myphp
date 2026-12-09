@@ -1059,6 +1059,100 @@ final class CefProfileSmoke
     public function passed(): bool { return $this->finished && $this->ok; }
 }
 
+final class CefSiteDataSmoke
+{
+    private ?Window $window = null;
+    public ?AppWebView $web = null;
+    private string $title = '';
+    private float $deadline = 0;
+    private int $step = 0;
+    private bool $finished = false, $failed = false;
+    private readonly string $other;
+
+    public function __construct(private readonly ChromiumRuntime $runtime, private readonly string $url)
+    {
+        if (!preg_match('~^http://127\\.0\\.0\\.1:[0-9]+/$~D', $url)) { throw new RuntimeException('Site data smoke requires loopback fixture'); }
+        $this->other = str_replace('127.0.0.1', 'localhost', $url);
+    }
+
+    public function start(): void
+    {
+        $this->deadline = microtime(true) + 30;
+        $this->window = new Window(new WindowOptions(title: 'MyPHP site data fixture', width: 800, height: 500,
+            content: Content::view(fn() => $this->web === null ? ProgressView() : WebView($this->web))));
+        $this->web = $this->window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
+        $weak = WeakReference::create($this);
+        $this->web->page()->on('pageTitleUpdated', static function (TitleEvent $event) use ($weak): void {
+            if (($s = $weak->get()) !== null) { $s->title = $event->title; }
+        });
+        $this->web->page()->loadURL($this->other . 'site-seed');
+        $this->window->invalidate();
+        $this->tick();
+    }
+
+    private function fail(string $reason): void
+    {
+        if (!$this->failed) { Logger::error('CEF site data fixture: ' . $reason, 'chromium'); $this->failed = true; }
+    }
+
+    private function tick(): void
+    {
+        if (!$this->failed && $this->step < 5 && microtime(true) > $this->deadline) { $this->fail('timeout step ' . $this->step . ': ' . $this->title); }
+        if (!$this->failed && $this->web !== null) {
+            $p = $this->web->page();
+            if (!$p->isLoading() && preg_match('/^Site [01]{6}$/D', $this->title)) {
+                $location = $p->url();
+                if ($this->step === 0 && $location === $this->other . 'site-check') {
+                    if ($this->title !== 'Site 111111') { $this->fail('other origin seed ' . $this->title); }
+                    else { $this->step = 1; $this->title = ''; $p->loadURL($this->url . 'site-seed'); }
+                } elseif ($this->step === 1 && $location === $this->url . 'site-check') {
+                    if ($this->title !== 'Site 111111') { $this->fail('target seed ' . $this->title); }
+                    else {
+                        Logger::info('CEF site data both origins seeded: 111111', 'chromium');
+                        $this->step = 2;
+                        try {
+                            $refused = false;
+                            try { $p->clearSiteData($this->other, static fn(bool $ok) => null); }
+                            catch (RuntimeException) { $refused = true; }
+                            if (!$refused) { $this->fail('stale origin accepted'); }
+                            else {
+                                $p->clearSiteData($location, function (bool $ok): void {
+                                    if (!$ok) { $this->fail('native clear failed'); return; }
+                                    $this->step = 3; $this->title = '';
+                                    $this->web?->page()->reloadIgnoringCache();
+                                });
+                                $refused = false;
+                                try { $p->clearSiteData($location, static fn(bool $ok) => null); }
+                                catch (RuntimeException) { $refused = true; }
+                                if (!$refused) { $this->fail('duplicate pending clear accepted'); }
+                            }
+                        } catch (Throwable $e) { $this->fail($e->getMessage()); }
+                    }
+                } elseif ($this->step === 3 && $location === $this->url . 'site-check') {
+                    Logger::info('CEF cleared origin: ' . $this->title, 'chromium');
+                    if ($this->title !== 'Site 000000') { $this->fail('site data remains'); }
+                    else { $this->step = 4; $this->title = ''; $p->loadURL($this->other . 'site-check'); }
+                } elseif ($this->step === 4 && $location === $this->other . 'site-check') {
+                    Logger::info('CEF untouched origin: ' . $this->title, 'chromium');
+                    if ($this->title !== 'Site 111111') { $this->fail('other origin data changed'); }
+                    else { $this->step = 5; }
+                }
+            }
+        }
+        if ($this->failed || $this->step === 5) {
+            $this->web?->destroy(); $this->web = null;
+            if ($this->runtime->pageCount() !== 0) { App::after(0.05, $this->tick(...)); return; }
+            $this->runtime->shutdown();
+            $this->finished = true;
+            $this->failed = $this->failed || $this->runtime->livePageHandlers() !== 0 || $this->runtime->liveRuntimeHandlers() !== 0;
+            if (!$this->failed) { Logger::info('CEF site data smoke passed; handlers 0/0', 'chromium'); }
+            App::quit(); return;
+        }
+        App::after(0.05, $this->tick(...));
+    }
+    public function passed(): bool { return $this->finished && !$this->failed && $this->step === 5; }
+}
+
 $bundle = Bundle::path() ?? throw new RuntimeException('CEF smoke must run in a MyPHP app bundle');
 $cache = $argv[1] ?? App::path(PathName::Cache) . '/smoke-' . bin2hex(random_bytes(6));
 $idle = ($argv[2] ?? '') === '--idle';
@@ -1066,7 +1160,7 @@ $navigation = ($argv[2] ?? '') === '--navigation';
 $composition = $idle || $navigation || ($argv[2] ?? '') === '--composition';
 $interactive = !$idle && !$navigation && ($composition || ($argv[2] ?? '') === '--interactive');
 $fixtureKeychain = in_array('--fixture-keychain', array_slice($argv, 2), true);
-$remote = in_array($argv[2] ?? '', ['--http', '--stop', '--progressive', '--favicon', '--profile'], true);
+$remote = in_array($argv[2] ?? '', ['--http', '--stop', '--progressive', '--favicon', '--profile', '--site-data'], true);
 if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('CEF smoke cannot create profile'); }
 $_SERVER['argv'] = [$argv[0]]; // smoke profile is not a document to open
 $library = "$bundle/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework";
@@ -1079,6 +1173,7 @@ $smoke = match ($argv[2] ?? '') {
     '--find-scroll' => new CefFindScrollSmoke($cef),
     '--favicon' => new CefFaviconSmoke($cef, $argv[3] ?? ''),
     '--profile' => new CefProfileSmoke($cef, $argv[3] ?? '', $argv[4] ?? ''),
+    '--site-data' => new CefSiteDataSmoke($cef, $argv[3] ?? ''),
     '--http' => new CefHttpSmoke($cef),
     '--stop', '--progressive' => new CefStreamingSmoke($cef, $argv[3] ?? '', $argv[2] === '--stop'),
     default => new CefSmoke($cef, $interactive, $composition, $idle, $navigation),

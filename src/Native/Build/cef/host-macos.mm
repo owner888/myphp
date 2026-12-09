@@ -19,6 +19,9 @@
 #include "include/capi/cef_browser_capi.h"
 #include "include/capi/cef_client_capi.h"
 #include "include/capi/cef_context_menu_handler_capi.h"
+#include "include/capi/cef_devtools_message_observer_capi.h"
+#include "include/capi/cef_parser_capi.h"
+#include "include/capi/cef_values_capi.h"
 #include "include/capi/cef_find_handler_capi.h"
 #include "include/capi/cef_download_handler_capi.h"
 #include "include/wrapper/cef_library_loader.h"
@@ -37,7 +40,7 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
 bool eventsPending = false; // CEF page callbacks and the pump are on the UI thread
 void (*eventWakeup)() = nullptr;
@@ -69,6 +72,9 @@ struct PageState {
     uint64_t loadCount = 0;
     uint64_t findRequest = 0;
     int lastFindIdentifier = -1, findFloor = -1;
+    cef_registration_t* siteDataObserver = nullptr;
+    int siteDataMessage = 0;
+    uint64_t siteDataRequest = 0;
     bool closing = false, closed = false, tabRequests = false;
     std::atomic<bool> downloadRequests{false}; // also read by the IO-thread policy
     std::string approvedDownloadURL; // one explicit user request, consumed once
@@ -152,6 +158,20 @@ bool httpURL(const std::string& url) {
     const auto end = url.find_first_of("/?#", start);
     const std::string_view authority = std::string_view(url).substr(start, end == std::string::npos ? end : end - start);
     return !authority.empty() && authority.find('@') == std::string::npos;
+}
+// Chromium's URL parser supplies the canonical origin, including default
+// port handling and IDN normalization, not a path or a cookie domain.
+std::string httpOrigin(const std::string& url) {
+    if (!httpURL(url)) return {};
+    String value(url.c_str());
+    cef_urlparts_t parts{};
+    parts.size = sizeof(parts);
+    const bool ok = cef_parse_url(&value.value, &parts) && !parts.username.length && !parts.password.length;
+    const std::string origin = ok ? utf8(&parts.origin) : std::string{};
+    for (auto* field : {&parts.spec, &parts.scheme, &parts.username, &parts.password, &parts.host, &parts.port, &parts.origin, &parts.path, &parts.query, &parts.fragment}) {
+        cef_string_utf16_clear(field);
+    }
+    return origin;
 }
 bool allowedDocument(const std::string& url) {
     return url == "about:blank" || url.rfind("data:text/html;charset=utf-8,", 0) == 0 || (remoteEnabled && httpURL(url));
@@ -701,6 +721,9 @@ cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
     handler->on_before_close = [](cef_life_span_handler_t* self, cef_browser_t* source) {
         auto page = Ref<cef_life_span_handler_t>::fromApi(self)->page;
         cancelDownloads(page);
+        page->siteDataRequest = 0;
+        release(page->siteDataObserver);
+        page->siteDataObserver = nullptr;
         release(page->browser); // our reference from create_browser_sync
         page->browser = nullptr;
         // A parent destroyed externally may skip do_close.
@@ -793,6 +816,51 @@ void myphp_cef_set_event_wakeup(void (*wake)()) {
     if (wake) eventsPending = true;
 }
 int myphp_cef_ready() { return ready; }
+// Only this fixed storage-management command is exposed to trusted PHP.
+// No generic protocol transport, DevTools front-end, or remote debug port.
+int myphp_cef_clear_site_data(uint64_t id, const char* expectedURL, uint64_t request) {
+    auto page = findPage(id);
+    if (!remoteEnabled || !page || !page->browser || page->closing || page->closed || page->siteDataRequest || !expectedURL || !request) return 0;
+    const auto origin = httpOrigin(expectedURL);
+    auto* frame = page->browser->get_main_frame(page->browser);
+    const auto current = httpOrigin(frameURL(frame));
+    release(frame);
+    if (origin.empty() || current != origin) return 0; // confirmation must still refer to this site
+    auto* host = page->browser->get_host(page->browser);
+    if (!host) return 0;
+    NativeCall call;
+    if (!page->siteDataObserver) {
+        auto* observer = Ref<cef_dev_tools_message_observer_t>::make(page);
+        observer->on_dev_tools_method_result = [](cef_dev_tools_message_observer_t* self, cef_browser_t* source, int message, int success, const void*, size_t) {
+            auto state = Ref<cef_dev_tools_message_observer_t>::fromApi(self)->page;
+            if (state->siteDataRequest && state->siteDataMessage == message) {
+                state->post({SiteDataCleared, success ? 1 : 0, 0, {}, {}, state->siteDataRequest});
+                state->siteDataRequest = 0;
+            }
+            release(source);
+        };
+        observer->on_dev_tools_agent_detached = [](cef_dev_tools_message_observer_t* self, cef_browser_t* source) {
+            auto state = Ref<cef_dev_tools_message_observer_t>::fromApi(self)->page;
+            if (state->siteDataRequest) {
+                state->post({SiteDataCleared, 0, 0, {}, {}, state->siteDataRequest});
+                state->siteDataRequest = 0;
+            }
+            release(source);
+        };
+        page->siteDataObserver = host->add_dev_tools_message_observer(host, observer);
+    }
+    if (!page->siteDataObserver) { release(host); return 0; }
+    auto* params = cef_dictionary_value_create();
+    String originKey("origin"), originValue(origin.c_str()), typesKey("storageTypes"), typesValue("all"), method("Storage.clearDataForOrigin");
+    if (!params || !params->set_string(params, &originKey.value, &originValue.value) || !params->set_string(params, &typesKey.value, &typesValue.value)) {
+        release(params); release(host); return 0;
+    }
+    page->siteDataRequest = request;
+    page->siteDataMessage = host->execute_dev_tools_method(host, 0, &method.value, params); // transfers params
+    release(host);
+    if (!page->siteDataMessage) { page->siteDataRequest = 0; return 0; }
+    return 1;
+}
 int myphp_cef_favicon_requests(uint64_t id, int enabled) {
     auto page = findPage(id);
     if (!page || page->closing || page->closed) return 0;
@@ -1064,7 +1132,7 @@ int myphp_cef_take_event(uint64_t id, myphp_cef_event_t* out) {
 // Diagnostic only: count our allocated client/handler objects, not CEF's
 // internal references, which may remain alive until its own shutdown.
 int myphp_cef_live_page_handlers() {
-    return Ref<cef_client_t>::live + Ref<cef_display_handler_t>::live + Ref<cef_load_handler_t>::live + Ref<cef_find_handler_t>::live + Ref<cef_context_menu_handler_t>::live + Ref<cef_download_handler_t>::live + Ref<cef_download_image_callback_t>::live + Ref<cef_life_span_handler_t>::live + Ref<cef_request_handler_t>::live + Ref<cef_permission_handler_t>::live + Ref<cef_dialog_handler_t>::live;
+    return Ref<cef_dev_tools_message_observer_t>::live + Ref<cef_client_t>::live + Ref<cef_display_handler_t>::live + Ref<cef_load_handler_t>::live + Ref<cef_find_handler_t>::live + Ref<cef_context_menu_handler_t>::live + Ref<cef_download_handler_t>::live + Ref<cef_download_image_callback_t>::live + Ref<cef_life_span_handler_t>::live + Ref<cef_request_handler_t>::live + Ref<cef_permission_handler_t>::live + Ref<cef_dialog_handler_t>::live;
 }
 int myphp_cef_live_runtime_handlers() {
     return Ref<cef_app_t>::live + Ref<cef_browser_process_handler_t>::live;

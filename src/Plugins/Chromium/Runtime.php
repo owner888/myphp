@@ -60,6 +60,7 @@ final class Runtime
             int myphp_cef_tab_requests(uint64_t, int);
             int myphp_cef_download_requests(uint64_t, int);
             int myphp_cef_favicon_requests(uint64_t, int);
+            int myphp_cef_clear_site_data(uint64_t, const char*, uint64_t);
             int myphp_cef_download_decide(uint64_t, uint32_t, const char*);
             int myphp_cef_download_control(uint64_t, uint32_t, int);
             uint64_t myphp_cef_open(void*, void*, int, const char*);

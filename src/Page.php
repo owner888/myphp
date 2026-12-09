@@ -632,6 +632,17 @@ final class Page
         $this->web->evaluate('window.__myphp && window.__myphp.stopFind()');
     }
 
+    /** Clear the Chromium storage data for the current HTTP(S) origin.
+     * Pass the URL the trusted app confirmed; a changed origin is refused.
+     * Completion reports native success, not that live pages cannot write
+     * new data. This is not profile-wide cleanup or HTTP cache deletion.
+     * System engines are not supported by this preview API. */
+    public function clearSiteData(string $url, Closure $completion): void
+    {
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Site data clearing requires Chromium'); }
+        $this->web->clearSiteData($url, $completion);
+    }
+
     /** Shows the print panel for the page, as a sheet of its window (mygo's Print). */
     public function print(): void
     {

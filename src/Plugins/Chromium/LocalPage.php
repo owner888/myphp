@@ -22,6 +22,8 @@ final class LocalPage implements Platform\Page
     private ?string $findText = null;
     private bool $findCase = false;
     private ?FindOptions $findActivation = null;
+    private int $siteDataRequest = 0;
+    private ?Closure $siteDataCompletion = null;
     private readonly WeakReference $window;
 
     public function __construct(public readonly PageHandle $page, Window $window)
@@ -64,6 +66,9 @@ final class LocalPage implements Platform\Page
                     $this->findCompletion = null;
                     $completion(new FindResult($e->code, $e->flags));
                 }
+                break;
+            case PageEventKind::SiteDataCleared:
+                if ($e->request === $this->siteDataRequest) { $this->finishSiteData($e->code === 1); }
                 break;
             case PageEventKind::Favicon:
                 if (str_starts_with($e->bytes, "\x89PNG\r\n\x1a\n") && Runtime::allowsDocumentURL($e->url, Runtime::current()->remoteEnabled())) {
@@ -131,6 +136,27 @@ final class LocalPage implements Platform\Page
     }
     public function controlDownload(int $id, int $action): bool { return !$this->closed && $this->page->controlDownload($id, $action); }
 
+    /** One origin clear at a time; result delivered outside native callbacks. */
+    public function clearSiteData(string $url, Closure $completion): void
+    {
+        if ($this->closed || $this->siteDataCompletion !== null) { throw new RuntimeException('Chromium site data operation unavailable or pending'); }
+        $request = ++$this->siteDataRequest;
+        if (!$this->page->clearSiteData($url, $request)) { throw new RuntimeException('Chromium site data clear refused (site changed or operation pending)'); }
+        $this->siteDataCompletion = $completion;
+        $weak = WeakReference::create($this);
+        App::after(15, static function () use ($weak, $request): void {
+            $self = $weak->get();
+            if ($self !== null && $self->siteDataRequest === $request) { $self->finishSiteData(false); }
+        });
+    }
+
+    private function finishSiteData(bool $ok): void
+    {
+        $completion = $this->siteDataCompletion;
+        $this->siteDataCompletion = null;
+        $completion?->__invoke($ok);
+    }
+
     private function unsupported(string $operation): never
     {
         throw new Unsupported("Chromium preview does not support $operation yet");
@@ -164,6 +190,10 @@ final class LocalPage implements Platform\Page
     {
         if ($this->closed) { return; }
         $this->closed = true;
+        if (($completion = $this->siteDataCompletion) !== null) {
+            $this->siteDataCompletion = null;
+            App::later(static fn() => $completion(false));
+        }
         $window = $this->window->get();
         $window?->chromiumPageClosing();
         Runtime::current()->closePage($this->page, static fn() => $window?->chromiumPageClosed());

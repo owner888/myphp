@@ -46,6 +46,13 @@ final class PageHandle
     public function setTabRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_tab_requests($this->activeId(), $enabled ? 1 : 0); }
     public function setDownloadRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_download_requests($this->activeId(), $enabled ? 1 : 0); }
     public function setFaviconRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_favicon_requests($this->activeId(), $enabled ? 1 : 0); }
+    public function clearSiteData(string $url, int $request): bool
+    {
+        if (!Runtime::allowsDocumentURL($url, $this->remote) || (!str_starts_with($url, 'http://') && !str_starts_with($url, 'https://'))) {
+            throw new \InvalidArgumentException('Chromium site data requires an HTTP(S) document URL');
+        }
+        return (bool)$this->ffi->myphp_cef_clear_site_data($this->activeId(), $url, $request);
+    }
     public function decideDownload(int $id, ?string $path): bool
     {
         if ($path !== null && (str_contains($path, "\0") || !str_starts_with($path, '/'))) { throw new \InvalidArgumentException('Download destination must be an absolute path without NUL'); }
