@@ -1003,6 +1003,62 @@ final class CefFaviconSmoke
     public function passed(): bool { return $this->finished && !$this->failed && $this->phase === 2; }
 }
 
+// Two independent browser processes use the same real profile and loopback
+// origin. The website itself proves HTTP-only cookie and LocalStorage state.
+final class CefProfileSmoke
+{
+    private ?Window $window = null;
+    public ?AppWebView $web = null;
+    private string $title = '';
+    private float $deadline = 0;
+    private bool $finished = false, $ok = false;
+
+    public function __construct(private readonly ChromiumRuntime $runtime, private readonly string $url, private readonly string $phase)
+    {
+        if (!preg_match('~^http://127\\.0\\.0\\.1:[0-9]+/$~D', $url) || !in_array($phase, ['seed', 'restore', 'empty'], true)) {
+            throw new RuntimeException('Profile smoke requires a loopback fixture and known phase');
+        }
+    }
+
+    public function start(): void
+    {
+        $this->deadline = microtime(true) + 25;
+        $this->window = new Window(new WindowOptions(title: 'MyPHP profile fixture', width: 800, height: 500,
+            content: Content::view(fn() => $this->web === null ? ProgressView() : WebView($this->web))));
+        $this->web = $this->window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
+        $weak = WeakReference::create($this);
+        $this->web->page()->on('pageTitleUpdated', static function (TitleEvent $event) use ($weak): void {
+            if (($s = $weak->get()) !== null) { $s->title = $event->title; }
+        });
+        $this->web->page()->loadURL($this->url . ($this->phase === 'seed' ? 'seed' : 'check'));
+        $this->window->invalidate();
+        $this->tick();
+    }
+
+    private function tick(): void
+    {
+        if ($this->web !== null) {
+            $expected = $this->phase === 'empty' ? 'Profile 000' : 'Profile 111';
+            if ($this->web->page()->url() === $this->url . 'check' && !$this->web->page()->isLoading() && preg_match('/^Profile [01]{3}$/D', $this->title)) {
+                $this->ok = $this->title === $expected;
+                Logger::info('CEF profile ' . $this->phase . ': ' . $this->title . ' (persistent cookie, session cookie, LocalStorage)', 'chromium');
+            } elseif (microtime(true) <= $this->deadline) {
+                App::after(0.05, $this->tick(...)); return;
+            } else { Logger::error('CEF profile ' . $this->phase . ' did not reach expected state: ' . $this->title, 'chromium'); }
+            $this->web->destroy(); $this->web = null;
+        }
+        if ($this->runtime->pageCount() !== 0) { App::after(0.05, $this->tick(...)); return; }
+        $this->runtime->shutdown();
+        $this->finished = true;
+        $handlers = $this->runtime->livePageHandlers() . '/' . $this->runtime->liveRuntimeHandlers();
+        $this->ok = $this->ok && $handlers === '0/0';
+        Logger::info('CEF profile ' . $this->phase . ($this->ok ? ' passed' : ' failed') . '; handlers ' . $handlers, 'chromium');
+        App::quit();
+    }
+
+    public function passed(): bool { return $this->finished && $this->ok; }
+}
+
 $bundle = Bundle::path() ?? throw new RuntimeException('CEF smoke must run in a MyPHP app bundle');
 $cache = $argv[1] ?? App::path(PathName::Cache) . '/smoke-' . bin2hex(random_bytes(6));
 $idle = ($argv[2] ?? '') === '--idle';
@@ -1010,7 +1066,7 @@ $navigation = ($argv[2] ?? '') === '--navigation';
 $composition = $idle || $navigation || ($argv[2] ?? '') === '--composition';
 $interactive = !$idle && !$navigation && ($composition || ($argv[2] ?? '') === '--interactive');
 $fixtureKeychain = in_array('--fixture-keychain', array_slice($argv, 2), true);
-$remote = in_array($argv[2] ?? '', ['--http', '--stop', '--progressive', '--favicon'], true);
+$remote = in_array($argv[2] ?? '', ['--http', '--stop', '--progressive', '--favicon', '--profile'], true);
 if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('CEF smoke cannot create profile'); }
 $_SERVER['argv'] = [$argv[0]]; // smoke profile is not a document to open
 $library = "$bundle/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework";
@@ -1022,6 +1078,7 @@ $smoke = match ($argv[2] ?? '') {
     '--api' => new CefApiSmoke($cef),
     '--find-scroll' => new CefFindScrollSmoke($cef),
     '--favicon' => new CefFaviconSmoke($cef, $argv[3] ?? ''),
+    '--profile' => new CefProfileSmoke($cef, $argv[3] ?? '', $argv[4] ?? ''),
     '--http' => new CefHttpSmoke($cef),
     '--stop', '--progressive' => new CefStreamingSmoke($cef, $argv[3] ?? '', $argv[2] === '--stop'),
     default => new CefSmoke($cef, $interactive, $composition, $idle, $navigation),

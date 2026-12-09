@@ -105,8 +105,10 @@ final class Runtime
     {
         $bundle = Bundle::path() ?? throw new RuntimeException('Chromium requires a bundled MyPHP application');
         $identifier = Bundle::info('CFBundleIdentifier') ?? throw new RuntimeException('Chromium requires an app bundle identifier');
-        $cache = App::path(PathName::Cache) . '/Chromium';
-        if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('Chromium cannot create app cache'); }
+        // Persistent website data must not live in the OS-evictable cache.
+        // The old preview root held installation data only; leave it intact.
+        $cache = App::path(PathName::UserData) . '/Chromium';
+        if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('Chromium cannot create app profile'); }
         $frameworks = "$bundle/Contents/Frameworks";
         try {
             $runtime = self::start("$frameworks/myphp-cef-host.dylib", "$frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework",

@@ -747,6 +747,13 @@ int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* 
     String bundle(bundlePath), cache(cachePath);
     settings.main_bundle_path = bundle.value;
     settings.root_cache_path = cache.value;
+    // A root alone stores installation data, not persistent website data.
+    // Keep synthetic local-only smoke contexts ephemeral. Real browsing uses
+    // the global persistent context and Chromium-native session restoration.
+    if (remote) {
+        settings.cache_path = cache.value;
+        settings.persist_session_cookies = 1;
+    }
     // CEF API 15600+ supports an application-specific OSCrypt keychain identity.
     // Never access another Chromium application's existing Safe Storage item.
     String keychainService(service), keychainAccount(account);
