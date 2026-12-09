@@ -27,5 +27,7 @@ final class WebViewOptions
         public WebEngine $engine = WebEngine::System,
         /** Chromium only: an opaque stable ID from Profile::newId(); null uses the default context. */
         public ?string $chromiumProfile = null,
+        /** Chromium only: an explicitly prepared private window context; mutually exclusive with chromiumProfile. */
+        public ?Plugins\Chromium\PrivateProfile $chromiumPrivate = null,
     ) {}
 }

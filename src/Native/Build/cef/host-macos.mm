@@ -69,6 +69,8 @@ struct NativeDownload {
 };
 struct PageState {
     cef_browser_t* browser = nullptr; // owned until on_before_close
+    std::string contextId;
+    bool privateContext = false;
     NSView* parent = nil;
     std::string title, url;
     int loadStatus = 0;
@@ -207,7 +209,7 @@ bool initialized = false, ready = false, pumping = false;
 int initExitCode = -1; // preflight failure until cef_initialize has a result
 std::unordered_map<uint64_t, std::shared_ptr<PageState>> pages;
 std::string profileRoot;
-struct ProfileContext { cef_request_context_t* context = nullptr; uint64_t token = 0; int status = 0; };
+struct ProfileContext { cef_request_context_t* context = nullptr; uint64_t token = 0; int status = 0; bool ephemeral = false; };
 std::unordered_map<std::string, ProfileContext> profileContexts;
 uint64_t nextProfileContext = 1;
 uint64_t nextPage = 1; // never reuse a handle during this runtime
@@ -220,13 +222,15 @@ void releaseContext(cef_request_context_t* context) {
 void retainContext(cef_request_context_t* context) {
     context->base.base.add_ref(&context->base.base);
 }
-int prepareProfileContext(const std::string& id) {
+int prepareProfileContext(const std::string& id, bool ephemeral) {
     if (!remoteEnabled || id.size() != 32 || !std::all_of(id.begin(), id.end(), [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); })) return -1;
-    if (auto it = profileContexts.find(id); it != profileContexts.end()) { return it->second.status; }
-    const std::string path = profileRoot + "/profile-" + id;
-    struct stat dir{}, root{};
-    if (lstat(path.c_str(), &dir) || lstat(profileRoot.c_str(), &root) || !S_ISDIR(dir.st_mode) || !S_ISDIR(root.st_mode) || dir.st_dev != root.st_dev) return -1;
-    auto [it, inserted] = profileContexts.emplace(id, ProfileContext{nullptr, nextProfileContext++, 0});
+    if (auto it = profileContexts.find(id); it != profileContexts.end()) { return it->second.ephemeral == ephemeral ? it->second.status : -1; }
+    const std::string path = ephemeral ? std::string{} : profileRoot + "/profile-" + id;
+    if (!ephemeral) {
+        struct stat dir{}, root{};
+        if (lstat(path.c_str(), &dir) || lstat(profileRoot.c_str(), &root) || !S_ISDIR(dir.st_mode) || !S_ISDIR(root.st_mode) || dir.st_dev != root.st_dev) return -1;
+    }
+    auto [it, inserted] = profileContexts.emplace(id, ProfileContext{nullptr, nextProfileContext++, 0, ephemeral});
     auto* handler = Ref<cef_request_context_handler_t>::make();
     Ref<cef_request_context_handler_t>::fromApi(handler)->generation = it->second.token;
     handler->on_request_context_initialized = [](cef_request_context_handler_t* self, cef_request_context_t* context) {
@@ -234,7 +238,7 @@ int prepareProfileContext(const std::string& id) {
         for (auto& [key, state] : profileContexts) {
             if (state.token != token) continue;
             auto* actual = context->get_cache_path(context);
-            const bool correctPath = utf8(actual) == profileRoot + "/profile-" + key;
+            const bool correctPath = state.ephemeral ? utf8(actual).empty() : utf8(actual) == profileRoot + "/profile-" + key;
             if (actual) cef_string_userfree_utf16_free(actual);
             // is_sharing_with consumes its other context reference.
             auto* global = cef_request_context_get_global_context();
@@ -252,15 +256,17 @@ int prepareProfileContext(const std::string& id) {
     cef_request_context_settings_t settings{};
     settings.size = sizeof(settings);
     String cache(path.c_str());
-    settings.cache_path = cache.value;
-    settings.persist_session_cookies = 1;
+    if (!ephemeral) {
+        settings.cache_path = cache.value;
+        settings.persist_session_cookies = 1;
+    } // empty cache path and no persisted session cookies for private contexts
     it->second.context = cef_request_context_create_context(&settings, handler);
     if (!it->second.context) it->second.status = -2;
     return it->second.status;
 }
-cef_request_context_t* profileContext(const std::string& id) {
+cef_request_context_t* profileContext(const std::string& id, bool ephemeral) {
     auto it = profileContexts.find(id);
-    return it != profileContexts.end() && it->second.status == 1 ? it->second.context : nullptr;
+    return it != profileContexts.end() && it->second.status == 1 && it->second.ephemeral == ephemeral ? it->second.context : nullptr;
 }
 
 std::shared_ptr<PageState> findPage(uint64_t id) {
@@ -875,10 +881,28 @@ void myphp_cef_set_event_wakeup(void (*wake)()) {
     if (wake) eventsPending = true;
 }
 int myphp_cef_ready() { return ready; }
-int myphp_cef_prepare_profile(const char* id) {
+int myphp_cef_prepare_profile(const char* id, int ephemeral) {
     if (!ready || ![NSThread isMainThread] || !id) return -1;
     NativeCall call;
-    return prepareProfileContext(id);
+    return prepareProfileContext(id, ephemeral != 0);
+}
+int myphp_cef_release_private_profile(const char* id) {
+    if (!ready || ![NSThread isMainThread] || !id) return -1;
+    auto it = profileContexts.find(id);
+    if (it == profileContexts.end()) return 1; // failed creation/already released
+    if (!it->second.ephemeral) return -1;
+    for (const auto& entry : pages) {
+        if (entry.second->privateContext && entry.second->contextId == id) return 0; // wait for page handle release
+    }
+    NativeCall call;
+    auto* context = it->second.context;
+    profileContexts.erase(it);
+    releaseContext(context);
+    return 1;
+}
+int myphp_cef_private_profile_count() {
+    if (![NSThread isMainThread]) return -1;
+    return static_cast<int>(std::count_if(profileContexts.begin(), profileContexts.end(), [](const auto& entry) { return entry.second.ephemeral; }));
 }
 // Only this fixed storage-management command is exposed to trusted PHP.
 // No generic protocol transport, DevTools front-end, or remote debug port.
@@ -946,12 +970,13 @@ int myphp_cef_tab_requests(uint64_t id, int enabled) {
     page->tabRequests = enabled != 0;
     return 1;
 }
-uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const char* url, const char* profileId) {
-    if (!ready || ![NSThread isMainThread] || !url || !allowedDocument(url)) return 0;
+uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const char* url, const char* profileId, int ephemeral) {
+    if (!ready || ![NSThread isMainThread] || !url || !allowedDocument(url) || (ephemeral && !profileId)) return 0;
     NativeCall call;
-    auto* context = profileId ? profileContext(profileId) : nullptr;
+    auto* context = profileId ? profileContext(profileId, ephemeral != 0) : nullptr;
     if (profileId && !context) return 0; // never fall back to the global store
     auto page = std::make_shared<PageState>();
+    if (profileId) { page->contextId = profileId; page->privateContext = ephemeral != 0; }
     NSView* host = (__bridge NSView*)container;
     NSRect bounds = host.bounds;
     page->parent = [[NSView alloc] initWithFrame:NSMakeRect(sidebarWidth, 0, bounds.size.width - sidebarWidth, bounds.size.height)];

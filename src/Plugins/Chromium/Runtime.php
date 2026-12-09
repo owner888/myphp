@@ -20,6 +20,8 @@ final class Runtime
     private ?NamedProfileResetResult $namedReset = null;
     /** @var array<int, array{page: PageHandle, after: Closure}> Strong ownership until native close acknowledgement. */
     private array $closingPages = [];
+    /** @var array<string,true> Private window contexts waiting for page release. */
+    private array $privateClosing = [];
     /** @var WeakMap<PageHandle, true> */
     private readonly WeakMap $pages;
     private readonly \FFI\CData $wakeHolder;
@@ -60,14 +62,16 @@ final class Runtime
             uint64_t myphp_cef_pump_count(void);
             void myphp_cef_set_event_wakeup(void (*wake)(void));
             int myphp_cef_ready(void);
-            int myphp_cef_prepare_profile(const char*);
+            int myphp_cef_prepare_profile(const char*, int);
+            int myphp_cef_release_private_profile(const char*);
+            int myphp_cef_private_profile_count(void);
             int myphp_cef_tab_requests(uint64_t, int);
             int myphp_cef_download_requests(uint64_t, int);
             int myphp_cef_favicon_requests(uint64_t, int);
             int myphp_cef_clear_site_data(uint64_t, const char*, uint64_t);
             int myphp_cef_download_decide(uint64_t, uint32_t, const char*);
             int myphp_cef_download_control(uint64_t, uint32_t, int);
-            uint64_t myphp_cef_open(void*, void*, int, const char*, const char*);
+            uint64_t myphp_cef_open(void*, void*, int, const char*, const char*, int);
             int myphp_cef_place(uint64_t, double, double, double, double);
             int myphp_cef_place_clipped(uint64_t, double, double, double, double, double, double, double, double);
             void* myphp_cef_clip_view(uint64_t);
@@ -170,14 +174,17 @@ final class Runtime
 
     /** @internal Named contexts initialize asynchronously in CEF. This
      * wait must suspend a Fiber, never enter a nested native run loop. */
-    public function prepareProfile(string $id): void
+    public function prepareProfile(string $id): void { $this->prepareContext($id, false); }
+    public function preparePrivateProfile(string $id): void { $this->prepareContext($id, true); }
+
+    private function prepareContext(string $id, bool $ephemeral): void
     {
-        if (!$this->ready() || $this->profile === null) { throw new RuntimeException('No persistent Chromium runtime is ready'); }
+        if (!$this->ready() || !$this->remote || $this->profile === null || !Profile::validId($id)) { throw new RuntimeException('No eligible Chromium runtime or valid profile identity'); }
         if (\Fiber::getCurrent() === null) { throw new RuntimeException('Prepare Chromium profiles inside App::go or whenReady'); }
-        $this->profile->prepareNamed($id);
+        if (!$ephemeral) { $this->profile->prepareNamed($id); }
         $deadline = microtime(true) + 25;
         while ($this->ready()) {
-            $status = $this->ffi->myphp_cef_prepare_profile($id);
+            $status = $this->ffi->myphp_cef_prepare_profile($id, $ephemeral ? 1 : 0);
             if ($status === 1) { return; }
             if ($status < 0) { throw new RuntimeException('Chromium profile initialization refused (' . $status . ')'); }
             if (microtime(true) >= $deadline) { break; }
@@ -186,17 +193,33 @@ final class Runtime
         throw new RuntimeException('Chromium profile initialization did not complete');
     }
 
+    /** @internal A private window may close before a native page's final
+     * acknowledgement; retain the context until the last handle is released. */
+    public function closePrivateProfile(string $id): void
+    {
+        if (!$this->ready()) { return; }
+        $status = $this->ffi->myphp_cef_release_private_profile($id);
+        if ($status === 1) { unset($this->privateClosing[$id]); return; }
+        if ($status === 0) { $this->privateClosing[$id] = true; return; }
+        throw new RuntimeException('Chromium private context release refused');
+    }
+    public function privateProfileCount(): int { return $this->ffi->myphp_cef_private_profile_count(); }
+
     /** The two native NSView pointers are imported by address into this FFI instance. */
-    public function open(mixed $container, mixed $below, int $sidebarWidth, string $url, ?string $profileId = null): PageHandle
+    public function open(mixed $container, mixed $below, int $sidebarWidth, string $url, ?string $profileId = null, ?PrivateProfile $private = null): PageHandle
     {
         if (!$this->ready()) { throw new RuntimeException('Chromium is not ready'); }
         if (!self::allowsDocumentURL($url, $this->remote)) { throw new RuntimeException('Chromium preview URL is outside the enabled local fixture/HTTP(S) policy'); }
-        if ($profileId !== null && ($this->profile === null || !Profile::validId($profileId))) {
+        if ($private !== null) {
+            if ($profileId !== null || !$this->remote) { throw new RuntimeException('Private Chromium context cannot be combined with a persistent profile'); }
+            $profileId = $private->idFor($this);
+            if (isset($this->privateClosing[$profileId])) { throw new RuntimeException('Chromium private context is closing'); }
+        } elseif ($profileId !== null && ($this->profile === null || !Profile::validId($profileId))) {
             throw new RuntimeException('Named Chromium profiles require a valid persistent ID');
         }
         $parent = $this->ffi->cast('void*', Mem::addr($container));
         $under = $below !== null ? $this->ffi->cast('void*', Mem::addr($below)) : null;
-        $id = $this->ffi->myphp_cef_open($parent, $under, $sidebarWidth, $url, $profileId);
+        $id = $this->ffi->myphp_cef_open($parent, $under, $sidebarWidth, $url, $profileId, $private !== null ? 1 : 0);
         if ($id === 0) { throw new RuntimeException($profileId === null ? 'Chromium browser creation failed' : 'Chromium named browser creation failed; prepare its profile first'); }
         $page = new PageHandle($this->ffi, $id, $this->remote);
         $this->pages[$page] = true;
@@ -229,6 +252,10 @@ final class Runtime
         try { $pending['page']->release(); }
         catch (Throwable $e) { Logger::error($e->getMessage(), 'chromium'); return; }
         unset($this->closingPages[$id]);
+        foreach (array_keys($this->privateClosing) as $privateId) {
+            try { $this->closePrivateProfile($privateId); }
+            catch (Throwable $e) { Logger::error($e->getMessage(), 'chromium'); }
+        }
         try { ($pending['after'])(); }
         catch (Throwable $e) { Logger::error($e->getMessage(), 'chromium'); }
         if ($this->quitWaiting && $this->closingPages === []) {

@@ -112,6 +112,15 @@ foreach ([[$named, false], [new WebViewOptions(page: new PageOptions(untrusted: 
 }
 check(str_contains($host, 'on_request_context_initialized') && str_contains($host, 'context->is_sharing_with')
     && str_contains($host, 'if (profileId && !context) return 0;') && str_contains($host, 'releaseContext(entry.second.context)'), 'CEF: verifies asynchronously initialized independent context, refuses fallback, releases registry before shutdown');
+$privateFixture = (new \ReflectionClass(\MyPHP\Plugins\Chromium\PrivateProfile::class))->newInstanceWithoutConstructor(); // options validation only, no live context
+foreach ([new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium, chromiumPrivate: $privateFixture),
+    new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium, chromiumProfile: str_repeat('a', 32), chromiumPrivate: $privateFixture)] as $index => $options) {
+    $rejected = false; try { Preview::validate($options, $index === 1); } catch (\MyPHP\Platform\Unsupported) { $rejected = true; }
+    check($rejected, 'CEF: private context cannot be used in local-only mode or combined with a named persistent profile');
+}
+check(str_contains($host, 'state.ephemeral ? utf8(actual).empty()') && str_contains($host, 'if (!ephemeral)')
+    && str_contains($host, 'entry.second->privateContext && entry.second->contextId == id') && str_contains($runtimeSource, '$this->privateClosing'),
+    'CEF: private context verifies empty path, waits for page release and is not a persistent profile');
 $rejected = false;
 try { ChromiumRuntime::start('', '', '', '', '', fixtureKeychain: true, remote: true); }
 catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'real keychain'); }

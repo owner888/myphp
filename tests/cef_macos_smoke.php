@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 use MyPHP\{App, CloseEvent, FindOptions, FindResult, LoadError, Logger, PathName, PageOptions, QuitEvent, TitleEvent, WebEngine, WebView as AppWebView, WebViewOptions, Window, WindowOptions};
 use MyPHP\Native\{Bundle, ObjC};
-use MyPHP\Plugins\Chromium\{Runtime as ChromiumRuntime, PageHandle, PageEvent, PageEventKind, Profile};
+use MyPHP\Plugins\Chromium\{Runtime as ChromiumRuntime, PageHandle, PageEvent, PageEventKind, PrivateProfile, Profile};
 use MyPHP\Platform\Darwin\Window as DarwinWindow;
 use MyPHP\UI\{Content, Context, Node};
 
@@ -1314,6 +1314,91 @@ final class CefProfileIsolationSmoke
     public function passed(): bool { return $this->finished && !$this->failed; }
 }
 
+final class CefPrivateSmoke
+{
+    private ?Window $window = null;
+    private ?AppWebView $active = null;
+    private array $views = [], $titles = [], $contexts = [];
+    private bool $ok = false;
+
+    public function __construct(private readonly ChromiumRuntime $runtime, private readonly string $url)
+    {
+        if (!preg_match('~^http://127\\.0\\.0\\.1:[0-9]+/$~D', $url)) { throw new RuntimeException('Private smoke requires loopback fixture'); }
+    }
+
+    private function waitFor(Closure $done, string $failure): void
+    {
+        $deadline = microtime(true) + 15;
+        while (!$done()) {
+            if (microtime(true) >= $deadline) { throw new RuntimeException($failure); }
+            App::sleep(0.025);
+        }
+    }
+    private function open(string $key, ?PrivateProfile $context = null): void
+    {
+        $view = $this->window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium, chromiumPrivate: $context));
+        $this->views[$key] = $view;
+        $weak = WeakReference::create($this);
+        $view->page()->on('pageTitleUpdated', static function (TitleEvent $event) use ($weak, $key): void {
+            if (($s = $weak->get()) !== null) { $s->titles[$key] = $event->title; }
+        });
+    }
+    private function visit(string $key, string $path, string $title): void
+    {
+        $this->active = $this->views[$key]; $this->titles[$key] = '';
+        $page = $this->active->page();
+        $page->loadURL($this->url . $path); $this->window->invalidate();
+        $this->waitFor(fn() => $page->url() === $this->url . 'site-check' && !$page->isLoading() && ($this->titles[$key] ?? '') === $title, 'Unexpected private fixture state ' . $key);
+        Logger::info("CEF $key: $title", 'chromium');
+    }
+    private function drop(string ...$keys): void
+    {
+        foreach ($keys as $key) { $this->views[$key]->destroy(); unset($this->views[$key]); }
+        $this->active = $this->views['default'] ?? null; $this->window->invalidate();
+    }
+    public function start(): void
+    {
+        try {
+            $this->window = new Window(new WindowOptions(title: 'MyPHP private fixture', width: 800, height: 500,
+                content: Content::view(fn() => $this->active === null ? ProgressView() : WebView($this->active))));
+            $this->open('default'); $this->visit('default', 'site-seed', 'Site 111111');
+            $baseline = $this->runtime->liveRuntimeHandlers();
+            $a = $this->contexts[] = PrivateProfile::create();
+            $this->open('private A', $a); $this->visit('private A', 'site-check', 'Site 000000');
+            $this->visit('private A', 'site-seed', 'Site 111111');
+            $this->open('private A2', $a); $this->visit('private A2', 'site-check', 'Site 111111');
+            $b = $this->contexts[] = PrivateProfile::create();
+            $this->open('private B', $b); $this->visit('private B', 'site-check', 'Site 000000');
+            $this->visit('private B', 'local-seed', 'Site 001000');
+            $a->close();
+            if ($this->runtime->privateProfileCount() !== 2) { throw new RuntimeException('Private owner released before live pages closed'); }
+            $refused = false;
+            try { $this->open('invalid', $a); } catch (\MyPHP\Platform\Unsupported) { $refused = true; }
+            if (!$refused) { throw new RuntimeException('Closed private context accepted a new page'); }
+            $this->drop('private A', 'private A2');
+            $this->waitFor(fn() => $this->runtime->privateProfileCount() === 1, 'Private A owner not released');
+            $this->visit('private B', 'site-check', 'Site 001000');
+            $this->visit('default', 'site-check', 'Site 111111');
+            $c = $this->contexts[] = PrivateProfile::create();
+            $this->open('private C', $c); $this->visit('private C', 'site-check', 'Site 000000');
+            $b->close(); $c->close(); $this->drop('private B', 'private C');
+            $this->waitFor(fn() => $this->runtime->privateProfileCount() === 0, 'Private contexts retained after last pages');
+            $this->waitFor(fn() => $this->runtime->liveRuntimeHandlers() === $baseline, 'CEF private context handlers remained after close');
+            Logger::info('CEF private contexts and handlers released while regular page remains open', 'chromium');
+            $this->ok = true;
+        } catch (Throwable $e) { Logger::error('CEF private smoke failed: ' . $e->getMessage(), 'chromium'); }
+        foreach ($this->contexts as $context) { $context->close(); }
+        foreach ($this->views as $view) { $view->destroy(); }
+        $this->views = []; $this->active = null;
+        $this->waitFor(fn() => $this->runtime->pageCount() === 0, 'Private fixture page close timed out');
+        $this->runtime->shutdown();
+        $this->ok = $this->ok && $this->runtime->livePageHandlers() === 0 && $this->runtime->liveRuntimeHandlers() === 0;
+        if ($this->ok) { Logger::info('CEF private browsing smoke passed; handlers 0/0', 'chromium'); }
+        App::quit();
+    }
+    public function passed(): bool { return $this->ok; }
+}
+
 $bundle = Bundle::path() ?? throw new RuntimeException('CEF smoke must run in a MyPHP app bundle');
 $cache = $argv[1] ?? App::path(PathName::Cache) . '/smoke-' . bin2hex(random_bytes(6));
 $idle = ($argv[2] ?? '') === '--idle';
@@ -1321,7 +1406,7 @@ $navigation = ($argv[2] ?? '') === '--navigation';
 $composition = $idle || $navigation || ($argv[2] ?? '') === '--composition';
 $interactive = !$idle && !$navigation && ($composition || ($argv[2] ?? '') === '--interactive');
 $fixtureKeychain = in_array('--fixture-keychain', array_slice($argv, 2), true);
-$remote = in_array($argv[2] ?? '', ['--http', '--stop', '--progressive', '--favicon', '--profile', '--site-data', '--profiles'], true);
+$remote = in_array($argv[2] ?? '', ['--http', '--stop', '--progressive', '--favicon', '--profile', '--site-data', '--profiles', '--private'], true);
 if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('CEF smoke cannot create profile'); }
 $_SERVER['argv'] = [$argv[0]]; // smoke profile is not a document to open
 $library = "$bundle/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework";
@@ -1336,6 +1421,7 @@ $smoke = match ($argv[2] ?? '') {
     '--profile' => new CefProfileSmoke($cef, $argv[3] ?? '', $argv[4] ?? ''),
     '--site-data' => new CefSiteDataSmoke($cef, $argv[3] ?? ''),
     '--profiles' => new CefProfileIsolationSmoke($cef, $argv[3] ?? '', $argv[4] ?? 'seed'),
+    '--private' => new CefPrivateSmoke($cef, $argv[3] ?? ''),
     '--http' => new CefHttpSmoke($cef),
     '--stop', '--progressive' => new CefStreamingSmoke($cef, $argv[3] ?? '', $argv[2] === '--stop'),
     default => new CefSmoke($cef, $interactive, $composition, $idle, $navigation),

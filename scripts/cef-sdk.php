@@ -12,15 +12,15 @@ Logger::setLevel(Logger::INFO);
 try {
     $mode = $argv[1] ?? '';
     $flags = array_slice($argv, 2);
-    $runModes = ['smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi', 'smoke-api', 'smoke-http', 'smoke-stop', 'smoke-progressive', 'smoke-find-scroll', 'smoke-favicon', 'smoke-profile', 'smoke-site-data', 'smoke-profile-reset', 'smoke-profiles', 'smoke-profiles-restart', 'smoke-profiles-reset', 'smoke-profiles-named-reset'];
+    $runModes = ['smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi', 'smoke-api', 'smoke-http', 'smoke-stop', 'smoke-progressive', 'smoke-find-scroll', 'smoke-favicon', 'smoke-profile', 'smoke-site-data', 'smoke-profile-reset', 'smoke-profiles', 'smoke-profiles-restart', 'smoke-profiles-reset', 'smoke-profiles-named-reset', 'smoke-private'];
     if (array_diff($flags, ['--diagnostic', '--fixture-keychain']) !== [] || count(array_unique($flags)) !== count($flags)
         || ($flags !== [] && !in_array($mode, $runModes, true)) || !in_array($mode, ['probe', 'helper', 'smoke-build', 'smoke-package', ...$runModes], true)) {
-        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle|smoke-navigation|smoke-multi|smoke-api|smoke-http|smoke-stop|smoke-progressive|smoke-find-scroll|smoke-favicon|smoke-profile|smoke-site-data|smoke-profile-reset|smoke-profiles|smoke-profiles-restart|smoke-profiles-reset|smoke-profiles-named-reset [--diagnostic] [--fixture-keychain]');
+        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle|smoke-navigation|smoke-multi|smoke-api|smoke-http|smoke-stop|smoke-progressive|smoke-find-scroll|smoke-favicon|smoke-profile|smoke-site-data|smoke-profile-reset|smoke-profiles|smoke-profiles-restart|smoke-profiles-reset|smoke-profiles-named-reset|smoke-private [--diagnostic] [--fixture-keychain]');
     }
     $diagnosticFlag = in_array('--diagnostic', $flags, true);
     if (in_array($mode, ['smoke-profile', 'smoke-profile-reset', 'smoke-profiles-restart', 'smoke-profiles-reset', 'smoke-profiles-named-reset'], true) && $diagnosticFlag) { throw new InvalidArgumentException('smoke-profile retains separate phase logs; --diagnostic is not supported'); }
     $fixtureKeychain = in_array('--fixture-keychain', $flags, true);
-    if (in_array($mode, ['smoke-http', 'smoke-stop', 'smoke-progressive', 'smoke-favicon', 'smoke-profile', 'smoke-site-data', 'smoke-profile-reset', 'smoke-profiles', 'smoke-profiles-restart', 'smoke-profiles-reset', 'smoke-profiles-named-reset'], true) && $fixtureKeychain) { throw new InvalidArgumentException('HTTP(S) preview requires the real test keychain; do not use --fixture-keychain'); }
+    if (in_array($mode, ['smoke-http', 'smoke-stop', 'smoke-progressive', 'smoke-favicon', 'smoke-profile', 'smoke-site-data', 'smoke-profile-reset', 'smoke-profiles', 'smoke-profiles-restart', 'smoke-profiles-reset', 'smoke-profiles-named-reset', 'smoke-private'], true) && $fixtureKeychain) { throw new InvalidArgumentException('HTTP(S) preview requires the real test keychain; do not use --fixture-keychain'); }
     $home = getenv('HOME');
     if (!is_string($home) || $home === '') { throw new RuntimeException('CEF: HOME is required for the SDK cache'); }
     $cache = "$home/Library/Caches/myphp/cef";
@@ -74,17 +74,18 @@ try {
         $profilesRestart = in_array($mode, ['smoke-profiles-restart', 'smoke-profiles-reset', 'smoke-profiles-named-reset'], true);
         $profileSmoke = $mode === 'smoke-profile' || $resetProfile || $profilesRestart;
         $siteData = $mode === 'smoke-site-data';
+        $private = $mode === 'smoke-private';
         $http = $argv[1] === 'smoke-http';
         $stop = $argv[1] === 'smoke-stop';
         $progressive = $argv[1] === 'smoke-progressive';
         $server = null;
         $streamURL = '';
-        if ($stop || $progressive || $favicon || $profileSmoke || $siteData || $profiles) {
+        if ($stop || $progressive || $favicon || $profileSmoke || $siteData || $profiles || $private) {
             $socket = stream_socket_server('tcp://127.0.0.1:0');
             if ($socket === false) { throw new RuntimeException('Cannot reserve local fixture port'); }
             $address = stream_socket_get_name($socket, false);
             fclose($socket);
-            $server = proc_open([PHP_BINARY, '-d', 'output_buffering=0', '-d', 'zlib.output_compression=0', '-S', $address, __DIR__ . '/../tests/' . (($profileSmoke || $siteData || $profiles) ? 'cef_profile_fixture.php' : ($favicon ? 'cef_navigation_fixture.php' : 'cef_slow_fixture.php'))],
+            $server = proc_open([PHP_BINARY, '-d', 'output_buffering=0', '-d', 'zlib.output_compression=0', '-S', $address, __DIR__ . '/../tests/' . (($profileSmoke || $siteData || $profiles || $private) ? 'cef_profile_fixture.php' : ($favicon ? 'cef_navigation_fixture.php' : 'cef_slow_fixture.php'))],
                 [0 => ['file', Cmd::NULL, 'r'], 1 => ['file', "$dir/http.log", 'w'], 2 => ['redirect', 1]], $pipes);
             if ($server === false) { throw new RuntimeException('Cannot launch local streaming fixture'); }
             register_shutdown_function(static function () use (&$server): void { if (is_resource($server)) { proc_terminate($server); proc_close($server); } });
@@ -103,6 +104,7 @@ try {
                 'smoke-profile-reset' => 'Testing complete profile reset after shutdown and fresh relaunch (real test keychain)',
                 'smoke-profiles', 'smoke-profiles-restart', 'smoke-profiles-reset' => 'Testing independent native profile contexts (real test keychain)',
                 'smoke-profiles-named-reset' => 'Testing a single named profile reset and deletion (synthetic storage, real keychain)',
+                'smoke-private' => 'Testing separate ephemeral private contexts and close acknowledgement',
                 'smoke-favicon' => 'Testing native favicon PNG and document changes (real test keychain)',
                 default => 'Testing a slow local page with an early rendering opportunity (real test keychain)',
             }, 'chromium');
@@ -197,6 +199,7 @@ try {
             'smoke-favicon' => ['--favicon', $streamURL],
             'smoke-site-data' => ['--site-data', $streamURL],
             'smoke-profiles' => ['--profiles', $streamURL, 'seed'],
+            'smoke-private' => ['--private', $streamURL],
             'smoke-multi' => ['--multi'],
             'smoke-navigation' => ['--navigation'],
             'smoke-idle' => ['--idle'],
@@ -277,6 +280,7 @@ try {
         $passed = match ($mode) {
             'smoke-site-data' => str_contains($output, 'CEF site data smoke passed; handlers 0/0'),
             'smoke-profiles' => str_contains($output, 'CEF profile isolation passed; handlers 0/0'),
+            'smoke-private' => str_contains($output, 'CEF private browsing smoke passed; handlers 0/0') && (glob($profile . '/profile-*') ?: []) === [],
             'smoke-favicon' => str_contains($output, 'CEF native favicon smoke passed'),
             'smoke-find-scroll' => str_contains($output, 'CEF native find scroll smoke passed'),
             'smoke-stop' => str_contains($output, 'CEF public stop-load smoke passed'),

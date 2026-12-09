@@ -41,7 +41,7 @@ final class WebView
     public function __construct(private readonly Window $host, WebViewOptions $o)
     {
         $this->engine = $o->engine;
-        if ($o->engine !== WebEngine::Chromium && $o->chromiumProfile !== null) { throw new Platform\Unsupported('Chromium profile IDs are not system WebView sessions'); }
+        if ($o->engine !== WebEngine::Chromium && ($o->chromiumProfile !== null || $o->chromiumPrivate !== null)) { throw new Platform\Unsupported('Chromium profile IDs are not system WebView sessions'); }
         if ($o->engine === WebEngine::Chromium) {
             [$backendPage, $this->native] = Plugins\Chromium\Preview::make($host, $o);
             $this->page = new Page($host, $this, 0, 0, $o->page, backendPage: $backendPage);
