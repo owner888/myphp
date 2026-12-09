@@ -21,4 +21,8 @@ enum PageEventKind: int
     case SiteDataCleared = 13;
     case PermissionAsked = 14;
     case PermissionCanceled = 15;
+    case AuthAsked = 16;
+    case AuthCanceled = 17;
+    case FileSelectionAsked = 18;
+    case FileSelectionCanceled = 19;
 }

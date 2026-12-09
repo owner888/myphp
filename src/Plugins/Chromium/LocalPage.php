@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Chromium;
 
 use Closure;
-use MyPHP\{App, Download, DownloadProgress, DownloadStatus, FindOptions, FindResult, Logger, PermissionDecision, PermissionRequest, Window};
+use MyPHP\{App, Download, DownloadProgress, DownloadStatus, FileSelectionRequest, FindOptions, FindResult, Logger, PermissionDecision, PermissionRequest, Window};
 use MyPHP\Platform;
 use MyPHP\Platform\Unsupported;
 use RuntimeException;
@@ -14,7 +14,7 @@ use WeakReference;
 final class LocalPage implements Platform\Page
 {
     public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null, $onAddress = null, $onNewTab = null, $onFavicon = null;
-    public ?Closure $onOpen = null, $onClosedByPage = null, $onPanel = null, $onContextMenu = null, $onPermission = null;
+    public ?Closure $onOpen = null, $onClosedByPage = null, $onPanel = null, $onContextMenu = null, $onPermission = null, $onFiles = null;
     public ?Closure $onDownload = null, $onDownloadDone = null, $onDownloadProgress = null, $onScheme = null, $onSchemeDownload = null, $onAuth = null, $onCertificate = null;
     private bool $closed = false;
     private int $findRequest = 0;
@@ -24,7 +24,7 @@ final class LocalPage implements Platform\Page
     private ?FindOptions $findActivation = null;
     private int $siteDataRequest = 0;
     private ?Closure $siteDataCompletion = null;
-    private int $permissionToken = 0;
+    private int $permissionToken = 0, $authToken = 0, $fileSelectionToken = 0;
     private readonly WeakReference $window;
 
     public function __construct(public readonly PageHandle $page, Window $window)
@@ -68,6 +68,18 @@ final class LocalPage implements Platform\Page
                     $completion(new FindResult($e->code, $e->flags));
                 }
                 break;
+            case PageEventKind::FileSelectionAsked:
+                $this->fileSelectionRequested($e);
+                break;
+            case PageEventKind::FileSelectionCanceled:
+                if ($this->fileSelectionToken === $e->request) { $this->fileSelectionToken = 0; }
+                break;
+            case PageEventKind::AuthAsked:
+                $this->authRequested($e);
+                break;
+            case PageEventKind::AuthCanceled:
+                if ($this->authToken === $e->request) { $this->authToken = 0; }
+                break;
             case PageEventKind::PermissionAsked:
                 $this->permissionRequested($e);
                 break;
@@ -104,6 +116,64 @@ final class LocalPage implements Platform\Page
                 }
                 break;
         }
+    }
+
+    private function fileSelectionRequested(PageEvent $e): void
+    {
+        if (!$this->page->fileSelectionPending($e->request)) { return; }
+        $extensions = $e->text === '' ? [] : explode(';', $e->text);
+        $request = new FileSelectionRequest($e->url, ($e->flags & 1) !== 0, $extensions);
+        $this->fileSelectionToken = $e->request;
+        $weak = WeakReference::create($this);
+        App::go(static function () use ($weak, $e, $request): void {
+            $self = $weak->get();
+            if ($self === null || $self->closed || $self->fileSelectionToken !== $e->request || !$self->page->fileSelectionPending($e->request)) { return; }
+            $paths = [];
+            try {
+                $answer = ($self->onFiles)?->__invoke($request);
+                if (is_array($answer)) { $paths = $answer; }
+            } catch (\Throwable) { Logger::warn('Chromium file selection handler failed', 'chromium'); }
+            if ($self->closed || $self->fileSelectionToken !== $e->request) { return; }
+            $self->fileSelectionToken = 0;
+            if (!$self->page->decideFileSelection($e->request, $paths)) { Logger::debug('Chromium stale file selection discarded', 'chromium'); }
+        });
+    }
+
+    public function setFileSelectionRequests(bool $enabled): void
+    {
+        if (!$enabled) { $this->fileSelectionToken = 0; }
+        if (!$this->closed && !$this->page->setFileSelectionRequests($enabled)) { throw new RuntimeException('Chromium file selection policy refused'); }
+    }
+
+    private function authRequested(PageEvent $e): void
+    {
+        if (!$this->page->authPending($e->request)) { return; }
+        $host = parse_url($e->url, PHP_URL_HOST);
+        $scheme = match ($e->flags) { 1 => 'basic', 2 => 'digest', default => '' };
+        if (!is_string($host) || $host === '' || $scheme === '' || $e->code <= 0 || $e->code > 65535) {
+            $this->page->decideAuth($e->request, '', ''); return;
+        }
+        $this->authToken = $e->request;
+        $weak = WeakReference::create($this);
+        App::go(static function () use ($weak, $e, $host, $scheme): void {
+            $self = $weak->get();
+            if ($self === null || $self->closed || $self->authToken !== $e->request || !$self->page->authPending($e->request)) { return; }
+            $user = $password = '';
+            try {
+                $answer = ($self->onAuth)?->__invoke($host, $e->code, $e->text, $scheme, false, $e->url);
+                if (is_array($answer) && is_string($answer[0] ?? null) && is_string($answer[1] ?? null)) { [$user, $password] = $answer; }
+            } catch (\Throwable) { Logger::warn('Chromium authentication handler failed', 'chromium'); }
+            unset($answer);
+            if ($self->closed || $self->authToken !== $e->request) { return; }
+            $self->authToken = 0;
+            if (!$self->page->decideAuth($e->request, $user, $password)) { Logger::debug('Chromium stale authentication answer discarded', 'chromium'); }
+        });
+    }
+
+    public function setAuthRequests(bool $enabled): void
+    {
+        if (!$enabled) { $this->authToken = 0; }
+        if (!$this->closed && !$this->page->setAuthRequests($enabled)) { throw new RuntimeException('Chromium authentication policy refused'); }
     }
 
     private function permissionRequested(PageEvent $e): void
@@ -238,7 +308,7 @@ final class LocalPage implements Platform\Page
     {
         if ($this->closed) { return; }
         $this->closed = true;
-        $this->permissionToken = 0;
+        $this->permissionToken = 0; $this->authToken = 0; $this->fileSelectionToken = 0;
         if (($completion = $this->siteDataCompletion) !== null) {
             $this->siteDataCompletion = null;
             App::later(static fn() => $completion(false));

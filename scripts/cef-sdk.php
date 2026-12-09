@@ -12,15 +12,15 @@ Logger::setLevel(Logger::INFO);
 try {
     $mode = $argv[1] ?? '';
     $flags = array_slice($argv, 2);
-    $runModes = ['smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi', 'smoke-api', 'smoke-http', 'smoke-stop', 'smoke-progressive', 'smoke-find-scroll', 'smoke-favicon', 'smoke-profile', 'smoke-site-data', 'smoke-profile-reset', 'smoke-profiles', 'smoke-profiles-restart', 'smoke-profiles-reset', 'smoke-profiles-named-reset', 'smoke-private', 'smoke-permissions', 'smoke-permissions-restart'];
+    $runModes = ['smoke', 'smoke-ui', 'smoke-composition', 'smoke-diagnostic', 'smoke-idle', 'smoke-navigation', 'smoke-multi', 'smoke-api', 'smoke-http', 'smoke-stop', 'smoke-progressive', 'smoke-find-scroll', 'smoke-favicon', 'smoke-profile', 'smoke-site-data', 'smoke-profile-reset', 'smoke-profiles', 'smoke-profiles-restart', 'smoke-profiles-reset', 'smoke-profiles-named-reset', 'smoke-private', 'smoke-permissions', 'smoke-permissions-restart', 'smoke-auth', 'smoke-certificates', 'smoke-upload'];
     if (array_diff($flags, ['--diagnostic', '--fixture-keychain']) !== [] || count(array_unique($flags)) !== count($flags)
         || ($flags !== [] && !in_array($mode, $runModes, true)) || !in_array($mode, ['probe', 'helper', 'smoke-build', 'smoke-package', ...$runModes], true)) {
-        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle|smoke-navigation|smoke-multi|smoke-api|smoke-http|smoke-stop|smoke-progressive|smoke-find-scroll|smoke-favicon|smoke-profile|smoke-site-data|smoke-profile-reset|smoke-profiles|smoke-profiles-restart|smoke-profiles-reset|smoke-profiles-named-reset|smoke-private|smoke-permissions|smoke-permissions-restart [--diagnostic] [--fixture-keychain]');
+        throw new InvalidArgumentException('Usage: php -d ffi.enable=1 scripts/cef-sdk.php probe|helper|smoke-build|smoke-package|smoke|smoke-ui|smoke-composition|smoke-diagnostic|smoke-idle|smoke-navigation|smoke-multi|smoke-api|smoke-http|smoke-stop|smoke-progressive|smoke-find-scroll|smoke-favicon|smoke-profile|smoke-site-data|smoke-profile-reset|smoke-profiles|smoke-profiles-restart|smoke-profiles-reset|smoke-profiles-named-reset|smoke-private|smoke-permissions|smoke-permissions-restart|smoke-auth|smoke-certificates|smoke-upload [--diagnostic] [--fixture-keychain]');
     }
     $diagnosticFlag = in_array('--diagnostic', $flags, true);
     if (in_array($mode, ['smoke-profile', 'smoke-profile-reset', 'smoke-profiles-restart', 'smoke-profiles-reset', 'smoke-profiles-named-reset', 'smoke-permissions-restart'], true) && $diagnosticFlag) { throw new InvalidArgumentException('smoke-profile retains separate phase logs; --diagnostic is not supported'); }
     $fixtureKeychain = in_array('--fixture-keychain', $flags, true);
-    if (in_array($mode, ['smoke-http', 'smoke-stop', 'smoke-progressive', 'smoke-favicon', 'smoke-profile', 'smoke-site-data', 'smoke-profile-reset', 'smoke-profiles', 'smoke-profiles-restart', 'smoke-profiles-reset', 'smoke-profiles-named-reset', 'smoke-private', 'smoke-permissions', 'smoke-permissions-restart'], true) && $fixtureKeychain) { throw new InvalidArgumentException('HTTP(S) preview requires the real test keychain; do not use --fixture-keychain'); }
+    if (in_array($mode, ['smoke-http', 'smoke-stop', 'smoke-progressive', 'smoke-favicon', 'smoke-profile', 'smoke-site-data', 'smoke-profile-reset', 'smoke-profiles', 'smoke-profiles-restart', 'smoke-profiles-reset', 'smoke-profiles-named-reset', 'smoke-private', 'smoke-permissions', 'smoke-permissions-restart', 'smoke-auth', 'smoke-certificates', 'smoke-upload'], true) && $fixtureKeychain) { throw new InvalidArgumentException('HTTP(S) preview requires the real test keychain; do not use --fixture-keychain'); }
     $home = getenv('HOME');
     if (!is_string($home) || $home === '') { throw new RuntimeException('CEF: HOME is required for the SDK cache'); }
     $cache = "$home/Library/Caches/myphp/cef";
@@ -77,18 +77,41 @@ try {
         $siteData = $mode === 'smoke-site-data';
         $private = $mode === 'smoke-private';
         $permissions = $mode === 'smoke-permissions' || $permissionRestart;
+        $auth = $mode === 'smoke-auth';
+        $certificates = $mode === 'smoke-certificates';
+        $upload = $mode === 'smoke-upload';
+        $uploadFixture = "$dir/upload-fixture";
+        if ($upload) {
+            mkdir($uploadFixture, 0700);
+            file_put_contents("$uploadFixture/fixture-one.txt", "myphp synthetic one\n");
+            file_put_contents("$uploadFixture/fixture-two.txt", "myphp synthetic two\n");
+        }
         $http = $argv[1] === 'smoke-http';
         $stop = $argv[1] === 'smoke-stop';
         $progressive = $argv[1] === 'smoke-progressive';
         $server = null;
         $streamURL = '';
-        if ($stop || $progressive || $favicon || $profileSmoke || $siteData || $profiles || $private || $permissions) {
+        if ($stop || $progressive || $favicon || $profileSmoke || $siteData || $profiles || $private || $permissions || $auth || $certificates || $upload) {
             $socket = stream_socket_server('tcp://127.0.0.1:0');
             if ($socket === false) { throw new RuntimeException('Cannot reserve local fixture port'); }
             $address = stream_socket_get_name($socket, false);
             fclose($socket);
-            $server = proc_open([PHP_BINARY, '-d', 'output_buffering=0', '-d', 'zlib.output_compression=0', '-S', $address, __DIR__ . '/../tests/' . ($permissions ? 'cef_permission_fixture.php' : (($profileSmoke || $siteData || $profiles || $private) ? 'cef_profile_fixture.php' : ($favicon ? 'cef_navigation_fixture.php' : 'cef_slow_fixture.php')))],
-                [0 => ['file', Cmd::NULL, 'r'], 1 => ['file', "$dir/http.log", 'w'], 2 => ['redirect', 1]], $pipes);
+            if ($certificates) {
+                // New untrusted test certificate; never install it in trust
+                // stores or disable Chromium's normal certificate checks.
+                file_put_contents("$dir/tls.cnf", "[req]\nprompt=no\ndistinguished_name=dn\nx509_extensions=ext\n[dn]\nCN=127.0.0.1\n[ext]\nsubjectAltName=IP:127.0.0.1\n");
+                Cmd::run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-config', "$dir/tls.cnf", '-keyout', "$dir/tls-key.pem", '-out', "$dir/tls-cert.pem"]);
+                chmod("$dir/tls-key.pem", 0600);
+                $serverCommand = ['openssl', 's_server', '-accept', $address, '-cert', "$dir/tls-cert.pem", '-key', "$dir/tls-key.pem", '-www'];
+            } else {
+                $fixture = match (true) {
+                    $auth => 'cef_auth_fixture.php', $permissions => 'cef_permission_fixture.php', $upload => 'cef_upload_fixture.php',
+                    $profileSmoke || $siteData || $profiles || $private => 'cef_profile_fixture.php',
+                    $favicon => 'cef_navigation_fixture.php', default => 'cef_slow_fixture.php',
+                };
+                $serverCommand = [PHP_BINARY, '-d', 'output_buffering=0', '-d', 'zlib.output_compression=0', '-S', $address, __DIR__ . '/../tests/' . $fixture];
+            }
+            $server = proc_open($serverCommand, [0 => ['file', Cmd::NULL, 'r'], 1 => ['file', "$dir/http.log", 'w'], 2 => ['redirect', 1]], $pipes);
             if ($server === false) { throw new RuntimeException('Cannot launch local streaming fixture'); }
             register_shutdown_function(static function () use (&$server): void { if (is_resource($server)) { proc_terminate($server); proc_close($server); } });
             $ready = false;
@@ -99,7 +122,7 @@ try {
                 usleep(100_000);
             }
             if (!$ready) { throw new RuntimeException('Local streaming fixture did not start'); }
-            $streamURL = "http://$address/";
+            $streamURL = ($certificates ? 'https://' : 'http://') . $address . '/';
             Logger::info(match ($mode) {
                 'smoke-site-data' => 'Testing origin-scoped site data clearing (real test keychain)',
                 'smoke-profile' => 'Testing synthetic persistent profile across clean process restarts (real test keychain)',
@@ -108,6 +131,9 @@ try {
                 'smoke-profiles-named-reset' => 'Testing a single named profile reset and deletion (synthetic storage, real keychain)',
                 'smoke-private' => 'Testing separate ephemeral private contexts and close acknowledgement',
                 'smoke-permissions', 'smoke-permissions-restart' => 'Testing native site permission decisions with loopback fixture (no position/device or notification delivery)',
+                'smoke-auth' => 'Testing native HTTP Basic/Digest challenge lifecycle with synthetic loopback credentials',
+                'smoke-certificates' => 'Testing strict rejection of a new self-signed loopback TLS certificate',
+                'smoke-upload' => 'Testing actual file-input single/multiple multipart uploads with isolated synthetic files',
                 'smoke-favicon' => 'Testing native favicon PNG and document changes (real test keychain)',
                 default => 'Testing a slow local page with an early rendering opportunity (real test keychain)',
             }, 'chromium');
@@ -206,6 +232,9 @@ try {
             'smoke-profiles' => ['--profiles', $streamURL, 'seed'],
             'smoke-private' => ['--private', $streamURL],
             'smoke-permissions' => ['--permissions', $streamURL],
+            'smoke-auth' => ['--auth', $streamURL],
+            'smoke-certificates' => ['--certificates', $streamURL],
+            'smoke-upload' => ['--upload', $streamURL, $uploadFixture],
             'smoke-multi' => ['--multi'],
             'smoke-navigation' => ['--navigation'],
             'smoke-idle' => ['--idle'],
@@ -288,6 +317,9 @@ try {
             'smoke-profiles' => str_contains($output, 'CEF profile isolation passed; handlers 0/0'),
             'smoke-private' => str_contains($output, 'CEF private browsing smoke passed; handlers 0/0') && (glob($profile . '/profile-*') ?: []) === [],
             'smoke-permissions' => str_contains($output, 'CEF permission smoke passed; handlers 0/0'),
+            'smoke-auth' => str_contains($output, 'CEF authentication smoke passed; handlers 0/0'),
+            'smoke-certificates' => str_contains($output, 'CEF strict certificate smoke passed; handlers 0/0'),
+            'smoke-upload' => str_contains($output, 'CEF file upload smoke passed; handlers 0/0'),
             'smoke-favicon' => str_contains($output, 'CEF native favicon smoke passed'),
             'smoke-find-scroll' => str_contains($output, 'CEF native find scroll smoke passed'),
             'smoke-stop' => str_contains($output, 'CEF public stop-load smoke passed'),

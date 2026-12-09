@@ -330,17 +330,32 @@ final class Page
      *     $page->setAuthHandler(fn(AuthRequest $r) => $r->host === 'router.lan' && !$r->isProxy
      *         ? new AuthResponse('admin', $password) : new AuthResponse());
      *
-     * To ask the user, $fn can cancel and show the app's own prompt, then
-     * reload() once it has the credentials. Null restores WebKit's
-     * handling, which shows no prompt: the page gets the server's refusal.
+     * Chromium preview supports explicit same-navigation-origin Basic/Digest
+     * server challenges over HTTPS or loopback HTTP. The handler runs on a
+     * later app Fiber, so it can show Dialog::login without reentering CEF.
+     * Other schemes/proxies/new challenges without a handler are denied;
+     * native same-context session credentials may still be reused.
+     * System engines retain their existing behavior.
      * @param ?Closure(AuthRequest): AuthResponse $fn
      */
     public function setAuthHandler(?Closure $fn): void
     {
-        $this->web->onAuth = $fn === null ? null : static function (string $host, int $port, string $realm, string $scheme, bool $proxy) use ($fn): array {
-            $r = $fn(new AuthRequest($host, $port, $realm, $scheme, $proxy));
+        $this->web->onAuth = $fn === null ? null : static function (string $host, int $port, string $realm, string $scheme, bool $proxy, string $origin = '') use ($fn): array {
+            $r = $fn(new AuthRequest($host, $port, $realm, $scheme, $proxy, $origin));
             return [$r->username, $r->password];
         };
+        if ($this->web instanceof Plugins\Chromium\LocalPage) { $this->web->setAuthRequests($fn !== null); }
+    }
+
+    /** Opt in to Chromium's user file-input chooser. The trusted application
+     * must return only the regular files explicitly selected by the user,
+     * or null/[] to cancel. No default path, folder or save mode is enabled.
+     * @param ?Closure(FileSelectionRequest): (?array) $fn */
+    public function setFileSelectionHandler(?Closure $fn): void
+    {
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Custom file selection handler requires Chromium'); }
+        $this->web->onFiles = $fn;
+        $this->web->setFileSelectionRequests($fn !== null);
     }
 
     /**
@@ -358,11 +373,14 @@ final class Page
      *     $page->setCertificateErrorHandler(fn(CertificateError $e) => $e->host === 'dev.example'
      *         && hash('sha256', $e->certificate) === DEV_CERTIFICATE_SHA256);
      *
-     * Null restores the default.
+     * System engines only; Chromium preview always rejects invalid
+     * certificates and refuses a non-null exception handler. Null restores
+     * the system default.
      * @param ?Closure(CertificateError): bool $fn
      */
     public function setCertificateErrorHandler(?Closure $fn): void
     {
+        if ($this->web instanceof Plugins\Chromium\LocalPage && $fn !== null) { throw new Platform\Unsupported('Chromium preview does not allow certificate exceptions'); }
         $this->web->onCertificate = $fn === null ? null : static fn(string $url, string $host, string $error, string $der): bool => $fn(new CertificateError($url, $host, $error, $der)) === true;
     }
 

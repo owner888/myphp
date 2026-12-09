@@ -58,7 +58,7 @@ final class Dialog
     }
 
     /**
-     * @internal an alert asking for a user's name and password, as $window's
+     * A native sign-in prompt asking for a user's name and password, as $window's
      * sheet (app-modal without one), as IINA's quickUsernamePasswordPanel:
      * $prompt over $detail, a field of each, $user's and $password's their
      * placeholders, the password's a secure one. Both, or null when

@@ -16,5 +16,7 @@ final class AuthRequest
         public readonly string $scheme,
         /** A proxy asks rather than the server. */
         public readonly bool $isProxy = false,
+        /** Canonical requesting origin when supplied by the engine (Chromium). */
+        public readonly string $origin = '',
     ) {}
 }

@@ -10,6 +10,7 @@
 #include <cstring>
 #include <deque>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -20,6 +21,7 @@
 #include "include/capi/cef_browser_capi.h"
 #include "include/capi/cef_client_capi.h"
 #include "include/capi/cef_context_menu_handler_capi.h"
+#include "include/capi/cef_auth_callback_capi.h"
 #include "include/capi/cef_devtools_message_observer_capi.h"
 #include "include/capi/cef_parser_capi.h"
 #include "include/capi/cef_values_capi.h"
@@ -44,7 +46,7 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
 enum PermissionBits { Camera = 1, Microphone = 2, Geolocation = 4, Notifications = 8 };
 enum PermissionDecision { DenyPermission = 0, AllowPermission = 1, DismissPermission = 2 };
@@ -78,6 +80,19 @@ struct NativePermission {
     cef_permission_prompt_callback_t* prompt = nullptr;
     bool deciding = false;
 };
+struct NativeAuth {
+    uint64_t request = 0, navigation = 0;
+    std::string url, host, realm, scheme;
+    int port = 0;
+    bool published = false;
+    cef_auth_callback_t* callback = nullptr;
+};
+struct NativeFileSelection {
+    uint64_t request = 0;
+    std::string origin;
+    bool multiple = false;
+    cef_file_dialog_callback_t* callback = nullptr;
+};
 struct PageState {
     cef_browser_t* browser = nullptr; // owned until on_before_close
     std::string contextId;
@@ -94,6 +109,15 @@ struct PageState {
     bool closing = false, closed = false, tabRequests = false;
     bool permissionRequests = false;
     std::unique_ptr<NativePermission> permission;
+    // Auth arrives on CEF's IO thread. Only this short locked slot is
+    // shared with it; native view state and the event deque remain UI-only.
+    std::mutex authMutex;
+    bool authEnabled = false;
+    uint64_t authNavigation = 0;
+    std::string authOrigin;
+    std::unique_ptr<NativeAuth> auth;
+    bool fileSelectionRequests = false;
+    std::unique_ptr<NativeFileSelection> fileSelection;
     std::atomic<bool> downloadRequests{false}; // also read by the IO-thread policy
     std::string approvedDownloadURL; // one explicit user request, consumed once
     std::unordered_map<uint32_t, NativeDownload> downloads;
@@ -281,7 +305,117 @@ void authorizeMediaPermission(std::shared_ptr<PageState> page, uint64_t request)
     }
     finishPermission(page, AllowPermission);
 }
-// Browser callbacks below are all on the UI thread.
+std::atomic<uint64_t> nextAuthRequest{1};
+void finishAuth(std::unique_ptr<NativeAuth> pending, const char* username = nullptr, const char* password = nullptr) {
+    if (!pending || !pending->callback) return;
+    if (username && password && (*username || *password)) {
+        String user(username), pass(password);
+        pending->callback->cont(pending->callback, &user.value, &pass.value);
+    } else { pending->callback->cancel(pending->callback); }
+    release(pending->callback);
+}
+// UI thread. Cancel the old challenge before assigning the next navigation
+// origin. The IO callback cannot publish a late answer under the new epoch.
+void changeAuthNavigation(const std::shared_ptr<PageState>& page, const std::string& origin, bool disable = false) {
+    std::unique_ptr<NativeAuth> pending;
+    {
+        std::lock_guard lock(page->authMutex);
+        ++page->authNavigation; page->authOrigin = origin;
+        if (disable) page->authEnabled = false;
+        pending = std::move(page->auth);
+    }
+    if (pending && pending->published) page->post({AuthCanceled, 0, 0, {}, {}, pending->request});
+    finishAuth(std::move(pending));
+}
+std::string lowerASCII(std::string value) {
+    for (char& c : value) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    return value;
+}
+bool authHostMatches(const std::string& origin, const std::string& host, int port) {
+    const size_t start = origin.rfind("https://", 0) == 0 ? 8 : 7;
+    const auto end = origin.find('/', start);
+    auto authority = origin.substr(start, end - start);
+    std::string expectedHost = authority;
+    int expectedPort = start == 8 ? 443 : 80;
+    size_t colon = std::string::npos;
+    if (!authority.empty() && authority.front() == '[') {
+        const auto bracket = authority.find(']');
+        if (bracket == std::string::npos) return false;
+        expectedHost = authority.substr(1, bracket - 1);
+        if (bracket + 1 < authority.size()) colon = bracket + 1;
+    } else { colon = authority.find(':'); if (colon != std::string::npos) expectedHost = authority.substr(0, colon); }
+    if (colon != std::string::npos) {
+        if (authority[colon] != ':') return false;
+        try { expectedPort = std::stoi(authority.substr(colon + 1)); } catch (...) { return false; }
+    }
+    auto actualHost = lowerASCII(host);
+    if (actualHost.size() >= 2 && actualHost.front() == '[' && actualHost.back() == ']') actualHost = actualHost.substr(1, actualHost.size() - 2);
+    return lowerASCII(expectedHost) == actualHost && expectedPort == port;
+}
+// Called on the main queue, never directly from the IO callback. The block
+// owns a page value, not a reference to a transient request handler.
+void publishAuth(std::shared_ptr<PageState> page, uint64_t request) {
+    std::unique_ptr<NativeAuth> rejected;
+    Event event;
+    {
+        std::lock_guard lock(page->authMutex);
+        if (!page->auth || page->auth->request != request) return;
+        auto& pending = *page->auth;
+        const auto origin = httpOrigin(pending.url);
+        const auto scheme = lowerASCII(pending.scheme);
+        if (!page->authEnabled || pending.navigation != page->authNavigation || page->closing || page->closed || page->overflow
+            || !permissionOrigin(origin) || origin != page->authOrigin || !authHostMatches(origin, pending.host, pending.port)
+            || (scheme != "basic" && scheme != "digest")) {
+            rejected = std::move(page->auth);
+        } else {
+            auto realm = pending.realm;
+            if (realm.size() > 512 || std::any_of(realm.begin(), realm.end(), [](unsigned char c) { return c < 0x20 || c == 0x7f; })) realm.clear();
+            pending.published = true;
+            event = {AuthAsked, pending.port, scheme == "basic" ? 1 : 2, origin, realm, pending.request};
+        }
+    }
+    if (rejected) { finishAuth(std::move(rejected)); return; }
+    page->post(std::move(event));
+    if (page->overflow) changeAuthNavigation(page, {});
+}
+uint64_t nextFileSelection = 1;
+void cancelFileSelection(const std::shared_ptr<PageState>& page) {
+    auto pending = std::move(page->fileSelection);
+    if (!pending) return;
+    page->post({FileSelectionCanceled, 0, 0, {}, {}, pending->request});
+    pending->callback->cancel(pending->callback); release(pending->callback);
+}
+std::string fileExtensions(cef_string_list_t filters, cef_string_list_t expanded) {
+    // Only bounded literal extension hints. MIME-only/unknown hints do not
+    // widen filesystem permissions; the system picker still selects files.
+    std::vector<std::string> extensions;
+    for (auto list : {filters, expanded}) {
+        if (!list) continue;
+        const size_t count = std::min<size_t>(cef_string_list_size(list), 128);
+        for (size_t i = 0; i < count && extensions.size() < 128; ++i) {
+            cef_string_t value{};
+            if (!cef_string_list_value(list, i, &value)) continue;
+            const auto text = value.length <= 4096 ? utf8(&value) : std::string{};
+            cef_string_utf16_clear(&value);
+            size_t start = 0;
+            while (start < text.size() && extensions.size() < 128) {
+                const auto end = text.find(';', start);
+                auto ext = lowerASCII(text.substr(start, end - start));
+                if (!ext.empty() && ext.front() == '.') ext.erase(0, 1);
+                if (!ext.empty() && ext.size() <= 24 && std::all_of(ext.begin(), ext.end(), [](unsigned char c) {
+                    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
+                }) && std::find(extensions.begin(), extensions.end(), ext) == extensions.end()) extensions.push_back(ext);
+                if (end == std::string::npos) break;
+                start = end + 1;
+            }
+        }
+    }
+    std::string result;
+    for (const auto& ext : extensions) { if (!result.empty()) result += ';'; result += ext; }
+    return result;
+}
+// Browser callbacks below are all on the UI thread except explicitly
+// documented IO resource and authentication callbacks.
 bool initialized = false, ready = false, pumping = false;
 int initExitCode = -1; // preflight failure until cef_initialize has a result
 std::unordered_map<uint64_t, std::shared_ptr<PageState>> pages;
@@ -521,6 +655,7 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
         if (frame->is_main(frame)) {
             auto& page = Ref<cef_load_handler_t>::fromApi(self)->page;
             cancelPermission(page);
+            cancelFileSelection(page);
             page->findRequest = 0; // old document's pending search is no longer current
             page->approvedDownloadURL.clear(); // unused approval belongs to the prior document
             ++page->faviconRevision;
@@ -582,8 +717,12 @@ void requestNewTab(const std::shared_ptr<PageState>& page, cef_frame_t* frame, c
 cef_request_handler_t* requestHandler(cef_client_t* client) {
     auto* handler = Ref<cef_request_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
     handler->on_before_browse = [](cef_request_handler_t* self, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request, int, int) -> int {
-        const bool allowed = allowedDocument(requestURL(request));
-        if (allowed && frame && frame->is_main(frame)) { cancelPermission(Ref<cef_request_handler_t>::fromApi(self)->page); }
+        const auto url = requestURL(request);
+        const bool allowed = allowedDocument(url);
+        if (allowed && frame && frame->is_main(frame)) {
+            auto page = Ref<cef_request_handler_t>::fromApi(self)->page;
+            cancelPermission(page); cancelFileSelection(page); changeAuthNavigation(page, httpOrigin(url));
+        }
         release(request); release(frame); release(source);
         return !allowed;
     };
@@ -599,6 +738,40 @@ cef_request_handler_t* requestHandler(cef_client_t* client) {
         if (!allowedResource(url) || (isDownload && (!remoteEnabled || !page->downloadRequests.load() || !httpURL(url)))) { *disableDefault = 1; }
         release(request); release(frame); release(source);
         return nullptr;
+    };
+    handler->get_auth_credentials = [](cef_request_handler_t* self, cef_browser_t* source, const cef_string_t* origin, int proxy,
+        const cef_string_t* host, int port, const cef_string_t* realm, const cef_string_t* scheme, cef_auth_callback_t* callback) -> int {
+        // IO thread: copy bounded challenge data; never touch AppKit, the
+        // native page event deque or PHP. CEF's AuthCallbackImpl continues
+        // on its own bound UI sequence in the pinned SDK implementation.
+        auto page = Ref<cef_request_handler_t>::fromApi(self)->page;
+        uint64_t accepted = 0;
+        if (remoteEnabled && !proxy && callback && origin && origin->length <= 8192 && host && host->length <= 512
+            && scheme && scheme->length <= 32 && (!realm || realm->length <= 1024) && port > 0 && port <= 65535) {
+            auto pending = std::make_unique<NativeAuth>();
+            pending->url = utf8(origin); pending->host = utf8(host); pending->port = port; pending->realm = utf8(realm); pending->scheme = utf8(scheme);
+            std::lock_guard lock(page->authMutex);
+            if (page->authEnabled && !page->authOrigin.empty() && !page->auth) {
+                pending->navigation = page->authNavigation; pending->request = nextAuthRequest++;
+                pending->callback = callback; callback = nullptr;
+                accepted = pending->request; page->auth = std::move(pending);
+            }
+        }
+        if (accepted) dispatch_async(dispatch_get_main_queue(), ^{ publishAuth(page, accepted); });
+        release(callback); release(source);
+        return accepted ? 1 : 0;
+    };
+    handler->on_certificate_error = [](cef_request_handler_t*, cef_browser_t* source, cef_errorcode_t, const cef_string_t*, cef_sslinfo_t* ssl, cef_callback_t* callback) -> int {
+        // Strict Chromium validation. Never continue an invalid connection.
+        release(ssl); release(callback); release(source); return 0;
+    };
+    handler->on_select_client_certificate = [](cef_request_handler_t*, cef_browser_t* source, int, const cef_string_t*, int,
+        size_t count, cef_x509_certificate_t* const* certificates, cef_select_client_certificate_callback_t* callback) -> int {
+        // No client identity selection in this preview, including native
+        // fallback prompts. Continue without disclosing a client certificate.
+        callback->select(callback, nullptr);
+        for (size_t i = 0; i < count; ++i) release(certificates[i]);
+        release(callback); release(source); return 1;
     };
     return handler;
 }
@@ -874,10 +1047,25 @@ cef_permission_handler_t* permissionHandler(cef_client_t* client) {
     };
     return handler;
 }
-cef_dialog_handler_t* dialogHandler(cef_client_t*) {
-    auto* handler = Ref<cef_dialog_handler_t>::make();
-    handler->on_file_dialog = [](cef_dialog_handler_t*, cef_browser_t* source, cef_file_dialog_mode_t, const cef_string_t*, const cef_string_t*, cef_string_list_t, cef_string_list_t, cef_string_list_t, cef_file_dialog_callback_t* callback) -> int {
-        callback->cancel(callback); release(callback); release(source); return 1;
+cef_dialog_handler_t* dialogHandler(cef_client_t* client) {
+    auto* handler = Ref<cef_dialog_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
+    handler->on_file_dialog = [](cef_dialog_handler_t* self, cef_browser_t* source, cef_file_dialog_mode_t mode, const cef_string_t*, const cef_string_t*,
+        cef_string_list_t filters, cef_string_list_t extensions, cef_string_list_t, cef_file_dialog_callback_t* callback) -> int {
+        auto page = Ref<cef_dialog_handler_t>::fromApi(self)->page;
+        const auto origin = mainOrigin(page);
+        // CEF enforces web file-input user activation. This API has no
+        // initiating frame, so the preview only offers a main-only page.
+        // Ignore renderer-supplied title/default path and refuse folder/save.
+        if (remoteEnabled && page->fileSelectionRequests && !page->closing && !page->fileSelection && !page->overflow && permissionOrigin(origin)
+            && source && source->get_frame_count(source) == 1 && (mode == FILE_DIALOG_OPEN || mode == FILE_DIALOG_OPEN_MULTIPLE)) {
+            auto pending = std::make_unique<NativeFileSelection>();
+            pending->request = nextFileSelection++; pending->origin = origin; pending->multiple = mode == FILE_DIALOG_OPEN_MULTIPLE; pending->callback = callback;
+            page->post({FileSelectionAsked, 0, pending->multiple ? 1 : 0, origin, fileExtensions(filters, extensions), pending->request});
+            page->fileSelection = std::move(pending); callback = nullptr;
+            if (page->overflow) cancelFileSelection(page);
+        }
+        if (callback) { callback->cancel(callback); release(callback); }
+        release(source); return 1;
     };
     return handler;
 }
@@ -907,6 +1095,8 @@ cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
         auto page = Ref<cef_life_span_handler_t>::fromApi(self)->page;
         cancelDownloads(page);
         cancelPermission(page);
+        cancelFileSelection(page);
+        changeAuthNavigation(page, {}, true);
         page->siteDataRequest = 0;
         release(page->siteDataObserver);
         page->siteDataObserver = nullptr;
@@ -935,6 +1125,23 @@ int myphp_cef_test_favicon_queue_ownership() {
     queueFavicon(page);
     page.reset();
     return !weak.expired();
+}
+// Fixed click on the local synthetic file-input fixture. No production
+// symbol or arbitrary coordinates/website automation API.
+int myphp_cef_test_file_input_click(uint64_t id) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    auto* frame = page->browser->get_main_frame(page->browser);
+    const auto url = frameURL(frame); release(frame);
+    const auto origin = httpOrigin(url);
+    if (origin.rfind("http://127.0.0.1:", 0) != 0 || (url != origin + "upload" && url != origin + "upload-multiple" && url != origin + "upload-folder")) return 0;
+    auto* host = page->browser->get_host(page->browser);
+    if (!host) return 0;
+    NativeCall call;
+    cef_mouse_event_t event{}; event.x = 40; event.y = 40;
+    host->send_mouse_click_event(host, &event, MBT_LEFT, 0, 1);
+    host->send_mouse_click_event(host, &event, MBT_LEFT, 1, 1);
+    release(host); return 1;
 }
 #endif
 int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* cachePath, const char* executable, const char* service, const char* account, int fixtureKeychain, int remote) {
@@ -972,18 +1179,24 @@ int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* 
     auto* app = Ref<cef_app_t>::make();
     app->get_browser_process_handler = processHandler;
 #if defined(MYPHP_CEF_SMOKE)
-    // Only explicit local synthetic smoke runs use Chromium's own test double.
-    // Real browser storage must use the normal OS-backed OSCrypt path.
-    if (fixtureKeychain) {
-        app->on_before_command_line_processing = [](cef_app_t*, const cef_string_t* processType, cef_command_line_t* commandLine) {
-            if (!processType || processType->length == 0) {
+    Ref<cef_app_t>::fromApi(app)->generation = fixtureKeychain ? 1 : 0;
+#endif
+    app->on_before_command_line_processing = [](cef_app_t* self, const cef_string_t* processType, cef_command_line_t* commandLine) {
+        if (!processType || processType->length == 0) {
+            // CEF's documented routing switch delegates login requests to
+            // GetAuthCredentials instead of Chrome's uncontrolled prompt.
+            String auth("disable-chrome-login-prompt");
+            commandLine->append_switch(commandLine, &auth.value);
+#if defined(MYPHP_CEF_SMOKE)
+            // Only explicit local synthetic smoke runs use the test double.
+            if (Ref<cef_app_t>::fromApi(self)->generation) {
                 String flag("use-mock-keychain");
                 commandLine->append_switch(commandLine, &flag.value);
             }
-            release(commandLine);
-        };
-    }
 #endif
+        }
+        release(commandLine);
+    };
     char* args[] = {const_cast<char*>(executable), nullptr};
     cef_main_args_t mainArgs{1, args};
     // cef_initialize consumes the reference created by Ref::make. Releasing
@@ -1162,6 +1375,81 @@ int myphp_cef_decide_permission(uint64_t id, uint64_t request, int decision) {
     else finishPermission(page, static_cast<PermissionDecision>(decision));
     return 1;
 }
+int myphp_cef_file_selection_requests(uint64_t id, int enabled) {
+    auto page = findPage(id);
+    if (!page || page->closing || page->closed) return 0;
+    NativeCall call;
+    page->fileSelectionRequests = enabled != 0;
+    if (!enabled) cancelFileSelection(page);
+    return 1;
+}
+int myphp_cef_file_selection_pending(uint64_t id, uint64_t request) {
+    auto page = findPage(id);
+    return page && !page->closing && page->fileSelection && page->fileSelection->request == request;
+}
+int myphp_cef_decide_file_selection(uint64_t handle, uint64_t request, const char* json) {
+    auto page = findPage(handle);
+    if (!page || page->closing || page->closed || !page->fileSelection || page->fileSelection->request != request || !json) return 0;
+    NativeCall call;
+    if (!page->fileSelectionRequests || page->fileSelection->origin != mainOrigin(page) || page->browser->get_frame_count(page->browser) != 1) {
+        cancelFileSelection(page); return 0;
+    }
+    auto pending = std::move(page->fileSelection);
+    const size_t length = std::strlen(json);
+    id decoded = length <= 524288 ? [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:json length:length] options:0 error:nullptr] : nil;
+    bool valid = [decoded isKindOfClass:NSArray.class] && [decoded count] > 0 && [decoded count] <= (pending->multiple ? 128 : 1);
+    cef_string_list_t paths = cef_string_list_alloc();
+    if (valid && paths) {
+        for (id item in (NSArray*)decoded) {
+            if (![item isKindOfClass:NSString.class]) { valid = false; break; }
+            NSString* name = (NSString*)item;
+            const char* path = name.fileSystemRepresentation;
+            const char* utf = name.UTF8String;
+            // The trusted app supplies user-selected regular files only;
+            // reject directories, devices, symlinks, relative/NUL paths.
+            struct stat st{};
+            if (!path || !utf || path[0] != '/' || [name lengthOfBytesUsingEncoding:NSUTF8StringEncoding] != std::strlen(utf)
+                || std::strlen(path) > 4096 || lstat(path, &st) || !S_ISREG(st.st_mode)) { valid = false; break; }
+            String value(utf); cef_string_list_append(paths, &value.value);
+        }
+    } else { valid = false; }
+    if (valid) pending->callback->cont(pending->callback, paths);
+    else pending->callback->cancel(pending->callback);
+    if (paths) cef_string_list_free(paths);
+    release(pending->callback);
+    return 1;
+}
+int myphp_cef_auth_requests(uint64_t id, int enabled) {
+    auto page = findPage(id);
+    if (!page || page->closing || page->closed) return 0;
+    NativeCall call;
+    if (!enabled) { changeAuthNavigation(page, {}, true); return 1; }
+    const auto origin = mainOrigin(page);
+    std::lock_guard lock(page->authMutex);
+    page->authEnabled = true;
+    if (page->authOrigin.empty()) page->authOrigin = origin;
+    return 1;
+}
+int myphp_cef_auth_pending(uint64_t id, uint64_t request) {
+    auto page = findPage(id);
+    if (!page || page->closing) return 0;
+    std::lock_guard lock(page->authMutex);
+    return page->auth && page->auth->published && page->auth->request == request && page->auth->navigation == page->authNavigation;
+}
+int myphp_cef_decide_auth(uint64_t id, uint64_t request, const char* username, const char* password) {
+    auto page = findPage(id);
+    if (!page || page->closing || page->closed) return 0;
+    NativeCall call;
+    std::unique_ptr<NativeAuth> pending;
+    {
+        std::lock_guard lock(page->authMutex);
+        if (!page->authEnabled || !page->auth || !page->auth->published || page->auth->request != request || page->auth->navigation != page->authNavigation) return 0;
+        pending = std::move(page->auth);
+    }
+    if ((username && std::strlen(username) > 4096) || (password && std::strlen(password) > 4096)) { finishAuth(std::move(pending)); return 0; }
+    finishAuth(std::move(pending), username, password);
+    return 1;
+}
 int myphp_cef_tab_requests(uint64_t id, int enabled) {
     auto page = findPage(id);
     if (!page || page->closing || page->closed) return 0;
@@ -1265,6 +1553,8 @@ int myphp_cef_load(uint64_t id, const char* url) {
     auto* frame = page->browser->get_main_frame(page->browser);
     if (!frame) return 0;
     String address(url);
+    cancelFileSelection(page); cancelPermission(page);
+    changeAuthNavigation(page, httpOrigin(url));
     page->loadStatus = 0;
     frame->load_url(frame, &address.value);
     release(frame);
@@ -1274,6 +1564,8 @@ int myphp_cef_go_back(uint64_t id) {
     auto page = findPage(id);
     if (!page || !page->browser || page->closing || !page->browser->can_go_back(page->browser)) return 0;
     NativeCall call;
+    cancelFileSelection(page); cancelPermission(page);
+    changeAuthNavigation(page, {});
     page->loadStatus = 0;
     page->browser->go_back(page->browser);
     return 1;
@@ -1282,6 +1574,8 @@ int myphp_cef_go_forward(uint64_t id) {
     auto page = findPage(id);
     if (!page || !page->browser || page->closing || !page->browser->can_go_forward(page->browser)) return 0;
     NativeCall call;
+    cancelFileSelection(page); cancelPermission(page);
+    changeAuthNavigation(page, {});
     page->loadStatus = 0;
     page->browser->go_forward(page->browser);
     return 1;
@@ -1290,6 +1584,8 @@ int myphp_cef_reload(uint64_t id, int ignoreCache) {
     auto page = findPage(id);
     if (!page || !page->browser || page->closing) return 0;
     NativeCall call;
+    cancelFileSelection(page); cancelPermission(page);
+    changeAuthNavigation(page, mainOrigin(page));
     page->loadStatus = 0;
     if (ignoreCache) page->browser->reload_ignore_cache(page->browser);
     else page->browser->reload(page->browser);
@@ -1299,6 +1595,8 @@ int myphp_cef_stop(uint64_t id) {
     auto page = findPage(id);
     if (!page || !page->browser || page->closing) return 0;
     NativeCall call;
+    cancelFileSelection(page); cancelPermission(page);
+    changeAuthNavigation(page, {});
     page->browser->stop_load(page->browser);
     return 1;
 }
@@ -1395,6 +1693,8 @@ void myphp_cef_close(uint64_t id) {
     page->closing = true;
     cancelDownloads(page);
     cancelPermission(page);
+    cancelFileSelection(page);
+    changeAuthNavigation(page, {}, true);
     auto* host = page->browser->get_host(page->browser);
     host->close_browser(host, 1);
     release(host);

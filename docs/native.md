@@ -47,7 +47,7 @@ and, on macOS, a message and a New Folder button. In message dialogs Enter
 activates `defaultButton` and Escape `cancelButton` (by default the first
 button labeled Cancel or No); on macOS Cmd+. cancels too.
 `destructiveButtons` sets apart buttons that delete or can't be undone.
-`Dialog::prompt()` asks for a line of text.
+`Dialog::prompt()` asks for a line of text. `Dialog::login($window, $prompt, $detail, $userPlaceholder, $passwordPlaceholder)` presents a native sign-in prompt with a secure password field and returns `[username, password]` or `null` when canceled. Never log credentials or save them without explicit consent.
 
 ## Notifications
 

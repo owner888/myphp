@@ -68,7 +68,7 @@ try { new PageHandle(\FFI::cdef(''), 0); }
 catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'Invalid Chromium page handle'); }
 check($rejected, 'CEF: typed page rejects zero native handle');
 check(!str_contains($smoke, 'FFI::cdef') && str_contains($smoke, 'ChromiumRuntime::start'), 'CEF: smoke uses the reusable PHP runtime rather than its own FFI declarations');
-same([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
+same([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
 check(str_contains($host, 'method("Storage.clearDataForOrigin")') && str_contains($host, 'current != origin') && str_contains($host, 'release(page->siteDataObserver);') && !str_contains($host, 'send_dev_tools_message('), 'CEF: fixed origin cleanup only, with confirmation check and observer teardown');
 check(str_contains($host, 'if (page->overflow) return -2;') && str_contains($host, 'maxPending = 256'), 'CEF: event queue overflow is bounded and explicit');
 check(str_contains($host, 'if (eventsPending && eventWakeup)') && str_contains($host, 'eventWakeup = nullptr;'), 'CEF: native wakeup only after pump and cleared at shutdown');
@@ -126,7 +126,16 @@ try { ChromiumRuntime::start('', '', '', '', '', fixtureKeychain: true, remote: 
 catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'real keychain'); }
 check($rejected, 'CEF: remote mode can never use the synthetic fixture keychain');
 check(str_contains($host, 'client->get_request_handler = requestHandler;') && str_contains($host, 'handler->on_before_popup'), 'CEF: native preview enforces URL policy and blocks popups');
-check(str_contains($host, 'CEF_PERMISSION_RESULT_DENY') && str_contains($host, 'handler->on_file_dialog') && str_contains($host, 'page->permissionRequests'), 'CEF: permissions default deny/explicit opt-in; file chooser denied');
+check(str_contains($host, 'CEF_PERMISSION_RESULT_DENY') && str_contains($host, 'handler->on_file_dialog') && str_contains($host, 'page->permissionRequests'), 'CEF: permissions and file chooser default deny/explicit opt-in');
+check(str_contains($host, 'disable-chrome-login-prompt') && str_contains($host, 'handler->get_auth_credentials') && str_contains($host, 'std::lock_guard lock(page->authMutex)')
+    && str_contains($host, 'publishAuth(std::shared_ptr<PageState> page') && str_contains($host, 'pending.navigation != page->authNavigation'), 'CEF: IO challenge routed to UI with bounded ownership and navigation epoch');
+check(str_contains($host, 'handler->on_certificate_error') && str_contains($host, 'release(ssl); release(callback); release(source); return 0;')
+    && str_contains($host, 'callback->select(callback, nullptr)'), 'CEF: strict TLS rejection and no uncontrolled client certificate selector');
+check(str_contains($host, 'mode == FILE_DIALOG_OPEN || mode == FILE_DIALOG_OPEN_MULTIPLE') && str_contains($host, '!S_ISREG(st.st_mode)')
+    && str_contains($host, 'page->fileSelection->origin != mainOrigin(page)'), 'CEF: only opt-in regular-file selection, no save/folder or stale-origin response');
+check(str_contains($host, 'myphp_cef_test_file_input_click') && str_contains($smoke, 'clickSyntheticFileInput($page)') && str_contains($host, 'url != origin + "upload"'), 'CEF: smoke-only fixed loopback file-input click');
+check(method_exists(\MyPHP\Page::class, 'setFileSelectionHandler') && method_exists(\MyPHP\Page::class, 'setAuthHandler')
+    && property_exists(\MyPHP\AuthRequest::class, 'origin'), 'CEF: typed auth and explicit file-selection APIs');
 same([0, 1, 2], array_map(fn(\MyPHP\PermissionDecision $decision) => $decision->value, \MyPHP\PermissionDecision::cases()), 'CEF: permission decision ABI distinguishes dismissal');
 check(str_contains($host, 'frame->is_main(frame)') && str_contains($host, 'source->get_frame_count(source) == 1') && str_contains($host, 'origin == mainOrigin(page)'), 'CEF: only unambiguous secure main-origin prompts are offered');
 check(str_contains($host, 'AVAuthorizationStatusAuthorized') && str_contains($host, 'requestAccessForMediaType:type') && str_contains($host, 'authorizeMediaPermission(std::shared_ptr<PageState> page'), 'CEF: media allow requires real macOS authorization, native async ownership');

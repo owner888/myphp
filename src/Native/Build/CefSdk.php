@@ -108,6 +108,7 @@ final class CefSdk
         $project = "$dir/project";
         mkdir($project, 0755, true);
         copy("$root/tests/cef_macos_smoke.php", "$project/app.php");
+        copy("$root/tests/cef_smoke_file_input.php", "$project/cef_smoke_file_input.php");
         file_put_contents("$project/myphp.json", json_encode([
             'name' => $name, 'identifier' => 'org.myphp.cefprobe', 'version' => '1.0.0', 'entry' => 'app.php',
         ], JSON_THROW_ON_ERROR));

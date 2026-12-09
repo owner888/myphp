@@ -44,6 +44,26 @@ final class PageHandle
 
     public function focus(): void { $this->ffi->myphp_cef_focus($this->activeId()); }
     public function setTabRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_tab_requests($this->activeId(), $enabled ? 1 : 0); }
+    public function setFileSelectionRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_file_selection_requests($this->activeId(), $enabled ? 1 : 0); }
+    public function fileSelectionPending(int $request): bool { return (bool)$this->ffi->myphp_cef_file_selection_pending($this->activeId(), $request); }
+    public function decideFileSelection(int $request, #[\SensitiveParameter] array $paths): bool
+    {
+        if (!array_is_list($paths) || count($paths) > 128) { $paths = []; }
+        foreach ($paths as $path) {
+            if (!is_string($path) || !str_starts_with($path, '/') || strlen($path) > 4096 || str_contains($path, "\0")) { $paths = []; break; }
+        }
+        $json = json_encode($paths, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        return (bool)$this->ffi->myphp_cef_decide_file_selection($this->activeId(), $request, is_string($json) ? $json : '[]');
+    }
+    public function setAuthRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_auth_requests($this->activeId(), $enabled ? 1 : 0); }
+    public function authPending(int $request): bool { return (bool)$this->ffi->myphp_cef_auth_pending($this->activeId(), $request); }
+    public function decideAuth(int $request, #[\SensitiveParameter] string $username, #[\SensitiveParameter] string $password): bool
+    {
+        if (strlen($username) > 4096 || strlen($password) > 4096 || str_contains($username, "\0") || str_contains($password, "\0")) {
+            return (bool)$this->ffi->myphp_cef_decide_auth($this->activeId(), $request, null, null);
+        }
+        return (bool)$this->ffi->myphp_cef_decide_auth($this->activeId(), $request, $username, $password);
+    }
     public function setPermissionRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_permission_requests($this->activeId(), $enabled ? 1 : 0); }
     public function permissionPending(int $request): bool { return (bool)$this->ffi->myphp_cef_permission_pending($this->activeId(), $request); }
     public function decidePermission(int $request, \MyPHP\PermissionDecision $decision): bool { return (bool)$this->ffi->myphp_cef_decide_permission($this->activeId(), $request, $decision->value); }

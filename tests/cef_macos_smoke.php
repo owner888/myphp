@@ -3,7 +3,7 @@
 // development bundle built by scripts/cef-sdk.php smoke. No external sites.
 declare(strict_types=1);
 
-use MyPHP\{App, CloseEvent, FindOptions, FindResult, LoadError, Logger, PathName, PageOptions, PermissionDecision, PermissionRequest, QuitEvent, SitePermissionState, TitleEvent, WebEngine, WebView as AppWebView, WebViewOptions, Window, WindowOptions};
+use MyPHP\{App, AuthRequest, AuthResponse, CloseEvent, FileSelectionRequest, FindOptions, FindResult, LoadError, Logger, PathName, PageOptions, PermissionDecision, PermissionRequest, QuitEvent, SitePermissionState, TitleEvent, WebEngine, WebView as AppWebView, WebViewOptions, Window, WindowOptions};
 use MyPHP\Native\{Bundle, ObjC};
 use MyPHP\Plugins\Chromium\{Runtime as ChromiumRuntime, PageHandle, PageEvent, PageEventKind, PrivateProfile, Profile};
 use MyPHP\Platform\Darwin\Window as DarwinWindow;
@@ -1578,6 +1578,251 @@ final class CefPermissionSmoke
     public function passed(): bool { return $this->ok; }
 }
 
+final class CefAuthSmoke
+{
+    private ?Window $window = null;
+    private ?AppWebView $active = null;
+    private array $views = [], $titles = [], $calls = [], $privateContexts = [];
+    private bool $ok = false, $unexpected = false;
+
+    public function __construct(private readonly ChromiumRuntime $runtime, private readonly string $url)
+    {
+        if (!preg_match('~^http://127\\.0\\.0\\.1:[0-9]+/$~D', $url)) { throw new RuntimeException('Authentication smoke requires loopback fixture'); }
+    }
+    private function waitFor(Closure $condition, string $failure): void
+    {
+        $deadline = microtime(true) + 15;
+        while (!$condition()) { if (microtime(true) >= $deadline) { throw new RuntimeException($failure); } App::sleep(0.025); }
+    }
+    private function open(string $key, ?string $profile = null, ?PrivateProfile $private = null): AppWebView
+    {
+        $view = $this->window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium,
+            chromiumProfile: $profile, chromiumPrivate: $private));
+        $this->views[$key] = $view;
+        $weak = WeakReference::create($this);
+        $view->page()->on('pageTitleUpdated', static function (TitleEvent $event) use ($weak, $key): void {
+            if (($s = $weak->get()) !== null) { $s->titles[$key] = $event->title; }
+        });
+        return $view;
+    }
+    private function visit(string $key, string $path, string $expected): void
+    {
+        $this->active = $this->views[$key]; $this->titles[$key] = '';
+        $page = $this->active->page(); $page->loadURL($this->url . $path); $this->window->invalidate();
+        $deadline = microtime(true) + 15;
+        do {
+            App::sleep(0.025);
+            if ($page->url() === $this->url . $path && !$page->isLoading() && ($this->titles[$key] ?? '') === $expected) {
+                Logger::info("CEF auth $key: $expected", 'chromium'); return;
+            }
+        } while (microtime(true) < $deadline);
+        throw new RuntimeException('Unexpected auth fixture ' . $key . ': ' . ($this->titles[$key] ?? ''));
+    }
+    private function answer(string $key, string $scheme, string $realm, Closure $answer): void
+    {
+        $this->views[$key]->page()->setAuthHandler(function (AuthRequest $r) use ($key, $scheme, $realm, $answer): AuthResponse {
+            if ($r->host !== '127.0.0.1' || $r->port !== parse_url($this->url, PHP_URL_PORT) || $r->isProxy || $r->scheme !== $scheme
+                || $r->realm !== 'MyPHP fixture ' . $realm || rtrim($r->origin, '/') !== rtrim($this->url, '/')) {
+                $this->unexpected = true; return new AuthResponse();
+            }
+            $this->calls[] = [$key, $r->scheme, $realm];
+            return $answer();
+        });
+    }
+    public function start(): void
+    {
+        $valid = static fn() => new AuthResponse('fixture-user', 'fixture-password');
+        try {
+            $this->window = new Window(new WindowOptions(title: 'MyPHP auth fixture', width: 800, height: 500,
+                content: Content::view(fn() => $this->active === null ? ProgressView() : WebView($this->active))));
+            $d = $this->open('default'); $this->visit('default', 'basic', 'Auth required');
+            $this->answer('default', 'basic', 'basic', $valid); $this->visit('default', 'basic', 'Auth granted');
+            $this->open('same'); $this->visit('same', 'basic', 'Auth granted');
+            Profile::prepare(str_repeat('a', 32)); $this->open('named', str_repeat('a', 32));
+            $this->visit('named', 'basic', 'Auth required');
+            $attempt = 0;
+            $this->answer('named', 'basic', 'basic', function () use (&$attempt, $valid): AuthResponse {
+                return ++$attempt === 1 ? new AuthResponse('fixture-user', 'incorrect-fixture') : $valid();
+            });
+            $this->visit('named', 'basic', 'Auth granted');
+            if ($attempt !== 2) { throw new RuntimeException('Rejected credentials did not request a retry'); }
+            $private = $this->privateContexts[] = PrivateProfile::create();
+            $p = $this->open('private', private: $private); $this->visit('private', 'basic', 'Auth required');
+            $this->answer('private', 'basic', 'basic', $valid); $this->visit('private', 'basic', 'Auth granted');
+            $private->close(); $p->destroy(); $this->active = $d; $this->window->invalidate();
+            $this->waitFor(fn() => $this->runtime->privateProfileCount() === 0, 'Private auth context close timed out');
+            $fresh = $this->privateContexts[] = PrivateProfile::create(); $this->open('fresh', private: $fresh);
+            $this->visit('fresh', 'basic', 'Auth required');
+            $this->answer('default', 'digest', 'digest', $valid); $this->visit('default', 'digest', 'Digest granted');
+            $this->answer('default', 'basic', 'cancel', static fn() => new AuthResponse()); $this->visit('default', 'cancel', 'Auth required');
+            $d->page()->setAuthHandler(function (AuthRequest $r): AuthResponse { $this->unexpected = true; return new AuthResponse(); });
+            $this->visit('default', 'cross', 'Cross frame loaded');
+            $this->answer('default', 'basic', 'stale', function () use ($d): AuthResponse {
+                App::later(fn() => $d->page()->loadURL($this->url . 'blank')); App::sleep(0.2);
+                return new AuthResponse('fixture-user', 'fixture-password-stale');
+            });
+            $this->active = $d; $this->titles['default'] = ''; $d->page()->loadURL($this->url . 'stale');
+            $this->waitFor(fn() => ($this->titles['default'] ?? '') === 'Auth fixture blank', 'Stale auth navigation did not complete');
+            App::sleep(0.3);
+            $this->open('stale-check'); $this->visit('stale-check', 'stale', 'Auth required');
+            $count = $this->runtime->pageCount();
+            $this->answer('default', 'basic', 'close', function () use ($d): AuthResponse {
+                App::later($d->destroy(...)); App::sleep(0.2);
+                return new AuthResponse('fixture-user', 'fixture-password-close');
+            });
+            $this->active = $d; $d->page()->loadURL($this->url . 'close'); $this->window->invalidate();
+            $this->waitFor(fn() => $this->runtime->pageCount() === $count - 1, 'Pending authentication page did not close');
+            App::sleep(0.3);
+            $this->open('close-check'); $this->visit('close-check', 'close', 'Auth required');
+            if ($this->unexpected || $this->calls !== [['default','basic','basic'], ['named','basic','basic'], ['named','basic','basic'], ['private','basic','basic'],
+                ['default','digest','digest'], ['default','basic','cancel'], ['default','basic','stale'], ['default','basic','close']]) {
+                throw new RuntimeException('Unexpected authentication callbacks: ' . json_encode($this->calls));
+            }
+            Logger::info('CEF basic/digest, retry/cancel, same-context cache, private isolation, cross-origin and stale/close auth verified', 'chromium');
+            $this->ok = true;
+        } catch (Throwable $e) { Logger::error('CEF auth smoke failed: ' . $e->getMessage(), 'chromium'); }
+        foreach ($this->privateContexts as $context) { $context->close(); }
+        foreach ($this->views as $view) { $view->destroy(); }
+        $this->views = []; $this->active = null;
+        $this->waitFor(fn() => $this->runtime->pageCount() === 0, 'Auth fixture page close timed out');
+        $this->runtime->shutdown();
+        $this->ok = $this->ok && $this->runtime->livePageHandlers() === 0 && $this->runtime->liveRuntimeHandlers() === 0;
+        if ($this->ok) { Logger::info('CEF authentication smoke passed; handlers 0/0', 'chromium'); }
+        App::quit();
+    }
+    public function passed(): bool { return $this->ok; }
+}
+
+final class CefCertificateSmoke
+{
+    private ?Window $window = null;
+    private ?AppWebView $web = null;
+    private ?int $error = null;
+    private bool $ok = false, $authCalled = false;
+
+    public function __construct(private readonly ChromiumRuntime $runtime, private readonly string $url)
+    {
+        if (!preg_match('~^https://127\\.0\\.0\\.1:[0-9]+/$~D', $url)) { throw new RuntimeException('Certificate smoke requires isolated loopback TLS fixture'); }
+    }
+    public function start(): void
+    {
+        try {
+            $this->window = new Window(new WindowOptions(title: 'MyPHP certificate fixture', width: 800, height: 500,
+                content: Content::view(fn() => $this->web === null ? ProgressView() : WebView($this->web))));
+            $this->web = $this->window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
+            $page = $this->web->page();
+            $refused = false;
+            try { $page->setCertificateErrorHandler(static fn() => true); } catch (\MyPHP\Platform\Unsupported) { $refused = true; }
+            if (!$refused) { throw new RuntimeException('Chromium accepted a certificate exception callback'); }
+            $page->setCertificateErrorHandler(null);
+            $page->setAuthHandler(function (): AuthResponse { $this->authCalled = true; return new AuthResponse(); });
+            $page->on('didFailLoad', function (LoadError $error): void {
+                if ($error->url === $this->url && $error->getCode() <= -200 && $error->getCode() > -220) { $this->error = $error->getCode(); }
+            });
+            $page->loadURL($this->url); $this->window->invalidate();
+            $deadline = microtime(true) + 15;
+            while ($this->error === null && microtime(true) < $deadline) { App::sleep(0.025); }
+            if ($this->error === null || $this->authCalled) { throw new RuntimeException('Invalid TLS certificate was not rejected before authentication'); }
+            Logger::info('CEF invalid self-signed TLS certificate refused (' . $this->error . '); no exception or auth request', 'chromium');
+            $this->ok = true;
+        } catch (Throwable $e) { Logger::error('CEF certificate smoke failed: ' . $e->getMessage(), 'chromium'); }
+        $this->web?->destroy(); $this->web = null;
+        $deadline = microtime(true) + 15;
+        while ($this->runtime->pageCount() !== 0 && microtime(true) < $deadline) { App::sleep(0.025); }
+        $this->runtime->shutdown();
+        $this->ok = $this->ok && $this->runtime->livePageHandlers() === 0 && $this->runtime->liveRuntimeHandlers() === 0;
+        if ($this->ok) { Logger::info('CEF strict certificate smoke passed; handlers 0/0', 'chromium'); }
+        App::quit();
+    }
+    public function passed(): bool { return $this->ok; }
+}
+
+final class CefUploadSmoke
+{
+    private ?Window $window = null;
+    private ?AppWebView $web = null;
+    private string $title = '';
+    private array $requests = [];
+    private bool $ok = false;
+    private readonly string $fixture;
+
+    public function __construct(private readonly ChromiumRuntime $runtime, private readonly string $url, string $fixture)
+    {
+        $path = realpath($fixture);
+        if (!preg_match('~^http://127\\.0\\.0\\.1:[0-9]+/$~D', $url) || $path === false || basename($path) !== 'upload-fixture'
+            || !preg_match('/^myphp-cef-smoke-[a-f0-9]{12}$/D', basename(dirname($path)))) { throw new RuntimeException('Upload smoke requires isolated loopback files'); }
+        $this->fixture = $path;
+    }
+    private function waitFor(Closure $done, string $failure): void
+    {
+        $deadline = microtime(true) + 15;
+        while (!$done()) { if (microtime(true) >= $deadline) { throw new RuntimeException($failure . ': ' . $this->title); } App::sleep(0.025); }
+    }
+    private function visit(string $path): void
+    {
+        $this->title = ''; $page = $this->web->page(); $page->loadURL($this->url . $path);
+        $this->waitFor(fn() => $page->url() === $this->url . $path && !$page->isLoading() && $this->title === 'Upload ready', 'Upload page not ready');
+        App::sleep(0.05); $this->web->focus();
+    }
+    private function answer(bool $multiple, Closure $paths): void
+    {
+        $this->web->page()->setFileSelectionHandler(function (FileSelectionRequest $request) use ($multiple, $paths): array {
+            if (rtrim($request->origin, '/') !== rtrim($this->url, '/') || $request->multiple !== $multiple || !in_array('txt', $request->extensions, true)) {
+                $this->requests[] = 'invalid'; return [];
+            }
+            $this->requests[] = $multiple ? 'multiple' : 'single';
+            return $paths();
+        });
+    }
+    public function start(): void
+    {
+        require_once __DIR__ . '/cef_smoke_file_input.php';
+        try {
+            $this->window = new Window(new WindowOptions(title: 'MyPHP upload fixture', width: 800, height: 500,
+                content: Content::view(fn() => $this->web === null ? ProgressView() : WebView($this->web))));
+            $this->web = $this->window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
+            $page = $this->web->page();
+            $page->on('pageTitleUpdated', function (TitleEvent $event): void { $this->title = $event->title; });
+            $this->window->invalidate();
+            $one = $this->fixture . '/fixture-one.txt'; $two = $this->fixture . '/fixture-two.txt';
+            $this->visit('upload'); clickSyntheticFileInput($page); App::sleep(0.2);
+            if ($this->title !== 'Upload ready') { throw new RuntimeException('Default file chooser was not canceled'); }
+            $this->answer(false, static fn() => [$one]); clickSyntheticFileInput($page);
+            $this->waitFor(fn() => $this->title === 'Upload 1 passed', 'Single multipart upload failed');
+            Logger::info('CEF single file multipart content verified', 'chromium');
+            $this->visit('upload-multiple'); $this->answer(true, static fn() => [$one, $two]); clickSyntheticFileInput($page);
+            $this->waitFor(fn() => $this->title === 'Upload 2 passed', 'Multiple multipart upload failed');
+            Logger::info('CEF multiple file multipart content verified', 'chromium');
+            $this->visit('upload'); $this->answer(false, static fn() => []); clickSyntheticFileInput($page);
+            $this->waitFor(fn() => count($this->requests) === 3, 'Cancel callback missing'); App::sleep(0.2);
+            if ($this->title !== 'Upload ready') { throw new RuntimeException('Canceled chooser uploaded data'); }
+            $this->visit('upload'); $this->answer(false, fn() => [$this->fixture]); clickSyntheticFileInput($page);
+            $this->waitFor(fn() => count($this->requests) === 4, 'Invalid file callback missing'); App::sleep(0.2);
+            if ($this->title !== 'Upload ready') { throw new RuntimeException('Directory passed as regular file'); }
+            $this->visit('upload-folder'); clickSyntheticFileInput($page); App::sleep(0.2);
+            if (count($this->requests) !== 4 || $this->title !== 'Upload ready') { throw new RuntimeException('Unsupported folder dialog reached application'); }
+            $this->visit('upload'); $this->answer(false, function () use ($page, $one): array {
+                App::later(fn() => $page->loadURL($this->url . 'blank')); App::sleep(0.2); return [$one];
+            });
+            clickSyntheticFileInput($page); $this->waitFor(fn() => $this->title === 'Upload fixture blank', 'Stale chooser navigation did not complete'); App::sleep(0.25);
+            $this->visit('upload'); $this->answer(false, function () use ($one): array {
+                App::later(fn() => $this->web?->destroy()); App::sleep(0.2); return [$one];
+            });
+            clickSyntheticFileInput($page); $this->waitFor(fn() => $this->runtime->pageCount() === 0, 'Pending file chooser page did not close'); App::sleep(0.25);
+            if ($this->requests !== ['single', 'multiple', 'single', 'single', 'single', 'single']) { throw new RuntimeException('Unexpected file selection requests'); }
+            Logger::info('CEF file selection default deny/cancel/invalid/folder/stale navigation/close verified', 'chromium');
+            $this->ok = true;
+        } catch (Throwable $e) { Logger::error('CEF upload smoke failed: ' . $e->getMessage(), 'chromium'); }
+        $this->web?->destroy(); $this->web = null;
+        $this->waitFor(fn() => $this->runtime->pageCount() === 0, 'Upload page close timed out');
+        $this->runtime->shutdown();
+        $this->ok = $this->ok && $this->runtime->livePageHandlers() === 0 && $this->runtime->liveRuntimeHandlers() === 0;
+        if ($this->ok) { Logger::info('CEF file upload smoke passed; handlers 0/0', 'chromium'); }
+        App::quit();
+    }
+    public function passed(): bool { return $this->ok; }
+}
+
 $bundle = Bundle::path() ?? throw new RuntimeException('CEF smoke must run in a MyPHP app bundle');
 $cache = $argv[1] ?? App::path(PathName::Cache) . '/smoke-' . bin2hex(random_bytes(6));
 $idle = ($argv[2] ?? '') === '--idle';
@@ -1585,7 +1830,7 @@ $navigation = ($argv[2] ?? '') === '--navigation';
 $composition = $idle || $navigation || ($argv[2] ?? '') === '--composition';
 $interactive = !$idle && !$navigation && ($composition || ($argv[2] ?? '') === '--interactive');
 $fixtureKeychain = in_array('--fixture-keychain', array_slice($argv, 2), true);
-$remote = in_array($argv[2] ?? '', ['--http', '--stop', '--progressive', '--favicon', '--profile', '--site-data', '--profiles', '--private', '--permissions'], true);
+$remote = in_array($argv[2] ?? '', ['--http', '--stop', '--progressive', '--favicon', '--profile', '--site-data', '--profiles', '--private', '--permissions', '--auth', '--certificates', '--upload'], true);
 if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('CEF smoke cannot create profile'); }
 $_SERVER['argv'] = [$argv[0]]; // smoke profile is not a document to open
 $library = "$bundle/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework";
@@ -1602,6 +1847,9 @@ $smoke = match ($argv[2] ?? '') {
     '--profiles' => new CefProfileIsolationSmoke($cef, $argv[3] ?? '', $argv[4] ?? 'seed'),
     '--private' => new CefPrivateSmoke($cef, $argv[3] ?? ''),
     '--permissions' => new CefPermissionSmoke($cef, $argv[3] ?? '', $argv[4] ?? 'seed'),
+    '--auth' => new CefAuthSmoke($cef, $argv[3] ?? ''),
+    '--certificates' => new CefCertificateSmoke($cef, $argv[3] ?? ''),
+    '--upload' => new CefUploadSmoke($cef, $argv[3] ?? '', $argv[4] ?? ''),
     '--http' => new CefHttpSmoke($cef),
     '--stop', '--progressive' => new CefStreamingSmoke($cef, $argv[3] ?? '', $argv[2] === '--stop'),
     default => new CefSmoke($cef, $interactive, $composition, $idle, $navigation),

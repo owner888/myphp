@@ -7,7 +7,7 @@ namespace MyPHP;
 final class AuthResponse
 {
     public function __construct(
-        public readonly string $username = '',
-        public readonly string $password = '',
+        #[\SensitiveParameter] public readonly string $username = '',
+        #[\SensitiveParameter] public readonly string $password = '',
     ) {}
 }
