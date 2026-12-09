@@ -67,6 +67,7 @@ final class LocalPage implements Platform\Page
                 break;
             case PageEventKind::Favicon:
                 if (str_starts_with($e->bytes, "\x89PNG\r\n\x1a\n") && Runtime::allowsDocumentURL($e->url, Runtime::current()->remoteEnabled())) {
+                    Logger::debug('Chromium favicon PNG delivered (' . strlen($e->bytes) . ' bytes)', 'chromium');
                     ($this->onFavicon)?->__invoke($e->url, $e->bytes);
                 }
                 break;

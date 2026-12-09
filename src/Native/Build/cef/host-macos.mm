@@ -264,7 +264,10 @@ bool allowedFavicon(const std::string& url) {
     return url.size() <= 131072 && ((remoteEnabled && httpURL(url)) || url.rfind("data:image/", 0) == 0);
 }
 void startFavicon(const std::shared_ptr<PageState>& page);
-void queueFavicon(const std::shared_ptr<PageState>& page) {
+void queueFavicon(std::shared_ptr<PageState> page) {
+    // Objective-C blocks capture a C++ reference as a reference, not as a
+    // shared_ptr copy. The temporary CEF handler may die before this turn.
+    // Pass by value so the copied block owns the page until it runs.
     dispatch_async(dispatch_get_main_queue(), ^{ startFavicon(page); });
 }
 void startFavicon(const std::shared_ptr<PageState>& page) {
@@ -713,6 +716,18 @@ cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
 } // namespace
 
 extern "C" {
+#if defined(MYPHP_CEF_SMOKE)
+// No CEF initialization or GUI required. Exercise the actual queue function
+// with only a weak observer left after the caller's page reference is gone.
+int myphp_cef_test_favicon_queue_ownership() {
+    if (![NSThread isMainThread] || initialized) return 0;
+    auto page = std::make_shared<PageState>();
+    std::weak_ptr<PageState> weak = page;
+    queueFavicon(page);
+    page.reset();
+    return !weak.expired();
+}
+#endif
 int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* cachePath, const char* executable, const char* service, const char* account, int fixtureKeychain, int remote) {
     if (!service || !*service || !account || !*account) return 0;
     if (fixtureKeychain && remote) return 0; // never use synthetic credentials for real browsing

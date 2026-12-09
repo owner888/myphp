@@ -36,6 +36,10 @@ try {
         $dir = rtrim(sys_get_temp_dir(), '/') . '/myphp-cef-smoke-' . bin2hex(random_bytes(6));
         $bundle = CefSdk::smokeBundle($sdk, $dir);
         Logger::info("Built smoke bundle: $bundle", 'chromium');
+        // Exercise native block ownership before opening any AppKit/CEF GUI.
+        $ownership = FFI::cdef('int myphp_cef_test_favicon_queue_ownership(void);', "$bundle/Contents/Frameworks/myphp-cef-host.dylib");
+        if ($ownership->myphp_cef_test_favicon_queue_ownership() !== 1) { throw new RuntimeException('CEF queued favicon block did not retain its page'); }
+        Logger::info('CEF native queued favicon ownership passed', 'chromium');
         if ($argv[1] === 'smoke-build') { exit(0); }
         if ($argv[1] === 'smoke-package') {
             // Preserve the entire signed app (including framework symlinks),
