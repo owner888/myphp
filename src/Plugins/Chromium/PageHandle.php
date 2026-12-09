@@ -44,14 +44,41 @@ final class PageHandle
 
     public function focus(): void { $this->ffi->myphp_cef_focus($this->activeId()); }
     public function setTabRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_tab_requests($this->activeId(), $enabled ? 1 : 0); }
+    public function setPermissionRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_permission_requests($this->activeId(), $enabled ? 1 : 0); }
+    public function permissionPending(int $request): bool { return (bool)$this->ffi->myphp_cef_permission_pending($this->activeId(), $request); }
+    public function decidePermission(int $request, \MyPHP\PermissionDecision $decision): bool { return (bool)$this->ffi->myphp_cef_decide_permission($this->activeId(), $request, $decision->value); }
     public function setDownloadRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_download_requests($this->activeId(), $enabled ? 1 : 0); }
     public function setFaviconRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_favicon_requests($this->activeId(), $enabled ? 1 : 0); }
-    public function clearSiteData(string $url, int $request): bool
+    private function requireHttpURL(string $url): void
     {
         if (!Runtime::allowsDocumentURL($url, $this->remote) || (!str_starts_with($url, 'http://') && !str_starts_with($url, 'https://'))) {
-            throw new \InvalidArgumentException('Chromium site data requires an HTTP(S) document URL');
+            throw new \InvalidArgumentException('Chromium site operation requires an HTTP(S) document URL');
         }
+    }
+    public function clearSiteData(string $url, int $request): bool
+    {
+        $this->requireHttpURL($url);
         return (bool)$this->ffi->myphp_cef_clear_site_data($this->activeId(), $url, $request);
+    }
+    /** @return array<string,\MyPHP\SitePermissionState> */
+    public function sitePermissions(string $url): array
+    {
+        $this->requireHttpURL($url);
+        $states = [];
+        foreach ([1 => \MyPHP\PermissionRequest::CAMERA, 2 => \MyPHP\PermissionRequest::MICROPHONE, 4 => \MyPHP\PermissionRequest::GEOLOCATION, 8 => \MyPHP\PermissionRequest::NOTIFICATIONS] as $bit => $kind) {
+            $value = $this->ffi->myphp_cef_site_permission_state($this->activeId(), $url, $bit);
+            if ($value < 0) { throw new RuntimeException('Chromium site permission query refused (site changed or unavailable)'); }
+            $states[$kind] = match ($value) {
+                0 => \MyPHP\SitePermissionState::Default, 1 => \MyPHP\SitePermissionState::Allow, 2 => \MyPHP\SitePermissionState::Block,
+                3 => \MyPHP\SitePermissionState::Ask, default => \MyPHP\SitePermissionState::Unknown,
+            };
+        }
+        return $states;
+    }
+    public function resetSitePermissions(string $url): bool
+    {
+        $this->requireHttpURL($url);
+        return (bool)$this->ffi->myphp_cef_reset_site_permissions($this->activeId(), $url);
     }
     public function decideDownload(int $id, ?string $path): bool
     {

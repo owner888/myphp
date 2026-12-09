@@ -77,7 +77,7 @@ final class Page
     /** @var array<string, array<int, Closure>> */
     private array $listeners = [];
     private int $next = 0;
-    /** @var ?Closure(PermissionRequest): bool */
+    /** @var ?Closure(PermissionRequest): (bool|PermissionDecision) */
     private ?Closure $permissionHandler = null;
     /** @var ?Closure(WindowOpenRequest): ?WindowOptions */
     private ?Closure $openHandler = null;
@@ -578,16 +578,34 @@ final class Page
 
     /**
      * Decides what the page may use, as the camera and the microphone
-     * (mygo's SetPermissionHandler): $fn returns whether to grant a
-     * PermissionRequest. Null restores the default: trusted pages
-     * (isTrusted) get what they ask for, others do not. macOS may still
-     * ask the user once, which needs NSCameraUsageDescription and
-     * NSMicrophoneUsageDescription in the bundle's Info.plist, without
-     * which it ends the app.
+     * (mygo's SetPermissionHandler): return bool or PermissionDecision.
+     * System defaults remain trusted-only; Chromium opts in to explicit
+     * same-origin prompts, never implicitly grants a new permission.
+     * Dismiss is distinct from Deny on Chromium prompts. Existing native
+     * remembered site settings are not revoked by removing the handler.
+     * macOS media access also requires system authorization and usage
+     * descriptions in Info.plist.
      */
     public function setPermissionHandler(?Closure $fn): void
     {
         $this->permissionHandler = $fn;
+        if ($this->web instanceof Plugins\Chromium\LocalPage) { $this->web->setPermissionRequests($fn !== null); }
+    }
+
+    /** Chromium's current-origin resolved site policy in the owning context.
+     * @return array<string,SitePermissionState> */
+    public function sitePermissions(string $confirmedURL): array
+    {
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Site permission settings require Chromium'); }
+        return $this->web->sitePermissions($confirmedURL);
+    }
+
+    /** Reset remembered camera/microphone/location/notification rules for
+     * the confirmed current origin. Does not revoke an already active stream. */
+    public function resetSitePermissions(string $confirmedURL): void
+    {
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Site permission settings require Chromium'); }
+        $this->web->resetSitePermissions($confirmedURL);
     }
 
     /**
@@ -1109,8 +1127,12 @@ final class Page
                 return $e;
             });
         };
-        $w->onPermission = function (array $kinds, string $origin): bool {
-            return $this->permissionHandler !== null ? (bool)($this->permissionHandler)(new PermissionRequest($kinds, $origin)) : $origin === '://' || $this->trusts($origin); // '://': loadHTML's, of no origin
+        $w->onPermission = function (array $kinds, string $origin): bool|PermissionDecision {
+            $chromium = $this->web instanceof Plugins\Chromium\LocalPage;
+            if ($this->permissionHandler === null) { return !$chromium && ($origin === '://' || $this->trusts($origin)); }
+            $answer = ($this->permissionHandler)(new PermissionRequest($kinds, $origin));
+            if ($answer instanceof PermissionDecision) { return $chromium ? $answer : $answer === PermissionDecision::Allow; }
+            return $chromium ? $answer === true : (bool)$answer;
         };
         $w->onDownload = function (string $url, string $suggested): ?string {
             if ($this->untrusted && ($this->listeners['willDownload'] ?? []) === []) {

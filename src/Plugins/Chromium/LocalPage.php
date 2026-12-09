@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Chromium;
 
 use Closure;
-use MyPHP\{App, Download, DownloadProgress, DownloadStatus, FindOptions, FindResult, Logger, Window};
+use MyPHP\{App, Download, DownloadProgress, DownloadStatus, FindOptions, FindResult, Logger, PermissionDecision, PermissionRequest, Window};
 use MyPHP\Platform;
 use MyPHP\Platform\Unsupported;
 use RuntimeException;
@@ -24,6 +24,7 @@ final class LocalPage implements Platform\Page
     private ?FindOptions $findActivation = null;
     private int $siteDataRequest = 0;
     private ?Closure $siteDataCompletion = null;
+    private int $permissionToken = 0;
     private readonly WeakReference $window;
 
     public function __construct(public readonly PageHandle $page, Window $window)
@@ -67,6 +68,12 @@ final class LocalPage implements Platform\Page
                     $completion(new FindResult($e->code, $e->flags));
                 }
                 break;
+            case PageEventKind::PermissionAsked:
+                $this->permissionRequested($e);
+                break;
+            case PageEventKind::PermissionCanceled:
+                if ($this->permissionToken === $e->request) { $this->permissionToken = 0; }
+                break;
             case PageEventKind::SiteDataCleared:
                 if ($e->request === $this->siteDataRequest) { $this->finishSiteData($e->code === 1); }
                 break;
@@ -97,6 +104,36 @@ final class LocalPage implements Platform\Page
                 }
                 break;
         }
+    }
+
+    private function permissionRequested(PageEvent $e): void
+    {
+        if (!$this->page->permissionPending($e->request)) { return; }
+        $kinds = [];
+        foreach ([1 => PermissionRequest::CAMERA, 2 => PermissionRequest::MICROPHONE, 4 => PermissionRequest::GEOLOCATION, 8 => PermissionRequest::NOTIFICATIONS] as $bit => $kind) {
+            if ($e->code & $bit) { $kinds[] = $kind; }
+        }
+        if ($kinds === [] || ($e->code & ~15) !== 0) { $this->page->decidePermission($e->request, PermissionDecision::Deny); return; }
+        $this->permissionToken = $e->request;
+        $weak = WeakReference::create($this);
+        App::go(static function () use ($weak, $e, $kinds): void {
+            $self = $weak->get();
+            if ($self === null || $self->closed || $self->permissionToken !== $e->request || !$self->page->permissionPending($e->request)) { return; }
+            $decision = PermissionDecision::Deny;
+            try {
+                $answer = ($self->onPermission)?->__invoke($kinds, $e->url);
+                $decision = $answer instanceof PermissionDecision ? $answer : ($answer === true ? PermissionDecision::Allow : PermissionDecision::Deny);
+            } catch (\Throwable) { Logger::warn('Chromium permission decision handler failed', 'chromium'); }
+            if ($self->closed || $self->permissionToken !== $e->request) { return; }
+            $self->permissionToken = 0;
+            if (!$self->page->decidePermission($e->request, $decision)) { Logger::debug('Chromium stale permission answer discarded', 'chromium'); }
+        });
+    }
+
+    public function setPermissionRequests(bool $enabled): void
+    {
+        if (!$enabled) { $this->permissionToken = 0; }
+        if (!$this->closed && !$this->page->setPermissionRequests($enabled)) { throw new RuntimeException('Chromium permission policy refused'); }
     }
 
     private function downloadRequested(PageEvent $e): void
@@ -135,6 +172,17 @@ final class LocalPage implements Platform\Page
         if (!$this->closed && !$this->page->setFaviconRequests($enabled)) { throw new RuntimeException('Chromium favicon request policy refused'); }
     }
     public function controlDownload(int $id, int $action): bool { return !$this->closed && $this->page->controlDownload($id, $action); }
+
+    public function sitePermissions(string $url): array
+    {
+        if ($this->closed) { throw new RuntimeException('Chromium page is closed'); }
+        return $this->page->sitePermissions($url);
+    }
+    public function resetSitePermissions(string $url): void
+    {
+        if ($this->closed || !$this->page->resetSitePermissions($url)) { throw new RuntimeException('Chromium site permission reset refused'); }
+        $this->permissionToken = 0;
+    }
 
     /** One origin clear at a time; result delivered outside native callbacks. */
     public function clearSiteData(string $url, Closure $completion): void
@@ -190,6 +238,7 @@ final class LocalPage implements Platform\Page
     {
         if ($this->closed) { return; }
         $this->closed = true;
+        $this->permissionToken = 0;
         if (($completion = $this->siteDataCompletion) !== null) {
             $this->siteDataCompletion = null;
             App::later(static fn() => $completion(false));

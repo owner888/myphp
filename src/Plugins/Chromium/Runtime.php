@@ -66,6 +66,11 @@ final class Runtime
             int myphp_cef_release_private_profile(const char*);
             int myphp_cef_private_profile_count(void);
             int myphp_cef_tab_requests(uint64_t, int);
+            int myphp_cef_permission_requests(uint64_t, int);
+            int myphp_cef_permission_pending(uint64_t, uint64_t);
+            int myphp_cef_site_permission_state(uint64_t, const char*, int);
+            int myphp_cef_reset_site_permissions(uint64_t, const char*);
+            int myphp_cef_decide_permission(uint64_t, uint64_t, int);
             int myphp_cef_download_requests(uint64_t, int);
             int myphp_cef_favicon_requests(uint64_t, int);
             int myphp_cef_clear_site_data(uint64_t, const char*, uint64_t);

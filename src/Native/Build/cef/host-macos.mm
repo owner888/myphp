@@ -2,6 +2,7 @@
 // The public WebView adapter is not implemented yet.
 // CEF owns its threads; no CEF callback enters PHP. PHP drives this on the UI thread.
 #import <AppKit/AppKit.h>
+#import <AVFoundation/AVFoundation.h>
 #import <CoreServices/CoreServices.h>
 #include <sys/xattr.h>
 #include <algorithm>
@@ -43,8 +44,10 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
+enum PermissionBits { Camera = 1, Microphone = 2, Geolocation = 4, Notifications = 8 };
+enum PermissionDecision { DenyPermission = 0, AllowPermission = 1, DismissPermission = 2 };
 bool eventsPending = false; // CEF page callbacks and the pump are on the UI thread
 void (*eventWakeup)() = nullptr;
 int nativeCallDepth = 0;
@@ -67,6 +70,14 @@ struct NativeDownload {
     bool accepted = false;
     int deferredAction = -1;
 };
+struct NativePermission {
+    uint64_t request = 0, promptId = 0;
+    unsigned kinds = 0, mediaMask = 0, osAsked = 0;
+    std::string origin;
+    cef_media_access_callback_t* media = nullptr;
+    cef_permission_prompt_callback_t* prompt = nullptr;
+    bool deciding = false;
+};
 struct PageState {
     cef_browser_t* browser = nullptr; // owned until on_before_close
     std::string contextId;
@@ -81,6 +92,8 @@ struct PageState {
     int siteDataMessage = 0;
     uint64_t siteDataRequest = 0;
     bool closing = false, closed = false, tabRequests = false;
+    bool permissionRequests = false;
+    std::unique_ptr<NativePermission> permission;
     std::atomic<bool> downloadRequests{false}; // also read by the IO-thread policy
     std::string approvedDownloadURL; // one explicit user request, consumed once
     std::unordered_map<uint32_t, NativeDownload> downloads;
@@ -203,6 +216,70 @@ std::string frameURL(cef_frame_t* frame) {
 // self and string arguments are not transferred; release refptr arguments.
 template<class T> void release(T* value) {
     if (value) value->base.release(&value->base);
+}
+std::string mainOrigin(const std::shared_ptr<PageState>& page) {
+    if (!page->browser) return {};
+    auto* frame = page->browser->get_main_frame(page->browser);
+    auto result = httpOrigin(frameURL(frame)); release(frame);
+    return result;
+}
+bool permissionOrigin(const std::string& origin) {
+    if (origin.rfind("https://", 0) == 0) return true;
+    if (origin.rfind("http://", 0) != 0) return false;
+    // Only the exact loopback host forms are eligible over plain HTTP.
+    const auto end = origin.find('/', 7);
+    const auto authority = origin.substr(7, end == std::string::npos ? end : end - 7);
+    for (const auto* host : {"localhost", "127.0.0.1", "[::1]"}) {
+        if (authority == host || authority.rfind(std::string(host) + ":", 0) == 0) return true;
+    }
+    return false;
+}
+uint64_t nextPermission = 1;
+void finishPermission(const std::shared_ptr<PageState>& page, PermissionDecision decision, bool canceled = false) {
+    auto pending = std::move(page->permission); // remove before native callbacks can reenter
+    if (!pending) return;
+    if (canceled) page->post({PermissionCanceled, 0, 0, {}, {}, pending->request});
+    if (pending->media) {
+        if (decision == AllowPermission) pending->media->cont(pending->media, pending->mediaMask);
+        else pending->media->cancel(pending->media);
+        release(pending->media);
+    }
+    if (pending->prompt) {
+        auto result = decision == AllowPermission ? CEF_PERMISSION_RESULT_ACCEPT : (decision == DenyPermission ? CEF_PERMISSION_RESULT_DENY : CEF_PERMISSION_RESULT_DISMISS);
+        pending->prompt->cont(pending->prompt, result); release(pending->prompt);
+    }
+}
+void cancelPermission(const std::shared_ptr<PageState>& page) { finishPermission(page, DismissPermission, true); }
+// AVFoundation's completion may run on a foreign thread. Copy page ownership
+// by value and continue only on the main queue, with the same request token.
+void authorizeMediaPermission(std::shared_ptr<PageState> page, uint64_t request) {
+    NativeCall call;
+    if (!page->permission || page->permission->request != request || page->closing || page->closed) return;
+    if (mainOrigin(page) != page->permission->origin || !page->parent || page->parent.hidden
+        || (page->permission->prompt && page->browser->get_frame_count(page->browser) != 1)) { cancelPermission(page); return; }
+    const auto kinds = page->permission->kinds;
+    for (unsigned kind : {unsigned(Camera), unsigned(Microphone)}) {
+        if (!(kinds & kind)) continue;
+        AVMediaType type = kind == Camera ? AVMediaTypeVideo : AVMediaTypeAudio;
+        NSString* usageKey = kind == Camera ? @"NSCameraUsageDescription" : @"NSMicrophoneUsageDescription";
+        id description = [NSBundle.mainBundle objectForInfoDictionaryKey:usageKey];
+        if (![description isKindOfClass:NSString.class] || [description length] == 0) { finishPermission(page, DenyPermission); return; }
+        const auto status = [AVCaptureDevice authorizationStatusForMediaType:type];
+        if (status == AVAuthorizationStatusNotDetermined) {
+            if (page->permission->osAsked & kind) { finishPermission(page, DenyPermission); return; }
+            page->permission->osAsked |= kind;
+            [AVCaptureDevice requestAccessForMediaType:type completionHandler:^(BOOL granted) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (!page->permission || page->permission->request != request || page->closing || page->closed) return;
+                    if (granted) authorizeMediaPermission(page, request);
+                    else { NativeCall scope; finishPermission(page, DenyPermission); }
+                });
+            }];
+            return;
+        }
+        if (status != AVAuthorizationStatusAuthorized) { finishPermission(page, DenyPermission); return; }
+    }
+    finishPermission(page, AllowPermission);
 }
 // Browser callbacks below are all on the UI thread.
 bool initialized = false, ready = false, pumping = false;
@@ -443,6 +520,7 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
     handler->on_load_start = [](cef_load_handler_t* self, cef_browser_t* source, cef_frame_t* frame, cef_transition_type_t transition) {
         if (frame->is_main(frame)) {
             auto& page = Ref<cef_load_handler_t>::fromApi(self)->page;
+            cancelPermission(page);
             page->findRequest = 0; // old document's pending search is no longer current
             page->approvedDownloadURL.clear(); // unused approval belongs to the prior document
             ++page->faviconRevision;
@@ -503,8 +581,9 @@ void requestNewTab(const std::shared_ptr<PageState>& page, cef_frame_t* frame, c
 }
 cef_request_handler_t* requestHandler(cef_client_t* client) {
     auto* handler = Ref<cef_request_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
-    handler->on_before_browse = [](cef_request_handler_t*, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request, int, int) -> int {
+    handler->on_before_browse = [](cef_request_handler_t* self, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request, int, int) -> int {
         const bool allowed = allowedDocument(requestURL(request));
+        if (allowed && frame && frame->is_main(frame)) { cancelPermission(Ref<cef_request_handler_t>::fromApi(self)->page); }
         release(request); release(frame); release(source);
         return !allowed;
     };
@@ -743,13 +822,55 @@ cef_download_handler_t* downloadHandler(cef_client_t* client) {
     };
     return handler;
 }
-cef_permission_handler_t* permissionHandler(cef_client_t*) {
-    auto* handler = Ref<cef_permission_handler_t>::make();
-    handler->on_request_media_access_permission = [](cef_permission_handler_t*, cef_browser_t* source, cef_frame_t* frame, const cef_string_t*, uint32_t, cef_media_access_callback_t* callback) -> int {
-        callback->cancel(callback); release(callback); release(frame); release(source); return 1;
+cef_permission_handler_t* permissionHandler(cef_client_t* client) {
+    auto* handler = Ref<cef_permission_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
+    handler->on_request_media_access_permission = [](cef_permission_handler_t* self, cef_browser_t* source, cef_frame_t* frame, const cef_string_t* requesting, uint32_t mask, cef_media_access_callback_t* callback) -> int {
+        auto page = Ref<cef_permission_handler_t>::fromApi(self)->page;
+        const auto origin = httpOrigin(utf8(requesting));
+        constexpr unsigned supported = CEF_MEDIA_PERMISSION_DEVICE_AUDIO_CAPTURE | CEF_MEDIA_PERMISSION_DEVICE_VIDEO_CAPTURE;
+        if (remoteEnabled && page->permissionRequests && !page->closing && !page->permission && !page->overflow && frame && frame->is_main(frame)
+            && permissionOrigin(origin) && origin == mainOrigin(page) && mask && !(mask & ~supported)) {
+            const unsigned kinds = ((mask & CEF_MEDIA_PERMISSION_DEVICE_AUDIO_CAPTURE) ? Microphone : 0) | ((mask & CEF_MEDIA_PERMISSION_DEVICE_VIDEO_CAPTURE) ? Camera : 0);
+            auto pending = std::make_unique<NativePermission>();
+            pending->request = nextPermission++; pending->kinds = kinds; pending->mediaMask = mask; pending->origin = origin; pending->media = callback;
+            page->post({PermissionAsked, static_cast<int>(kinds), 0, origin, {}, pending->request});
+            page->permission = std::move(pending); callback = nullptr;
+            if (page->overflow) cancelPermission(page);
+        }
+        if (callback) { callback->cancel(callback); release(callback); }
+        release(frame); release(source); return 1;
     };
-    handler->on_show_permission_prompt = [](cef_permission_handler_t*, cef_browser_t* source, uint64_t, const cef_string_t*, uint32_t, cef_permission_prompt_callback_t* callback) -> int {
-        callback->cont(callback, CEF_PERMISSION_RESULT_DENY); release(callback); release(source); return 1;
+    handler->on_show_permission_prompt = [](cef_permission_handler_t* self, cef_browser_t* source, uint64_t prompt, const cef_string_t* requesting, uint32_t mask, cef_permission_prompt_callback_t* callback) -> int {
+        auto page = Ref<cef_permission_handler_t>::fromApi(self)->page;
+        const auto origin = httpOrigin(utf8(requesting));
+        constexpr unsigned supported = CEF_PERMISSION_TYPE_CAMERA_STREAM | CEF_PERMISSION_TYPE_MIC_STREAM | CEF_PERMISSION_TYPE_GEOLOCATION | CEF_PERMISSION_TYPE_NOTIFICATIONS;
+        // CEF's generic prompt does not expose the initiating frame. For
+        // top-origin scoped permissions it may report the main origin even
+        // when a cross-origin iframe made the request. Fail closed when any
+        // subframe exists instead of attributing that request to the main site.
+        const bool eligible = remoteEnabled && page->permissionRequests && !page->closing && !page->permission && !page->overflow
+            && permissionOrigin(origin) && origin == mainOrigin(page) && mask && !(mask & ~supported);
+        const bool unambiguous = source && source->get_frame_count(source) == 1;
+        if (eligible && unambiguous) {
+            const unsigned kinds = ((mask & CEF_PERMISSION_TYPE_CAMERA_STREAM) ? Camera : 0) | ((mask & CEF_PERMISSION_TYPE_MIC_STREAM) ? Microphone : 0)
+                | ((mask & CEF_PERMISSION_TYPE_GEOLOCATION) ? Geolocation : 0) | ((mask & CEF_PERMISSION_TYPE_NOTIFICATIONS) ? Notifications : 0);
+            auto pending = std::make_unique<NativePermission>();
+            pending->request = nextPermission++; pending->promptId = prompt; pending->kinds = kinds; pending->origin = origin; pending->prompt = callback;
+            page->post({PermissionAsked, static_cast<int>(kinds), 0, origin, {}, pending->request});
+            page->permission = std::move(pending); callback = nullptr;
+            if (page->overflow) cancelPermission(page);
+        }
+        if (callback) { callback->cont(callback, eligible && !unambiguous ? CEF_PERMISSION_RESULT_DISMISS : CEF_PERMISSION_RESULT_DENY); release(callback); }
+        release(source); return 1;
+    };
+    handler->on_dismiss_permission_prompt = [](cef_permission_handler_t* self, cef_browser_t* source, uint64_t prompt, cef_permission_request_result_t) {
+        auto page = Ref<cef_permission_handler_t>::fromApi(self)->page;
+        if (page->permission && page->permission->prompt && page->permission->promptId == prompt) {
+            auto pending = std::move(page->permission);
+            page->post({PermissionCanceled, 0, 0, {}, {}, pending->request});
+            release(pending->prompt); // CEF already dismissed this prompt
+        }
+        release(source);
     };
     return handler;
 }
@@ -785,6 +906,7 @@ cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
     handler->on_before_close = [](cef_life_span_handler_t* self, cef_browser_t* source) {
         auto page = Ref<cef_life_span_handler_t>::fromApi(self)->page;
         cancelDownloads(page);
+        cancelPermission(page);
         page->siteDataRequest = 0;
         release(page->siteDataObserver);
         page->siteDataObserver = nullptr;
@@ -962,6 +1084,82 @@ int myphp_cef_download_requests(uint64_t id, int enabled) {
     if (!page || page->closing || page->closed) return 0;
     page->downloadRequests.store(enabled != 0);
     if (!enabled) page->approvedDownloadURL.clear();
+    return 1;
+}
+// Narrow current-origin permission settings API; never set an ALLOW
+// or a global/wildcard rule here. Chromium's registry defines these scopes.
+static cef_content_setting_types_t permissionContentType(int kind) {
+    switch (kind) {
+        case Camera: return CEF_CONTENT_SETTING_TYPE_MEDIASTREAM_CAMERA;
+        case Microphone: return CEF_CONTENT_SETTING_TYPE_MEDIASTREAM_MIC;
+        case Geolocation: return CEF_CONTENT_SETTING_TYPE_GEOLOCATION;
+        case Notifications: return CEF_CONTENT_SETTING_TYPE_NOTIFICATIONS;
+        default: return CEF_CONTENT_SETTING_TYPE_NUM_VALUES;
+    }
+}
+int myphp_cef_site_permission_state(uint64_t id, const char* expectedURL, int kind) {
+    auto page = findPage(id);
+    const auto type = permissionContentType(kind);
+    if (!remoteEnabled || !page || !page->browser || page->closing || !expectedURL || type == CEF_CONTENT_SETTING_TYPE_NUM_VALUES) return -1;
+    const auto origin = httpOrigin(expectedURL);
+    if (!permissionOrigin(origin) || origin != mainOrigin(page)) return -1;
+    NativeCall call;
+    auto* host = page->browser->get_host(page->browser);
+    if (!host) return -1;
+    auto* context = host->get_request_context(host); release(host);
+    if (!context) return -1;
+    String site(origin.c_str());
+    const int result = context->get_content_setting(context, &site.value, &site.value, type);
+    releaseContext(context);
+    return result;
+}
+int myphp_cef_reset_site_permissions(uint64_t id, const char* expectedURL) {
+    auto page = findPage(id);
+    if (!remoteEnabled || !page || !page->browser || page->closing || !expectedURL) return 0;
+    const auto origin = httpOrigin(expectedURL);
+    if (!permissionOrigin(origin) || origin != mainOrigin(page)) return 0;
+    NativeCall call;
+    // A reset is context-wide for this origin, including pending answers
+    // in sibling tabs; another profile's prompts must not be canceled.
+    for (const auto& entry : pages) {
+        const auto& other = entry.second;
+        if (other->contextId == page->contextId && other->privateContext == page->privateContext && other->permission && other->permission->origin == origin) {
+            cancelPermission(other);
+        }
+    }
+    auto* host = page->browser->get_host(page->browser);
+    if (!host) return 0;
+    auto* context = host->get_request_context(host); release(host);
+    if (!context) return 0;
+    String site(origin.c_str());
+    for (int kind : {Camera, Microphone, Geolocation, Notifications}) {
+        context->set_content_setting(context, &site.value, &site.value, permissionContentType(kind), CEF_CONTENT_SETTING_VALUE_DEFAULT);
+    }
+    releaseContext(context);
+    return 1;
+}
+int myphp_cef_permission_requests(uint64_t id, int enabled) {
+    auto page = findPage(id);
+    if (!page || page->closing || page->closed) return 0;
+    NativeCall call;
+    page->permissionRequests = enabled != 0;
+    if (!enabled) cancelPermission(page);
+    return 1;
+}
+int myphp_cef_permission_pending(uint64_t id, uint64_t request) {
+    auto page = findPage(id);
+    return page && !page->closing && page->permission && !page->permission->deciding && page->permission->request == request;
+}
+int myphp_cef_decide_permission(uint64_t id, uint64_t request, int decision) {
+    auto page = findPage(id);
+    if (!page || !page->permission || page->permission->request != request || page->permission->deciding || page->closing || page->closed
+        || decision < DenyPermission || decision > DismissPermission) return 0;
+    NativeCall call;
+    if (!page->permissionRequests || page->permission->origin != mainOrigin(page)
+        || (page->permission->prompt && page->browser->get_frame_count(page->browser) != 1)) { cancelPermission(page); return 0; }
+    page->permission->deciding = true;
+    if (decision == AllowPermission && (page->permission->kinds & (Camera | Microphone))) authorizeMediaPermission(page, request);
+    else finishPermission(page, static_cast<PermissionDecision>(decision));
     return 1;
 }
 int myphp_cef_tab_requests(uint64_t id, int enabled) {
@@ -1196,6 +1394,7 @@ void myphp_cef_close(uint64_t id) {
     NativeCall call;
     page->closing = true;
     cancelDownloads(page);
+    cancelPermission(page);
     auto* host = page->browser->get_host(page->browser);
     host->close_browser(host, 1);
     release(host);

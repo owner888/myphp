@@ -3,7 +3,7 @@
 // development bundle built by scripts/cef-sdk.php smoke. No external sites.
 declare(strict_types=1);
 
-use MyPHP\{App, CloseEvent, FindOptions, FindResult, LoadError, Logger, PathName, PageOptions, QuitEvent, TitleEvent, WebEngine, WebView as AppWebView, WebViewOptions, Window, WindowOptions};
+use MyPHP\{App, CloseEvent, FindOptions, FindResult, LoadError, Logger, PathName, PageOptions, PermissionDecision, PermissionRequest, QuitEvent, SitePermissionState, TitleEvent, WebEngine, WebView as AppWebView, WebViewOptions, Window, WindowOptions};
 use MyPHP\Native\{Bundle, ObjC};
 use MyPHP\Plugins\Chromium\{Runtime as ChromiumRuntime, PageHandle, PageEvent, PageEventKind, PrivateProfile, Profile};
 use MyPHP\Platform\Darwin\Window as DarwinWindow;
@@ -1399,6 +1399,185 @@ final class CefPrivateSmoke
     public function passed(): bool { return $this->ok; }
 }
 
+final class CefPermissionSmoke
+{
+    private ?Window $window = null;
+    private ?AppWebView $active = null;
+    private array $views = [], $titles = [], $requests = [];
+    private ?PrivateProfile $private = null;
+    private bool $ok = false, $unexpectedRequest = false;
+
+    public function __construct(private readonly ChromiumRuntime $runtime, private readonly string $url, private readonly string $phase)
+    {
+        if (!preg_match('~^http://127\\.0\\.0\\.1:[0-9]+/$~D', $url) || !in_array($phase, ['seed', 'restore'], true)) { throw new RuntimeException('Permission smoke requires loopback fixture and known phase'); }
+    }
+    private function waitFor(Closure $condition, string $failure): void
+    {
+        $deadline = microtime(true) + 15;
+        while (!$condition()) { if (microtime(true) >= $deadline) { throw new RuntimeException($failure); } App::sleep(0.025); }
+    }
+    private function open(string $key, ?string $profile = null, ?PrivateProfile $private = null): AppWebView
+    {
+        $view = $this->window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium,
+            chromiumProfile: $profile, chromiumPrivate: $private));
+        $this->views[$key] = $view;
+        $weak = WeakReference::create($this);
+        $view->page()->on('pageTitleUpdated', static function (TitleEvent $event) use ($weak, $key): void {
+            if (($s = $weak->get()) !== null) { $s->titles[$key] = $event->title; }
+        });
+        return $view;
+    }
+    private function visit(string $key, string $path, string $expected): void
+    {
+        $this->active = $this->views[$key]; $this->titles[$key] = '';
+        $page = $this->active->page(); $page->loadURL($this->url . $path); $this->window->invalidate();
+        $deadline = microtime(true) + 15;
+        do {
+            App::sleep(0.025);
+            if ($page->url() === $this->url . $path && !$page->isLoading() && ($this->titles[$key] ?? '') === $expected) {
+                Logger::info("CEF permission $key: $expected", 'chromium'); return;
+            }
+        } while (microtime(true) < $deadline);
+        throw new RuntimeException('Unexpected permission fixture ' . $key . ': ' . ($this->titles[$key] ?? ''));
+    }
+    private function state(string $key, string $kind, SitePermissionState $expected): void
+    {
+        $page = $this->views[$key]->page();
+        $actual = $page->sitePermissions($page->url())[$kind];
+        if ($actual !== $expected) { throw new RuntimeException("Unexpected $key $kind site policy: " . $actual->value); }
+    }
+    private function answer(string $key, PermissionDecision $answer): void
+    {
+        $this->views[$key]->page()->setPermissionHandler(function (PermissionRequest $r) use ($key, $answer): PermissionDecision {
+            if (rtrim($r->origin, '/') !== rtrim($this->url, '/') || count($r->permissions) !== 1
+                || ($answer === PermissionDecision::Allow && $r->permissions !== [PermissionRequest::NOTIFICATIONS])) {
+                $this->unexpectedRequest = true; throw new RuntimeException('Wrong permission origin or kind');
+            }
+            $this->requests[] = [$key, $r->permissions[0], $answer];
+            return $answer;
+        });
+    }
+    public function start(): void
+    {
+        try {
+            $this->window = new Window(new WindowOptions(title: 'MyPHP permission fixture', width: 800, height: 500,
+                content: Content::view(fn() => $this->active === null ? ProgressView() : WebView($this->active))));
+            $d = $this->open('default');
+            if ($this->phase === 'restore') { $this->verifyRestored(); }
+            else { $this->verifyDecisions($d); }
+            $this->ok = true;
+        } catch (Throwable $e) { Logger::error('CEF permission smoke failed: ' . $e->getMessage(), 'chromium'); }
+        $this->private?->close();
+        foreach ($this->views as $view) { $view->destroy(); }
+        $this->views = []; $this->active = null;
+        $this->waitFor(fn() => $this->runtime->pageCount() === 0, 'Permission fixture page close timed out');
+        $this->runtime->shutdown();
+        $this->ok = $this->ok && $this->runtime->livePageHandlers() === 0 && $this->runtime->liveRuntimeHandlers() === 0;
+        if ($this->ok) { Logger::info('CEF permission smoke passed; handlers 0/0', 'chromium'); }
+        App::quit();
+    }
+    private function verifyRestored(): void
+    {
+        $this->visit('default', 'check', 'Permissions denied/granted');
+        $this->state('default', PermissionRequest::NOTIFICATIONS, SitePermissionState::Allow);
+        $this->state('default', PermissionRequest::GEOLOCATION, SitePermissionState::Block);
+        Profile::prepare(str_repeat('a', 32)); $this->open('named', str_repeat('a', 32));
+        $this->visit('named', 'check', 'Permissions prompt/denied');
+        $this->state('named', PermissionRequest::NOTIFICATIONS, SitePermissionState::Block);
+        $this->private = PrivateProfile::create(); $this->open('private', private: $this->private);
+        $this->visit('private', 'blank', 'Permission fixture blank');
+        $this->state('private', PermissionRequest::NOTIFICATIONS, SitePermissionState::Ask);
+        $d = $this->views['default']->page(); $d->resetSitePermissions($d->url());
+        $this->visit('default', 'check', 'Permissions prompt/prompt');
+        $this->state('named', PermissionRequest::NOTIFICATIONS, SitePermissionState::Block);
+        Logger::info('CEF independent persisted site permission settings restored and reset', 'chromium');
+    }
+    private function verifyDecisions(AppWebView $d): void
+    {
+        $this->visit('default', 'notify', 'Notification denied');
+        $d->page()->resetSitePermissions($d->page()->url());
+        $this->state('default', PermissionRequest::NOTIFICATIONS, SitePermissionState::Ask);
+        $this->answer('default', PermissionDecision::Allow);
+        $this->visit('default', 'notify', 'Notification granted');
+        $this->state('default', PermissionRequest::NOTIFICATIONS, SitePermissionState::Allow);
+        $refused = false;
+        try { $d->page()->resetSitePermissions(str_replace('127.0.0.1', 'localhost', $this->url)); } catch (RuntimeException) { $refused = true; }
+        if (!$refused) { throw new RuntimeException('Stale origin permission reset accepted'); }
+        $this->answer('default', PermissionDecision::Deny);
+        $this->visit('default', 'geo', 'Location error 1');
+        $this->state('default', PermissionRequest::GEOLOCATION, SitePermissionState::Block);
+        Profile::prepare(str_repeat('a', 32));
+        $this->open('named', str_repeat('a', 32));
+        $this->visit('named', 'check', 'Permissions prompt/prompt');
+        $this->answer('named', PermissionDecision::Dismiss); $this->visit('named', 'notify', 'Notification default');
+        $this->state('named', PermissionRequest::NOTIFICATIONS, SitePermissionState::Ask);
+        $this->answer('named', PermissionDecision::Deny); $this->visit('named', 'notify', 'Notification denied');
+        $this->state('named', PermissionRequest::NOTIFICATIONS, SitePermissionState::Block);
+        $this->state('default', PermissionRequest::NOTIFICATIONS, SitePermissionState::Allow);
+        $this->private = PrivateProfile::create();
+        $this->open('private', private: $this->private);
+        $this->visit('private', 'blank', 'Permission fixture blank');
+        $this->state('private', PermissionRequest::NOTIFICATIONS, SitePermissionState::Ask);
+        $d->page()->resetSitePermissions($d->page()->url());
+        $this->state('default', PermissionRequest::NOTIFICATIONS, SitePermissionState::Ask);
+        $this->state('default', PermissionRequest::GEOLOCATION, SitePermissionState::Ask);
+        $this->state('named', PermissionRequest::NOTIFICATIONS, SitePermissionState::Block);
+        $this->answer('default', PermissionDecision::Deny);
+        $this->visit('default', 'cross', 'Child location error 1');
+        // Leave independent real native choices for the restart check. Run
+        // repeated dismissal tests in another store: Chromium may embargo
+        // repeated prompts, and the smoke must not override that policy.
+        $this->answer('default', PermissionDecision::Allow); $this->visit('default', 'notify', 'Notification granted');
+        $this->answer('default', PermissionDecision::Deny); $this->visit('default', 'geo', 'Location error 1');
+        $this->verifyCancellation();
+        $this->state('default', PermissionRequest::NOTIFICATIONS, SitePermissionState::Allow);
+        $this->state('named', PermissionRequest::NOTIFICATIONS, SitePermissionState::Block);
+        if ($this->unexpectedRequest || $this->requests !== [['default', PermissionRequest::NOTIFICATIONS, PermissionDecision::Allow], ['default', PermissionRequest::GEOLOCATION, PermissionDecision::Deny],
+            ['named', PermissionRequest::NOTIFICATIONS, PermissionDecision::Dismiss], ['named', PermissionRequest::NOTIFICATIONS, PermissionDecision::Deny],
+            ['default', PermissionRequest::NOTIFICATIONS, PermissionDecision::Allow], ['default', PermissionRequest::GEOLOCATION, PermissionDecision::Deny],
+            ['stale', PermissionRequest::NOTIFICATIONS, PermissionDecision::Allow], ['close', PermissionRequest::NOTIFICATIONS, PermissionDecision::Allow],
+            ['sibling-reset', PermissionRequest::NOTIFICATIONS, PermissionDecision::Allow]]) {
+            throw new RuntimeException('Unexpected permission requests: ' . json_encode(array_map(static fn($r) => [$r[0], $r[1], $r[2]->name], $this->requests)) . '; invalid=' . (int)$this->unexpectedRequest);
+        }
+        Logger::info('CEF permission decisions, cross-origin denial, isolation, reset and stale/close cancellation verified', 'chromium');
+    }
+    private function verifyCancellation(): void
+    {
+        $id = str_repeat('b', 32); Profile::prepare($id);
+        $d = $this->open('cancel', $id); $this->visit('cancel', 'blank', 'Permission fixture blank');
+        $d->page()->setPermissionHandler(function (PermissionRequest $r) use ($d): PermissionDecision {
+            if ($r->permissions !== [PermissionRequest::NOTIFICATIONS]) { return PermissionDecision::Deny; }
+            $this->requests[] = ['stale', $r->permissions[0], PermissionDecision::Allow];
+            App::later(fn() => $d->page()->loadURL($this->url . 'blank'));
+            App::sleep(0.2); return PermissionDecision::Allow;
+        });
+        $this->active = $d; $this->titles['cancel'] = ''; $d->page()->loadURL($this->url . 'notify'); $this->window->invalidate();
+        $this->waitFor(fn() => ($this->titles['cancel'] ?? '') === 'Permission fixture blank', 'Stale permission navigation did not finish');
+        App::sleep(0.3); $this->state('cancel', PermissionRequest::NOTIFICATIONS, SitePermissionState::Ask);
+        $count = $this->runtime->pageCount();
+        $d->page()->setPermissionHandler(function (PermissionRequest $r) use ($d): PermissionDecision {
+            if ($r->permissions !== [PermissionRequest::NOTIFICATIONS]) { return PermissionDecision::Deny; }
+            $this->requests[] = ['close', $r->permissions[0], PermissionDecision::Allow];
+            App::later($d->destroy(...)); App::sleep(0.2); return PermissionDecision::Allow;
+        });
+        $d->page()->loadURL($this->url . 'notify');
+        $this->waitFor(fn() => $this->runtime->pageCount() === $count - 1, 'Pending permission page did not close');
+        App::sleep(0.3);
+        $second = $this->open('cancel2', $id); $this->visit('cancel2', 'blank', 'Permission fixture blank');
+        $this->state('cancel2', PermissionRequest::NOTIFICATIONS, SitePermissionState::Ask);
+        $sibling = $this->open('sibling', $id); $this->visit('sibling', 'blank', 'Permission fixture blank');
+        $second->page()->setPermissionHandler(function (PermissionRequest $r) use ($sibling): PermissionDecision {
+            if ($r->permissions !== [PermissionRequest::NOTIFICATIONS]) { return PermissionDecision::Deny; }
+            $this->requests[] = ['sibling-reset', $r->permissions[0], PermissionDecision::Allow];
+            App::later(fn() => $sibling->page()->resetSitePermissions($sibling->page()->url()));
+            App::sleep(0.2); return PermissionDecision::Allow;
+        });
+        $this->visit('cancel2', 'notify', 'Notification default'); App::sleep(0.25);
+        $this->state('cancel2', PermissionRequest::NOTIFICATIONS, SitePermissionState::Ask);
+    }
+    public function passed(): bool { return $this->ok; }
+}
+
 $bundle = Bundle::path() ?? throw new RuntimeException('CEF smoke must run in a MyPHP app bundle');
 $cache = $argv[1] ?? App::path(PathName::Cache) . '/smoke-' . bin2hex(random_bytes(6));
 $idle = ($argv[2] ?? '') === '--idle';
@@ -1406,7 +1585,7 @@ $navigation = ($argv[2] ?? '') === '--navigation';
 $composition = $idle || $navigation || ($argv[2] ?? '') === '--composition';
 $interactive = !$idle && !$navigation && ($composition || ($argv[2] ?? '') === '--interactive');
 $fixtureKeychain = in_array('--fixture-keychain', array_slice($argv, 2), true);
-$remote = in_array($argv[2] ?? '', ['--http', '--stop', '--progressive', '--favicon', '--profile', '--site-data', '--profiles', '--private'], true);
+$remote = in_array($argv[2] ?? '', ['--http', '--stop', '--progressive', '--favicon', '--profile', '--site-data', '--profiles', '--private', '--permissions'], true);
 if (!is_dir($cache) && !mkdir($cache, 0700, true)) { throw new RuntimeException('CEF smoke cannot create profile'); }
 $_SERVER['argv'] = [$argv[0]]; // smoke profile is not a document to open
 $library = "$bundle/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework";
@@ -1422,6 +1601,7 @@ $smoke = match ($argv[2] ?? '') {
     '--site-data' => new CefSiteDataSmoke($cef, $argv[3] ?? ''),
     '--profiles' => new CefProfileIsolationSmoke($cef, $argv[3] ?? '', $argv[4] ?? 'seed'),
     '--private' => new CefPrivateSmoke($cef, $argv[3] ?? ''),
+    '--permissions' => new CefPermissionSmoke($cef, $argv[3] ?? '', $argv[4] ?? 'seed'),
     '--http' => new CefHttpSmoke($cef),
     '--stop', '--progressive' => new CefStreamingSmoke($cef, $argv[3] ?? '', $argv[2] === '--stop'),
     default => new CefSmoke($cef, $interactive, $composition, $idle, $navigation),
