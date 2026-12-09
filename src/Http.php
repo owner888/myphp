@@ -167,13 +167,13 @@ final class Http
      * $who before curl's reason when it fails. @internal Media\Https
      * @param array<string, string> $headers
      */
-    public static function send(string $method, string $url, array $headers, ?string $body, float $timeout, string $protocols, string $agent, string $who, ?Closure $progress = null, ?string $saveTo = null, ?Closure $onData = null): HttpResponse
+    public static function send(string $method, string $url, array $headers, ?string $body, float $timeout, string $protocols, string $agent, string $who, ?Closure $progress = null, ?string $saveTo = null, ?Closure $onData = null, bool $followRedirects = true): HttpResponse
     {
         if (preg_match('/^[!#$%&\'*+.^_`|~0-9A-Za-z-]+$/', $method) !== 1) {
             throw new RuntimeException("$who: invalid method \"$method\"");
         }
         if (self::transport() === 'php') {
-            return Net\PhpHttp::send($method, $url, $headers, $body, $timeout, explode(',', $protocols), $agent, $who, $progress, $saveTo, $onData);
+            return Net\PhpHttp::send($method, $url, $headers, $body, $timeout, explode(',', $protocols), $agent, $who, $progress, $saveTo, $onData, $followRedirects);
         }
         $f = Curl::ffi();
         $h = $f->curl_easy_init();
@@ -241,7 +241,7 @@ final class Http
             $set(Curl::OPT_NOSIGNAL, 1);
             $set(Curl::OPT_PROTOCOLS_STR, $protocols);
             $set(Curl::OPT_REDIR_PROTOCOLS_STR, $protocols);
-            $set(Curl::OPT_FOLLOWLOCATION, 1);
+            $set(Curl::OPT_FOLLOWLOCATION, $followRedirects ? 1 : 0);
             $set(Curl::OPT_MAXREDIRS, 10); // as Go's client
             $set(Curl::OPT_ACCEPT_ENCODING, ''); // what the server compresses, undone
             $set(Curl::OPT_USERAGENT, $agent);

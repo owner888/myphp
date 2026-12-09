@@ -1,9 +1,9 @@
 <?php
 // Enforces AGENTS.md Rule 17 ("Every feature change updates both GitHub and smart-book docs"):
 // 1. No public-facing docs in `docs/` or `README.md` regress to "PHP 8.3" requirements.
-// 2. When the sibling `smart-book` repository exists on the developer's machine, every
-//    markdown file in `docs/` matches `smart-book/app/Views/myphp/docs/` byte-for-byte,
-//    and `smart-book/app/Views/myphp/docs/zh-cn/` has all core Chinese translations.
+// 2. When the sibling `agc-server` (formerly `smart-book`) checkout exists,
+//    every markdown file in `docs/` matches its app/Views/myphp/docs/ byte-for-byte,
+//    and its zh-cn/ has all core Chinese translations.
 declare(strict_types=1);
 
 namespace MyPHP\Tests;
@@ -33,7 +33,8 @@ if ($home !== '' && is_file($claudeSkill)) {
 }
 
 // 3. Check that GitHub `docs/` and `smart-book/app/Views/myphp/docs/` are 100% in sync when sibling repo is present
-$sbDocs = dirname($root) . '/smart-book/app/Views/myphp/docs';
+$sbDocs = dirname($root) . '/agc-server/app/Views/myphp/docs';
+if (!is_dir($sbDocs)) { $sbDocs = dirname($root) . '/smart-book/app/Views/myphp/docs'; }
 if (is_dir($sbDocs)) {
     $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($docsDir, \FilesystemIterator::SKIP_DOTS));
     $outOfSync = [];
@@ -47,7 +48,7 @@ if (is_dir($sbDocs)) {
             $outOfSync[] = $rel;
         }
     }
-    same([], $outOfSync, 'All docs/*.md files are synced with smart-book/app/Views/myphp/docs/');
+    same([], $outOfSync, 'All docs/*.md files are synced with AGC Server app/Views/myphp/docs/');
 
     // Verify every user-facing doc (excluding internal manual-checks & upstream-deviations) has a Chinese translation under zh-cn/
     $missingZh = [];
@@ -63,5 +64,5 @@ if (is_dir($sbDocs)) {
             $missingZh[] = $rel;
         }
     }
-    same([], $missingZh, 'Every user-facing doc in docs/ has a matching Chinese translation in smart-book/app/Views/myphp/docs/zh-cn/');
+    same([], $missingZh, 'Every user-facing doc in docs/ has a matching Chinese translation in AGC Server app/Views/myphp/docs/zh-cn/');
 }

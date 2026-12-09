@@ -291,7 +291,7 @@ myphp install-skills               # install bundled agent skills globally
 Start new apps with `myphp init <dir>` or `myphp create <dir>`. Both generate
 `README.md`, `AGENTS.md`, `ROADMAP.md`, `docs/architecture.md`, `docs/development-log.md` and headless tests,
 so people and agents share a product goal, architecture, milestones, feature/fix history and evidence.
-See the [standard project workflow](docs/project-workflow.md), [framework development log](docs/development-log.md) and [CLI](docs/cli.md).
+See the [standard project workflow](docs/project-workflow.md), [framework development log](docs/development-log.md), [optional crash reporter](docs/crash-reporter.md) and [CLI](docs/cli.md).
 
 ### Requirements
 

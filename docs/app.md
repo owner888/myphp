@@ -308,6 +308,10 @@ system lists them; see [the language the app shows](i18n.md).
   hide and show all its windows, and `App::showAboutPanel()` shows the
   standard about panel.
 
+## Crash reports
+
+Optional [CrashReporter](crash-reporter.md) records sanitized PHP fatal/exception and macOS next-launch native crash evidence. Local capture and upload are off by default; never execute PHP in a native signal handler.
+
 ## Browsing data
 
 `App::clearBrowsingData()` deletes what the app's pages stored: cookies,

@@ -39,6 +39,7 @@ try {
         same(200, Http::get("$base/repo.json?need", ['X-Myphp-Test' => 'yes'])->status, 'and with it, sent');
         same(200, Http::request('POST', "$base/repo.json", ['Content-Type' => 'application/json'], '{"a":1}', timeout: 10)->status, 'a POST with a body');
         same(200, Http::request('HEAD', "$base/repo.json")->status, 'a HEAD');
+        same(302, Http::send('GET', "$base/repo.json?redirect", [], null, 10, 'http', 'Test', 'test', followRedirects: false)->status, 'PHP transport also refuses redirects on request');
 
         $pieces = [];
         $told = [];

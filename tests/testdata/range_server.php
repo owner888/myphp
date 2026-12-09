@@ -9,6 +9,7 @@ $root = (string)getenv('MYPHP_FILES');
 $name = rawurldecode(ltrim((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/'));
 $path = $root . '/' . (str_contains("/$name/", '/../') ? '' : $name); // the folder's files, those of its folders too
 parse_str((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY), $q);
+if (isset($q['redirect'])) { header('Location: /repo.json', true, 302); return; }
 if (isset($q['need']) && ($_SERVER['HTTP_X_MYPHP_TEST'] ?? '') !== 'yes') {
     http_response_code(403);
     echo 'forbidden';

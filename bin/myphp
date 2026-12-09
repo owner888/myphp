@@ -1409,7 +1409,8 @@ function buildPlatform(string $dir, array $c, string $arch, array $opts): array
             $opts['skipDMG'] = true;
         }
         $info = Bundle::infoPlist($c, $name, $icns !== null, $car !== null, $localizations, $extraPlist, !$opts['debug']);
-        if ($c['chromium']) { $info['MyPHPChromium'] = true; }
+        $info['MyPHPFrameworkVersion'] = VERSION;
+        if ($c['chromium']) { $info['MyPHPChromium'] = true; $info['MyPHPChromiumVersion'] = CefSdk::VERSION; }
         file_put_contents("$contents/Info.plist", Bundle::xml($info));
         file_put_contents("$contents/PkgInfo", 'APPL????');
         if ($opts['launcher'] === 'exec') {
