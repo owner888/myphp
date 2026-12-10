@@ -2571,7 +2571,12 @@ final class Context
           };
           $title = $this->text($label, $t->fontSize, $fg)->singleLine();
           if ($style !== null) { $style($n, $title, $iconNode); }
-          if ($trailing !== null) { $title->grow(1)->shrink(1)->minWidth(0)->ellipsis('…'); $trailing($hovered); }
+          if ($trailing !== null) {
+              $title->grow(1)->basis(0)->shrink(1)->minWidth(0)->ellipsis('…');
+              $end = $this->row(0, 0)->alignItems(Node::CENTER)->shrink(0);
+                $trailing($hovered);
+              $this->end();
+          }
         $this->end();
         if ($this->clicked($n) && $sb['selected'] !== $id) {
             $sb['selected'] = $id;

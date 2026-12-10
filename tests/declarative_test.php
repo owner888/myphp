@@ -1146,6 +1146,21 @@ $rowUI->clickText('Unload saved'); $rowUI->frame(2);
 same([1, 'a'], [$rows->actions, $rows->selected], 'trailing button does not choose its nonselected row');
 $trailingRect = $rowUI->rect($rowUI->byText('Unload saved'));
 check($trailingRect[0] + $trailingRect[2] <= 220.0, 'long sidebar title never pushes trailing button past sidebar width');
+// Short and long sidebar titles must align their trailing buttons at the exact same x and width.
+$alignSel = 'a';
+$alignUI = new Headless(fn() => NavigationSplitView(
+    ListView(selection: $alignSel)(
+        Label('Grok', systemImage: 'globe')->tag('a')->frame(height: 36)->font(\Font::system(13, \Weight::medium))->padding(\Edge::leading, 20)
+            ->sidebarTrailing(fn() => HStack(spacing: 0)(Button(action: fn() => null, label: Text('-')->frame(width: 20, height: 20))->buttonStyle(\ButtonStyle::plain)->accessibilityLabel('ShortTrail'))),
+        Label('ChatGPT: Chat, Work, Create, Very Long Title That Must Ellipsize', systemImage: 'globe')->tag('b')->frame(height: 36)->font(\Font::system(13, \Weight::medium))->padding(\Edge::leading, 20)
+            ->sidebarTrailing(fn() => HStack(spacing: 0)(Button(action: fn() => null, label: Text('-')->frame(width: 20, height: 20))->buttonStyle(\ButtonStyle::plain)->accessibilityLabel('LongTrail'))),
+    ),
+    Text('Detail'),
+), 640, 400);
+$alignUI->frame(3);
+[$sx, , $sw] = $alignUI->rect($alignUI->byLabel('ShortTrail'));
+[$lx, , $lw] = $alignUI->rect($alignUI->byLabel('LongTrail'));
+same([$sx, $sw], [$lx, $lw], 'short and long sidebar titles place trailing action at identical x and width');
 $rowIdentityBefore = $rowUI->byText('Long Saved Destination')->id;
 $rows->tag = 'live'; $rowUI->frame(3);
 same($rowIdentityBefore, $rowUI->byText('Long Saved Destination')->id, 'explicit sidebar row identity survives unloaded/live tag change');
