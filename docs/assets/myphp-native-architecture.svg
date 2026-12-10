@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="934" viewBox="0 0 1200 934" role="img" aria-labelledby="title desc">
+  <title id="title">MyPHP — Native application architecture</title>
+  <desc id="desc">PHP applications use SwiftUI-style declarative views and MyPHP APIs. The framework provides a GPU-rendered UI engine and native system integration through its platform backends and FFI or JNI bridges. macOS and iOS use Metal, Windows uses Direct3D 11, Linux uses OpenGL 3.3, and Android uses OpenGL ES 3.0. WebViews are optional, not required for native UI.</desc>
+  <defs>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #f2f3f5; }
+      .title { font-size: 35px; font-weight: 700; }
+      .heading { font-size: 27px; font-weight: 650; }
+      .body { font-size: 22px; }
+      .small { font-size: 19px; fill: #c5c8ce; }
+      .label { font-size: 16px; font-weight: 600; letter-spacing: 2px; fill: #aeb3bc; }
+      .box { fill: #242528; stroke: #687384; stroke-width: 2.5; }
+      .gpu { fill: #202832; stroke: #648fc5; stroke-width: 2.5; }
+      .native { fill: #302720; stroke: #c68b5e; stroke-width: 2.5; }
+      .blue { fill: #88b6ee; }
+      .orange { fill: #e5a879; }
+      .purple { fill: #c1b4fa; }
+      .line { fill: none; stroke: #777c85; stroke-width: 2.5; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect width="1200" height="934" fill="#1c1c1c"/>
+
+  <!-- Connections sit behind the layers. -->
+  <path class="line" d="M600 165 V202 M600 310 V345 H303 V374 M600 345 H897 V374"/>
+  <path d="M303 537 V572 H600" fill="none" stroke="#648fc5" stroke-width="3"/>
+  <path d="M897 537 V572 H600" fill="none" stroke="#c68b5e" stroke-width="3"/>
+  <path class="line" d="M600 572 V597 M600 691 V724 H150 V753 M600 724 H1050 V753 M375 724 V753 M600 724 V753 M825 724 V753"/>
+
+  <!-- Application layer -->
+  <rect x="40" y="36" width="1120" height="129" rx="22" fill="#282530" stroke="#897ab6" stroke-width="2.5"/>
+  <text x="600" y="82" class="title"><tspan class="purple">MyPHP</tspan> Native Applications</text>
+  <text x="600" y="116" class="body">PHP 8.4+ · SwiftUI-style declarative views</text>
+  <text x="600" y="143" class="small">One codebase · Desktop, mobile and tablet</text>
+
+  <!-- Shared framework -->
+  <rect x="200" y="202" width="800" height="108" rx="18" class="box"/>
+  <text x="600" y="245" class="heading">MyPHP Framework</text>
+  <text x="600" y="280" class="body">Views · State &amp; Observation · App &amp; Window APIs</text>
+
+  <!-- GPU UI and native system integration -->
+  <rect x="40" y="374" width="526" height="163" rx="20" class="gpu"/>
+  <text x="303" y="412" class="heading blue">Native GPU UI Engine</text>
+  <text x="303" y="449" class="body">Layout · Text · Input · Animation</text>
+  <text x="303" y="477" class="body">2D UI &amp; 3D Scenes</text>
+  <text x="303" y="513" class="small blue">No HTML / CSS / DOM required</text>
+
+  <rect x="634" y="374" width="526" height="163" rx="20" class="native"/>
+  <text x="897" y="412" class="heading orange">Native System Integration</text>
+  <text x="897" y="449" class="body">Windows · Menus · Dialogs</text>
+  <text x="897" y="477" class="body">System services · Text &amp; media</text>
+  <text x="897" y="513" class="small orange">System WebView (optional)</text>
+
+  <!-- Native platform boundary -->
+  <rect x="200" y="597" width="800" height="94" rx="18" class="box"/>
+  <text x="600" y="635" class="heading">Platform Backends · FFI / JNI</text>
+  <text x="600" y="666" class="small">Direct access to native graphics and operating system APIs</text>
+
+  <!-- Shipping platform targets -->
+  <g>
+    <rect x="45" y="753" width="210" height="117" rx="17" class="box"/>
+    <text x="150" y="788" class="heading">macOS</text>
+    <text x="150" y="822" class="body blue">Metal</text>
+    <text x="150" y="849" class="small">AppKit</text>
+
+    <rect x="270" y="753" width="210" height="117" rx="17" class="box"/>
+    <text x="375" y="788" class="heading">iOS / iPadOS</text>
+    <text x="375" y="822" class="body blue">Metal</text>
+    <text x="375" y="849" class="small">UIKit</text>
+
+    <rect x="495" y="753" width="210" height="117" rx="17" class="box"/>
+    <text x="600" y="788" class="heading">Windows</text>
+    <text x="600" y="822" class="body blue">Direct3D 11</text>
+    <text x="600" y="849" class="small">Win32</text>
+
+    <rect x="720" y="753" width="210" height="117" rx="17" class="box"/>
+    <text x="825" y="788" class="heading">Linux</text>
+    <text x="825" y="822" class="body blue">OpenGL 3.3</text>
+    <text x="825" y="849" class="small">GTK 3</text>
+
+    <rect x="945" y="753" width="210" height="117" rx="17" class="box"/>
+    <text x="1050" y="788" class="heading">Android</text>
+    <text x="1050" y="822" class="body blue">OpenGL ES 3.0</text>
+    <text x="1050" y="849" class="small">Android SDK</text>
+  </g>
+  <text x="600" y="909" class="label">NO ELECTRON · NO BROWSER REQUIRED FOR NATIVE UI</text>
+</svg>
