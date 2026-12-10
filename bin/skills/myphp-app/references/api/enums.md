@@ -26,6 +26,7 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public static function system(float $size, Weight $weight = Weight::regular, FontDesign $design = FontDesign::default): D\FontSpec;` — A font of $size points, of $weight; monospaced with $design.
 - `FontDesign`: default, monospaced
 - `HorizontalAlignment`: leading, center, trailing
+- `ImageResizingMode`: stretch, tile
 - `InterpolationMethod`: linear, monotone, catmullRom, cardinal, stepStart, stepCenter, stepEnd
 - `KeyEquivalent`: upArrow, downArrow, leftArrow, rightArrow, return, escape, delete, deleteForward, space, tab, home, end, pageUp, pageDown
 - `KeyPressResult`: handled, ignored

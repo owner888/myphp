@@ -211,7 +211,7 @@ or a user's tag.
 | `Menu("Sort") { Button("Name") { } }` | `Menu('Sort')(Button('Name', action: …), …)` |
 | `Menu("Sort", systemImage: "arrow.up.arrow.down") { }` | `Menu('Sort', systemImage: 'arrow.up.arrow.down')(Section('Sort By')(Picker(…)), Divider(), Button(…))`: the icon alone in a toolbar; its Sections are groups (a line between, a header over each), a Picker's choice checked; on a phone it opens at its toolbar's capsule, its corner on the capsule's, growing from it |
 | `.contextMenu { }` | `->contextMenu(Button(…), Divider(), …)`: a right click on a Mac, a long press on a phone |
-| `Image(systemName:)`, `Image("asset")` | `Image(systemName: 'gearshape')`, `Image(file: $path)`, `Image($svg)` (`->resizable()`, `->scaledToFit()`, `->scaledToFill()`, `->aspectRatio(ContentMode::fit)`) |
+| `Image(systemName:)`, `Image("asset")` | `Image(systemName: 'gearshape')`, `Image(file: $path)`, `Image($svg)` (`->resizable()`, bitmap `->resizable(resizingMode: ImageResizingMode::tile)`, `->scaledToFit()`, `->scaledToFill()`, `->aspectRatio(ContentMode::fit)`) |
 | `AsyncImage(url:)` | `AsyncImage($url, content: fn(ImageView $img) => $img->resizable(), placeholder: fn() => ProgressView())` |
 | `PhotosPicker`, `ShareLink`, `.fileImporter` | `PhotosPicker('Select Photo', selection: $app->photo)`, `ShareLink($url, title: 'Share')`, `->fileImporter(isPresented: $app->importing, onCompletion: fn(array $files) => …)` |
 | `ContentUnavailableView` | `ContentUnavailableView('No Mail', systemImage: 'tray', description: '…')`, `ContentUnavailableView::search($query)` |

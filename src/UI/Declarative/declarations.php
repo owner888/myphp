@@ -1058,6 +1058,8 @@ function EmptyView(): D\Group { return new D\Group(); }
 
 /** How a resizable image fits its room, as SwiftUI's ContentMode. */
 enum ContentMode { case fit; case fill; }
+/** SwiftUI Image.ResizingMode: scale the bitmap or repeat it at its natural size. */
+enum ImageResizingMode { case stretch; case tile; }
 
 /** A 2D grid of GridRows: Grid(alignment: Alignment::leading, horizontalSpacing: 12, verticalSpacing: 8)( GridRow()( … ), … ). */
 function Grid(Alignment $alignment = Alignment::center, float $horizontalSpacing = 8, float $verticalSpacing = 8): D\Grid

@@ -2,7 +2,7 @@
     "version": "1.214.0",
     "functions": 115,
     "view_modifiers": 120,
-    "global_enums": 51,
+    "global_enums": 52,
     "classes": 96,
     "aliases": {
         "Animation": "MyPHP\\UI\\Animation",
@@ -58,7 +58,7 @@
         "src/UI/Declarative/Group.php": "a18d0883f75e5e2220337aa185b61f10d63208238f72b0f79f959add3fa36fe6",
         "src/UI/Declarative/GroupBox.php": "9f95e2276cd8ef8aa417c48fb35818575e6178c4abb0a53d53688686dddba09d",
         "src/UI/Declarative/HSplitView.php": "787404e556fd28992785c58e66f20ceb8b76067513071b61715e082eb04e0284",
-        "src/UI/Declarative/ImageView.php": "d8e4e142c727839549367827911046fac6271d5d891d4cc569a9e76af08ec7b8",
+        "src/UI/Declarative/ImageView.php": "9ed064b1a54a0633252f2661dddfb8866d1491addd6c189b710f4c4f1f30e8bf",
         "src/UI/Declarative/KeyframeAnimator.php": "32633e31556acb449fbce02515c8a8283336d47ad4c198ba6e17b19d78289ac1",
         "src/UI/Declarative/KeyframeTrack.php": "7605878e9694620d9ac125ee09a2ea507dffacb0ee56a87f7034a09e84936870",
         "src/UI/Declarative/Label.php": "91c700873dd8e645e196d2c9c5671f7dff6a173396d2ced473efd2aab80563c9",
@@ -110,7 +110,7 @@
         "src/UI/Declarative/WebLink.php": "eb58c65d7234855f5fe2ba91b827f84f819dbcffc673163701a5e7b88671db7c",
         "src/UI/Declarative/ZStack.php": "611a50366b75e5bc0e61d9f62a083ca7cec8262f3c0ee4baacf2c267a4d63342",
         "src/UI/Declarative/ZoomableView.php": "4f5298badc84bfb120608e5992295ae18587b038db1890f295f3b4c91bbbfd67",
-        "src/UI/Declarative/declarations.php": "24894c9670eaf7b6c9ed9c1334ea88427512dc3c2932e394f869d237501e8176",
+        "src/UI/Declarative/declarations.php": "d2804fb7babd48c6372ab94a176ad3b76f6a6d476a75e426a00504092f90657e",
         "src/UI/Declarative/functions.php": "5d5be0dca10f641dea42a843112ca8f3a2c2b28cae517f9b09310161ffadf4f5",
         "src/UI/Reactive/Observer.php": "61e69937e07ca1208fc64d648166d3a72b02d9caafac107c1550730cfd553512",
         "src/UI/Reactive/State.php": "2bb63f04e7ad10ae01f445f64865ed51e0276578d7ddae59f9d15d8d6da7d80e",
@@ -127,14 +127,14 @@
         "lists.md": "5c9736621926cda2b925d5d12f5b3ca4ec76f07000dac8b58e698764756929e9",
         "navigation.md": "bdf0c8f833c854dc5d9fa6f42ff5a80df623dad70aba7318404d897ea73d33da",
         "observation.md": "082bf898350a78f6d38b95159213fed7380a7a2cb0ff2333e17648be4bd9f09d",
-        "layout.md": "674044c11298aec61d6f88a444ba92c438ecf2b21880258fb619ea8ca197d092",
+        "layout.md": "dbcf8b18f051ba7de06692b3ba678e1c4a69bf6e2482e342c0827d48be801215",
         "dialogs.md": "95f1140888987b99e0d19c423d95258914f3ece8390985ed5cc1c8eb94dcf921",
         "charts.md": "8a4cac1e8f9667bc37177d940c8ba05bed81295821e0f042ce2955da8588f1aa",
         "webview.md": "ccf1c5a344c58d4d8a1a3667767855365bf92fa3a866615236f79991286d74d3",
         "app-runtime.md": "cd115b83da2f504321ed7bdf3a346c34eaa3287ae9420a9724a727c6e1e88a59",
         "other-views.md": "9f8917695bc91e2349eb88a0b594d442751489221b39ee546462256d1355b46d",
         "other-modifiers.md": "e488829f40fe2ed160b3ed17982581f2c51314882e8fcd30939627a3d4153adb",
-        "enums.md": "540f3bd0b885860fd291d67c2777810cbe7eb1f4a263ad909554f9cfca02e3fa",
+        "enums.md": "7be26c3851b5a5f6b8bc313cf917a7c41b8892708ccf9245ddb96618299d6578",
         "index.md": "d034a5f5e591f43025d500dd161e5bd464b56c9db8e2d60a71bc78f1f7090a2f"
     }
 }

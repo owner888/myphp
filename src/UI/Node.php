@@ -366,6 +366,8 @@ final class Node
     public ?Material $material = null;
     /** For an image node: what it shows; for images and colored nodes, the corner radius and opacity. */
     public ?Image $image = null;
+    /** Positive backing scale for a repeated bitmap; 0 is the ordinary fitted image. */
+    public float $tileScale = 0.0;
     /** For an image node, an SVG shown in its own colors instead; for an icon, the SVG it shows. */
     public ?SVG $svg = null;
     /** Degrees an icon's artwork is turned clockwise around its center (Node::rotate). */

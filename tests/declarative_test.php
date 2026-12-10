@@ -446,6 +446,15 @@ $buttons = null;
 same(1, count($ran), 'and the press released on it ran its action once');
 same([0x494949, 0xebebeb], [\MyPHP\UI\Theme::dark()->pressed(0x303030), \MyPHP\UI\Theme::light()->pressed(0xffffff)], 'pressed: 12% toward white in the dark, 8% toward black in the light');
 
+// Tiled Images repeat at the bitmap's natural point size, clipping the
+// final tile rather than stretching the image to the enclosing frame.
+$tile = \MyPHP\UI\Image::fromPixels(4, 3, str_repeat("\xff", 4 * 3 * 4));
+$tiled = new Headless(fn() => Image($tile)->resizable(resizingMode: \ImageResizingMode::tile)->frame(width: 10, height: 7), 30, 20);
+$tiled->frame(2); $dl = $tiled->paint(); $rects = [];
+for ($i = 0; $i < $dl->n; ++$i) { $j = $i * 16; if ($dl->buf[$j + 9] === 2.0) { $rects[] = [$dl->buf[$j + 2], $dl->buf[$j + 3]]; } }
+same(9, count($rects), '3 by 3 repeated bitmap quads');
+same([2.0, 1.0], array_last($rects), 'bottom right tile clips to the remaining room');
+
 // Image->resizable()->scaledToFit() in a frame: as wide as the frame, as high as its aspect ratio makes it.
 $pic = \MyPHP\UI\Image::fromPixels(40, 30, str_repeat("\x80\x80\x80\xff", 1200));
 $h = new Headless(fn(Context $c) => Content::render(fn() => VStack()(Image($pic)->resizable()->scaledToFit()->frame(width: 400)), $c), 600, 600);

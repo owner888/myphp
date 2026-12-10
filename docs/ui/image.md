@@ -3,7 +3,7 @@
 `Image()` shows a picture, as SwiftUI's: an `Image` (decoded once, outside
 the view), an `SVG`, a file, or one of the system's symbols. It shows at its
 own size; `->resizable()` makes it fill the box `->frame()` gives it, and
-`->scaledToFit()` keeps its proportions inside it.
+`->scaledToFit()` keeps its proportions inside it. `->resizable(resizingMode: ImageResizingMode::tile)` repeats a bitmap instead of stretching it, one image pixel per window backing pixel, clipping partial tiles at the frame edge. Cache the source bitmap outside the view; use `->clipShape()` to clip the complete tiled surface. Tile mode is for bitmap images, not SVGs or live canvases.
 
 ```php
 $photo = Image::fromPixels(4, 3, str_repeat("\x80\x80\x80\xff", 12)); // once, not in the view

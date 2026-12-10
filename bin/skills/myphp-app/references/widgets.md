@@ -10,6 +10,7 @@ Quick lookup from product requirement -> MyPHP SwiftUI view (`src/UI/Declarative
 | Rich text / Markdown | `Text([Text('Bold')->bold(), Text(' normal')])`, `Markdown($md, streaming: $bool)` |
 | System icon | `Image(systemName: 'gearshape')`, `Label('Settings', systemImage: 'gearshape')` |
 | Local image / multi-color SVG | `Image(file: $path)->resizable()->scaledToFit()`, `Image(SVG::parse($xml))->resizable()->scaledToFit()->frame(width: 44, height: 44)` |
+| Repeated bitmap | `Image($tile)->resizable(resizingMode: ImageResizingMode::tile)->frame(width: 300, height: 200)` (cache source, native backing-pixel tiles) |
 | Remote HTTP(S) image | `AsyncImage($url, content: fn($img) => $img->resizable()->scaledToFill(), placeholder: fn() => ProgressView())` |
 | Avatar (image or initials) | `Avatar($name, $image)` |
 | Empty state / no search results | `ContentUnavailableView('No Items', systemImage: 'tray', description: '…')(Button(…))`, `ContentUnavailableView::search($query)` |

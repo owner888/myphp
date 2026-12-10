@@ -84,7 +84,7 @@ Text, as SwiftUI's Text: in the environment's font and color, wrapping at the ro
 
 ## `MyPHP\UI\Declarative\ImageView` (`src/UI/Declarative/ImageView.php:13`)
 - `public function aspectRatio(\ContentMode $contentMode = \ContentMode::fit): static;` — Sets the aspect ratio and content mode (.fit or .fill), as SwiftUI's aspectRatio(contentMode:).
-- `public function resizable(): static;` — The picture fills the room it is given (->frame()), as SwiftUI's resizable.
+- `public function resizable(\ImageResizingMode $resizingMode = \ImageResizingMode::stretch): static;` — Stretch into the available frame, or repeat a bitmap at its natural backing-pixel size with tile mode (SwiftUI Image.ResizingMode).
 - `public function scaledToFill(): static;` — A resizable picture fills its room while keeping its aspect ratio, cropped where needed, as SwiftUI's scaledToFill.
 - `public function scaledToFit(): static;` — A resizable picture keeps its aspect ratio: as wide as its room, as high as that makes it, as SwiftUI's scaledToFit.
 
@@ -128,6 +128,7 @@ What a GeometryReader gives its content: its size, and the title bar's controls'
 - `Edge`: all, horizontal, vertical, top, bottom, leading, trailing
 - `Font`: largeTitle, title, title2, title3, headline, subheadline, body, callout, footnote, caption, caption2
 - `HorizontalAlignment`: leading, center, trailing
+- `ImageResizingMode`: stretch, tile
 - `TruncationMode`: head, middle, tail
 - `UnitPoint`: top, center, bottom, leading, trailing, topLeading, topTrailing, bottomLeading, bottomTrailing
 - `VerticalAlignment`: top, center, bottom, firstTextBaseline, lastTextBaseline

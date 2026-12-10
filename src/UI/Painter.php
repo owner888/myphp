@@ -1577,6 +1577,22 @@ final class Painter
     /** Draws an image, or an SVG in its own colors, in the node's box as its fit says (mygo's Painter.image: fitIn, drawBitmap, drawSVG), rounded, faded, gray if asked. */
     private static function paintImage(Node $n, DisplayList $list, TextPainter $text, Theme $t): void
     {
+        if ($n->tileScale > 0 && $n->image !== null) {
+            $pic = $n->image; $tw = $pic->w / $n->tileScale; $th = $pic->h / $n->tileScale;
+            if ($tw <= 0 || $th <= 0 || $n->w <= 0 || $n->h <= 0) { return; }
+            $s = self::slot($text, $pic);
+            $right = $n->x + $n->w; $bottom = $n->y + $n->h;
+            for ($y = $n->y; $y < $bottom; $y += $th) {
+                $h = min($th, $bottom - $y);
+                for ($x = $n->x; $x < $right; $x += $tw) {
+                    $w = min($tw, $right - $x);
+                    if ($list->clipped($x, $y, $w, $h)) { continue; }
+                    $list->image($x, $y, $w, $h, $s['u'], $s['v'], max(1, (int)round($w / $tw * $s['w'])),
+                        max(1, (int)round($h / $th * $s['h'])), $s['page'], $n->alpha, 0, $n->gray, $pic->pixelated);
+                }
+            }
+            return;
+        }
         self::picture($list, $text, $n->svg ?? $n->image, $n->x, $n->y, $n->w, $n->h, $n->fit, $n->fg !== 0 ? $n->fg : $t->text, $n->alpha, $n->radius, $n->gray);
     }
 
