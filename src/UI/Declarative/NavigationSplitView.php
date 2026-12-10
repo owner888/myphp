@@ -130,7 +130,7 @@ final class NavigationSplitView extends View
             $c->end();
           $c->end();
           if (!$asList && $chosen !== (string)($selection ?? '')) { $selection = self::tagOf($sidebarContent, $chosen) ?? $chosen; $this->sidebar->commitBinding(); } // chosen in the sidebar, the tag itself (an int id stays an int, as SwiftUI's Hashable): before the detail, whose actions may choose too
-          if ($w > 0) { $c->attach(new Node(Node::BOX, 0, 0, 0, 1, 0, 0, null, $t->dark ? 0x000000 : $t->border)); }
+          if ($w > 0 && !$customBackground) { $c->attach(new Node(Node::BOX, 0, 0, 0, 1, 0, 0, null, $t->dark ? 0x000000 : $t->border)); }
           $detail = $c->open(new Node(Node::CONTAINER, Node::COLUMN, 0, 0, 0, 0, 1))->minWidth(0)->minHeight(0)->alignSelf(Node::STRETCH);
             $views = is_array($this->detail) ? $this->detail : [$this->detail];
             $title = count($views) === 1 && $views[0] instanceof View ? ($views[0]->sets['title'] ?? null) : null;
@@ -196,7 +196,8 @@ final class NavigationSplitView extends View
                 $pressed = $c->runtime?->input->mouseDown ?? false;
                 $toggle->background($t->dark ? 0xffffff : 0x000000, $pressed ? ($t->dark ? 0.13 : 0.10) : ($t->dark ? 0.08 : 0.05));
             }
-              $c->image(Image::symbol('sidebar.left', $iconSz, $touch ? $t->accent : ($hovered ? $t->text : $t->textMuted)), $iconSz, $iconSz);
+              $sym = Image::symbol('sidebar.left', $touch ? $iconSz : 15, $touch ? $t->accent : ($hovered ? $t->text : $t->textMuted), \MyPHP\UI\Font::symbolWeight(500), $c->scale);
+              $c->image($sym, $sym->w / $c->scale, $sym->h / $c->scale);
             $c->end();
             if ($c->clicked($toggle)) { $this->visibility = $visible ? \NavigationSplitViewVisibility::detailOnly : \NavigationSplitViewVisibility::all; $c->runtime?->changed(); }
         }
