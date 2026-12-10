@@ -68,7 +68,7 @@ final class NavigationSplitView extends View
         // A sidebar-owned toolbar needs the full remaining title-band width.
         // Place its native 28pt toggle immediately after the traffic lights,
         // rather than reserving the separate detail-toolbar gap twice.
-        $closed = ($inset ? $bar['left'] : $safeLeft) + ($sidebarToolbar !== null ? 0 : 12);
+        $closed = ($inset ? $bar['left'] : $safeLeft) + ($sidebarToolbar !== null ? 6 : 12);
         $open = $sidebarToolbar !== null ? $closed : $width - 12 - $button;
         $n = $c->open(new Node(Node::CONTAINER, Node::ROW))->alignItems(Node::STRETCH);
           $visible = !$this->hasVisibility || $this->visibility !== \NavigationSplitViewVisibility::detailOnly;
@@ -87,7 +87,7 @@ final class NavigationSplitView extends View
                   if ($sidebarToolbar !== null) {
                       // A sidebar's own toolbar lives beside the window controls;
                       // reserve the toggle's space just after the traffic lights.
-                      $lead = ($inset ? $bar['left'] : $safeLeft) + ($showToggle ? $button + 4 : 4);
+                      $lead = $closed + ($showToggle ? $button + 4 : 4);
                       $hdr = $c->open(new Node(Node::CONTAINER, Node::ROW))->size(0, $sideTop)->fillWidth()->shrink(0)->alignItems(Node::CENTER)
                           ->padding($inset ? 0 : $topOffset, 4, 0, $lead);
                       if ($inset) { $hdr->dragWindow(); }
