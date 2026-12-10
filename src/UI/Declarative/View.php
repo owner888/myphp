@@ -33,6 +33,8 @@ abstract class View
     public int|string|null $badgeValue = null;
     /** @internal The tagged sidebar's optional trailing controls. */
     public ?Closure $sidebarTrailingContent = null;
+    /** @internal Optional scroll-wheel handler: fn(float $dx, float $dy, bool $precise, bool $momentum): bool */
+    public ?Closure $scrollWheelAction = null;
     /** @internal GridRow cell span */
     public int $colSpan = 1;
     /** @internal interactiveDismissDisabled on a sheet's content */
@@ -294,6 +296,9 @@ abstract class View
      * closure receives whether the row is hovered; its buttons act without
      * selecting the row. */
     public function sidebarTrailing(Closure $content): static { $this->sidebarTrailingContent = $content; return $this; }
+
+    /** Handles scroll-wheel / trackpad swipe deltas over the view. Return true to consume the scroll event; false lets scroll containers scroll normally. */
+    public function onScrollWheel(Closure $action): static { $this->scrollWheelAction = $action; $this->events[] = ['scrollWheel', $action]; return $this; }
 
     /** The rows of the ListView inside on backgrounds that alternate, as SwiftUI's alternatingRowBackgrounds() on macOS. */
     public function alternatingRowBackgrounds(bool $enabled = true): static { $this->sets['alternatingRows'] = $enabled; return $this; }
@@ -1212,6 +1217,9 @@ abstract class View
                     break;
                 case 'pointerStyle':
                     $whole->cursor($a);
+                    break;
+                case 'scrollWheel':
+                    $whole->handleInput(static fn(\MyPHP\UI\InputEvent $e): bool => $e->kind === \MyPHP\UI\InputEvent::SCROLL && (bool)$a($e->dx, $e->dy, $e->precise, $e->momentum));
                     break;
                 case 'hover':
                     $over = $c->hovered($whole);

@@ -55,6 +55,7 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function onKeyPress(\KeyEquivalent|string $key, Closure $action): static;`
 - `public function onLongPressGesture(Closure $perform, float $minimumDuration = 0.5): static;` — Runs $action when a long press is recognized on the view, as SwiftUI's onLongPressGesture.
 - `public function onScrollGeometryChange(Closure $for, Closure $action): static;` — Runs $action(old, new) as $for(ScrollGeometry) changes, the view a ScrollView or a TextEditor scrolled, as SwiftUI's onScrollGeometryChange(for:of:action:).
+- `public function onScrollWheel(Closure $action): static;` — Handles scroll-wheel / trackpad swipe deltas over the view. Return true to consume the scroll event; false lets scroll containers scroll normally.
 - `public function onTapGesture(Closure $action, int $count = 1, \CoordinateSpace $coordinateSpace = \CoordinateSpace::local): static;` — Runs $action as the view is clicked ($count times), as SwiftUI's onTapGesture: given a CGPoint, where, in the view's points, or the window's in $coordinateSpace global.
 - `public function overlay(View $content, \Alignment $alignment = \Alignment::center): static;` — $content over the view, as large as it, placed by $alignment, as SwiftUI's overlay: a shape stroked around it, a badge in a corner.
 - `public function pointerStyle(\MyPHP\UI\Cursor $cursor): static;` — The system pointer over this interactive view, e.g. a split resize handle.

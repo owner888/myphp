@@ -1186,6 +1186,20 @@ $btnDragUI->frame(2);
 $btnDragUI->press($bx, $by); $btnDragUI->drag($bx + 65, $by); $btnDragUI->release($bx + 65, $by); $btnDragUI->frame(2);
 check(abs($btnDrag->dx - 65) < 1 && $btnDrag->clicks === 0, 'promoted Button DragGesture keeps full translation without firing click');
 
+// Sidebar onScrollWheel receives horizontal trackpad swipes while leaving vertical scrolling untouched.
+$wheelLog = new \ArrayObject(); $wheelSel = 'a';
+$wheelUI = new Headless(fn() => NavigationSplitView(
+    ListView(selection: $wheelSel)(Text('Row A')->tag('a'), Text('Row B')->tag('b'))
+        ->onScrollWheel(function (float $dx, float $dy) use ($wheelLog): bool {
+            $wheelLog[] = [$dx, $dy];
+            return abs($dx) > abs($dy);
+        }),
+    Text('Detail'),
+), 640, 400);
+$wheelUI->frame(2);
+$wheelUI->wheel(80, 120, -30, 0);
+same([[30.0, 0.0]], $wheelLog->getArrayCopy(), 'sidebar onScrollWheel receives horizontal wheel delta');
+
 // An explicit split background is app-owned chrome, spanning both columns
 // rather than being hidden under the default sidebar/detail fills.
 $skin = new Headless(fn() => NavigationSplitView(

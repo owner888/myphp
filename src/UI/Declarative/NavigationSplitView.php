@@ -77,6 +77,10 @@ final class NavigationSplitView extends View
           $c->open(new Node(Node::CONTAINER, Node::ROW))->size($w, 0)->shrink(0)->alignItems(Node::STRETCH)->clip();
             $side = $c->open(new Node(Node::CONTAINER, Node::COLUMN))->size($width, 0)->shrink(0)->margin(0, 0, 0, $w - $width);
             if (!$vibrant && !$customBackground) { $side->background($t->dark ? \MyPHP\UI\Theme::mix($t->background, $t->surface, 0.55) : $t->surface); }
+            if ($this->sidebar->scrollWheelAction !== null) {
+                $wheel = $this->sidebar->scrollWheelAction;
+                $side->handleInput(static fn(\MyPHP\UI\InputEvent $e): bool => $e->kind === \MyPHP\UI\InputEvent::SCROLL && (bool)$wheel($e->dx, $e->dy, $e->precise, $e->momentum));
+            }
               $sideTop = $inset ? $barH : ($showToggle ? $topOffset + $barH : $topOffset);
               if ($sidebarToolbar !== null && !$inset && !$showToggle) { $sideTop = $topOffset + 44; }
               if ($sideTop > 0) {
@@ -246,9 +250,10 @@ final class NavigationSplitView extends View
      */
     private function asList(?array &$flat = null): bool
     {
-        if ($this->sidebar->items !== null || $this->sidebar->events !== [] || $this->sidebar->mods !== []) { $flat = []; return true; }
+        $nonWheelEvents = array_filter($this->sidebar->events, static fn(array $e): bool => $e[0] !== 'scrollWheel');
+        if ($this->sidebar->items !== null || $nonWheelEvents !== [] || $this->sidebar->mods !== []) { $flat = []; return true; }
         $flat = ListView::flat($this->sidebar->content());
-        return array_any($flat, static fn(View $v): bool => !$v instanceof Section && !$v instanceof Divider && !$v instanceof Button && (!($v instanceof Label || $v instanceof Text) || !$v->hasTag));
+        return array_any($flat, static fn(View $v): bool => !$v instanceof Section && !$v instanceof Divider && !$v instanceof Button && !$v instanceof TextField && !$v instanceof Stack && (!($v instanceof Label || $v instanceof Text) || !$v->hasTag));
     }
 
     /** The tag of the item of $content keyed $key, null for none. @param array<mixed> $content */
@@ -264,9 +269,9 @@ final class NavigationSplitView extends View
     private static function items(Context $c, Env $env, array $content): void
     {
         foreach (ListView::flat($content) as $v) {
-            if ($v instanceof Divider || $v instanceof Button) {
-                // Actions/separators in a native sidebar are not selectable
-                // data rows; keep them in the same scrolling content.
+            if ($v instanceof Divider || $v instanceof Button || $v instanceof TextField || $v instanceof Stack) {
+                // Actions, separators and inline editors in a native sidebar are
+                // not selectable data rows; keep them in the same scrolling list.
                 $v->render($c, $env->along(Node::COLUMN));
                 continue;
             }
