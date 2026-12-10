@@ -3721,6 +3721,11 @@ final class Runtime
     /** True when the pointer is driven by a touch screen (Android / iOS), where scrollbars show only during active scrolling rather than on tap hover. */
     public bool $touchMode = false;
     public float $touchScrollUntil = 0.0;
+    /** @var array<int,float> per-container overlay scrollbar fade-out deadlines (seconds) */
+    private array $scrollFadeUntil = [];
+    /** Suppresses row hover flicker while actively scrolling a container. */
+    private float $scrollingUntil = 0.0;
+    private ?int $scrollingContainer = null;
 
     public function flashTouch(int $id, float $duration = 0.20): void
     {
@@ -3809,25 +3814,37 @@ final class Runtime
             }
             return $this->wheeled || $n->scroll->moving();
         }
+        if ($n->overlayScrollbars) {
+            $rem = ($this->scrollFadeUntil[$n->id] ?? 0.0) - $this->now / 1e9;
+            if ($rem > 0) {
+                $this->animating = true;
+                return true;
+            }
+            return $n->scroll->moving();
+        }
         return $this->hovered($n->id);
     }
 
-    /** Opacity multiplier (0..1) for scrollbar thumbs during touch-scroll fade-out; 1.0 on desktop. */
-    public function scrollbarFadeAlpha(): float
+    /** Opacity multiplier (0..1) for scrollbar thumbs during overlay/touch fade-out. */
+    public function scrollbarFadeAlpha(?Node $n = null): float
     {
-        if (!$this->touchMode) {
-            return 1.0;
+        if ($this->touchMode) {
+            $rem = $this->touchScrollUntil - $this->now / 1e9;
+            return $rem <= 0 ? 1.0 : ($rem >= 0.25 ? 1.0 : max(0.0, $rem / 0.25));
         }
-        $rem = $this->touchScrollUntil - $this->now / 1e9;
-        if ($rem <= 0) {
-            return 1.0;
+        if ($n !== null && $n->overlayScrollbars && !$this->dragging($n->scroll)) {
+            $rem = ($this->scrollFadeUntil[$n->id] ?? 0.0) - $this->now / 1e9;
+            if ($rem > 0 && $rem < 0.25) { return max(0.0, $rem / 0.25); }
         }
-        return $rem >= 0.25 ? 1.0 : max(0.0, $rem / 0.25);
+        return 1.0;
     }
 
     public function hovered(int $id): bool
     {
         if (!$this->input->mouseInside || $this->touchSettling() || !$this->under($id, $this->input->mouseX, $this->input->mouseY)) {
+            return false;
+        }
+        if ($this->scrollingContainer !== null && $this->now / 1e9 < $this->scrollingUntil && $id !== $this->scrollingContainer && $this->within($id, $this->scrollingContainer)) {
             return false;
         }
         $p = $this->input->mouseDown && ($this->pointerPress['down'] ?? false) ? ($this->pointerPress['id'] ?? null) : null;
@@ -3972,7 +3989,7 @@ final class Runtime
                 $this->changed();
                 if ($sy == 0) { return; }
             }
-            $elastic = PHP_OS_FAMILY === 'Darwin' && $precise && !$this->reduceMotion && $state instanceof ScrollState && $axes[1];
+            $elastic = PHP_OS_FAMILY === 'Darwin' && $precise && !$this->reduceMotion && $state instanceof ScrollState && $axes[1] && $state->maxY > 0.0 && ($phase !== 0 || $momentum);
             if ($elastic && ($phase === 8 || $phase === 16)) { $state->releaseElastic(); if ($state->moving()) { $this->animating = true; } return; }
             $was = [$state->extent()[0], $state instanceof ScrollState || $state instanceof ListState ? $state->extentX()[0] : 0.0, $state instanceof ScrollState ? $state->overscrollY : 0.0];
             if ($sy != 0) {
@@ -3981,6 +3998,10 @@ final class Runtime
             }
             if ($sx != 0) { $state->scrollByX($sx); } // right to left as well: the offset counts from the right, so the content moves as the wheel does
             if ($state->extent()[0] != $was[0] || (($state instanceof ScrollState || $state instanceof ListState) && $state->extentX()[0] != $was[1]) || ($state instanceof ScrollState && $state->overscrollY != $was[2])) {
+                $nowSec = $this->now / 1e9;
+                $this->scrollFadeUntil[$id] = $nowSec + 0.65;
+                $this->scrollingUntil = $nowSec + 0.14;
+                $this->scrollingContainer = $id;
                 if ($this->touch && $precise) {
                     $this->fingerScroll = $id;
                     $this->dismissKeyboardAt($id, $y);

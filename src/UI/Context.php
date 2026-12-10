@@ -2462,6 +2462,7 @@ final class Context
         $rt = $this->runtime;
         $n = $this->column($t->space(2.5), $t->space(0.5), 0, $t->surface)->size($width)->focusable()->role(Role::TREE);
         $n->ownRing = true;
+        $n->overlayScrollbars = true;
         $n->choosesItems = true; // whose sections hold their items
         if ($rt !== null) {
             $local = $rt->local($n->id, static fn() => new class { public ScrollState $scroll; public array $items = [], $labels = []; public string $typed = ''; public float $typedAt = 0.0; public function __construct() { $this->scroll = new ScrollState(); } });

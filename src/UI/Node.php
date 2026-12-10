@@ -211,6 +211,8 @@ final class Node
     public float $caretWidth = 1.0;
     /** scrollbars(false)'s: a scroll container that shows no bars, which take no press. */
     public bool $hideScrollbars = false;
+    /** macOS overlay scrollbar behavior: show only while scrolling/dragging and fade out after idle, never on mere hover. */
+    public bool $overlayScrollbars = false;
     /** scrollClipDisabled(true)'s: a scroll container that does not clip its children to its box (SwiftUI's scrollClipDisabled). */
     public bool $scrollUnclipped = false;
     /**

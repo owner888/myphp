@@ -1328,7 +1328,7 @@ final class Painter
             // The thumbs show while the pointer is over the container (desktop), while actively scrolling (touch), or while dragging one.
             if ($rt !== null && $rt->showScrollbar($n)) {
                 $dragging = $rt->dragging($n->scroll);
-                $barAlpha = $t->scrollbarAlpha * $rt->scrollbarFadeAlpha();
+                $barAlpha = $t->scrollbarAlpha * $rt->scrollbarFadeAlpha($n);
                 $r = Scrollbar::track([$n->x, $n->y, $n->w, $n->h], $n->barInsets);
                 $thumb = $n->scrollY ? Scrollbar::thumbOf($r, $n->scroll->extent(), $t->scrollbarWidth, false, $n->rtl) : null;
                 if ($thumb !== null) { self::thumbFill($list, $thumb, false, $dragging, $t->scrollbar, $barAlpha); }
