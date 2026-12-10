@@ -1119,15 +1119,19 @@ $chromeUI->clickText('Second Row'); $chromeUI->frame(2); same('b', $chrome->sele
 $chromeUI->clickText('Add Row'); $chromeUI->frame(2); same([1, 'b'], [$chrome->added, $chrome->selection], 'untagged action and divider share native scroll without selecting a data row');
 $row = $chromeUI->byText('First Row'); $chromeUI->rightClick(...$chromeUI->middle($row)); $chromeUI->chooseMenuItem('Close Row');
 same(1, $chrome->closed, 'tagged sidebar row context menu reaches its declarative action');
-// Realistic hidden-titlebar traffic-light reserve: three 28pt navigation
-// controls must fit the standard 220pt sidebar, not become an overflow menu.
+// Realistic hidden-titlebar traffic-light reserve: three icon controls must
+// fit the standard 220pt sidebar. Use an actual SVG icon for the geometry
+// check: headless Linux may lack the OS symbol theme and Label then correctly
+// falls back to its wider text title, even in iconOnly style.
+$navIcon = \MyPHP\UI\SVG::parse('<svg viewBox="0 0 16 16"><path d="M12 3L5 8L12 13" fill="none" stroke="currentColor"/></svg>');
 $navChrome = new class { public string $selection = 'a'; public NavigationSplitViewVisibility $visibility = NavigationSplitViewVisibility::all; };
-$navUI = new Headless(function (Context $c) use ($navChrome): void {
+$navUI = new Headless(function (Context $c) use ($navChrome, $navIcon): void {
     $c->titleBar = ['height' => 44.0, 'left' => 78.0, 'right' => 0.0, 'controls' => 22.0];
     Content::render(fn() => NavigationSplitView(
         ListView(selection: $navChrome->selection)(Text('Tab')->tag('a'))->toolbar(
-            Button('Back', action: fn() => null, systemImage: 'arrow.left'), Button('Forward', action: fn() => null, systemImage: 'arrow.right'),
-            Button('Reload', action: fn() => null, systemImage: 'arrow.clockwise')),
+            Button('Back', action: fn() => null, label: Label('Back', image: $navIcon)),
+            Button('Forward', action: fn() => null, label: Label('Forward', image: $navIcon)),
+            Button('Reload', action: fn() => null, label: Label('Reload', image: $navIcon))),
         Text('Page')->toolbarVisibility(Visibility::hidden, for: ToolbarPlacement::navigationBar), columnVisibility: $navChrome->visibility,
     ), $c);
 }, 1120, 760);

@@ -88,11 +88,22 @@ final class CrashQueue
         foreach ([$this->directory . '/recent.json', ...$this->reports()] as $file) { if (is_file($file)) { @unlink($file); } }
     }
 
+    /** @return list<string> Regular queue files matching a fixed prefix. */
+    private function files(string $prefix): array
+    {
+        $files = [];
+        foreach (@scandir($this->directory) ?: [] as $name) {
+            if (!str_starts_with($name, $prefix) || !str_ends_with($name, '.json')) { continue; }
+            $file = $this->directory . '/' . $name;
+            if (!is_link($file) && is_file($file)) { $files[] = $file; }
+        }
+        return $files;
+    }
+
     /** Unlocked previous sessions are abnormal exits, not necessarily crashes. */
     public function recover(?string $diagnostics, ?string $package = null): void
     {
-        foreach (glob($this->directory . '/run-*.json') ?: [] as $file) {
-            if (is_link($file)) { continue; }
+        foreach ($this->files('run-') as $file) {
             $handle = @fopen($file, 'r+b');
             if ($handle === false) { continue; }
             if (!flock($handle, LOCK_EX | LOCK_NB)) { fclose($handle); continue; }
@@ -155,7 +166,7 @@ final class CrashQueue
     /** @return list<string> oldest first */
     public function reports(): array
     {
-        $files = array_values(array_filter(glob($this->directory . '/report-*.json') ?: [], static fn(string $f) => !is_link($f) && is_file($f)));
+        $files = $this->files('report-');
         usort($files, static fn(string $a, string $b) => (filemtime($a) ?: 0) <=> (filemtime($b) ?: 0));
         return $files;
     }

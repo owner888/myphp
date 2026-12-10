@@ -389,9 +389,10 @@ side: [the app](docs/app.md), [windows](docs/windows.md), [menus](docs/menus.md)
 [updater](docs/plugins/updater.md), [loading](docs/plugins/loading.md), [glass](docs/plugins/glass.md),
 [game](docs/plugins/game.md), [terminal](docs/plugins/terminal.md), [automation](docs/automation.md).
 
-For coding agents: `myphp install-skills` puts the `myphp-app` skill (`bin/skills/myphp-app`) into a project's
-`.agents/skills`; it turns a request such as "make me a notepad" into a widget list, the app's shape, a headless
-test and a screenshot check.
+For coding agents: `myphp install-skills` installs the bundled `myphp-app` skill globally;
+`myphp upgrade` refreshes it. It includes a [version-matched, generated API index](bin/skills/myphp-app/references/api/index.md)
+for on-demand lookup and [headless-tested native usage patterns](bin/skills/myphp-app/references/usage.md).
+It guides the agent from a request to the app's shape, interaction tests and screenshot checks.
 
 ### Layout
 
@@ -781,8 +782,8 @@ myphp run -d macos examples/loading          # loading.dev 的 29 个加载指�
 [loading](docs/plugins/loading.md)、[glass](docs/plugins/glass.md)、[game](docs/plugins/game.md)、
 [terminal](docs/plugins/terminal.md)、[automation](docs/automation.md)。
 
-给 coding agent：`myphp install-skills` 把 `myphp-app` skill（`bin/skills/myphp-app`）装进项目的 `.agents/skills`；
-它把「帮我做个记事本」这样的需求变成控件清单、应用骨架、headless 测试和截图自检。
+给 coding agent：`myphp install-skills` 全局安装内置的 `myphp-app` 技能，`myphp upgrade` 自动更新。
+技能包含与当前 SDK 匹配的[自动生成 API 索引](bin/skills/myphp-app/references/api/index.md)（按需查阅），以及[经过 headless 交互验证的原生使用示例](bin/skills/myphp-app/references/usage.md)，指导应用骨架、交互测试和截图自检。
 
 ### 目录
 

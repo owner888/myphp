@@ -34,11 +34,19 @@ starting. Agree on the product goal and architectural choices, prioritize
 risks, implement one milestone task, verify, and update the roadmap with the
 actual results and blockers; update the feature/problem/cause/fix/verification log for each change. See the [standard project workflow](project-workflow.md).
 The roadmap stays with the project; the global skill stays with the SDK.
+For existing installations, run `myphp upgrade` to receive the new references;
+macOS/Linux links them and Windows refreshes its installed copy. If the project
+pins a different SDK version, consult that version's APIs instead.
 
 ### What the `myphp-app` skill gives your agent
-- **SwiftUI → MyPHP Cheat Sheet**: Exact PHP 8.5 function signatures for
-  `VStack`, `HStack`, `TabView`, `NavigationStack`, `ListView`, `Form`, `Chart`,
-  `AsyncImage`, `SceneView` (3D), and `SpriteView` (2D/3D games).
+- **Version-matched API lookup**: The bundled `references/api/index.md` routes
+  to generated, source-backed PHP signatures, enums and types for forms, lists,
+  navigation, observation, dialogs, charts, layout and app/window APIs. Read only
+  the relevant category; the manifest records the SDK version and source hashes.
+  `references/usage.md` contains interaction-tested patterns for bindings, disabled
+  buttons, finite desktop Form sheets, navigation and dynamic selection. The
+  existing skill retains its general rules and other references. No Pig extension
+  or model-specific setup is needed.
 - **Clean State & Hot-Reload Architecture**: Enforces keeping state and business
   logic in `src/` classes while keeping `view.php` and `pages/*.php` as pure
   declarative closures bound via `Content::file()`.

@@ -1,0 +1,62 @@
+# Global enums
+
+Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+
+- `Alignment`: topLeading, top, topTrailing, leading, center, trailing, bottomLeading, bottom, bottomTrailing
+- `AnnotationPosition`: automatic, top, bottom, leading, trailing
+- `Axis`: horizontal, vertical
+- `AxisMarkPosition`: automatic, leading, trailing
+- `ButtonRole`: destructive, cancel
+- `ButtonStyle`: automatic, bordered, borderedProminent, borderless, plain
+- `Color`: primary, secondary, accentColor, background, separator, systemBackground, secondarySystemBackground, systemGroupedBackground, secondarySystemGroupedBackground, tertiarySystemBackground, tertiarySystemGroupedBackground, label, secondaryLabel, link, systemGray, systemGray2, systemGray3, systemGray4, systemGray5, systemGray6, red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray, white, black, clear
+- `public function opacity(float $opacity): D\ColorValue;` — This color with $opacity.
+- `public static function rgb(int $rgb, float $opacity = 1.0): D\ColorValue;` — A color of the app's own, 0xRRGGBB.
+- `ColorScheme`: light, dark
+- `ContentMode`: fit, fill
+- `CoordinateSpace`: local, global
+- `DatePickerComponents`: date, hourAndMinute
+- `DatePickerStyle`: automatic, compact, field, graphical
+- `DynamicTypeSize`: xSmall, small, medium, large, xLarge, xxLarge, xxxLarge, accessibility1, accessibility2, accessibility3, accessibility4, accessibility5
+- `public static function current(): self;`
+- `public function isAccessibilitySize(): bool;` — Whether it is one of the accessibility sizes, where a row of views is better a column (SwiftUI's isAccessibilitySize).
+- `public function scale(): float;` — How much larger than usual (large) text is at this size: iOS's body size at it over 17.
+- `Edge`: all, horizontal, vertical, top, bottom, leading, trailing
+- `EventModifiers`: command, shift, option, control
+- `Font`: largeTitle, title, title2, title3, headline, subheadline, body, callout, footnote, caption, caption2
+- `public static function system(float $size, Weight $weight = Weight::regular, FontDesign $design = FontDesign::default): D\FontSpec;` — A font of $size points, of $weight; monospaced with $design.
+- `FontDesign`: default, monospaced
+- `HorizontalAlignment`: leading, center, trailing
+- `InterpolationMethod`: linear, monotone, catmullRom, cardinal, stepStart, stepCenter, stepEnd
+- `KeyEquivalent`: upArrow, downArrow, leftArrow, rightArrow, return, escape, delete, deleteForward, space, tab, home, end, pageUp, pageDown
+- `KeyPressResult`: handled, ignored
+- `KeyboardType`: default, asciiCapable, numbersAndPunctuation, URL, numberPad, phonePad, namePhonePad, emailAddress, decimalPad, twitter, webSearch
+- `LabelStyle`: automatic, titleAndIcon, iconOnly, titleOnly
+- `LayoutDirection`: leftToRight, rightToLeft
+- `ListStyle`: automatic, plain
+- `MarkStackingMethod`: standard, normalized, center, unstacked
+- `NavigationSplitViewVisibility`: automatic, all, detailOnly
+- `PageIndexDisplayMode`: automatic, always, never
+- `PickerStyle`: automatic, menu, segmented, radioGroup, inline
+- `RedactionReasons`: placeholder, privacy
+- `SafeAreaRegions`: all, container, keyboard
+- `ScrollDismissesKeyboardMode`: automatic, immediately, interactively, never
+- `ScrollIndicatorVisibility`: automatic, visible, hidden, never
+- `SubmitLabel`: done, go, send, join, route, search, return, next, continue
+- `TabBarMinimizeBehavior`: automatic, onScrollDown, onScrollUp, never
+- `TabRole`: search, prominent
+- `TabViewStyle`: automatic, sidebarAdaptable, page, pageAlways, pageNever
+- `public static function page(PageIndexDisplayMode $indexDisplayMode = PageIndexDisplayMode::automatic): self;`
+- `TextAlignment`: leading, center, trailing
+- `TextContentType`: username, password, newPassword, oneTimeCode, emailAddress, telephoneNumber, name, givenName, familyName, URL, streetAddressLine1, streetAddressLine2, addressCity, addressState, postalCode
+- `TextFieldStyle`: automatic, roundedBorder, plain
+- `TextInputAutocapitalization`: never, words, sentences, characters
+- `TextSelectability`: enabled, disabled
+- `TitleDisplayMode`: automatic, inline, large
+- `ToggleStyle`: automatic, switch, checkbox, button
+- `ToolbarPlacement`: automatic, tabBar, navigationBar
+- `TruncationMode`: head, middle, tail
+- `UnitCurve`: linear, easeIn, easeOut, easeInOut
+- `UnitPoint`: top, center, bottom, leading, trailing, topLeading, topTrailing, bottomLeading, bottomTrailing
+- `VerticalAlignment`: top, center, bottom, firstTextBaseline, lastTextBaseline
+- `Visibility`: automatic, visible, hidden
+- `Weight`: ultraLight, thin, light, regular, medium, semibold, bold, heavy, black

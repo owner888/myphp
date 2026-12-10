@@ -1,0 +1,108 @@
+# other-modifiers
+
+Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+
+## View modifiers (`src/UI/Declarative/View.php`)
+- `public function accessibilityHidden(bool $hidden = true): static;`
+- `public function accessibilityHint(string $hint): static;` — Sets the accessibility hint read after the label, as SwiftUI's accessibilityHint.
+- `public function accessibilityLabel(string $label): static;`
+- `public function accessibilityValue(string $value): static;` — Sets the accessibility value of the view, as SwiftUI's accessibilityValue.
+- `public function allowsHitTesting(bool $enabled): static;` — Whether the view takes the pointer: false lets a press through to what is under it, as SwiftUI's allowsHitTesting; assistive technology still presses it.
+- `public function alternatingRowBackgrounds(bool $enabled = true): static;` — The rows of the ListView inside on backgrounds that alternate, as SwiftUI's alternatingRowBackgrounds() on macOS.
+- `public function animation(?\MyPHP\UI\Animation $animation, mixed $value): static;`
+- `public function blur(float $radius): static;` — Blurs the view by $radius points, as SwiftUI's blur(radius:).
+- `public function bold(bool $on = true): static;`
+- `public function border(\Color|ColorValue $color, float $width = 1): static;`
+- `public function clipShape(Shape $shape): static;` — Clips to a shape: RoundedRectangle(cornerRadius: 8), Capsule(), Circle().
+- `public function clipped(): static;` — Clips the view to its bounding rectangle, as SwiftUI's clipped().
+- `public function colorEffect(\MyPHP\UI\Shader\Shader $shader, array $uniforms = []): static;` — Colors each pixel of the view with $shader's ColorEffect, its uniforms set by name, as SwiftUI's colorEffect. @param array<string, mixed> $uniforms
+- `public function cornerRadius(float $radius): static;`
+- `public function datePickerStyle(\DatePickerStyle $style): static;` — How the DatePickers inside draw: a field (compact, field) or the calendar (graphical).
+- `public function defaultFocus(): static;` — The keyboard focus as the view first shows, as SwiftUI's defaultFocus: a terminal, an editor, ready to type in.
+- `public function distortionEffect(\MyPHP\UI\Shader\Shader $shader, CGSize $maxSampleOffset, array $uniforms = []): static;` — Moves each pixel of the view where $shader's DistortionEffect samples it, up to $maxSampleOffset away, as SwiftUI's distortionEffect. @param array<string, mixed> $uniforms
+- `public function draggable(\MyPHP\Transfer\Data|Closure|string $data, ?\MyPHP\Transfer\DragOptions $options = null, mixed $value = null): static;`
+- `public function drawingGroup(bool $opaque = false, int $colorMode = 0): static;`
+- `public function dropDestination(\MyPHP\Transfer\DropOptions|string $for, Closure $action, ?Closure $isTargeted = null): static;`
+- `public function dynamicTypeSize(?\DynamicTypeSize $size): static;` — The app's text size, whatever the system's, as SwiftUI's dynamicTypeSize: DynamicTypeSize::xxLarge, say; null follows the system's again.
+- `public function environment(?string $locale = null, ?\LayoutDirection $layoutDirection = null): static;`
+- `public function fileExporter(bool &$isPresented, string $document = '', string $defaultFilename = 'untitled.txt', ?Closure $onCompletion = null): static;` — Opens the system save/export dialog when $isPresented is true, as SwiftUI's fileExporter.
+- `public function fileImporter(bool &$isPresented, array $allowedContentTypes = [], bool $allowsMultipleSelection = false, ?Closure $onCompletion = null): static;` — Opens the system file picker while $isPresented and calls $onCompletion(array $paths), as SwiftUI's fileImporter. @param list<\MyPHP\FileFilter> $allowedContentTypes
+- `public function findNavigator(bool &$isPresented, string &$text, int $matches = 0, int &$current = 0): static;`
+- `public function fullScreenCover(bool &$isPresented, Closure $content): static;` — A full-screen modal cover while $isPresented, as SwiftUI's fullScreenCover.
+- `public function gesture(\WindowDragGesture|DragGesture|MagnifyGesture|RotateGesture $gesture): static;` — A gesture of the view's: DragGesture(), MagnifyGesture(), RotateGesture(), or WindowDragGesture().
+- `public function glassEffect(\MyPHP\UI\Material $material, \Color|ColorValue|null $tint = null): static;` — A material behind the view, as SwiftUI's glassEffect: the Glass plugin's Glass (Liquid Glass), Blur or ScrollEdge, with $tint, a color of the theme, over a Glass.
+- `public function grayscale(float $amount): static;` — Draws the view in grays, as SwiftUI's grayscale: any $amount above 0 takes all its color away.
+- `public function gridCellColumns(int $count): static;` — Spans $count columns in a 2D GridRow, as SwiftUI's gridCellColumns.
+- `public function help(string $text): static;` — A tooltip on the desktop; what screen readers say after the label.
+- `public function hidden(bool $hidden = true): static;`
+- `public function highPriorityGesture(\WindowDragGesture|DragGesture|MagnifyGesture|RotateGesture $gesture): static;` — Attaches a gesture that takes priority over child views' gestures, as SwiftUI's highPriorityGesture.
+- `public function horizontalRadioGroupLayout(): static;` — Radio buttons in a row rather than a column, as SwiftUI's horizontalRadioGroupLayout.
+- `public function ignoresSafeArea(\SafeAreaRegions $regions = \SafeAreaRegions::all, \Edge $edges = \Edge::all): static;` — Extends the view into the safe area, of $regions, on the sides of $edges where it touches it, as SwiftUI's ignoresSafeArea(_:edges:).
+- `public function italic(bool $on = true): static;`
+- `public function keyboardShortcut(\KeyEquivalent|string $key, array $modifiers = [\EventModifiers::command]): static;` — A shortcut that does what a click does, as SwiftUI's: a character ('s') or a KeyEquivalent (KeyEquivalent::upArrow), with $modifiers, ⌘ by default ([] for none).
+- `public function labelStyle(\LabelStyle $style): static;` — How the Labels inside show, as SwiftUI's .labelStyle: their icon alone (a toolbar's), their title alone, or both.
+- `public function layerEffect(\MyPHP\UI\Shader\Shader $shader, CGSize $maxSampleOffset, array $uniforms = []): static;` — Draws the view through $shader's LayerEffect, which samples its layer up to $maxSampleOffset away, as SwiftUI's layerEffect. @param array<string, mixed> $uniforms
+- `public function layoutPriority(float $value): static;` — Places the view's layout priority in a stack, as SwiftUI's layoutPriority.
+- `public function matchedGeometryEffect(string|int $id, string|object $in = ''): static;`
+- `public function monospaced(bool $on = true): static;`
+- `public function multilineTextAlignment(\TextAlignment $a): static;`
+- `public function navigationBarBackButtonHidden(bool $hidesBackButton = true): static;` — Hides or shows the navigation bar's back button on this page, as SwiftUI's navigationBarBackButtonHidden.
+- `public function navigationBarTitleDisplayMode(\TitleDisplayMode $mode): static;` — NavigationBarItem::TitleDisplayMode::large: the title large at the top of the page's ScrollView or ListView, under the bar once scrolled, as iOS's.
+- `public function navigationSplitViewColumnWidth(float $width): static;` — The width of the sidebar this view is, in a NavigationSplitView, as SwiftUI's navigationSplitViewColumnWidth.
+- `public function navigationSubtitle(string $subtitle): static;` — Sets the subtitle in the navigation bar while this page shows, as SwiftUI's navigationSubtitle.
+- `public function offset(float $x = 0, float $y = 0): static;` — Moves the view by $x and $y points from where it is laid out, the room it takes staying, as SwiftUI's offset.
+- `public function onHover(Closure $action): static;` — Runs $action(true) as the pointer comes over the view and $action(false) as it leaves, as SwiftUI's onHover.
+- `public function onKeyPress(\KeyEquivalent|string $key, Closure $action): static;`
+- `public function onLongPressGesture(Closure $perform, float $minimumDuration = 0.5): static;` — Runs $action when a long press is recognized on the view, as SwiftUI's onLongPressGesture.
+- `public function onScrollGeometryChange(Closure $for, Closure $action): static;` — Runs $action(old, new) as $for(ScrollGeometry) changes, the view a ScrollView or a TextEditor scrolled, as SwiftUI's onScrollGeometryChange(for:of:action:).
+- `public function onTapGesture(Closure $action, int $count = 1, \CoordinateSpace $coordinateSpace = \CoordinateSpace::local): static;` — Runs $action as the view is clicked ($count times), as SwiftUI's onTapGesture: given a CGPoint, where, in the view's points, or the window's in $coordinateSpace global.
+- `public function overlay(View $content, \Alignment $alignment = \Alignment::center): static;` — $content over the view, as large as it, placed by $alignment, as SwiftUI's overlay: a shape stroked around it, a badge in a corner.
+- `public function preferredColorScheme(?\ColorScheme $scheme): static;` — The appearance the app takes while the view shows: light, dark, or null to follow the system, as SwiftUI's preferredColorScheme.
+- `public function presentationCornerRadius(?float $cornerRadius): static;` — Rounds the corners of the sheet presenting the view by $cornerRadius, as SwiftUI's presentationCornerRadius; null for the system's.
+- `public function presentationDetents(array $detents): static;`
+- `public function presentationDragIndicator(\Visibility $visibility): static;`
+- `public function redacted(?\RedactionReasons $reason): static;` — Marks the views inside as redacted (e.g. skeleton loading placeholders), as SwiftUI's redacted(reason:).
+- `public static function renderAll(Context $c, Env $env, iterable|View|Closure|null $content): void;` — Renders $content, views, reactive closures, arrays of them and nulls, into $c. @param iterable<View|Closure|array|null>|View|Closure|null $content
+- `public function rotation3DEffect(float $degrees, array $axis = [1, 0, 0]): static;`
+- `public function rotationEffect(float $degrees): static;` — Turns the view by $degrees about its middle, clockwise, the room it takes staying, as SwiftUI's rotationEffect(.degrees()).
+- `public function scaleEffect(float $scale): static;` — Scales the view by $scale about its middle, the room it takes staying, as SwiftUI's scaleEffect.
+- `public function scrollClipDisabled(bool $disabled = true): static;`
+- `public function scrollContentBackground(\Visibility $visibility): static;` — Hides a ListView's or Form's own background behind its sections, so that a background() of the view's shows there, as SwiftUI's scrollContentBackground.
+- `public function scrollDismissesKeyboard(\ScrollDismissesKeyboardMode $mode = \ScrollDismissesKeyboardMode::automatic): static;`
+- `public function scrollIndicators(\ScrollIndicatorVisibility $visibility, \Axis $axes = \Axis::vertical): static;` — Shows or hides the bars of the ScrollView, ListView or Form inside on $axes, as SwiftUI's scrollIndicators: hidden and never show none, visible and automatic the system's.
+- `public function scrollPosition(ScrollPosition $position): static;` — The ScrollView scrolls where $position is told to (scrollTo(y:), scrollTo(edge:)), as SwiftUI's scrollPosition($position).
+- `public function searchScopes(mixed &$scope, View ...$scopes): static;`
+- `public function shadow(\Color|ColorValue|null $color = null, float $radius = 4, float $x = 0, float $y = 2): static;`
+- `public function simultaneousGesture(\WindowDragGesture|DragGesture|MagnifyGesture|RotateGesture $gesture): static;` — Attaches a gesture that runs alongside child views' gestures, as SwiftUI's simultaneousGesture.
+- `public function strikethrough(bool $on = true): static;` — A line through the text, as SwiftUI's strikethrough().
+- `public function textFieldStyle(\TextFieldStyle $style): static;` — How the TextFields inside draw: TextFieldStyle::plain, without a face or border, as SwiftUI's textFieldStyle(.plain).
+- `public function textSelection(\TextSelectability $s): static;` — Whether the text inside can be selected and copied, as SwiftUI's textSelection(.enabled).
+- `public function tint(\Color|ColorValue $color): static;` — The accent of the controls inside.
+- `public function toast(?string &$message, \Alignment $alignment = \Alignment::bottom, float $duration = 0.0): static;`
+- `public function transition(AnyTransition $t): static;` — How the view comes as it appears, and goes as it is no longer built, as SwiftUI's transition(.opacity), .scale, .slide, .move(edge:)…
+- `public function underline(bool $on = true): static;` — A line under the text, as SwiftUI's underline().
+- `public function unredacted(): static;` — Unredacts the views inside a redacted hierarchy, as SwiftUI's unredacted().
+- `public function zIndex(float $value): static;`
+
+## Referenced enum cases
+- `Alignment`: topLeading, top, topTrailing, leading, center, trailing, bottomLeading, bottom, bottomTrailing
+- `Axis`: horizontal, vertical
+- `Color`: primary, secondary, accentColor, background, separator, systemBackground, secondarySystemBackground, systemGroupedBackground, secondarySystemGroupedBackground, tertiarySystemBackground, tertiarySystemGroupedBackground, label, secondaryLabel, link, systemGray, systemGray2, systemGray3, systemGray4, systemGray5, systemGray6, red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray, white, black, clear
+- `ColorScheme`: light, dark
+- `CoordinateSpace`: local, global
+- `DatePickerStyle`: automatic, compact, field, graphical
+- `DynamicTypeSize`: xSmall, small, medium, large, xLarge, xxLarge, xxxLarge, accessibility1, accessibility2, accessibility3, accessibility4, accessibility5
+- `Edge`: all, horizontal, vertical, top, bottom, leading, trailing
+- `EventModifiers`: command, shift, option, control
+- `KeyEquivalent`: upArrow, downArrow, leftArrow, rightArrow, return, escape, delete, deleteForward, space, tab, home, end, pageUp, pageDown
+- `LabelStyle`: automatic, titleAndIcon, iconOnly, titleOnly
+- `LayoutDirection`: leftToRight, rightToLeft
+- `RedactionReasons`: placeholder, privacy
+- `SafeAreaRegions`: all, container, keyboard
+- `ScrollDismissesKeyboardMode`: automatic, immediately, interactively, never
+- `ScrollIndicatorVisibility`: automatic, visible, hidden, never
+- `TextAlignment`: leading, center, trailing
+- `TextFieldStyle`: automatic, roundedBorder, plain
+- `TextSelectability`: enabled, disabled
+- `TitleDisplayMode`: automatic, inline, large
+- `Visibility`: automatic, visible, hidden

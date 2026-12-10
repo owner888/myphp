@@ -138,6 +138,11 @@ try {
     $p = proc_open([PHP_BINARY, $bin, 'install-skills'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $dir, ['HOME' => $fakeHome, 'USERPROFILE' => $fakeHome] + getenv());
     $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
     same([0, true, true], [proc_close($p), is_file("$fakeHome/.agents/skills/myphp-app/SKILL.md"), is_file("$fakeHome/.claude/skills/myphp-app/SKILL.md")], "myphp install-skills installs globally: $out");
+    foreach (['.agents', '.claude'] as $target) {
+        $references = "$fakeHome/$target/skills/myphp-app/references";
+        check(is_file("$references/api/index.md") && is_file("$references/api/manifest.json") && is_file("$references/usage.md"), 'global skill installs generated API pages and verified usage: ' . $target);
+        same(file_get_contents(dirname(__DIR__) . '/bin/skills/myphp-app/references/api/manifest.json'), file_get_contents("$references/api/manifest.json"), 'installed skill uses the same SDK manifest: ' . $target);
+    }
     if (PHP_OS_FAMILY !== 'Windows') {
         check(is_link("$fakeHome/.agents/skills/myphp-app") && is_link("$fakeHome/.claude/skills/myphp-app"), 'global install uses symlinks so myphp upgrade stays in sync');
     }

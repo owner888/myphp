@@ -224,7 +224,11 @@ final class ListView extends View
             $n = $v->render($c, $env);
         } elseif ($v instanceof Button && $v->label === null) {
             $n = $c->cell(Localized::string($v->title, $env));
-            if ($n !== null && $c->clicked($n)) { $v->run(); }
+            // A title-only Button is rendered as a cell here, bypassing View::render().
+            // Respect both its own disabled modifier and the inherited environment.
+            $disabled = $env->disabled || ($v->sets['disabled'] ?? false);
+            if ($disabled) { $n->disabled(); }
+            elseif ($c->clicked($n)) { $v->run(); }
             if ($v->role !== \ButtonRole::destructive) { $n->kids[0]?->textColor($env->tint?->rgb($env) ?? $env->theme->accent); } else { $n->kids[0]?->textColor($env->theme->danger); }
         } elseif ($env->listStyle === \ListStyle::plain && !($c->runtime?->touch ?? false)) { // a macOS list's row: its content's height, rounded (a phone's plain list's rows are UIKit's cells, as a grouped one's)
             $n = $c->open(new Node(Node::CONTAINER, Node::ROW, 0, 8))->alignSelf(Node::STRETCH)->padding(6, 10)->radius(8)->alignItems(Node::CENTER);
