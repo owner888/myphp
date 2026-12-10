@@ -44,3 +44,19 @@ $h->clickText('Locations');
 check(!$locations && $h->byText('Macintosh HD') === null, 'a click on the title hides the section');
 $h->end();
 same('documents', $place, 'End skips the hidden section');
+
+// Programmatically selecting an off-screen sidebar item scrolls it into view automatically.
+$sel = 'item-1';
+$hs = new Headless(function (Context $c) use (&$sel): void {
+    $c->row(0, 0, 1)->alignItems(Node::STRETCH);
+      $c->sidebar($sel, function () use ($c): void {
+          for ($i = 1; $i <= 30; $i++) { $c->sidebarItem("item-$i", "Item $i"); }
+      });
+    $c->end();
+}, 400, 260);
+$hs->frame(2);
+check($hs->byText('Item 30')->y > 260, 'Item 30 starts below the sidebar viewport');
+$sel = 'item-30';
+$hs->frame(2);
+$row30 = $hs->byText('Item 30');
+check($row30->y >= 0 && $row30->y + $row30->h <= 260, 'selecting an off-screen item scrolls it into the sidebar viewport');

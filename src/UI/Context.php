@@ -2465,7 +2465,7 @@ final class Context
         $n->overlayScrollbars = true;
         $n->choosesItems = true; // whose sections hold their items
         if ($rt !== null) {
-            $local = $rt->local($n->id, static fn() => new class { public ScrollState $scroll; public array $items = [], $labels = []; public string $typed = ''; public float $typedAt = 0.0; public function __construct() { $this->scroll = new ScrollState(); } });
+            $local = $rt->local($n->id, static fn() => new class { public ScrollState $scroll; public array $items = [], $labels = []; public string $typed = '', $lastSelected = ''; public float $typedAt = 0.0; public function __construct() { $this->scroll = new ScrollState(); } });
             $n->scroll($local->scroll);
             // The keys choose among last frame's items, in their order.
             $items = $local->items; $at = array_search($selected, $items, true); $to = null;
@@ -2489,8 +2489,11 @@ final class Context
           $fn();
         $built = array_pop($this->sidebars);
         $this->end();
-        if ($built['chosen'] !== null) { $n->activeDescendant($built['chosen']); } // the item chosen has the focus for assistive technology, as a list's row chosen does
-        if (isset($local)) { $local->items = $built['items']; $local->labels = $built['labels']; }
+        if ($built['chosen'] !== null) {
+            $n->activeDescendant($built['chosen']);
+            if (isset($local) && $selected !== '' && $selected !== $local->lastSelected) { $built['chosen']->scrollIntoView(); }
+        } // the item chosen has the focus for assistive technology, as a list's row chosen does
+        if (isset($local)) { $local->items = $built['items']; $local->labels = $built['labels']; $local->lastSelected = $selected; }
         return $n;
     }
 
