@@ -105,7 +105,7 @@
         "src/UI/Declarative/TimelineView.php": "06c48735bfc00ebf4ad08a0a3905537513001880de88b413d4b41bfe3e26052f",
         "src/UI/Declarative/Toggle.php": "f54a6a16b95338b8ba39e0f7ee164da666be736e604aa7b549b827d80ef4c75c",
         "src/UI/Declarative/VSplitView.php": "ea91a4c28eb25785484dcb787bc13e27f2352cd2635ccabfd0a209d3c3867af6",
-        "src/UI/Declarative/View.php": "e2f82bdfbd670639cdb55a4840f7ce7e6d0c4dbe38c5180e81b232dae71a2845",
+        "src/UI/Declarative/View.php": "96b98fb8efda4b99f4f172507b44a0cd4fb514bb800f09ee6d5b414c2332a56e",
         "src/UI/Declarative/ViewThatFits.php": "d68121c12d8aa29bb79dba5cf642b0ae186af70e24ee462f19d1fde5cae8523d",
         "src/UI/Declarative/WebLink.php": "eb58c65d7234855f5fe2ba91b827f84f819dbcffc673163701a5e7b88671db7c",
         "src/UI/Declarative/ZStack.php": "611a50366b75e5bc0e61d9f62a083ca7cec8262f3c0ee4baacf2c267a4d63342",
