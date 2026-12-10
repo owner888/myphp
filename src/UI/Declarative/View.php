@@ -474,6 +474,9 @@ abstract class View
     /** Runs $action(true) as the pointer comes over the view and $action(false) as it leaves, as SwiftUI's onHover. */
     public function onHover(Closure $action): static { $this->events[] = ['hover', $action]; return $this; }
 
+    /** The system pointer over this interactive view, e.g. a split resize handle. */
+    public function pointerStyle(\MyPHP\UI\Cursor $cursor): static { $this->events[] = ['pointerStyle', $cursor]; return $this; }
+
     /** The menu a secondary click on the view opens: Buttons, Toggles, Dividers, Sections and Menus, as SwiftUI's contextMenu. */
     public function contextMenu(View|array|null|Closure ...$items): static
     {
@@ -1197,6 +1200,9 @@ abstract class View
                     break;
                 case 'change':
                     if (Lifecycle::of($c, $node)?->changed($changes++, $a[0], $old)) { ($a[1])($old, $a[0]); $c->runtime?->invalidate(); } // what it changed shows in the next frame, built anew
+                    break;
+                case 'pointerStyle':
+                    $whole->cursor($a);
                     break;
                 case 'hover':
                     $over = $c->hovered($whole);

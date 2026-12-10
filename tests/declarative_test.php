@@ -1119,6 +1119,23 @@ $chromeUI->clickText('Second Row'); $chromeUI->frame(2); same('b', $chrome->sele
 $chromeUI->clickText('Add Row'); $chromeUI->frame(2); same([1, 'b'], [$chrome->added, $chrome->selection], 'untagged action and divider share native scroll without selecting a data row');
 $row = $chromeUI->byText('First Row'); $chromeUI->rightClick(...$chromeUI->middle($row)); $chromeUI->chooseMenuItem('Close Row');
 same(1, $chrome->closed, 'tagged sidebar row context menu reaches its declarative action');
+// An explicit split background is app-owned chrome, spanning both columns
+// rather than being hidden under the default sidebar/detail fills.
+$skin = new Headless(fn() => NavigationSplitView(
+    ListView(selection: $chrome->selection)(Text('First Row')->tag('a')),
+    Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->accessibilityLabel('Resize Target')->pointerStyle(\MyPHP\UI\Cursor::ResizeColumn),
+    columnVisibility: $chrome->visibility,
+)->background(LinearGradient(colors: [Color::rgb(0x303050), Color::rgb(0x503030)])), 800, 500);
+$skin->frame(3);
+$gradient = null;
+$walk = function (Node $n) use (&$walk, &$gradient): void { if ($n->gradient !== null) { $gradient = $n; } foreach ($n->kids as $k) { $walk($k); } };
+$walk($skin->root); $walk = null;
+check($gradient !== null && $skin->rect($gradient)[2] === 800.0, 'explicit split gradient spans both columns');
+check($gradient !== null && ($gradient->kids[0]->kids[0]->color ?? null) === null && ($gradient->kids[2]->color ?? null) === null, 'default column fills do not cover explicit gradient');
+$target = $skin->byLabel('Resize Target');
+$skin->hover(...$skin->middle($target)); $skin->frame(2);
+same(\MyPHP\UI\Cursor::ResizeColumn, $skin->rt->cursor, 'pointerStyle assigns system resize cursor');
+
 // Realistic hidden-titlebar traffic-light reserve: three icon controls must
 // fit the standard 220pt sidebar. Use an actual SVG icon for the geometry
 // check: headless Linux may lack the OS symbol theme and Label then correctly

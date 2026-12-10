@@ -51,6 +51,9 @@ final class NavigationSplitView extends View
         if (!$touch) { $c->runtime?->askWindow('splitChrome', true); }
         [$safeTop, $safeRight, $safeBottom, $safeLeft] = $c->safeArea;
         $vibrant = $c->vibrancy(); // the window's material shows through the sidebar, as a Mac's
+        // An explicit app-owned background on the split spans both columns.
+        // The system's usual chrome is unchanged when none was requested.
+        $customBackground = array_any($this->mods, static fn(array $m) => in_array($m[0], ['background', 'gradient'], true));
         $bar = $c->titleBar(); // a hidden title bar: the content goes under it, the window controls over the sidebar
         $inset = $bar['height'] > 0;
         $showToggle = $this->hasVisibility;
@@ -73,7 +76,7 @@ final class NavigationSplitView extends View
           $w = $width * $shown; // it slides out to the left as it hides
           $c->open(new Node(Node::CONTAINER, Node::ROW))->size($w, 0)->shrink(0)->alignItems(Node::STRETCH)->clip();
             $side = $c->open(new Node(Node::CONTAINER, Node::COLUMN))->size($width, 0)->shrink(0)->margin(0, 0, 0, $w - $width);
-            if (!$vibrant) { $side->background($t->dark ? \MyPHP\UI\Theme::mix($t->background, $t->surface, 0.55) : $t->surface); }
+            if (!$vibrant && !$customBackground) { $side->background($t->dark ? \MyPHP\UI\Theme::mix($t->background, $t->surface, 0.55) : $t->surface); }
               $sideTop = $inset ? $barH : ($showToggle ? $topOffset + $barH : $topOffset);
               if ($sidebarToolbar !== null && !$inset && !$showToggle) { $sideTop = $topOffset + 44; }
               if ($sideTop > 0) {
@@ -134,7 +137,7 @@ final class NavigationSplitView extends View
             if (count($views) === 1 && $views[0] instanceof View) { foreach ($views[0]->mods as [$name, $m]) { if ($name === 'background') { $bg = $m[0]; } } }
             if ($bg !== null) {
                 if ($bg->alpha > 0) { $detail->background($bg->rgb($env), $bg->alpha); }
-            } elseif ($vibrant) {
+            } elseif ($vibrant && !$customBackground) {
                 $detail->background($t->background);
             }
             $hideDetailBar = false;

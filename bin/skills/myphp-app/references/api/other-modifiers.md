@@ -57,6 +57,7 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function onScrollGeometryChange(Closure $for, Closure $action): static;` — Runs $action(old, new) as $for(ScrollGeometry) changes, the view a ScrollView or a TextEditor scrolled, as SwiftUI's onScrollGeometryChange(for:of:action:).
 - `public function onTapGesture(Closure $action, int $count = 1, \CoordinateSpace $coordinateSpace = \CoordinateSpace::local): static;` — Runs $action as the view is clicked ($count times), as SwiftUI's onTapGesture: given a CGPoint, where, in the view's points, or the window's in $coordinateSpace global.
 - `public function overlay(View $content, \Alignment $alignment = \Alignment::center): static;` — $content over the view, as large as it, placed by $alignment, as SwiftUI's overlay: a shape stroked around it, a badge in a corner.
+- `public function pointerStyle(\MyPHP\UI\Cursor $cursor): static;` — The system pointer over this interactive view, e.g. a split resize handle.
 - `public function preferredColorScheme(?\ColorScheme $scheme): static;` — The appearance the app takes while the view shows: light, dark, or null to follow the system, as SwiftUI's preferredColorScheme.
 - `public function presentationCornerRadius(?float $cornerRadius): static;` — Rounds the corners of the sheet presenting the view by $cornerRadius, as SwiftUI's presentationCornerRadius; null for the system's.
 - `public function presentationDetents(array $detents): static;`
