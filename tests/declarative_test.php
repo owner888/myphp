@@ -1144,6 +1144,8 @@ $rowUI->hover(...$rowUI->middle($label)); $rowUI->frame(3);
 check($rowUI->byText('Unload saved') !== null, 'hover reveals trailing action');
 $rowUI->clickText('Unload saved'); $rowUI->frame(2);
 same([1, 'a'], [$rows->actions, $rows->selected], 'trailing button does not choose its nonselected row');
+$trailingRect = $rowUI->rect($rowUI->byText('Unload saved'));
+check($trailingRect[0] + $trailingRect[2] <= 220.0, 'long sidebar title never pushes trailing button past sidebar width');
 $rowIdentityBefore = $rowUI->byText('Long Saved Destination')->id;
 $rows->tag = 'live'; $rowUI->frame(3);
 same($rowIdentityBefore, $rowUI->byText('Long Saved Destination')->id, 'explicit sidebar row identity survives unloaded/live tag change');

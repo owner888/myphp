@@ -2571,7 +2571,7 @@ final class Context
           };
           $title = $this->text($label, $t->fontSize, $fg)->singleLine();
           if ($style !== null) { $style($n, $title, $iconNode); }
-          if ($trailing !== null) { $title->shrink(1)->minWidth(0)->ellipsis('…'); $this->spacer(); $trailing($hovered); }
+          if ($trailing !== null) { $title->grow(1)->shrink(1)->minWidth(0)->ellipsis('…'); $trailing($hovered); }
         $this->end();
         if ($this->clicked($n) && $sb['selected'] !== $id) {
             $sb['selected'] = $id;
