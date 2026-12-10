@@ -53,6 +53,8 @@ final class InputEvent
         public float $scale = 1.0,
         /** Marks a SCROLL a touchpad sends on its own, its momentum, once the fingers left it. */
         public bool $momentum = false,
+        /** macOS trackpad gesture phase (NSEventPhase: 1 began, 4 changed, 8 ended, 16 cancelled; 0 mouse wheel). */
+        public int $phase = 0,
         /** The characters SELECT selects, from $start to $end. */
         public int $start = 0, public int $end = 0,
     ) {}

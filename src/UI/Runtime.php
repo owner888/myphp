@@ -2561,7 +2561,7 @@ final class Runtime
                 }
                 asort($under);
                 foreach ($under as $id => $_) {
-                    $ev = new InputEvent(InputEvent::SCROLL, mods: $this->input->mods, dx: -$e[3], dy: -$e[4], precise: $e[5] ?? false, momentum: $e[6] ?? false);
+                    $ev = new InputEvent(InputEvent::SCROLL, mods: $this->input->mods, dx: -$e[3], dy: -$e[4], precise: $e[5] ?? false, momentum: $e[6] ?? false, phase: (int)($e[7] ?? 0));
                     [$ev->x, $ev->y] = $this->toLocal($id, $e[1], $e[2]) ?? [0.0, 0.0];
                     if (($this->inputs[$id])($ev)) { $this->needsFrame = true; return true; }
                 }

@@ -1219,7 +1219,7 @@ abstract class View
                     $whole->cursor($a);
                     break;
                 case 'scrollWheel':
-                    $whole->handleInput(static fn(\MyPHP\UI\InputEvent $e): bool => $e->kind === \MyPHP\UI\InputEvent::SCROLL && (bool)$a($e->dx, $e->dy, $e->precise, $e->momentum));
+                    $whole->handleInput(static fn(\MyPHP\UI\InputEvent $e): bool => $e->kind === \MyPHP\UI\InputEvent::SCROLL && (bool)$a($e->dx, $e->dy, $e->precise, $e->momentum, $e->phase));
                     break;
                 case 'hover':
                     $over = $c->hovered($whole);

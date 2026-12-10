@@ -79,7 +79,7 @@ final class NavigationSplitView extends View
             if (!$vibrant && !$customBackground) { $side->background($t->dark ? \MyPHP\UI\Theme::mix($t->background, $t->surface, 0.55) : $t->surface); }
             if ($this->sidebar->scrollWheelAction !== null) {
                 $wheel = $this->sidebar->scrollWheelAction;
-                $side->handleInput(static fn(\MyPHP\UI\InputEvent $e): bool => $e->kind === \MyPHP\UI\InputEvent::SCROLL && (bool)$wheel($e->dx, $e->dy, $e->precise, $e->momentum));
+                $side->handleInput(static fn(\MyPHP\UI\InputEvent $e): bool => $e->kind === \MyPHP\UI\InputEvent::SCROLL && (bool)$wheel($e->dx, $e->dy, $e->precise, $e->momentum, $e->phase));
             }
               $sideTop = $inset ? $barH : ($showToggle ? $topOffset + $barH : $topOffset);
               if ($sidebarToolbar !== null && !$inset && !$showToggle) { $sideTop = $topOffset + 44; }
@@ -114,8 +114,7 @@ final class NavigationSplitView extends View
                   $list->color = null;
                   $slideX = 0.0;
                   foreach ($this->sidebar->mods as [$mName, $mArgs]) { if ($mName === 'offset') { $slideX += (float)($mArgs[0] ?? 0.0); } }
-                  $animSlide = $c->animate($list, 'sidebarSlideX', $slideX, 0.20);
-                  if (abs($animSlide) > 0.05) { $list->left($animSlide); }
+                  if (abs($slideX) > 0.05) { $list->left($slideX); }
                   if ($safeBottom > 0 || $safeLeft > 0) {
                       $list->padding($t->space(2.5), $t->space(2.5), $t->space(2.5) + $safeBottom, $t->space(2.5) + $safeLeft);
                   }

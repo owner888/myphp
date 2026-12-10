@@ -94,7 +94,7 @@ final class View
         }
         $input->mouse($p->x, $p->y);
         $input->mods = ObjC::msg('L:', $event, 'modifierFlags') & Key::MODIFIERS;
-        $input->push(['scroll', $p->x, $p->y, $dx, $dy, $precise, ObjC::msg('L:', $event, 'momentumPhase') !== 0]); // its momentum: what the touchpad sends once the fingers left it
+        $input->push(['scroll', $p->x, $p->y, $dx, $dy, $precise, ObjC::msg('L:', $event, 'momentumPhase') !== 0, ObjC::msg('L:', $event, 'phase')]); // its momentum: what the touchpad sends once the fingers left it
         Metal::requestFrame($view);
     }
 
