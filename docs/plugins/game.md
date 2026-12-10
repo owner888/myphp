@@ -328,8 +328,8 @@ Layer native declarative SwiftUI HUDs, pause menus, or inventory sheets directly
 return fn() => SpriteView(
     scene: $this,
     overlay: fn() => $this->paused ? VStack(spacing: 12)(
-        Text('PAUSED')->font(Font::title2())->bold(),
+        Text('PAUSED')->font(Font::title2)->bold(),
         Button('Resume', action: $this->togglePause(...))->buttonStyle(ButtonStyle::borderedProminent),
-    )->padding(24)->background(Color::secondarySystemBackground)->cornerRadius(16)->center() : null
+    )->padding(24)->background(Color::secondarySystemBackground)->cornerRadius(16)->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::center) : null
 );
 ```

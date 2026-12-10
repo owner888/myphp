@@ -191,8 +191,7 @@ draws with `MyPHP\UI\Theme`, which follows it (see
 look follows: the `accent` color the user chose, and whether they asked
 for `reduceMotion`, `reduceTransparency` or `highContrast`, and the
 `textScale`. `Theme::onUpdated()` hears them change too. Pages get them as
-`window.myphp` preferences, and native UI as
-[`$c->preferences()`](ui/styling.md#the-desktops-preferences).
+`window.myphp` preferences, and native UI from `App::preferences()`.
 
 ## Power
 

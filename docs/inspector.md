@@ -16,7 +16,7 @@ window:
 ```php
 new Window(new WindowOptions(
     content: Content::view($view),
-    devTools: DevTools::Disabled,
+    page: new PageOptions(devTools: DevTools::Disabled),
 ));
 ```
 
@@ -24,7 +24,7 @@ In a window showing a page, the same option, menu item and
 `Window::toggleDevTools()` open WebKit's web inspector instead.
 
 The content gives the panel the right of the window: the view gets a
-narrower window, as `$c->width` tells. Drag the panel's left edge to
+narrower content area, which `GeometryReader` reports. Drag the panel's left edge to
 resize it. The panel follows the appearance, light or dark.
 
 The toolbar's RTL toggle lays the window out right to left, or back, to

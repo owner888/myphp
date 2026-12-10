@@ -17,8 +17,8 @@ $view = fn() => HStack(spacing: 24)(
         ->padding()
         ->border($app->targeted ? Color::accentColor : Color::separator, width: $app->targeted ? 2 : 1)
         ->dropDestination(
-            for: 'text/plain',
-            action: function (array $items) use ($app) { array_push($app->dropped, ...$items); return true; },
+            for: 'string',
+            action: function (string $item) use ($app) { $app->dropped[] = $item; },
             isTargeted: fn(bool $over) => $app->targeted = $over,
         ),
 )->padding();

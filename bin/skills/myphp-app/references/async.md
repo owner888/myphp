@@ -40,23 +40,30 @@ $uploadReq = (new URLRequest('https://api.example.com/uploads', 'POST'))
 // 3b. Upload or download progress, as Foundation's `delegate:` (URLSessionTaskDelegate): the delegate's methods run on the
 // main thread (not in the fiber that waits), at most 30 times a second, so they may change state; `$task->cancel()` ends the
 // transfer and the call throws URLError (cancelled). A progress bar is `ProgressView('Uploading', value: $this->sent, total: $this->total)`.
-final class UploadProgress extends \MyPHP\URLSessionTaskDelegate
+final class TransferProgress extends \MyPHP\URLSessionTaskDelegate
 {
-    public function __construct(private Screen $screen) {}
+    /** @param object $state the app's state object, whose sent/total the view reads */
+    public function __construct(private object $state) {}
 
     public function didSendBodyData(\MyPHP\URLSession $session, \MyPHP\URLSessionTask $task, int $bytesSent, int $totalBytesSent, int $totalBytesExpectedToSend): void
     {
-        $this->screen->sent = $totalBytesSent;
-        $this->screen->total = $totalBytesExpectedToSend;
+        $this->state->sent = $totalBytesSent;
+        $this->state->total = $totalBytesExpectedToSend;
+    }
+
+    public function didWriteData(\MyPHP\URLSession $session, \MyPHP\URLSessionTask $downloadTask, int $bytesWritten, int $totalBytesWritten, int $totalBytesExpectedToWrite): void
+    {
+        $this->state->sent = $totalBytesWritten;
+        $this->state->total = $totalBytesExpectedToWrite;
     }
 }
 try {
-    [$body, $resp] = URLSession::shared()->upload(for: $uploadReq, fromFile: $localFilePath, delegate: new UploadProgress($this));
+    [$body, $resp] = URLSession::shared()->upload(for: $uploadReq, fromFile: $localFilePath, delegate: new TransferProgress($this));
 } catch (\MyPHP\URLError $e) {
     // $e->isCancelled(): the app cancelled it ($task->cancel() in the delegate)
 }
 // A download is written to its file as it comes (no copy in memory), `didWriteData` is its progress:
-[$file, $resp] = URLSession::shared()->download(from: $url, delegate: new DownloadProgress($this));
+[$file, $resp] = URLSession::shared()->download(from: $url, delegate: new TransferProgress($this));
 
 // 4. Inside App::go() fiber with automatic state observation:
 App::go(function () use ($app, $query, $seq) {
@@ -120,10 +127,11 @@ stops it (`docs/native.md`, Processes).
 
 ## Secrets, SQLite and files
 
-- **Secrets (tokens, API keys, passwords)**: `MyPHP\Secrets::set($service, $account, $secret)`,
-  `Secrets::get($service, $account)`, `Secrets::delete($service, $account)`
-  store credentials in the OS keychain (macOS/iOS Keychain, Windows Credential
-  Manager, Linux Secret Service, Android AES-256-GCM encrypted store).
+- **Secrets (tokens, API keys, passwords)**: `Secrets::set($key, $secret)`,
+  `Secrets::get($key)`, `Secrets::delete($key)` store credentials in the OS keychain
+  (macOS/iOS Keychain, Windows Credential Manager, Linux Secret Service, Android
+  AES-256-GCM encrypted store); `Secrets::service($name)` reads or writes another
+  service's, such as the app's shared one. `get()` throws `SecretNotFound`.
 - **Models (SwiftData)**: `#[Model]` classes using `PersistentModel` (a
   `?Other` property is a to-one, `#[Relationship(inverse: [Other::class,
   'prop'])] array` a to-many; `#[Attribute(Attribute::unique)]`,

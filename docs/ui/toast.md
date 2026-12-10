@@ -23,7 +23,7 @@ Where it shows, and for how long, are arguments: `->toast($app->message, alignme
 the software keyboard and the home indicator), `top` (below the status
 bar), `center`, or with `Leading` or `Trailing` (`bottomTrailing`, …);
 toasts of different places show at once. `duration` is the seconds it
-shows, 4 when left out. In code: `$c->toast($message, \Alignment::top, 6.0)`.
+shows, 4 when left out.
 
 A message already showing shows anew; others stack above it, the newest
 three showing. The time of the toasts stops while the pointer rests on
