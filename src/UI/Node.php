@@ -1385,6 +1385,7 @@ final class Node
         $this->spans = [$this->given($this->text ?? '')];
         $this->kind = self::RICH;
         $this->text = null;
+        if ($this->single) { $this->maxLines = 1; }
         $this->layout = null;
     }
 

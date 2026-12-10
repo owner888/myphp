@@ -1128,6 +1128,37 @@ $chromeUI->clickText('Second Row'); $chromeUI->frame(2); same('b', $chrome->sele
 $chromeUI->clickText('Add Row'); $chromeUI->frame(2); same([1, 'b'], [$chrome->added, $chrome->selection], 'untagged action and divider share native scroll without selecting a data row');
 $row = $chromeUI->byText('First Row'); $chromeUI->rightClick(...$chromeUI->middle($row)); $chromeUI->chooseMenuItem('Close Row');
 same(1, $chrome->closed, 'tagged sidebar row context menu reaches its declarative action');
+// A tagged native sidebar can reveal trailing buttons without selecting
+// or changing the stable row identity when its selection tag changes.
+$rows = new class { public string $selected = 'a', $tag = 'saved'; public int $actions = 0; };
+$rowUI = new Headless(fn() => NavigationSplitView(
+    ListView(selection: $rows->selected)(Text('Other Row')->tag('a'),
+        Label('Long Saved Destination', systemImage: 'globe')->id('saved-stable')->tag($rows->tag)->frame(height: 36)->font(\Font::system(13, \Weight::medium))->opacity(0.55)
+            ->sidebarTrailing(fn(bool $hovered) => $hovered ? Button('Unload saved', action: fn() => $rows->actions++)->buttonStyle(\ButtonStyle::plain) : null)),
+    Text('Detail'),
+), 640, 400);
+$rowUI->frame(3);
+$label = $rowUI->byText('Long Saved Destination');
+check($label !== null && $rowUI->byText('Unload saved') === null, 'trailing action absent until hover');
+$rowUI->hover(...$rowUI->middle($label)); $rowUI->frame(3);
+check($rowUI->byText('Unload saved') !== null, 'hover reveals trailing action');
+$rowUI->clickText('Unload saved'); $rowUI->frame(2);
+same([1, 'a'], [$rows->actions, $rows->selected], 'trailing button does not choose its nonselected row');
+$rowIdentityBefore = $rowUI->byText('Long Saved Destination')->id;
+$rows->tag = 'live'; $rowUI->frame(3);
+same($rowIdentityBefore, $rowUI->byText('Long Saved Destination')->id, 'explicit sidebar row identity survives unloaded/live tag change');
+$weighted = new Headless(fn() => Text('A long weighted label that cannot fit')->font(\Font::system(13, \Weight::medium))->lineLimit(1)->frame(width: 70), 150, 100);
+$weighted->frame(3);
+$weightedText = $weighted->byText('A long weighted label that cannot fit');
+check($weightedText !== null && $weightedText->kind === Node::RICH && $weightedText->textLayout()->truncated && $weightedText->textLayout()->width <= 70.5,
+    'single-line medium text internally ellipsizes within its allocated width');
+$rowUI->clickText('Long Saved Destination'); $rowUI->frame(2); same('live', $rows->selected, 'ordinary row click still selects live tag');
+$tileActions = new class { public int $select = 0, $reset = 0; };
+$tileUI = new Headless(fn() => Button('Tile', action: fn() => $tileActions->select++)->frame(width: 100, height: 48)
+    ->overlay(Button('Reset', action: fn() => $tileActions->reset++), Alignment::topTrailing), 240, 100);
+$tileUI->frame(3); $tileUI->clickText('Reset'); $tileUI->frame(2);
+same([0, 1], [$tileActions->select, $tileActions->reset], 'overlay reset button acts without selecting its tile');
+
 // An explicit split background is app-owned chrome, spanning both columns
 // rather than being hidden under the default sidebar/detail fills.
 $skin = new Headless(fn() => NavigationSplitView(

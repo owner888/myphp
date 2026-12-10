@@ -284,7 +284,27 @@ final class NavigationSplitView extends View
                 default => throw new \LogicException('a sidebar item is a Label or a Text, not ' . get_debug_type($v)),
             };
             $badge = $v->badgeValue === null ? null : static fn() => $c->badge(is_int($v->badgeValue) ? number_format($v->badgeValue) : Localized::string($v->badgeValue, $env));
-            $item = $c->sidebarItem((string)$v->tagValue, Localized::string($title, $env), $icon, $badge, $env->tint?->rgb($env));
+            $rowEnv = $v->sets === [] ? $env : $env->with($v->sets);
+            $actions = $v->sidebarTrailingContent;
+            $trailing = $actions === null ? $badge : static function (bool $hovered) use ($c, $badge, $actions, $env): void {
+                if ($badge !== null) { $badge(); }
+                View::renderAll($c, $env->along(Node::ROW), $actions($hovered));
+            };
+            // Tagged labels retain native choice, but their declared row
+            // geometry and content typography still apply to that row.
+            $style = $v->mods === [] && $rowEnv->font === null && $rowEnv->weight === null && $rowEnv->color === null ? null
+                : static function (Node $row, Node $text, ?Node $iconNode) use ($v, $rowEnv): void {
+                $rowEnv->font?->apply($text);
+                if ($rowEnv->weight !== null) { $text->fontWeight($rowEnv->weight->value); }
+                if ($rowEnv->color !== null) { $text->textColor($rowEnv->color->rgb($rowEnv), $rowEnv->color->alpha); }
+                foreach ($v->mods as [$kind, $args]) {
+                    if ($kind === 'frame' && $args[1] !== null) { $row->size(0, $args[1]); }
+                    elseif ($kind === 'radius') { $row->radius($args[0]); }
+                    elseif ($kind === 'opacity') { $text->opacity($args[0]); $iconNode?->opacity($args[0]); }
+                }
+            };
+            $item = $c->sidebarItem((string)$v->tagValue, Localized::string($title, $env), $icon, $trailing, $rowEnv->tint?->rgb($rowEnv),
+                $v->identity === null ? null : (string)$v->identity, $style);
             foreach ($v->events as [$kind, $a]) {
                 if ($kind === 'help') { $item->tooltip(Localized::string($a, $env)); }
                 elseif ($kind === 'menu') { $item->contextMenu(static fn(\MyPHP\UI\Menu $m) => Menu::items($m, $a, $env)); }

@@ -1954,7 +1954,10 @@ final class Painter
      */
     private static function paintRich(Node $n, DisplayList $list, TextPainter $text, Theme $t, ?Runtime $rt): void
     {
+        if ($n->single && $n->w <= 0) { return; }
         $l = $n->textLayout();
+        $clipSingle = $n->single && $l->width > $n->w - $n->padL() - $n->padR();
+        if ($clipSingle) { $list->pushClip($n->x, $n->y, $n->w, $n->h); }
         $ts = $n->textStyle();
         [$x, $y] = $n->textOrigin();
         $under = null;
@@ -1979,6 +1982,7 @@ final class Painter
             }
         }
         self::paintInline($n, $list, $t);
+        if ($clipSingle) { $list->popClip(); }
     }
 
     /**

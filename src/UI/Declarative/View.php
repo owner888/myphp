@@ -31,6 +31,8 @@ abstract class View
     public bool $hasTag = false;
     /** What badge() shows at the end of the view's row. @internal */
     public int|string|null $badgeValue = null;
+    /** @internal The tagged sidebar's optional trailing controls. */
+    public ?Closure $sidebarTrailingContent = null;
     /** @internal GridRow cell span */
     public int $colSpan = 1;
     /** @internal interactiveDismissDisabled on a sheet's content */
@@ -287,6 +289,11 @@ abstract class View
 
     /** A count or a word at the end of the view's row in a sidebar or a list, as SwiftUI's badge; 0 or null shows none. */
     public function badge(int|string|null $count): static { $this->badgeValue = $count === 0 || $count === '' ? null : $count; return $this; }
+
+    /** Trailing controls of a tagged NavigationSplitView sidebar row. The
+     * closure receives whether the row is hovered; its buttons act without
+     * selecting the row. */
+    public function sidebarTrailing(Closure $content): static { $this->sidebarTrailingContent = $content; return $this; }
 
     /** The rows of the ListView inside on backgrounds that alternate, as SwiftUI's alternatingRowBackgrounds() on macOS. */
     public function alternatingRowBackgrounds(bool $enabled = true): static { $this->sets['alternatingRows'] = $enabled; return $this; }

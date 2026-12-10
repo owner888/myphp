@@ -2531,7 +2531,7 @@ final class Context
      * its end, a badge say. Chosen, it is the accent while the sidebar has
      * the focus and gray otherwise, as AppKit's.
      */
-    public function sidebarItem(string $id, string $label, string|SVG|Image|Closure|null $icon = null, ?Closure $trailing = null, ?int $tint = null): Node
+    public function sidebarItem(string $id, string $label, string|SVG|Image|Closure|null $icon = null, ?Closure $trailing = null, ?int $tint = null, ?string $identity = null, ?Closure $style = null): Node
     {
         $t = $this->theme;
         $accent = $tint ?? $t->accent;
@@ -2541,7 +2541,7 @@ final class Context
         $touch = $t->controlHeight > 0;
         $iconSz = $touch ? 20 : 16;
         $pillColor = $t->dark ? 0xffffff : 0x000000;
-        $n = $this->key("item:$id")->row(0, $t->space($touch ? 2.5 : 2), 0, $chosen ? $pillColor : null)
+        $n = $this->key('item:' . ($identity ?? $id))->row(0, $t->space($touch ? 2.5 : 2), 0, $chosen ? $pillColor : null)
             ->padding($t->space(1.5), $t->space($touch ? 3 : 2.5))
             ->radius($touch ? 10 : 8)
             ->alignItems(Node::CENTER)
@@ -2554,17 +2554,22 @@ final class Context
         }
         $n->choosable = true;
         if ($chosen) { $sb['chosen'] = $n; }
-        if (!$chosen && $this->hovered($n)) {
+        $hovered = $this->hovered($n);
+        if (!$chosen && $hovered) {
             $n->color = $pillColor;
             $n->bgAlpha = ($this->runtime?->input->mouseDown ?? false) ? ($t->dark ? 0.10 : 0.07) : ($t->dark ? 0.06 : 0.04);
         }
         $fg = $t->text;
-          if ($icon instanceof SVG) { $this->icon($icon, $iconSz, $accent); }
-          elseif ($icon instanceof Image) { $this->image($icon, $iconSz, $iconSz)->role(Role::NONE); }
-          elseif ($icon instanceof Closure) { $this->image($icon($accent), $iconSz, $iconSz)->role(Role::NONE); }
-          elseif ($icon !== null) { $this->text($icon, $iconSz, $accent)->role(Role::NONE); }
-          $this->text($label, $t->fontSize, $fg)->singleLine();
-          if ($trailing !== null) { $this->spacer(); $trailing(); }
+          $iconNode = match (true) {
+              $icon instanceof SVG => $this->icon($icon, $iconSz, $accent),
+              $icon instanceof Image => $this->image($icon, $iconSz, $iconSz)->role(Role::NONE),
+              $icon instanceof Closure => $this->image($icon($accent), $iconSz, $iconSz)->role(Role::NONE),
+              $icon !== null => $this->text($icon, $iconSz, $accent)->role(Role::NONE),
+              default => null,
+          };
+          $title = $this->text($label, $t->fontSize, $fg)->singleLine();
+          if ($style !== null) { $style($n, $title, $iconNode); }
+          if ($trailing !== null) { $title->shrink(1)->minWidth(0)->ellipsis('…'); $this->spacer(); $trailing($hovered); }
         $this->end();
         if ($this->clicked($n) && $sb['selected'] !== $id) {
             $sb['selected'] = $id;

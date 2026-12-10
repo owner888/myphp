@@ -92,6 +92,15 @@ final class Layout
     private static function wrapTexts(Node $n): bool
     {
         if ($n->memo === 2) { return false; }
+        // A single-line label with a real medium/semibold face may have
+        // become rich text. Its width-limited layout must still ellipsize.
+        if ($n->kind === Node::RICH && $n->single && $n->w > 0 && $n->w + 0.5 < max($n->mw, $n->natW)) {
+            $width = max(0.001, $n->w - $n->padL() - $n->padR());
+            if ($n->wrapWidth !== $width || $n->maxLines !== 1) {
+                $n->maxLines = 1; $n->wrapWidth = $width; $n->autoWrap = true; $n->layout = null;
+                return true;
+            }
+        }
         if ($n->w > 0 && $n->w + 0.5 < max($n->mw, $n->natW) && $n->wrapsAtWidth()) { // narrower than its lines, also by its maxWidth()
             // Its width stays the one it asked unwrapped (its max-content width, its flex base size in a row, as the reference implementation's
             // leafWidths), so the second pass shares the room as the first did and gives it the width it wraps at; only

@@ -74,6 +74,7 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function scrollPosition(ScrollPosition $position): static;` — The ScrollView scrolls where $position is told to (scrollTo(y:), scrollTo(edge:)), as SwiftUI's scrollPosition($position).
 - `public function searchScopes(mixed &$scope, View ...$scopes): static;`
 - `public function shadow(\Color|ColorValue|null $color = null, float $radius = 4, float $x = 0, float $y = 2): static;`
+- `public function sidebarTrailing(Closure $content): static;` — Trailing controls of a tagged NavigationSplitView sidebar row. The closure receives whether the row is hovered; its buttons act without selecting the row.
 - `public function simultaneousGesture(\WindowDragGesture|DragGesture|MagnifyGesture|RotateGesture $gesture): static;` — Attaches a gesture that runs alongside child views' gestures, as SwiftUI's simultaneousGesture.
 - `public function strikethrough(bool $on = true): static;` — A line through the text, as SwiftUI's strikethrough().
 - `public function textFieldStyle(\TextFieldStyle $style): static;` — How the TextFields inside draw: TextFieldStyle::plain, without a face or border, as SwiftUI's textFieldStyle(.plain).
