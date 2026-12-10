@@ -1147,8 +1147,8 @@ abstract class View
         if ($flex & ~$along & (self::FLEX_X | self::FLEX_Y)) { $n->alignSelf(Node::STRETCH); }
     }
 
-    /** Follows the press on $n of DragGesture $g: its onChanged as it moves, its onEnded as it lets go. */
-    private static function dragGesture(Context $c, Node $n, DragGesture $g): void
+    /** Follows the press on $n of DragGesture $g: its onChanged as it moves, its onEnded as it lets go. @internal */
+    protected static function dragGesture(Context $c, Node $n, DragGesture $g): void
     {
         $n->draggable = true; // a press on it is its own: the gesture's, not a click's
         $rt = $c->runtime;
@@ -1165,7 +1165,9 @@ abstract class View
                 new CGPoint($s[0] + $px, $s[1] + $py), new CGSize($px, $py));
         };
         if ($p !== null && $p['down']) {
-            $life->dragStart ??= $mouse;
+            // Use the press origin from DragTrack so an ancestor DragGesture
+            // promoted from a child Button keeps the full drag translation.
+            $life->dragStart ??= [$p['track']->ox, $p['track']->oy];
             $life->dragVelocity = $c->dragVelocity($n);
             [$dx, $dy] = [$mouse[0] - $life->dragStart[0], $mouse[1] - $life->dragStart[1]];
             if (!$life->dragActive && sqrt($dx * $dx + $dy * $dy) >= $g->minimumDistance) { $life->dragActive = true; }

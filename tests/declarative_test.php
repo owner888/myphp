@@ -1159,6 +1159,33 @@ $tileUI = new Headless(fn() => Button('Tile', action: fn() => $tileActions->sele
 $tileUI->frame(3); $tileUI->clickText('Reset'); $tileUI->frame(2);
 same([0, 1], [$tileActions->select, $tileActions->reset], 'overlay reset button acts without selecting its tile');
 
+$indentDrag = new class { public string $selected = 'a'; public float $draggedDy = 0.0; };
+$indentUI = new Headless(fn() => NavigationSplitView(
+    ListView(selection: $indentDrag->selected)(
+        Text('Root Row')->tag('a'),
+        Label('Nested Row', systemImage: 'folder')->tag('b')->padding(\Edge::leading, 20)->border(Color::accentColor, 1.5)
+            ->gesture(\DragGesture(minimumDistance: 3)->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $indentDrag->draggedDy = $v->translation->height)),
+    ),
+    Text('Detail'),
+), 640, 400);
+$indentUI->frame(3);
+$rootNode = $indentUI->byText('Root Row'); $nestedNode = $indentUI->byText('Nested Row');
+check($indentUI->rect($nestedNode)[0] >= $indentUI->rect($rootNode)[0] + 19, 'tagged sidebar row leading padding indents nested content');
+[$nx, $ny] = $indentUI->middle($nestedNode);
+$indentUI->press($nx, $ny); $indentUI->drag($nx, $ny + 42); $indentUI->release($nx, $ny + 42); $indentUI->frame(2);
+check(abs($indentDrag->draggedDy - 42) < 1 && $indentDrag->selected === 'a', 'dragging a tagged sidebar row fires DragGesture without selecting the row');
+
+// A DragGesture attached to a Button wrapper promoted from a child press
+// keeps the full translation from the press origin, without clicking it.
+$btnDrag = new class { public int $clicks = 0; public float $dx = 0.0; };
+$btnDragUI = new Headless(fn() => Button(action: fn() => $btnDrag->clicks++, label: Text('Tile'))
+    ->buttonStyle(\ButtonStyle::plain)->frame(width: 60, height: 48)->cornerRadius(12)
+    ->gesture(\DragGesture(minimumDistance: 4)->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $btnDrag->dx = $v->translation->width)), 200, 100);
+$btnDragUI->frame(2);
+[$bx, $by] = $btnDragUI->middle($btnDragUI->byText('Tile'));
+$btnDragUI->press($bx, $by); $btnDragUI->drag($bx + 65, $by); $btnDragUI->release($bx + 65, $by); $btnDragUI->frame(2);
+check(abs($btnDrag->dx - 65) < 1 && $btnDrag->clicks === 0, 'promoted Button DragGesture keeps full translation without firing click');
+
 // An explicit split background is app-owned chrome, spanning both columns
 // rather than being hidden under the default sidebar/detail fills.
 $skin = new Headless(fn() => NavigationSplitView(

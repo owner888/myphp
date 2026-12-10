@@ -44,7 +44,7 @@ final class NavigationSplitView extends View
             return $this->collapsed($c, $env);
         }
         $t = $env->theme;
-        $asList = $this->asList(); // a list keeps its own selection, if it has one: a list of a search finding nothing has none
+        $asList = $this->asList($sidebarContent); // a list keeps its own selection, if it has one: a list of a search finding nothing has none
         if (!$asList) { $selection = &$this->sidebar->selection(); }
         $chosen = $asList ? '' : (string)($selection ?? ''); // the sidebar's items are keyed by their tags as strings
         $touch = $c->runtime?->touch ?? false;
@@ -106,7 +106,7 @@ final class NavigationSplitView extends View
                   // headers/footers; the pinned content is not part of the list.
                   $insets = array_column(array_filter($this->sidebar->wraps, static fn(array $w): bool => $w[0] === 'safeAreaInset'), 1);
                   self::sidebarInsets($c, $env, $insets, 0);
-                  $list = $c->sidebar($chosen, function () use ($c, $env): void { self::items($c, $env, $this->sidebar->content()); }, $width)->grow(1);
+                  $list = $c->sidebar($chosen, function () use ($c, $env, $sidebarContent): void { self::items($c, $env, $sidebarContent); }, $width)->grow(1);
                   $list->color = null;
                   if ($safeBottom > 0 || $safeLeft > 0) {
                       $list->padding($t->space(2.5), $t->space(2.5), $t->space(2.5) + $safeBottom, $t->space(2.5) + $safeLeft);
@@ -125,7 +125,7 @@ final class NavigationSplitView extends View
               }
             $c->end();
           $c->end();
-          if (!$asList && $chosen !== (string)($selection ?? '')) { $selection = self::tagOf($this->sidebar->content(), $chosen) ?? $chosen; $this->sidebar->commitBinding(); } // chosen in the sidebar, the tag itself (an int id stays an int, as SwiftUI's Hashable): before the detail, whose actions may choose too
+          if (!$asList && $chosen !== (string)($selection ?? '')) { $selection = self::tagOf($sidebarContent, $chosen) ?? $chosen; $this->sidebar->commitBinding(); } // chosen in the sidebar, the tag itself (an int id stays an int, as SwiftUI's Hashable): before the detail, whose actions may choose too
           if ($w > 0) { $c->attach(new Node(Node::BOX, 0, 0, 0, 1, 0, 0, null, $t->dark ? 0x000000 : $t->border)); }
           $detail = $c->open(new Node(Node::CONTAINER, Node::COLUMN, 0, 0, 0, 0, 1))->minWidth(0)->minHeight(0)->alignSelf(Node::STRETCH);
             $views = is_array($this->detail) ? $this->detail : [$this->detail];
@@ -244,10 +244,11 @@ final class NavigationSplitView extends View
      * of data (ListView($items, id:, selection:)(fn($item) => …), rows of any views), or one with modifiers of its own
      * (searchable, contextMenu…), as SwiftUI's sidebar takes any List.
      */
-    private function asList(): bool
+    private function asList(?array &$flat = null): bool
     {
-        if ($this->sidebar->items !== null || $this->sidebar->events !== [] || $this->sidebar->mods !== []) { return true; }
-        return array_any(ListView::flat($this->sidebar->content()), static fn(View $v): bool => !$v instanceof Section && !$v instanceof Divider && !$v instanceof Button && (!($v instanceof Label || $v instanceof Text) || !$v->hasTag));
+        if ($this->sidebar->items !== null || $this->sidebar->events !== [] || $this->sidebar->mods !== []) { $flat = []; return true; }
+        $flat = ListView::flat($this->sidebar->content());
+        return array_any($flat, static fn(View $v): bool => !$v instanceof Section && !$v instanceof Divider && !$v instanceof Button && (!($v instanceof Label || $v instanceof Text) || !$v->hasTag));
     }
 
     /** The tag of the item of $content keyed $key, null for none. @param array<mixed> $content */
@@ -301,6 +302,12 @@ final class NavigationSplitView extends View
                     if ($kind === 'frame' && $args[1] !== null) { $row->size(0, $args[1]); }
                     elseif ($kind === 'radius') { $row->radius($args[0]); }
                     elseif ($kind === 'opacity') { $text->opacity($args[0]); $iconNode?->opacity($args[0]); }
+                    elseif ($kind === 'padding') {
+                        [$edges, $l] = $args;
+                        [$pt, $pr, $pb, $ps] = $row->sides();
+                        $row->padding($edges->top() ? $pt + $l : $pt, $edges->trailing() ? $pr + $l : $pr, $edges->bottom() ? $pb + $l : $pb, $edges->leading() ? $ps + $l : $ps);
+                    }
+                    elseif ($kind === 'border' && $args[0]->alpha > 0) { $row->border($args[1], $args[0]->rgb($rowEnv), $args[0]->alpha); }
                 }
             };
             $item = $c->sidebarItem((string)$v->tagValue, Localized::string($title, $env), $icon, $trailing, $rowEnv->tint?->rgb($rowEnv),
@@ -308,6 +315,7 @@ final class NavigationSplitView extends View
             foreach ($v->events as [$kind, $a]) {
                 if ($kind === 'help') { $item->tooltip(Localized::string($a, $env)); }
                 elseif ($kind === 'menu') { $item->contextMenu(static fn(\MyPHP\UI\Menu $m) => Menu::items($m, $a, $env)); }
+                elseif ($kind === 'dragGesture') { self::dragGesture($c, $item, $a); }
             }
         }
     }

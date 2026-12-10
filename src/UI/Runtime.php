@@ -1397,10 +1397,12 @@ final class Runtime
         if ($target === null || isset($this->draggables[$target]) || isset($this->fields[$target]) || isset($this->sliders[$target]) || isset($this->inputs[$target]) || $this->drags($target)) {
             return null;
         }
+        $best = null;
         for ($id = $this->parents[$target] ?? 0, $n = 0; $id !== 0 && $n < 1024; $id = $this->parents[$id] ?? 0, $n++) {
-            if (isset($this->draggables[$id])) { return $id; }
+            if (isset($this->draggables[$id])) { $best = $id; }
+            if ($best !== null && isset($this->clickable[$id])) { break; }
         }
-        return null;
+        return $best;
     }
 
     /** Whether node $id drags a value (Context::drag) or data (dragData), last frame. */
