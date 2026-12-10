@@ -53,7 +53,7 @@ $view = fn() => Circle()
 ## Keyboard shortcuts and key presses
 
 - **`->keyboardShortcut('s', modifiers: [EventModifiers::command])`** triggers a `Button` when the shortcut is pressed (`KeyEquivalent::return`, `escape`, `delete`, `space`, or a character). `EventModifiers::command` maps to `Cmd` on macOS/iOS and `Ctrl` on Windows/Linux/Android.
-- **`->onKeyPress(KeyEquivalent::upArrow, fn(KeyPress $p) => …)`** handles key presses when the view or its subtree has focus.
+- **`->onKeyPress(KeyEquivalent::upArrow, fn(KeyPress $p) => …)`** handles key presses when the view or its subtree has focus. While a text field has marked IME text, the native text input context gets candidate-selection/commit keys before the app's field handlers.
 
 ## Focus management
 

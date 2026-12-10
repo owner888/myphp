@@ -26,6 +26,18 @@ check($c->text === 'A😀café!' && $c->mark == new TextInputRange(6, 7), 'compo
 $h->type('é');
 check($c->text === 'A😀café!' && $c->mark === null, 'committed');
 
+// An application may bind arrows/Return/Escape for a suggestion list, but
+// an active composition must get those keys first.
+$typed = '';
+$h = new Headless(fn(Context $ctx) => \MyPHP\UI\Content::render(fn() => \TextField('Query', text: $typed)
+    ->onKeyPress(\KeyEquivalent::downArrow, static fn() => \KeyPressResult::handled)->defaultFocus(), $ctx), 300, 100);
+$h->frame();
+check($h->input->textKey(\MyPHP\UI\Key::DOWN, '', 0), 'unmarked field offers arrow to app');
+$h->input->focus->marked = '你'; // native TextState composition
+check(!$h->input->textKey(\MyPHP\UI\Key::DOWN, '', 0), 'marked field leaves candidate arrow to IME');
+$h->input->focus->marked = null;
+check($h->input->textKey(\MyPHP\UI\Key::DOWN, '', 0), 'app arrows resume after composition');
+
 // The geometry the window gets is the node's, and a composition the focus leaves is unmarked; the client gone, nothing edits it.
 $c = new PrimitiveClient(str_repeat('a', 100), new TextInputSelection(new TextInputRange(80, 80)));
 $show = true;

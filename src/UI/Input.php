@@ -59,7 +59,9 @@ final class Input
     public function textKey(int $code, string $chars, int $mods): bool
     {
         $f = $this->focus;
-        if ($f?->onTextKey === null) {
+        if ($f?->onTextKey === null || $f->marked !== null || $this->client?->markedRange() !== null) {
+            // Candidate selection and commit belong to the active IME, not
+            // the application's arrow/Return/Escape key handlers.
             return false;
         }
         $types = ($mods & (Key::COMMAND | Key::CONTROL)) === 0 && $chars !== '' && ord($chars[0]) >= 0x20 && ord($chars[0]) !== 0x7f && preg_match('/^[\x{F700}-\x{F8FF}]/u', $chars) !== 1; // function keys come as Unicode's private use
