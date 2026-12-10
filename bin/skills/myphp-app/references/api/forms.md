@@ -58,6 +58,7 @@ Text, as SwiftUI's Text: in the environment's font and color, wrapping at the ro
 - `public function keyboardType(\KeyboardType|string $type): static;`
 - `public function onKeyPress(\KeyEquivalent|string $key, Closure $action): static;`
 - `public function onSubmit(Closure $action): static;` — What Return in the field does, as SwiftUI's .onSubmit.
+- `public function selectAllOnAppear(bool $enabled = true): static;` — Select the initial text when a newly keyed editing field appears. Later rebuilds preserve the user's caret.
 - `public function submitLabel(\SubmitLabel|string $label): static;` — The Return key's label on a phone's keyboard, as SwiftUI's submitLabel: Done, Go, Send, Search, Next…; it still submits (onSubmit).
 - `public function textContentType(\TextContentType|string|null $type): static;`
 - `public function textInputAutocapitalization(\TextInputAutocapitalization|string|null $autocapitalization): static;` — How the keyboard capitalizes what is typed, as SwiftUI's textInputAutocapitalization: never for a user name or an email address.

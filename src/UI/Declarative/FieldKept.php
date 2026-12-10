@@ -12,8 +12,9 @@ final class FieldKept
 {
     public TextState $state;
 
-    public function __construct(public string $app = '')
+    public function __construct(public string $app = '', bool $selectAll = false)
     {
         $this->state = new TextState($app);
+        if ($selectAll) { $this->state->selectAll(); }
     }
 }

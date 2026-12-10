@@ -1281,6 +1281,17 @@ $glyph = $h->byLabel('Search glyph');
 $expected = \MyPHP\UI\Image::symbol('magnifyingglass', 12, $h->theme->text, 0.0, 1.0);
 same([$expected->w, $expected->h], [$glyph->image->w, $glyph->image->h], 'explicit symbol font uses actual native bitmap dimensions');
 
+$prefill = new class { public string $text = 'https://example.com/'; public bool $focus = true; public int $id = 1; };
+$h = new Headless(fn(Context $c) => Content::render(fn() => TextField('Prefilled', text: $prefill->text)->id($prefill->id)->focused($prefill->focus)->selectAllOnAppear(), $c), 320, 100);
+$h->frame(3); $f = $h->byLabel('Prefilled')->edit;
+same([0, strlen($prefill->text)], [$f->anchor, $f->cursor], 'new keyed field selects the initial text');
+$h->type('replacement'); $h->frame(3);
+same('replacement', $prefill->text, 'typing replaces the selected prefill');
+$f = $h->byLabel('Prefilled')->edit;
+same([strlen($prefill->text), strlen($prefill->text)], [$f->anchor, $f->cursor], 'ordinary frames do not select text again');
+++$prefill->id; $prefill->text = 'next'; $h->frame(3); $f = $h->byLabel('Prefilled')->edit;
+same([0, 4], [$f->anchor, $f->cursor], 'a new keyed prefill selects its own value');
+
 // UpdateCapsule across platforms: on a phone it is Telegram's 40pt capsule floating centered above the tab bar; on the
 // desktop it is Arc's 28pt pill at the bottom of the sidebar, morphing upward in place on hover into a 96pt card with
 // "Automatic Updates" and "Restart and Update", without shifting the sidebar items above it.

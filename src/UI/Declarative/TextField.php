@@ -18,6 +18,10 @@ final class TextField extends View
     private string $text;
     private ?Binding $binding = null;
     private ?Closure $submit = null;
+    private bool $selectAllOnAppear = false;
+
+    /** Select the initial text when a newly keyed editing field appears. Later rebuilds preserve the user's caret. */
+    public function selectAllOnAppear(bool $enabled = true): static { $this->selectAllOnAppear = $enabled; return $this; }
 
     public function __construct(public readonly string $title, string|Binding|\MyPHP\UI\Reactive\State &$text, public readonly ?string $prompt = null, public readonly bool $secure = false, public readonly bool $vertical = false, public readonly bool $editor = false, public readonly bool $search = false)
     {
@@ -88,9 +92,9 @@ final class TextField extends View
             $rt = $c->runtime;
             $box = $this->search || $this->suggestions !== null ? $c->row(0, 0)->alignItems(Node::CENTER) : null; // a search field's or suggesting one's: its own state is the input's, the text's kept by the box around it
             $id = $box?->id ?? $c->upcomingId($this->editor || $this->vertical ? Node::TEXTAREA : Node::INPUT);
-            $initialText = $this->text;
-            $kept = $rt === null ? new FieldKept($initialText)
-                : $rt->local($id, static fn() => new FieldKept($initialText), FieldKept::class); // keyed by the node it builds, which keeps it
+            $initialText = $this->text; $selectAll = $this->selectAllOnAppear;
+            $kept = $rt === null ? new FieldKept($initialText, $selectAll)
+                : $rt->local($id, static fn() => new FieldKept($initialText, $selectAll), FieldKept::class); // keyed by the node it builds, which keeps it
             $state = $kept->state;
             $state->traits = $this->keyboard === null && $this->contentType === null && $this->submitLabel === null && $this->autocapitalization === null && !$this->autocorrectionDisabled
                 ? null : new TextInputTraits($this->keyboard, $this->contentType, $this->submitLabel, $this->autocapitalization, $this->autocorrectionDisabled); // each frame: a field in another's place has its own

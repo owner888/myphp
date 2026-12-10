@@ -101,7 +101,7 @@
         "src/UI/Declarative/Table.php": "98ef7e2ffbdec8ed918118195e54ad449c717ff4fb833de6c2e9248b447ec2e2",
         "src/UI/Declarative/TableColumn.php": "02b89bc7b21ffc3978def2295d556b0e385c501f1bc660bdb3569b4fc32e57a4",
         "src/UI/Declarative/Text.php": "088c151ab08a969a6ced7685528b87070413ad110616d7320b4172cd5f8bb346",
-        "src/UI/Declarative/TextField.php": "297cc66c2b9f6bee8caec161e51230b806756db03e997daf855b4e0bd34e3012",
+        "src/UI/Declarative/TextField.php": "f662e12909354177a46feca8699db4a4f84488e8bcd8f514e93757814022a8ca",
         "src/UI/Declarative/TimelineView.php": "06c48735bfc00ebf4ad08a0a3905537513001880de88b413d4b41bfe3e26052f",
         "src/UI/Declarative/Toggle.php": "f54a6a16b95338b8ba39e0f7ee164da666be736e604aa7b549b827d80ef4c75c",
         "src/UI/Declarative/VSplitView.php": "ea91a4c28eb25785484dcb787bc13e27f2352cd2635ccabfd0a209d3c3867af6",
@@ -123,12 +123,12 @@
         "src/autoload.php": "cc4f9255e9a01b0cdecc06d6c5adca9fb0c8d06434e20a63567403aed63c6930"
     },
     "pages_sha256": {
-        "forms.md": "619d8c725f867d9b5ede94d6a8d81735e5e79853ba08aed5e0be7bf6db1e7f78",
+        "forms.md": "2362ac92a0e51370f23269c70924d8aa9925c4874815853e986c62d571913010",
         "lists.md": "5c9736621926cda2b925d5d12f5b3ca4ec76f07000dac8b58e698764756929e9",
         "navigation.md": "bdf0c8f833c854dc5d9fa6f42ff5a80df623dad70aba7318404d897ea73d33da",
         "observation.md": "082bf898350a78f6d38b95159213fed7380a7a2cb0ff2333e17648be4bd9f09d",
         "layout.md": "674044c11298aec61d6f88a444ba92c438ecf2b21880258fb619ea8ca197d092",
-        "dialogs.md": "425d7b71d2fb8170d9dc999b214a85b7cdacf8777a9d12d674e092f7d3d7f3fe",
+        "dialogs.md": "95f1140888987b99e0d19c423d95258914f3ece8390985ed5cc1c8eb94dcf921",
         "charts.md": "8a4cac1e8f9667bc37177d940c8ba05bed81295821e0f042ce2955da8588f1aa",
         "webview.md": "ccf1c5a344c58d4d8a1a3667767855365bf92fa3a866615236f79991286d74d3",
         "app-runtime.md": "cd115b83da2f504321ed7bdf3a346c34eaa3287ae9420a9724a727c6e1e88a59",
