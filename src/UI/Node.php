@@ -1599,10 +1599,11 @@ final class Node
      * added or chosen: in every frame, it would keep the user from scrolling
      * it away.
      */
-    public function scrollIntoView(): static
+    public function scrollIntoView(bool $animated = false): static
     {
         if ($this->context !== null && !in_array($this->id, $this->context->reveal, true)) {
             $this->context->reveal[] = $this->id;
+            if ($animated) { $this->context->revealAnimated[$this->id] = true; }
         }
         return $this;
     }

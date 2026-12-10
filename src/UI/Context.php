@@ -1391,6 +1391,8 @@ final class Context
 
     /** @var list<int> the nodes the view asked to scroll into view in this frame (Node::scrollIntoView) */
     public array $reveal = [];
+    /** @var array<int, true> ids in $reveal that glide smoothly into view instead of snapping */
+    public array $revealAnimated = [];
 
     /** The window's theme's text style, under what the nodes being built set. */
     private ?TextStyle $base = null;
@@ -2491,7 +2493,7 @@ final class Context
         $this->end();
         if ($built['chosen'] !== null) {
             $n->activeDescendant($built['chosen']);
-            if (isset($local) && $selected !== '' && $selected !== $local->lastSelected) { $built['chosen']->scrollIntoView(); }
+            if (isset($local) && $selected !== '' && $selected !== $local->lastSelected) { $built['chosen']->scrollIntoView(!($rt->reduceMotion ?? false)); }
         } // the item chosen has the focus for assistive technology, as a list's row chosen does
         if (isset($local)) { $local->items = $built['items']; $local->labels = $built['labels']; $local->lastSelected = $selected; }
         return $n;

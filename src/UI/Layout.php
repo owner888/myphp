@@ -64,7 +64,7 @@ final class Layout
         }
         $ids = $c->runtime?->takeReveals($c->reveal) ?? $c->reveal;
         if ($ids !== []) {
-            self::revealAll($c->root, $ids);
+            self::revealAll($c->root, $ids, $c->revealAnimated, $c->runtime);
         }
     }
 
@@ -128,8 +128,8 @@ final class Layout
         return $wrapped;
     }
 
-        /** Scrolls the nodes of $root with ids $ids into view, in that order. @param list<int> $ids */
-    private static function revealAll(Node $root, array $ids): void
+    /** Scrolls the nodes of $root with ids $ids into view, in that order. @param list<int> $ids @param array<int, true> $animated */
+    private static function revealAll(Node $root, array $ids, array $animated = [], ?Runtime $rt = null): void
     {
         $found = [];
         $stack = [[$root, []]];
@@ -145,7 +145,7 @@ final class Layout
         }
         foreach ($ids as $id) {
             if (isset($found[$id])) {
-                self::reveal($found[$id]);
+                self::reveal($found[$id], isset($animated[$id]), $rt);
             }
         }
     }
@@ -161,7 +161,7 @@ final class Layout
      * their whole box, and scroll their caret into view themselves.
      * @param non-empty-list<Node> $chain
      */
-    private static function reveal(array $chain): void
+    private static function reveal(array $chain, bool $animated = false, ?Runtime $rt = null): void
     {
         while (count($chain) > 1 && array_last($chain)->inline) {
             array_pop($chain);
@@ -194,8 +194,9 @@ final class Layout
             }
             if ($sx != $s->x || $sy != $s->y) {
                 $s->x = $sx;
-                $s->scrollTo($sy, false);
-                self::arrange($p, $p->x, $p->y, $p->w, $p->h); // what is inside it moves with the offset
+                $s->scrollTo($sy, $animated);
+                if ($animated && $rt !== null) { $rt->needsFrame = true; }
+                else { self::arrange($p, $p->x, $p->y, $p->w, $p->h); } // what is inside it moves with the offset
             }
         }
     }

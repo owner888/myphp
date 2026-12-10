@@ -57,6 +57,8 @@ $hs = new Headless(function (Context $c) use (&$sel): void {
 $hs->frame(2);
 check($hs->byText('Item 30')->y > 260, 'Item 30 starts below the sidebar viewport');
 $sel = 'item-30';
-$hs->frame(2);
+$hs->frame(1);
+check($hs->rt->needsFrame, 'selecting an off-screen item starts a smooth scroll animation');
+for ($i = 0; $i < 12; $i++) { usleep(40_000); $hs->frame(1); }
 $row30 = $hs->byText('Item 30');
-check($row30->y >= 0 && $row30->y + $row30->h <= 260, 'selecting an off-screen item scrolls it into the sidebar viewport');
+check($row30->y >= 0 && $row30->y + $row30->h <= 260, 'selecting an off-screen item glides smoothly into the sidebar viewport');
