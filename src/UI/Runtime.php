@@ -2357,7 +2357,8 @@ final class Runtime
         if ($n->textClient !== null) { $this->textClients[$n->id] = [$n->textClient, $n->inputMethod]; }
         if ($n->caret !== null) { $this->carets[$n->id] = [$n->x + $n->caret[0], $n->y + $n->caret[1], $n->caret[2], $n->caret[3]]; }
         if (($n->kind === Node::INPUT || $n->kind === Node::TEXTAREA) && $n->edit !== null) {
-            $n->edit->style = $n->style | Node::fontBits($n->ts); // font('monospace'), bold(): what the field is measured, hit and painted in
+            $n->edit->style = $n->style | Node::fontBits($n->ts);
+            if ($n->ts?->weight !== null) { $n->edit->style = Font::withWeight($n->edit->style, $n->ts->weight); } // same exact weight for caret, hit-testing and paint
         }
         if ($n->kind === Node::INPUT && $n->edit !== null) {
             [, $lh] = $this->metrics?->measure('X', $n->fontSize, $n->edit->style) ?? [0, $n->h];

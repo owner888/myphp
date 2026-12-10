@@ -91,7 +91,14 @@ same([2.5, 3.5], System::bandX([[2.0, -1.0, 4.0, 3.0], [9.0, 5.0, 9.0, 6.0]], 0,
 same(false, System::bandX([[0.0, 5.0, 4.0, 5.0]], 0, 2), 'an outline that misses the band');
 if (PHP_OS_FAMILY === 'Darwin') {
     \MyPHP\Native\ObjC::boot(['Foundation', 'AppKit']); // NSFont, the system font's
-    $mac = new System(new \MyPHP\Native\TextEngine(new \MyPHP\Native\CoreText(2.0)));
+    $core = new \MyPHP\Native\CoreText(2.0);
+    $mac = new System(new \MyPHP\Native\TextEngine($core));
+    $faces = []; $widths = [];
+    foreach ([400, 500, 600, 700] as $weight) {
+        $shaped = $core->shape('Search or Enter URL...', 13, \MyPHP\UI\Font::withWeight(0, $weight));
+        $faces[] = $shaped['glyphs'][0]['font']; $widths[] = $shaped['width'];
+    }
+    check(count(array_unique($faces)) === 4 && $widths[0] < $widths[1] && $widths[1] < $widths[2] && $widths[2] < $widths[3], 'native field shaper selects four distinct system weights');
     $l = $mac->layout(new Params('gypsy', new Style(size: 24)));
     check(count($mac->decorate($l, 0, 0, count($l->lines[0]->glyphs), 0, 0, 2, System::UNDERLINE, 0)) >= 3, 'on macOS, the underline of gypsy in at least 3 pieces');
     $l = $mac->layout(new Params('ace 直', new Style(size: 24)));

@@ -250,7 +250,7 @@ final class DWrite implements \MyPHP\Platform\Fonts
     public function shape(string $text, float $size, int $style = 0): array
     {
         $runes = $text === '' ? [] : array_map('mb_ord', mb_str_split($text));
-        $st = new \MyPHP\Text\Style(($style & Font::MONO) ? 'monospace' : 'system-ui', $size, ($style & Font::BOLD) ? 700 : 400, ($style & Font::ITALIC) !== 0);
+        $st = new \MyPHP\Text\Style(($style & Font::MONO) ? 'monospace' : 'system-ui', $size, Font::weight($style), ($style & Font::ITALIC) !== 0);
         $font = $this->engine()->font($st);
         $ascent = $font?->ascent ?? $size * 0.8;
         $descent = $font?->descent ?? $size * 0.2;

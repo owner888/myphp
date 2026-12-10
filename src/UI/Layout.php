@@ -399,7 +399,7 @@ final class Layout
         if ($n->kind === Node::BUTTON) { $n->metrics = null; } // once; a text keeps its metrics to wrap at the width it gets (wrapsAtWidth), measured again the same
     }
 
-    /** A text field given a text style of its own: the size, color and Font bits its text shows in, a single line's field as much higher as its line. */
+    /** A text field given a text style of its own: exact system font weight, size and color, with its line measured in that same font. */
     private static function restyleField(Node $n): void
     {
         $own = $n->ts;
@@ -407,6 +407,7 @@ final class Layout
         if ($own->size !== null) { $n->fontSize = $own->size; }
         if ($own->color !== null) { $n->fg = $own->color; }
         $n->style |= Node::fontBits($own);
+        if ($own->weight !== null) { $n->style = Font::withWeight($n->style, $own->weight); }
         [, $h] = $n->metrics->measure('X', $n->fontSize, $n->style);
         if ($n->kind === Node::INPUT && $n->fh > 0) { $n->fh += $h - $oh; }
     }

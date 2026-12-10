@@ -48,6 +48,9 @@ final class CoreText implements \MyPHP\Platform\Fonts
 
     public function __construct(public float $scale)
     {
+        // Load the system font classes before creating any CTFont. Loading
+        // AppKit after CoreText has cached a face can break toll-free bridging.
+        ObjC::boot(['Foundation', \MyPHP\App::isIOS() ? 'UIKit' : 'AppKit']);
         $this->c = FFI::cdef("
             typedef struct { long location, length; } CFRange;
             typedef struct { double x, y; } CGPoint;
@@ -181,8 +184,10 @@ final class CoreText implements \MyPHP\Platform\Fonts
         if (isset($this->fonts[$key])) {
             return $this->fonts[$key];
         }
-        if ($style & Font::MONO) { // the system's monospaced font, SF Mono, its weight bold or regular, as the text system's "monospace" (mygo's systemFont)
-            $ns = ObjC::msg('p:dd', ObjC::cls(\MyPHP\App::isIOS() ? 'UIFont' : 'NSFont'), 'monospacedSystemFontOfSize:weight:', $size, $style & Font::BOLD ? 0.4 : 0.0) ?? throw new RuntimeException('monospaced system font'); // UIFont and NSFont are toll-free CTFonts alike
+        $weight = Font::weight($style);
+        if (($style & Font::MONO) || ($weight !== 400 && $weight !== 700)) {
+            $selector = ($style & Font::MONO) ? 'monospacedSystemFontOfSize:weight:' : 'systemFontOfSize:weight:';
+            $ns = ObjC::msg('p:dd', ObjC::cls(\MyPHP\App::isIOS() ? 'UIFont' : 'NSFont'), $selector, $size, Font::symbolWeight($weight)) ?? throw new RuntimeException('weighted system font'); // UIFont and NSFont are toll-free CTFonts alike
             $font = $this->c->CFRetain($this->c->cast('void*', Mem::addr($ns)));
             $style &= ~Font::BOLD;
         } else {
@@ -191,7 +196,8 @@ final class CoreText implements \MyPHP\Platform\Fonts
         $traits = ($style & Font::BOLD ? self::TRAIT_BOLD : 0) | ($style & Font::ITALIC ? self::TRAIT_ITALIC : 0);
         if ($traits !== 0) {
             // A font without the variant (no italic fixed-pitch, say) gives null: it stays as it is.
-            $font = $this->c->CTFontCreateCopyWithSymbolicTraits($font, 0.0, null, $traits, $traits) ?? $font;
+            $variant = $this->c->CTFontCreateCopyWithSymbolicTraits($font, 0.0, null, $traits, $traits);
+            if ($variant !== null) { $this->c->CFRelease($font); $font = $variant; }
         }
         return $this->fonts[$key] = $font;
     }

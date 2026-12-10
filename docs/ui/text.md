@@ -29,7 +29,7 @@ they are, with or without a translation in the strings:
 `title2`, `title3`, `headline`, `subheadline`, `body`, `callout`,
 `footnote`, `caption`, `caption2`, at the platform's size for each and
 scaled with the system's text size (Dynamic Type on a phone);
-`Font::system(size: 28, weight: Weight::semibold)` a size of its own.
+`Font::system(size: 28, weight: Weight::semibold)` a size of its own. Editable text retains explicit weight (including medium and semibold) in measurement, caret positioning and painting. For `Image(systemName: 'magnifyingglass')->font(Font::system(12, Weight::regular))`, the explicit font configures the actual system symbol point size and weight and keeps its native aspect ratio; `frame()` positions it without stretching it.
 `->bold()`, `->italic()`, `->underline()`, `->strikethrough()`,
 `->monospaced()`, `->fontWeight()`, `->foregroundStyle()`,
 `->multilineTextAlignment()` and `->lineLimit()` are SwiftUI's. Set on a

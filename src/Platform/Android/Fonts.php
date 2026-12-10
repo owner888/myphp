@@ -66,6 +66,8 @@ final class Fonts implements Platform\Fonts
             return ['width' => 0.0, 'ascent' => 0.0, 'descent' => 0.0, 'glyphs' => [], 'carets' => [0.0]];
         }
 
+        // Android's JNI text ABI packs weight at bit 2 (not the UI style's bit 3).
+        $style = ($style & 3) | (\MyPHP\UI\Font::weight($style) << 2);
         $f = Android::ffi();
         $buf = $this->shapeBuf ??= $f->new('float[4096]');
         $n = $f->myphp_shape_text($text, $size, $style, $buf, 4096);

@@ -58,7 +58,7 @@
         "src/UI/Declarative/Group.php": "a18d0883f75e5e2220337aa185b61f10d63208238f72b0f79f959add3fa36fe6",
         "src/UI/Declarative/GroupBox.php": "9f95e2276cd8ef8aa417c48fb35818575e6178c4abb0a53d53688686dddba09d",
         "src/UI/Declarative/HSplitView.php": "787404e556fd28992785c58e66f20ceb8b76067513071b61715e082eb04e0284",
-        "src/UI/Declarative/ImageView.php": "6f49d5c940eba63e652fd76e690ab2be07561810542a90397f6df03a082bbe71",
+        "src/UI/Declarative/ImageView.php": "d8e4e142c727839549367827911046fac6271d5d891d4cc569a9e76af08ec7b8",
         "src/UI/Declarative/KeyframeAnimator.php": "32633e31556acb449fbce02515c8a8283336d47ad4c198ba6e17b19d78289ac1",
         "src/UI/Declarative/KeyframeTrack.php": "7605878e9694620d9ac125ee09a2ea507dffacb0ee56a87f7034a09e84936870",
         "src/UI/Declarative/Label.php": "91c700873dd8e645e196d2c9c5671f7dff6a173396d2ced473efd2aab80563c9",

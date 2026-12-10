@@ -155,10 +155,7 @@ final class TextEngine implements Engine
     /** A CSS weight on NSFont's (and Core Text's) scale, from -1 to 1 (mygo's nsWeight). */
     public static function nsWeight(int $w): float
     {
-        $steps = [-0.8, -0.6, -0.4, 0, 0.23, 0.3, 0.4, 0.56, 0.62];
-        $f = (max(100, min($w, 900)) - 100) / 100;
-        $i = min((int)$f, count($steps) - 2);
-        return $steps[$i] + ($steps[$i + 1] - $steps[$i]) * ($f - $i);
+        return \MyPHP\UI\Font::symbolWeight($w);
     }
 
     /** The system font, or its monospaced kind, owned (mygo's systemFont). */

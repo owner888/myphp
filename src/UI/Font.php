@@ -7,6 +7,31 @@ namespace MyPHP\UI;
 final class Font
 {
     public const BOLD = 1, ITALIC = 2, MONO = 4;
+    private const WEIGHT_SHIFT = 3, WEIGHT_MASK = 1023 << self::WEIGHT_SHIFT;
+
+    /** Preserve the legacy regular/bold cache keys; encode other CSS weights in the style bits. */
+    public static function withWeight(int $style, int $weight): int
+    {
+        $style &= ~(self::BOLD | self::WEIGHT_MASK);
+        return $style | match ($weight) {
+            0, 400 => 0, 700 => self::BOLD,
+            default => max(100, min(900, $weight)) << self::WEIGHT_SHIFT,
+        };
+    }
+
+    public static function weight(int $style): int
+    {
+        return (($style & self::WEIGHT_MASK) >> self::WEIGHT_SHIFT) ?: (($style & self::BOLD) ? 700 : 400);
+    }
+
+    /** CSS weight on the system symbol configuration's NSFontWeight scale. */
+    public static function symbolWeight(int $weight): float
+    {
+        $steps = [-0.8, -0.6, -0.4, 0, 0.23, 0.3, 0.4, 0.56, 0.62];
+        $f = (max(100, min($weight, 900)) - 100) / 100;
+        $i = min((int)$f, count($steps) - 2);
+        return $steps[$i] + ($steps[$i + 1] - $steps[$i]) * ($f - $i);
+    }
 
     /** UIKit's text styles (UIFont.TextStyle), for Node::preferredFont(): the HIG's sizes on a phone or tablet, and on the desktop. */
     public const LARGE_TITLE = 'largeTitle', TITLE1 = 'title1', TITLE2 = 'title2', TITLE3 = 'title3', HEADLINE = 'headline',

@@ -226,7 +226,7 @@ final class Pango implements \MyPHP\Platform\Fonts
         $f = $this->f;
         $desc = $f->pango_font_description_new();
         $f->pango_font_description_set_family($desc, ($style & Font::MONO) ? 'monospace' : 'system-ui,sans-serif');
-        $f->pango_font_description_set_weight($desc, ($style & Font::BOLD) ? 700 : 400);
+        $f->pango_font_description_set_weight($desc, Font::weight($style));
         $f->pango_font_description_set_style($desc, ($style & Font::ITALIC) ? 2 : 0);
         $f->pango_font_description_set_absolute_size($desc, $size * self::SCALE);
         $f->pango_context_set_base_dir($this->context, 0);

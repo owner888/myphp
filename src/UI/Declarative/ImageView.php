@@ -36,9 +36,18 @@ final class ImageView extends View
     protected function build(Context $c, Env $env): ?Node
     {
         if ($this->systemName !== null) {
-            $size = ($env->font?->size ?? $env->theme->fontSize) * 1.2;
-            $img = Image::symbol($this->systemName, $size, $env->color?->rgb($env) ?? $env->theme->text);
-            $n = $c->attach(new Node(Node::IMAGE, 0, 0, 0, $size, $size));
+            // A SwiftUI symbol with an explicit font uses that actual point
+            // size/weight and the native aspect ratio, not a synthetic square.
+            $explicit = $env->font?->size;
+            $weight = $env->weight?->value ?? $env->font?->weight?->value ?? 400;
+            if ($explicit === null && $env->font?->style !== null) {
+                [$explicit, $preferredWeight] = \MyPHP\UI\Font::preferred($env->font->style, $c->runtime?->touch ?? false, $env->theme->textScale());
+                $weight = $env->weight?->value ?? $env->font?->weight?->value ?? $preferredWeight;
+            }
+            $size = $explicit ?? $env->theme->fontSize * 1.2; // preserve implicit control sizing
+            $scale = $explicit === null ? 2.0 : $c->scale;
+            $img = Image::symbol($this->systemName, $size, $env->color?->rgb($env) ?? $env->theme->text, \MyPHP\UI\Font::symbolWeight($weight), $scale);
+            $n = $c->attach(new Node(Node::IMAGE, 0, 0, 0, $explicit === null ? $size : $img->w / $scale, $explicit === null ? $size : $img->h / $scale));
             $n->image = $img;
             return $n;
         }

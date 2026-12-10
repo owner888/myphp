@@ -1264,6 +1264,23 @@ foreach ([\TextFieldStyle::automatic, \TextFieldStyle::plain] as $style) {
     same(['••••••', 'secret'], [$hidden, $h->byLabel('Password')?->edit?->shown()], 'a SecureField hides its text, the TextField in its place shows it: ' . $style->name);
 }
 
+// Explicit field fonts and SF symbol fonts retain their point sizes and weights.
+$fontState = new class { public string $text = 'Search or Enter URL...'; public \Weight $weight = \Weight::medium; public bool $focus = true; };
+$h = new Headless(fn(Context $c) => Content::render(fn() => HStack()(
+    Image(systemName: 'magnifyingglass')->font(\Font::system(12, \Weight::regular))->accessibilityLabel('Search glyph'),
+    TextField('Weighted field', text: $fontState->text)->textFieldStyle(\TextFieldStyle::plain)->font(\Font::system(13, $fontState->weight))->focused($fontState->focus),
+), $c), 400, 100);
+$h->frame(3);
+$field = $h->byLabel('Weighted field');
+same([13.0, 500], [$field->fontSize, \MyPHP\UI\Font::weight($field->edit->style)], 'field uses exact medium font and point size');
+$fontState->weight = \Weight::semibold; $h->frame(3);
+same(600, \MyPHP\UI\Font::weight($h->byLabel('Weighted field')->edit->style), 'semibold is not flattened to bold');
+$fontState->weight = \Weight::regular; $h->frame(3);
+same(400, \MyPHP\UI\Font::weight($h->byLabel('Weighted field')->edit->style), 'regular clears the previous explicit weight');
+$glyph = $h->byLabel('Search glyph');
+$expected = \MyPHP\UI\Image::symbol('magnifyingglass', 12, $h->theme->text, 0.0, 1.0);
+same([$expected->w, $expected->h], [$glyph->image->w, $glyph->image->h], 'explicit symbol font uses actual native bitmap dimensions');
+
 // UpdateCapsule across platforms: on a phone it is Telegram's 40pt capsule floating centered above the tab bar; on the
 // desktop it is Arc's 28pt pill at the bottom of the sidebar, morphing upward in place on hover into a 96pt card with
 // "Automatic Updates" and "Restart and Update", without shifting the sidebar items above it.
