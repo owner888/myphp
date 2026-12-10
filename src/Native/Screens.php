@@ -8,7 +8,7 @@ use MyPHP\Rectangle;
 /**
  * The displays (NSScreen), in the coordinates windows are placed in: points
  * from the top-left corner of the primary screen, which AppKit's frames
- * are flipped by (mygo's rectFromMac and rectToMac).
+ * are flipped by.
  */
 final class Screens
 {
@@ -32,7 +32,7 @@ final class Screens
     private static ?\FFI $cg = null;
 
     /**
-     * The displays, the primary first (mygo's darwin Displays): their
+     * The displays, the primary first: their
      * CGDirectDisplayID, name, bounds and work areas (the frame and
      * visible frame), scale, rotation, and whether they are the Mac's own.
      * @return list<array{id: int, label: string, bounds: Rectangle, workArea: Rectangle, scale: float, rotation: int, internal: bool, primary: bool}>

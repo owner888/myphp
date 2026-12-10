@@ -1,5 +1,5 @@
 <?php
-// The parts of a code editor around its text (mygo's parts_test.go): the
+// The parts of a code editor around its text: the
 // find bar, the go to line bar, the completions and the hover built by
 // the app's render functions, and the hover following the pointer.
 declare(strict_types=1);
@@ -122,7 +122,7 @@ $ct->h->frame(1); // the frame the hover is asked for and shows in
 $card = $ct->h->byText('func bar() int');
 check($card !== null, 'the hover shows');
 $r = $ct->h->rect($card);
-// Attached to the text hovered from the frame it shows in, as mygo's AttachTo, clear of its line: it does not jump there a frame later.
+// Attached to the text hovered from the frame it shows in, as the reference implementation's AttachTo, clear of its line: it does not jump there a frame later.
 $lineTop = $ed->view->heights->geometry(2)->rows - $ed->scrollY;
 check($r[1] + $r[3] <= $lineTop || $r[1] >= $lineTop + $ed->view->lineHeight, 'the hover clear of the line from its first frame: ' . json_encode([$r, $lineTop]));
 $tooltip = function (Node $n) use (&$tooltip): ?Node {
@@ -198,7 +198,7 @@ check($btn !== null, 'the app\'s gutter button shows on the line under the point
 $t->clickOn($btn);
 check(count($commented) === 1 && $commented[0] == new DiffLineRange(DiffSide::DiffOld, 28, 28), 'the gutter button reports its line');
 
-// A diff that fits its content is as high as its lines with the unchanged ones folded before it is first drawn (mygo's
+// A diff that fits its content is as high as its lines with the unchanged ones folded before it is first drawn (the reference implementation's
 // TestDiffFitContentFoldsBeforeDrawn): below the view of a scroll container it would else stand as high as all its
 // lines until scrolled to, then shrink, and the container's end with it, under the user.
 $lines = array_map(fn(int $i): string => "line $i", range(0, 399));
@@ -219,7 +219,7 @@ foreach ([DiffLayout::DiffUnified, DiffLayout::DiffSplit] as $layout) {
 }
 
 // A diff that fits its content shows no scroll bar, so its separators run to the viewer's right edge; one that scrolls
-// keeps the room of the scroll bar's track (mygo's TestDiffSeparatorsKeepRoomOnlyForScrollbars).
+// keeps the room of the scroll bar's track.
 $lines = array_map(fn(int $i): string => "line $i", range(0, 59));
 $old = implode("\n", $lines); $lines[30] = 'changed'; $nw = implode("\n", $lines);
 foreach ([[true, 800.0], [false, 800.0 - \MyPHP\UI\Editor\Editor::SCROLLBAR_WIDTH]] as [$fit, $want]) {

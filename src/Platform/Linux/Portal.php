@@ -9,7 +9,7 @@ use MyPHP\App;
 use MyPHP\Logger;
 
 /**
- * The XDG desktop portal (mygo's linux portal.go): what the desktop
+ * The XDG desktop portal: what the desktop
  * decides on, as inhibiting sleep or global shortcuts. Methods that may
  * involve the user return a request object at once and answer later with
  * its Response signal, routed here by the object's path. Parameters are in
@@ -58,7 +58,7 @@ final class Portal
     /**
      * The file name of the app's desktop entry: the one it was launched
      * from, else one named after the program (g_set_prgname): a packaged
-     * app's launcher, as mygo's executable, else the app's name, the
+     * app's launcher, as the reference implementation's executable, else the app's name, the
      * executable being php.
      */
     public static function desktopEntryId(): string

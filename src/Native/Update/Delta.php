@@ -7,13 +7,13 @@ use MyPHP\Native\Zlib;
 use RuntimeException;
 
 /**
- * Delta updates (mygo's delta.go), as Sparkle's: a delta turns the app of
+ * Delta updates, as Sparkle's: a delta turns the app of
  * an earlier version into the new one, and holds only what changed. Its
  * index lists the tree of the new app: directories, links, and files with
  * their size and SHA-256, each a copy of a file of the old app, a patch of
  * one (Bsdiff), or new. A delta is
  *
- *     "mygo delta 1\n", the length of the index (uvarint), the index (JSON, DEFLATE),
+ *     "the reference implementation delta 1\n", the length of the index (uvarint), the index (JSON, DEFLATE),
  *     the data of the files, in the order of the index: a patch, or the
  *     file compressed with DEFLATE,
  *

@@ -1,5 +1,5 @@
 <?php
-// The system's icons on Android (Platform\Android\Symbols, not mygo's): the SF
+// The system's icons on Android (Platform\Android\Symbols, not the reference implementation's): the SF
 // Symbol names apps give, drawn as Google's Material Symbols. Every name maps
 // to an icon it holds, every name Linux maps Android maps too, an icon draws
 // in the color asked at its size, and a name of none draws empty.

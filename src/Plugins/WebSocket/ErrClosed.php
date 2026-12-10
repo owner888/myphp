@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\WebSocket;
 
 /**
- * The connection is closed, or a close frame was sent (mygo's errClosed).
+ * The connection is closed, or a close frame was sent.
  *
  * @internal
  */

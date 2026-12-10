@@ -7,7 +7,7 @@ use MyPHP\Native\Zlib;
 use RuntimeException;
 
 /**
- * The app's icon, a square PNG, as the .icns macOS shows (mygo's icon.go):
+ * The app's icon, a square PNG, as the .icns macOS shows:
  * the sizes it expects, each a PNG, scaled down by area averaging and up
  * by bilinear sampling, with premultiplied colors so that transparent
  * pixels do not darken edges. It leaves out icp4 and icp5, the 16 and 32
@@ -57,7 +57,7 @@ final class Icns
 
     /**
      * $w by $h premultiplied pixels (Png::decode's: colors times alpha over
-     * 255, alpha) scaled to $size by $size, as a PNG (mygo's resize, then
+     * 255, alpha) scaled to $size by $size, as a PNG (the reference implementation's resize, then
      * png.Encode): the Linux icons.
      *
      * @param list<float|int> $src
@@ -69,10 +69,10 @@ final class Icns
 
     /**
      * Premultiplied sums of the source pixels that each pixel of $size by
-     * $size takes: [r·a, g·a, b·a, a, n] each, as mygo's resize adds them
+     * $size takes: [r·a, g·a, b·a, a, n] each, as the reference implementation's resize adds them
      * (area averaging when shrinking, bilinear weights when enlarging); the
      * source is premultiplied by ImageIO, whose 8-bit values times 255 stand
-     * for mygo's color times alpha.
+     * for the reference implementation's color times alpha.
      *
      * @param list<float|int> $src
      * @return list<float>
@@ -113,7 +113,7 @@ final class Icns
         return $out;
     }
 
-    /** Straight RGBA bytes of premultiplied sums, rounded as mygo's resize rounds them. @param list<float> $sums */
+    /** Straight RGBA bytes of premultiplied sums, rounded as the reference implementation's resize rounds them. @param list<float> $sums */
     private static function pack(array $sums, int $size): string
     {
         $px = [];

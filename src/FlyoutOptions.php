@@ -5,7 +5,7 @@ namespace MyPHP;
 
 use MyPHP\UI\Content;
 
-/** What Window::flyout creates a flyout with (mygo's FlyoutOptions); a flyout has a parent or a tray. */
+/** What Window::flyout creates a flyout with; a flyout has a parent or a tray. */
 final class FlyoutOptions
 {
     /** Where a flyout goes from its anchor: the side, and how it lines up with the anchor along that side. */
@@ -29,7 +29,7 @@ final class FlyoutOptions
         public int $height = 200,
         /**
          * Sizes the flyout to its page's content, and follows it as it
-         * changes, as browsers size the popups of their extensions (mygo's
+         * changes, as browsers size the popups of their extensions (the reference implementation's
          * FitContent): $width and $height are its size until the page tells
          * its own, which it does before its DOM is ready, so a hidden flyout
          * shown on 'readyToShow' shows at its size. The page's root element
@@ -61,7 +61,7 @@ final class FlyoutOptions
         public ?Content $content = null,
         public ?string $html = null,
         public ?string $url = null,
-        /** The flyout's page, as WindowOptions' (mygo's Page). */
+        /** The flyout's page, as WindowOptions'. */
         public PageOptions $page = new PageOptions(),
     ) {}
 }

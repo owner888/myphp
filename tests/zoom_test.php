@@ -1,5 +1,5 @@
 <?php
-// A window's content zoomed sharply (mygo's zoom_test.go, 91d105a): the view
+// A window's content zoomed sharply (the reference implementation's zoom_test.go, 91d105a): the view
 // laid out in a window 1/z its size; the pointer hitting what the zoom shows,
 // a touchpad scrolling as far as the fingers move; a zoom the view sets
 // building again at once, clamped; what goes to the window in its points:

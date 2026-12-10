@@ -5,7 +5,7 @@ namespace MyPHP\Audio;
 
 /**
  * A player's state: its source, where it is, and how it resamples to the
- * output (mygo's voice); Mixer mixes the voices playing.
+ * output; Mixer mixes the voices playing.
  * @internal
  */
 final class Voice

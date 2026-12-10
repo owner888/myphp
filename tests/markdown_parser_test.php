@@ -1,5 +1,5 @@
 <?php
-// The Markdown parser (mygo's ui/markdown/parser tests): the CommonMark
+// The Markdown parser: the CommonMark
 // 0.31.2 spec's examples and GitHub's extensions; healing a streaming
 // document's end; text appended a character at a time, in chunks and
 // edited parsing as when parsed whole; inputs quadratic without cmark's
@@ -11,7 +11,7 @@ namespace MyPHP\Tests;
 
 use MyPHP\UI\Markdown\Parser\{Block, Document, Extensions, Inline};
 
-/** $src rendered as HTML, parsed whole with $ext (mygo's render). */
+/** $src rendered as HTML, parsed whole with $ext. */
 function mdRender(string $src, int $ext): string
 {
     $d = new Document($ext);
@@ -19,7 +19,7 @@ function mdRender(string $src, int $ext): string
     return $d->html();
 }
 
-/** $src rendered streaming, healed (mygo's streamed). */
+/** $src rendered streaming, healed. */
 function mdStreamed(string $src): string
 {
     $d = new Document(Extensions::DEFAULT);
@@ -107,7 +107,7 @@ foreach ([
 }
 same("<p>a **b</p>\n<p>c <strong>d</strong></p>\n", mdStreamed("a **b\n\nc **d"), 'blocks already finished show as written');
 
-// Math a single dollar opens heals as it streams (Extensions::DOLLAR_MATH, mygo's 610df69 TestHealingDollarMath): its _ and * are TeX; money, escaped dollars and finished text as before.
+// Math a single dollar opens heals as it streams (Extensions::DOLLAR_MATH, the reference implementation's 610df69 TestHealingDollarMath): its _ and * are TeX; money, escaped dollars and finished text as before.
 $dollar = function (string $src, bool $streaming = true): string {
     $d = new Document(Extensions::DEFAULT | Extensions::DOLLAR_MATH);
     $d->setStreaming($streaming);
@@ -192,7 +192,7 @@ $timeOf = function (string $src): float {
     }
     return $best;
 };
-// A link closing closes the brackets before it to links in one step, and a paragraph of many lines finds its inlines' offsets by halving (mygo's bb363d6).
+// A link closing closes the brackets before it to links in one step, and a paragraph of many lines finds its inlines' offsets by halving.
 $units = ['mismatched openers' => '*a_ ', 'emphasis openers' => '*a ', 'unclosed links' => '[a](<b', 'brackets' => '[', 'backticks' => '`a``', 'escapes' => '\*'];
 $made = [
     'openers then links' => fn(int $n) => str_repeat('[', $n) . str_repeat('[a](b)', $n),
@@ -252,7 +252,7 @@ foreach (mdCorpus() as $src) {
 }
 same(null, $bad, 'the corpus appended a character at a time');
 
-// Appended in random chunks, a stream's tokens: 5 times each, mygo 20, as PHP parses some fifty times slower.
+// Appended in random chunks, a stream's tokens: 5 times each, the reference implementation 20, as PHP parses some fifty times slower.
 mt_srand(1);
 $bad = 0;
 foreach (mdCorpus() as $src) {
@@ -276,14 +276,14 @@ foreach (mdCorpus() as $src) {
     foreach (mdRunes($src) as $r) {
         $d->append($r);
         if ($d->tail > 0) {
-            $d->inlines($d->tail); // the tail's inlines, healed (mygo renders the whole document here)
+            $d->inlines($d->tail); // the tail's inlines, healed (the reference implementation renders the whole document here)
         }
     }
     $d->setStreaming(false);
     same(mdRender($src, Extensions::DEFAULT), $d->html(), 'streamed, then not');
 }
 
-// Edits at random places parse as when parsed whole: 100 a document, mygo 400.
+// Edits at random places parse as when parsed whole: 100 a document, the reference implementation 400.
 mt_srand(3);
 $pieces = ['', "\n", "\n\n", '- ', '> ', '# ', '```', '**', '*', '_', '[a]', "[a]: /u\n", '|', "| a | b |\n|---|---|\n", '    ', '1. ', "---\n", 'text', '`', '<div>', '$$', '[^1]'];
 $bad = null;
@@ -359,7 +359,7 @@ $d->set("[b]: /1\n\n[b]\n\n[b]: /2\n");
 $d->edit(0, 1, '');
 same(mdRender($d->source(), 0), $d->html(), 'a second definition takes over when an edit removes the first');
 
-/** Blocks and their inlines with offsets (mygo's zzDump). */
+/** Blocks and their inlines with offsets. */
 function mdDump(Document $d): string
 {
     $sb = '';
@@ -392,7 +392,7 @@ same("y\n", Document::parse("\$\$\ny\n\$\$\n")->lines(1), "a math block's openin
 same("x\ny\n", Document::parse("\$\$ x\ny\n\$\$\n")->lines(1), 'the TeX on it is its first');
 same("<div class=\"math display\">a</div>\n<p>text</p>\n", mdRender("\\[\na\n\\]\n\ntext\n", Extensions::DEFAULT), '\[ math closes at \]');
 
-// The random differential tests (mygo's zz tests), with ZZFUZZ=1.
+// The random differential tests, with ZZFUZZ=1.
 if (getenv('ZZFUZZ') !== false && getenv('ZZFUZZ') !== '') {
     $zzPieces = ['', "\n", "\n\n", "\r\n", "\r", "\t", '- ', '* ', '+ ', '> ', '>', '# ', '## ', '```', '~~~', '**', '*', '_', '[a]', "[a]: /u\n", "[b]: /v \"t\"\n",
         '|', "| a | b |\n", "|---|---|\n", "a | b\n", "--- | ---\n", '    ', '  ', '1. ', '2) ', "---\n", "===\n", 'text', 'word ', '`', '<div>', "</div>\n", '<!-- ', '-->', '<pre>',

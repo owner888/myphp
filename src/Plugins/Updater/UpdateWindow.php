@@ -6,7 +6,7 @@ namespace MyPHP\Plugins\Updater;
 use MyPHP\{NavigateEvent, Shell};
 
 /**
- * The update window as a web page (mygo's window.go and page.html): it
+ * The update window as a web page: it
  * shows the session's view, which it watches through the plugin's service.
  *
  * @internal

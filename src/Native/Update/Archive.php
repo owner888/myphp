@@ -7,7 +7,7 @@ use MyPHP\Native\Zlib;
 use RuntimeException;
 
 /**
- * The archives of updates (mygo's WriteArchive and ExtractArchive): gzip
+ * The archives of updates: gzip
  * compressed tar, of files, directories and symbolic links with their
  * permissions, written and read here in plain PHP over the system's zlib.
  * Names that don't fit ustar's go in PAX headers, as Go's archive/tar

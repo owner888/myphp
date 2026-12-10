@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * How a timeline plays (mygo's TimelineOptions). What it changes applies to
+ * How a timeline plays. What it changes applies to
  * the frame it is given in, except $run, which plays the timeline over when
  * it changes, as KeyframeOptions::$run does.
  */

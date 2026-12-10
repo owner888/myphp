@@ -6,7 +6,7 @@ namespace MyPHP\UI\Editor;
 use MyPHP\{Menu, MenuItem, Window};
 use MyPHP\UI\{AccessNode, Anchor, Context, InputEvent, Node, Painter, Role, TextPainter, Theme as UITheme};
 
-/** Building an editor's element and its parts for a frame (mygo's build.go, and parts.go's placing of its parts). */
+/** Building an editor's element and its parts for a frame (the reference implementation's build.go, and parts.go's placing of its parts). */
 trait EditorBuild
 {
     /** The window's theme, as of the last frame. */
@@ -91,7 +91,7 @@ trait EditorBuild
                 $h->byPointer = true;
             }
         }
-        // Popups attach to boxes at the caret, or at the text hovered (mygo's anchor), laid out with them in the same frame.
+        // Popups attach to boxes at the caret, or at the text hovered, laid out with them in the same frame.
         $anchor = function (string $key, int $at) use ($c): ?Node {
             $cr = $this->caretRect($at);
             if ($cr === null) { return null; }
@@ -268,7 +268,7 @@ trait EditorBuild
         });
     }
 
-    /** What assistive technology sees of the editor beyond its role and name (mygo's accessibility): its text, of many lines, and the newest selection. */
+    /** What assistive technology sees of the editor beyond its role and name: its text, of many lines, and the newest selection. */
     private function accessibility(AccessNode $n): void
     {
         $n->states |= AccessNode::MULTILINE;

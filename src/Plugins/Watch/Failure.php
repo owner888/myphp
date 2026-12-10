@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Watch;
 
 /**
- * The code of a failure, as pages see it: never a path (mygo's failure).
+ * The code of a failure, as pages see it: never a path.
  *
  * @internal
  */

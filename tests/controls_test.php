@@ -34,7 +34,7 @@ $h = new Headless(function (Context $c) use (&$tags, $all, &$n, &$ev) { $c->colu
 $h->frame(); $r = $h->rect($n['tf']); $h->click($r[0] + $r[2] - 20, $r[1] + 14);
 $h->type('ga'); $h->down(); $h->enter(); same(['alpha', 'beta', 'gamma'], $tags, 'a suggestion taken is a token');
 $h->type('zeta, eta'); same(['alpha', 'beta', 'gamma', 'zeta'], $tags, 'a comma adds what was typed'); $h->enter(); same('eta', end($tags), 'Enter adds the rest');
-same(56.0, $h->rect($n['tf'])[3], 'five chips wrap onto two lines at 300 wide, inside the border, which takes room as in mygo');
+same(56.0, $h->rect($n['tf'])[3], 'five chips wrap onto two lines at 300 wide, inside the border, which takes room as in the reference implementation');
 $h->key(Key::DELETE, 'deleteBackward:'); same(['alpha', 'beta', 'gamma', 'zeta'], $tags, 'Backspace in the empty input takes the last out');
 $x = $n['tf']->kids[0]->kids[2]; $h->clickOn($x); same(['beta', 'gamma', 'zeta'], $tags, 'the × of a chip takes it out');
 
@@ -93,7 +93,7 @@ $h = new Headless(function (Context $c) use (&$n, &$ev, &$open, $q, &$cur, $name
     $c->end();
 }, 600, 500);
 $h->frame(); check($n['bar'] === null, 'a closed find bar builds nothing');
-$l1 = $h->rect($n['f1']->kids[0]); $l2 = $h->rect($n['f2']->kids[0]); same($l1[2], $l2[2], 'the labels of a form are as wide as the widest'); same($h->rect($n['f1']->kids[1]->kids[0])[1] + 7, $h->rect($n['f1']->kids[0]->kids[0])[1], 'and level with the line of their control, inside its border and padding (mygo\'s alignBaselines)');
+$l1 = $h->rect($n['f1']->kids[0]); $l2 = $h->rect($n['f2']->kids[0]); same($l1[2], $l2[2], 'the labels of a form are as wide as the widest'); same($h->rect($n['f1']->kids[1]->kids[0])[1] + 7, $h->rect($n['f1']->kids[0]->kids[0])[1], 'and level with the line of their control, inside its border and padding');
 same('Required', $n['f2']->kids[1]->kids[1]->text, 'the error below the control'); same($h->theme->danger, $n['f2']->kids[1]->kids[1]->fg, 'in the danger color');
 $h->clickOn($n['f1']->kids[0]->kids[0]); same($n['f1']->kids[1]->kids[0]->id, $h->rt->focus, 'a click on the label focuses the input');
 $h->clickOn($n['f2']->kids[0]->kids[0]); check($agree, 'a click on a check box label checks it');
@@ -230,7 +230,7 @@ $buf = Mem::alloc(8); Mem::copy(Mem::addr($buf), $half->address(), 8);
 same([50, 0, 0, 255, 200, 0, 0, 255], array_values(unpack('C8', \FFI::string($buf, 8))), 'the averages: (0+100)/2, the last column twice'); Mem::free($buf);
 check($img->smaller(4) === $img->smaller(5.9) && $img->smaller(4) !== $half, 'four times: the next level, kept');
 
-// A text area that grows with its lines (mygo's Lines); a read-only field keeps its text and takes no caret.
+// A text area that grows with its lines; a read-only field keeps its text and takes no caret.
 $draft = new TextState; $log = new TextState("kept\nas is"); $log->readOnly = true; $n = [];
 $h = new Headless(function (Context $c) use (&$n, $draft, $log) { $c->column(0, 8); $n['d'] = $c->textarea($draft, '', 200, 0, null, 1, 3); $n['l'] = $c->textarea($log, '', 200, 60); $c->end(); }, 400, 300);
 $h->frame(); same(16.0 + 14, $n['d']->h, 'one line: a line plus the insets, the border inside them');
@@ -240,7 +240,7 @@ $h->key(0, 'selectAll:', Key::COMMAND, 'a'); same("kept\nas is", $log->selectedT
 $list = $h->paint(); $carets = 0; for ($q = 0; $q < $list->n; $q++) { if ($list->buf[$q * 16 + 2] === 1.0 && $list->buf[$q * 16 + 3] === 16.0) { $carets++; } }
 same(0, $carets, 'and no caret shows');
 
-// A disabled button at half its opacity: its border a ring over its face, not a rect of the border's color under it, which the dimmed face lets show through (mygo's).
+// A disabled button at half its opacity: its border a ring over its face, not a rect of the border's color under it, which the dimmed face lets show through.
 $n = [];
 $h = new Headless(function (Context $c) use (&$n) {
     $c->column(10);

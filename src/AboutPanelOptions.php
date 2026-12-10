@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** What App::showAboutPanel shows in place of the bundle's (mygo's AboutPanelOptions); what is '' the panel takes from Info.plist. */
+/** What App::showAboutPanel shows in place of the bundle's; what is '' the panel takes from Info.plist. */
 final class AboutPanelOptions
 {
     public function __construct(

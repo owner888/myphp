@@ -7,7 +7,7 @@ use RuntimeException;
 
 /**
  * Uploads to Amazon S3 and compatible services, such as Cloudflare R2
- * (mygo's s3.go): objects put with a single request signed with AWS
+ *: objects put with a single request signed with AWS
  * Signature Version 4. myphp.json's "updates": {"s3": {...}}:
  *
  *     bucket     the bucket
@@ -33,7 +33,7 @@ final class S3
 
     private function __construct(private readonly string $accessKey, private readonly string $secretKey, private readonly string $sessionToken) {}
 
-    /** Checks updates.s3 without credentials (mygo's S3.validate). @param array<string, mixed> $s */
+    /** Checks updates.s3 without credentials. @param array<string, mixed> $s */
     public static function validate(array $s): void
     {
         if (($s['bucket'] ?? '') === '' || !is_string($s['bucket'])) {

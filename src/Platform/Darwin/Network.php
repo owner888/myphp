@@ -7,7 +7,7 @@ use MyPHP\NetworkStatus;
 use MyPHP\Native\NetworkMonitor;
 use MyPHP\Platform;
 
-/** Network.framework's path monitor (mygo's darwin network.go). */
+/** Network.framework's path monitor. */
 final class Network implements Platform\Network
 {
     public function __construct(private readonly Backend $b) {}

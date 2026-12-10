@@ -5,7 +5,7 @@ namespace MyPHP;
 
 /**
  * The accent color and the accessibility settings of the desktop, which an
- * app and its pages should follow (mygo's ThemePreferences). Pages get
+ * app and its pages should follow. Pages get
  * them as JSON, window.myphp.preferences: {"accent": "#rrggbb" or null,
  * "reduceMotion": …, "reduceTransparency": …, "highContrast": …,
  * "textScale": …}.
@@ -35,7 +35,7 @@ final class ThemePreferences implements \JsonSerializable
         ];
     }
 
-    /** What jsonSerialize() encodes, decoded (mygo's UnmarshalJSON); throws on another shape. */
+    /** What jsonSerialize() encodes, decoded; throws on another shape. */
     public static function fromJSON(string $json): self
     {
         $v = json_decode($json, true, 4, JSON_THROW_ON_ERROR);

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Game;
 
 /**
- * What a game's player did, as a step sees it (mygo's game.Input): the
+ * What a game's player did, as a step sees it: the
  * keys and pointer buttons held, and those pressed and released since the
  * step before, even if pressed and released between two steps. Keys are
  * Key codes, by position: Key::W is the key in W's place whatever the

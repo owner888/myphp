@@ -7,7 +7,7 @@ use MyPHP\{App, PathName};
 use RuntimeException;
 
 /**
- * The recent documents (mygo's recent_docs.go): those the app opened
+ * The recent documents: those the app opened
  * lately, newest first, kept in recent-documents.json in the user data
  * directory, and told the system too (Platform\AppController::
  * addRecentDocument: NSDocumentController's list, which the Dock menu

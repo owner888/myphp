@@ -1,8 +1,8 @@
 <?php
-// The shader compiler (UI\Shader\Compiler, the port of mygo's internal/shader)
-// against its oracle: for every source mygo's compiler took, the same
+// The shader compiler (UI\Shader\Compiler, the port of the reference implementation's internal/shader)
+// against its oracle: for every source the reference implementation's compiler took, the same
 // syntax error, the same compile error, or the same program. Then the
-// shaders of mygo's examples and ui/shader tests, compiled as ui/shader
+// shaders of the reference implementation's examples and ui/shader tests, compiled as ui/shader
 // compiles them (compileFragment, with the bridge).
 declare(strict_types=1);
 
@@ -67,7 +67,7 @@ require_once __DIR__ . '/ShaderOracle.php';
         foreach (array_slice($bad, 0, 5, true) as $i => $why) {
             $lines[] = "  #$i: $why";
         }
-        check($bad === [], sprintf("%s: %d of %d cases don't match mygo's%s", $what, count($bad), $total, $bad === [] ? '' : ":\n" . implode("\n", $lines)));
+        check($bad === [], sprintf("%s: %d of %d cases don't match the reference implementation's%s", $what, count($bad), $total, $bad === [] ? '' : ":\n" . implode("\n", $lines)));
     };
 
     $cases = shaderOracle();
@@ -99,7 +99,7 @@ require_once __DIR__ . '/ShaderOracle.php';
     }
     $report('shader compiler', $bad, count($cases));
 
-    // The shaders of mygo's examples and tests, with the bridge.
+    // The shaders of the reference implementation's examples and tests, with the bridge.
     $fragments = json_decode(gzdecode((string)file_get_contents(__DIR__ . '/testdata/shader/fragment.json.gz')), true, 512, JSON_THROW_ON_ERROR);
     $bad = [];
     foreach ($fragments as $i => $case) {

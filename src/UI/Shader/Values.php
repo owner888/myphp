@@ -9,7 +9,7 @@ use MyPHP\UI\Shader\Ir\{BasicType, Type};
 
 /**
  * The values of a shader's uniform variables, which Options::$values
- * draws with (mygo's Values), as Flutter's FragmentShader and Skia's
+ * draws with, as Flutter's FragmentShader and Skia's
  * SkRuntimeShaderBuilder hold them: set them once or each frame, by
  * Uniform, and draw with them as often as needed; drawing copies them.
  * Variables not set are zero. The setters throw for a variable of another

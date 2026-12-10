@@ -11,7 +11,7 @@ use MyPHP\Native\{Com, ContentRuleList, Mem};
 use MyPHP\Platform;
 
 /**
- * A page of WebView2 (mygo's windows webview.go, webview2.go): the
+ * A page of WebView2 (the reference implementation's windows webview.go, webview2.go): the
  * runtime's environment made once, without WebView2Loader.dll, through the
  * client library of the Evergreen runtime the registry names (a fixed
  * version one by WEBVIEW2_BROWSER_EXECUTABLE_FOLDER), as the loader does;
@@ -27,7 +27,7 @@ final class WebView implements Platform\Page
 {
     private const IID_CONTROLLER2 = 'c979903e-d4ca-4228-92eb-47ee3fa96eab', IID_SETTINGS2 = 'ee9a0f68-f46c-4e32-ac23-ef8cac224d2a';
     private const IID_VIEW4 = '20d02d59-6df2-42dc-bd06-f98a694b1302', IID_ENV10 = 'ee0eb9df-6f12-46ce-b53f-3f47b9c928e0', IID_VIEW8 = 'e9632730-6e1e-43ab-b7b8-7b2c9e62e094';
-    /** How long a put of IsMuted holds the next back while its IsMutedChanged does not come, in seconds (mygo's mutePutTimeout). */
+    /** How long a put of IsMuted holds the next back while its IsMutedChanged does not come, in seconds. */
     private const MUTE_PUT_TIMEOUT = 1.0;
     private const IID_SETTINGS3 = 'fdb5ab74-af33-4854-84f0-0a631deb5eba', IID_SETTINGS5 = '183e7052-1d03-43a0-ab99-98e043b66b39', IID_SETTINGS6 = '11cb3acd-9bc8-43b8-83bf-f40753714f87';
     private const CHANNELS = ['{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', '{2CD8A007-E189-409D-A2C8-9AF4EF3C72AA}', '{0D50BFEC-CD6A-4F9A-964C-C7416E3ACB10}', '{65C35B14-6C1D-4122-AC46-7148CC9D6497}']; // Stable, Beta, Dev, Canary
@@ -256,7 +256,7 @@ final class WebView implements Platform\Page
      * b): a completed one's (HRESULT, result), an event's (sender, args); it
      * lives as long as the process (WebView2 may call it till it goes).
      * With $only (IIDs), it is IUnknown and those interfaces alone, as a
-     * Windows Runtime event's source asks of a delegate (mygo's
+     * Windows Runtime event's source asks of a delegate (the reference implementation's
      * newSMTCHandler): one claiming IWeakReferenceSource would be called
      * beyond its vtable.
      * @param ?list<string> $only
@@ -266,7 +266,7 @@ final class WebView implements Platform\Page
         $f = self::f();
         if (self::$handlerVtbl === null) {
             $vt = self::$handlerVtbl = $f->new('HandlerVtbl', false);
-            // IMarshal, IAgileObject and INoMarshal refused (mygo's handlerVtbl): a handler claiming them would be called
+            // IMarshal, IAgileObject and INoMarshal refused: a handler claiming them would be called
             // beyond its vtable; IUnknown and the handler's own interface are what remains.
             $refused = array_map(self::iidBytes(...), ['00000003-0000-0000-c000-000000000046', '94ea2b94-e9cc-49e0-c0ff-ee64ca8f5b90', 'ecc8691b-c1db-4dc0-855e-65f6c551af49']);
             $unknown = self::iidBytes('00000000-0000-0000-c000-000000000046');
@@ -331,7 +331,7 @@ final class WebView implements Platform\Page
 
     /**
      * The client library of the WebView2 runtime, as the loader finds it
-     * (mygo's webview2.Find): a fixed version one by
+     *: a fixed version one by
      * WEBVIEW2_BROWSER_EXECUTABLE_FOLDER, else the newest Evergreen one of
      * the first channel the registry names (its 32-bit view, per machine
      * then per user). @return ?array{0: string, 1: bool} the DLL and whether it is a fixed version's
@@ -365,7 +365,7 @@ final class WebView implements Platform\Page
     }
 
     /**
-     * Runs $then once the environment is made (mygo's createEnvironment): by
+     * Runs $then once the environment is made: by
      * the runtime's CreateWebViewEnvironmentWithOptionsInternal, as the
      * loader calls it, its user data in the local AppData of the app.
      */
@@ -445,7 +445,7 @@ final class WebView implements Platform\Page
 
     /**
      * Asks the environment for a controller in $hwnd of the profile $store,
-     * null for the default one, through $handler (mygo's createController):
+     * null for the default one, through $handler:
      * a profile's name, InPrivate for an ephemeral one, in the options of
      * ICoreWebView2Environment10 (a runtime of 1.0.1185 or newer). An
      * HRESULT.
@@ -520,7 +520,7 @@ final class WebView implements Platform\Page
 
     // The controller, in its window.
 
-    /** @internal shows the page in $w, made as soon as the environment is (mygo's createWebView); the calls made meanwhile wait */
+    /** @internal shows the page in $w, made as soon as the environment is; the calls made meanwhile wait */
     public function attach(Window $w, ?CData $host = null): void
     {
         $this->window = $w;
@@ -551,7 +551,7 @@ final class WebView implements Platform\Page
         });
     }
 
-    /** The controller made: its view's settings, scripts and events, its bounds, then the calls that waited (mygo's setUp). */
+    /** The controller made: its view's settings, scripts and events, its bounds, then the calls that waited. */
     private function setUp(CData $c): void
     {
         Logger::debug('a WebView2 controller made', 'windows');
@@ -570,7 +570,7 @@ final class WebView implements Platform\Page
         ($s->v->put_AreDevToolsEnabled)($s, $this->devTools ? 1 : 0);
         ($s->v->put_AreDefaultContextMenusEnabled)($s, 1);
         ($s->v->put_IsZoomControlEnabled)($s, 1);
-        // The browser's own keys (F5 reloads, Ctrl+P prints, Ctrl+F finds) come with the inspector, as WKWebView and WebKitGTK have none; a touchscreen's pinch and swipe as the page asks (mygo's).
+        // The browser's own keys (F5 reloads, Ctrl+P prints, Ctrl+F finds) come with the inspector, as WKWebView and WebKitGTK have none; a touchscreen's pinch and swipe as the page asks.
         if (($s3 = Com::query($s, self::IID_SETTINGS3)) !== null) {
             $x = Com::typed($f, $s3, 'Settings *');
             ($x->v->put_AreBrowserAcceleratorKeysEnabled)($x, $this->devTools ? 1 : 0);
@@ -745,7 +745,7 @@ final class WebView implements Platform\Page
      * lets the app answer (WebResourceRequested): Chromium takes *.localhost
      * for a secure origin, and http blocks no mixed content, so pages reach
      * ws:// and http:// as on macOS and Linux; the core sees <scheme>://<host>/
-     * URLs (mygo's schemehost). The rest of the URLs are as they are.
+     * URLs. The rest of the URLs are as they are.
      */
     public static function webURL(string $url): string
     {
@@ -761,7 +761,7 @@ final class WebView implements Platform\Page
         return self::appHost($web) === [$scheme, $host] ? "http://$web" . $m[3] : $url; // one that would not come back stays
     }
 
-    /** A URL WebView2 loaded, back to its scheme's, as webURL made it (mygo's AppURL). */
+    /** A URL WebView2 loaded, back to its scheme's, as webURL made it. */
     public static function appURL(string $url): string
     {
         if (preg_match('~^http://([^/?#:@]+)(.*)$~i', $url, $m) !== 1 || ($sh = self::appHost($m[1])) === null) {
@@ -770,7 +770,7 @@ final class WebView implements Platform\Page
         return "{$sh[0]}://{$sh[1]}" . $m[2];
     }
 
-    /** @return ?array{0: string, 1: string} the scheme and host an http host serves (mygo's AppHost): <scheme>.localhost is <scheme>://localhost, <host>.<scheme>.localhost <scheme>://<host>; the longest scheme wins */
+    /** @return ?array{0: string, 1: string} the scheme and host an http host serves: <scheme>.localhost is <scheme>://localhost, <host>.<scheme>.localhost <scheme>://<host>; the longest scheme wins */
     private static function appHost(string $web): ?array
     {
         $web = strtolower($web);
@@ -798,7 +798,7 @@ final class WebView implements Platform\Page
         return $host !== '' && strlen($host) <= 253 && preg_match('/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/', $host) === 1;
     }
 
-    /** The handlers of the app's schemes, window.open(), devices and downloads (mygo's setUp's). */
+    /** The handlers of the app's schemes, window.open(), devices and downloads (the reference implementation's setUp's). */
     private function addStageTwoHandlers(CData $v): void
     {
         $f = self::f();
@@ -841,7 +841,7 @@ final class WebView implements Platform\Page
 
     /**
      * A request of the app's schemes, to the core's onScheme with a task its
-     * answer goes to (mygo's resourceRequested): the request's method, URL
+     * answer goes to: the request's method, URL
      * (its scheme's), headers and body; WebView2 waits for it (a deferral).
      */
     private function resourceRequested(CData $args): void
@@ -942,7 +942,7 @@ final class WebView implements Platform\Page
         return [200 => 'OK', 204 => 'No Content', 206 => 'Partial Content', 301 => 'Moved Permanently', 302 => 'Found', 304 => 'Not Modified', 307 => 'Temporary Redirect', 400 => 'Bad Request', 403 => 'Forbidden', 404 => 'Not Found', 405 => 'Method Not Allowed', 500 => 'Internal Server Error', 503 => 'Service Unavailable'][$status] ?? 'Status';
     }
 
-    /** A download: where it goes the core's onDownload says (null cancels it), and it is told as it ends (mygo's downloadStarting). */
+    /** A download: where it goes the core's onDownload says (null cancels it), and it is told as it ends. */
     private function downloadStarting(CData $args): void
     {
         $f = self::f();
@@ -1012,7 +1012,7 @@ final class WebView implements Platform\Page
         if ($this->ready) { $this->addScripts(); }
     }
 
-    /** Applies the lists (ContentRuleList, App::compileContentRules's) to the loads from now on, and their hiding to the documents (mygo's setContentRules). */
+    /** Applies the lists (ContentRuleList, App::compileContentRules's) to the loads from now on, and their hiding to the documents. */
     public function setContentRules(array $lists): void
     {
         $this->rules = array_values(array_filter($lists, fn($l) => $l instanceof ContentRuleList));
@@ -1032,7 +1032,7 @@ final class WebView implements Platform\Page
         }
     }
 
-    /** The resource-type of content rules of a COREWEBVIEW2_WEB_RESOURCE_CONTEXT (mygo's resourceTypes). */
+    /** The resource-type of content rules of a COREWEBVIEW2_WEB_RESOURCE_CONTEXT. */
     private static function resourceType(int $context): int
     {
         return match ($context) {
@@ -1045,7 +1045,7 @@ final class WebView implements Platform\Page
 
     /**
      * Applies the content rules to a request, and tells whether it answered
-     * it (mygo's filterContent): one they block fails, one they make secure
+     * it: one they block fails, one they make secure
      * goes to https, one they block cookies of goes without its Cookie
      * header. WebView2 cannot fail a request, and a fetch takes any
      * response: a blocked one is redirected to a data: URL, which Chromium
@@ -1090,7 +1090,7 @@ final class WebView implements Platform\Page
         return $this->view === null || ($v8 = Com::query($this->view, self::IID_VIEW8)) === null ? null : Com::typed(self::f(), $v8, 'View8 *');
     }
 
-    /** IsDocumentPlayingAudioChanged told as onChange's '_isPlayingAudio', as WebKit's; IsMutedChanged puts the state asked again where it differs; a mute asked before the view was made applied (mygo's setUp). */
+    /** IsDocumentPlayingAudioChanged told as onChange's '_isPlayingAudio', as WebKit's; IsMutedChanged puts the state asked again where it differs; a mute asked before the view was made applied. */
     private function addAudioHandlers(CData $v): void
     {
         if (($v8 = $this->view8()) === null) {
@@ -1116,7 +1116,7 @@ final class WebView implements Platform\Page
         return $hr >= 0 && $b->cdata !== 0;
     }
 
-    /** ICoreWebView2_8's IsDocumentPlayingAudio (mygo's IsAudible). */
+    /** ICoreWebView2_8's IsDocumentPlayingAudio. */
     public function isAudible(): bool
     {
         return $this->bool8('get_IsDocumentPlayingAudio');
@@ -1124,7 +1124,7 @@ final class WebView implements Platform\Page
 
     /**
      * Puts ICoreWebView2_8's IsMuted, or keeps it till the view is made
-     * (mygo's SetAudioMuted). WebView2 may lose a put that follows another
+     *. WebView2 may lose a put that follows another
      * before IsMutedChanged told the first, or apply them out of order: one
      * put is in flight at a time, $muted the state asked, put again once the
      * runtime told its change if it differs; a put whose IsMutedChanged never
@@ -1265,7 +1265,7 @@ final class WebView implements Platform\Page
         $this->run(fn() => ($this->controller->v->put_ZoomFactor)($this->controller, $f));
     }
 
-    /** The zoom set (mygo's Zoom), not the controller's. */
+    /** The zoom set, not the controller's. */
     public function zoom(): float
     {
         return $this->zoomFactor;
@@ -1334,7 +1334,7 @@ final class WebView implements Platform\Page
         }));
     }
 
-    /** A PNG of the page as it shows (CapturePreview into a stream of memory, mygo's CapturePage); $done gets it or the error. @param Closure(?string, ?string): void $done */
+    /** A PNG of the page as it shows (CapturePreview into a stream of memory, the reference implementation's CapturePage); $done gets it or the error. @param Closure(?string, ?string): void $done */
     public function capture(Closure $done): void
     {
         $this->run(function () use ($done): void {
@@ -1367,7 +1367,7 @@ final class WebView implements Platform\Page
         ];
     }
 
-    /** The bytes a stream CreateStreamOnHGlobal made holds (mygo's hglobalBytes), '' for none. */
+    /** The bytes a stream CreateStreamOnHGlobal made holds, '' for none. */
     private static function streamBytes(CData $stream): string
     {
         [$ole, $k] = self::memory();
@@ -1397,7 +1397,7 @@ final class WebView implements Platform\Page
         }
         $p = self::f()->new('uint16_t *');
         ($this->view->v->get_Source)($this->view, FFI::addr($p));
-        return self::appURL(self::take($p)); // about:blank for HTML the app loaded, an origin the app's own, as WebKit's (mygo's URL)
+        return self::appURL(self::take($p)); // about:blank for HTML the app loaded, an origin the app's own, as WebKit's
     }
 
     public function loadURL(string $url): void
@@ -1412,7 +1412,7 @@ final class WebView implements Platform\Page
 
     /**
      * The page as a PDF through the DevTools protocol, as Chromium's
-     * headless mode prints it (mygo's PrintToPDF): paper of $width × $height
+     * headless mode prints it: paper of $width × $height
      * inches, margins in inches; $done gets the bytes or the error.
      * @param Closure(?string, ?string): void $done
      */
@@ -1433,7 +1433,7 @@ final class WebView implements Platform\Page
         return true;
     }
 
-    /** Runs $script through the DevTools protocol as a user's gesture, which requestPictureInPicture() needs (mygo's TogglePictureInPicture). */
+    /** Runs $script through the DevTools protocol as a user's gesture, which requestPictureInPicture() needs. */
     public function togglePictureInPicture(string $script): void
     {
         $params = json_encode(['expression' => $script, 'userGesture' => true], JSON_THROW_ON_ERROR);

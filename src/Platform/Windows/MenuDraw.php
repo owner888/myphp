@@ -10,7 +10,7 @@ use MyPHP\Native\Build\Png;
 use MyPHP\Native\Mem;
 
 /**
- * Menus in the appearance, and in Windows 11's style (mygo's darkmenu.go
+ * Menus in the appearance, and in Windows 11's style (the reference implementation's darkmenu.go
  * and menudraw.go). Win32's menus have no dark appearance of their own:
  * popup menus follow uxtheme's preferred app mode, which Windows exports
  * by ordinal only (since 1903), and the window draws its menu bar when the
@@ -25,9 +25,9 @@ use MyPHP\Native\Mem;
  */
 final class MenuDraw
 {
-    /** Popup items' metrics, in DIPs, after WinUI's MenuFlyoutItem (mygo's). */
+    /** Popup items' metrics, in DIPs, after WinUI's MenuFlyoutItem. */
     private const ITEM_HEIGHT = 32, SEPARATOR_HEIGHT = 9, INSET = 4, PADDING = 12, RADIUS = 4, MARK_COLUMN = 16 + 12, ACCEL_GAP = 32, CHEVRON = 12, GLYPH_SIZE = 12;
-    /** The icons' column, after the marks': the icon, and the gap after it (mygo's menuIconColumn). */
+    /** The icons' column, after the marks': the icon, and the gap after it. */
     private const ICON_COLUMN = MenuIcon::SIZE + 12;
     /** The menu bar's, which grows to WinUI's room. */
     private const BAR_HEIGHT = 30, BAR_EXTRA = 8, BAR_INSET_X = 2, BAR_INSET_Y = 3;
@@ -55,13 +55,13 @@ final class MenuDraw
     private static array $fonts = [];
     /** @var array<int, CData> brushes, by COLORREF */
     private static array $brushes = [];
-    /** @var array<int, int> how much Windows widens the items of a menu, by DPI (mygo's menuExtra) */
+    /** @var array<int, int> how much Windows widens the items of a menu, by DPI */
     private static array $extra = [];
     private static ?CData $hook = null, $hooks = null;
 
     /**
      * @var array<int, array{owner: int, label: string, accel: string, separator: bool, submenu: bool, radio: bool, column: bool, icon: ?MenuIcon, icons: bool, first: bool, last: bool, menu: int, pos: int, width: int, dpi: int}>
-     *     the looks of the items drawn, by their data (mygo's menuLook)
+     *     the looks of the items drawn, by their data
      */
     public static array $looks = [];
     private static int $nextLook = 0;
@@ -142,7 +142,7 @@ final class MenuDraw
         return self::$build;
     }
 
-    /** Whether the menus are drawn in Windows 11's style (mygo's fluentMenus). */
+    /** Whether the menus are drawn in Windows 11's style. */
     public static function fluent(): bool
     {
         return self::build() >= 22000;
@@ -166,7 +166,7 @@ final class MenuDraw
         return \MyPHP\App::backend()->theme()->isDark();
     }
 
-    /** The app's popup menus, those of its trays too, in the appearance (mygo's applyMenuTheme): uxtheme's preferred app mode, then its menus flushed. */
+    /** The app's popup menus, those of its trays too, in the appearance: uxtheme's preferred app mode, then its menus flushed. */
     public static function applyTheme(): void
     {
         if (self::$appMode === null) {
@@ -191,7 +191,7 @@ final class MenuDraw
         (self::$appMode->flush)();
     }
 
-    /** The fonts of popup items forgotten, for the next menus to follow the system's (mygo's dropMenuFonts). */
+    /** The fonts of popup items forgotten, for the next menus to follow the system's. */
     public static function dropFonts(): void
     {
         foreach (self::$fonts as $f) {
@@ -206,7 +206,7 @@ final class MenuDraw
     /**
      * Makes the item at $pos of $menu one drawn here, of $type besides
      * (MFT_SEPARATOR, MFT_RADIOCHECK or 0), its look registered: its data
-     * (mygo's ownerDraw, addLook).
+     * (the reference implementation's ownerDraw, addLook).
      * @param array{owner: int, label: string, accel: string, separator: bool, submenu: bool, radio: bool, column: bool, icon: ?MenuIcon, icons: bool, first: bool, last: bool} $look
      */
     public static function ownerDraw(CData $menu, int $pos, array $look): int
@@ -229,7 +229,7 @@ final class MenuDraw
         self::$looks = array_filter(self::$looks, fn(array $l): bool => $l['owner'] !== $owner);
     }
 
-    /** @return array{back: int, plate: int, text: int, plateText: int, secondary: int, disabled: int, line: int, border: int} the colors of popup menus (mygo's menuPalette) */
+    /** @return array{back: int, plate: int, text: int, plateText: int, secondary: int, disabled: int, line: int, border: int} the colors of popup menus */
     private static function palette(): array
     {
         if (self::highContrast()) {
@@ -250,7 +250,7 @@ final class MenuDraw
 
     /**
      * The messages of the popup items drawn here, which menus send the
-     * window they show for (mygo's menuItemMessage): their room, their
+     * window they show for: their room, their
      * drawing, the menus' background, and the hook that rounds their
      * windows while they show. Null for one left to DefWindowProc.
      */
@@ -291,7 +291,7 @@ final class MenuDraw
         return null;
     }
 
-    /** @return array{text: CData, glyphs: CData} the fonts of popup items at $dpi: the system's menu font, from its 12 pixels to WinUI's 14, in Segoe UI Variable where it is Segoe UI; the marks Segoe Fluent Icons', else Segoe MDL2 Assets' (mygo's menuFace) */
+    /** @return array{text: CData, glyphs: CData} the fonts of popup items at $dpi: the system's menu font, from its 12 pixels to WinUI's 14, in Segoe UI Variable where it is Segoe UI; the marks Segoe Fluent Icons', else Segoe MDL2 Assets' */
     private static function fonts(int $dpi): array
     {
         if (isset(self::$fonts[$dpi])) {
@@ -344,7 +344,7 @@ final class MenuDraw
         return self::gdi()->CreateFontW($height, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 4, 0, Win32::wide($face)); // FW_NORMAL, DEFAULT_CHARSET, ANTIALIASED_QUALITY
     }
 
-    /** Whether $font is the face named, not one Windows put in its place (mygo's fontFace). */
+    /** Whether $font is the face named, not one Windows put in its place. */
     private static function isFace(CData $font, string $name): bool
     {
         $g = self::gdi();
@@ -378,7 +378,7 @@ final class MenuDraw
     }
 
     /**
-     * An item's room (mygo's measureItem). Windows widens every item past
+     * An item's room. Windows widens every item past
      * the width it asks for, by as much as it does not tell: items ask for
      * what they need less what Windows widened those of the menus shown at
      * the DPI by, as they drew (learnExtra), and for all they need before
@@ -401,7 +401,7 @@ final class MenuDraw
         [$mis->itemWidth, $mis->itemHeight] = [$w, self::px(self::ITEM_HEIGHT, $dpi) + $top + $bottom];
     }
 
-    /** The width an item that is not a separator needs at $dpi: its text and marks, past the highlight's inset and padding (mygo's itemWidth). */
+    /** The width an item that is not a separator needs at $dpi: its text and marks, past the highlight's inset and padding. */
     private static function itemWidth(array $l, int $dpi): int
     {
         $u = self::user();
@@ -416,7 +416,7 @@ final class MenuDraw
         return $w;
     }
 
-    /** Learns how much Windows widened the items of a menu at $dpi from one of them drawn $w wide: all are as wide as the widest asked for, and that; the least seen is kept (mygo's learnMenuExtra). */
+    /** Learns how much Windows widened the items of a menu at $dpi from one of them drawn $w wide: all are as wide as the widest asked for, and that; the least seen is kept. */
     private static function learnExtra(array $l, int $dpi, int $w): void
     {
         $widest = 0;
@@ -435,7 +435,7 @@ final class MenuDraw
         }
     }
 
-    /** Draws an item (mygo's drawItem): its background, its highlight while it is selected, its mark, its label, its shortcut fainter, a submenu's chevron. */
+    /** Draws an item: its background, its highlight while it is selected, its mark, its label, its shortcut fainter, a submenu's chevron. */
     private static function draw(CData $hwnd, int $key, CData $d): void
     {
         $l = self::$looks[$key];
@@ -520,7 +520,7 @@ final class MenuDraw
 
     /**
      * Draws an item in a bitmap its size, then copies it to the menu's DC
-     * at ($x, $y) (mygo's paintItem): the background, a highlight with
+     * at ($x, $y): the background, a highlight with
      * rounded corners ($plate, in the item's coordinates, null for none)
      * antialiased over it, and what $draw draws over them.
      * @param ?array{0: int, 1: int, 2: int, 3: int} $plate
@@ -564,7 +564,7 @@ final class MenuDraw
         $g->DeleteObject($bmp);
     }
 
-    /** How much of the pixel centered at ($x, $y) a rectangle with corners rounded by $radius covers, 0 to 1 (mygo's roundedCoverage). @param array{0: int, 1: int, 2: int, 3: int} $r */
+    /** How much of the pixel centered at ($x, $y) a rectangle with corners rounded by $radius covers, 0 to 1. @param array{0: int, 1: int, 2: int, 3: int} $r */
     private static function coverage(float $x, float $y, array $r, float $radius): float
     {
         $cx = min(max($x, $r[0] + $radius), $r[2] - $radius);
@@ -590,7 +590,7 @@ final class MenuDraw
     }
 
     /**
-     * Hooks the thread's messages while its menus show, or lets go (mygo's
+     * Hooks the thread's messages while its menus show, or lets go (the reference implementation's
      * hookMenus): a menu with items its app draws loses Windows 11's frame,
      * so the windows of menus, as they are created, are rounded as Windows
      * rounds its own, outlined in their colors, the class's shadow taken
@@ -623,7 +623,7 @@ final class MenuDraw
         }
     }
 
-    /** A menu's window, being created, given Windows 11's frame (mygo's roundMenu). */
+    /** A menu's window, being created, given Windows 11's frame. */
     private static function round(CData $hwnd): void
     {
         $u = self::user();
@@ -638,7 +638,7 @@ final class MenuDraw
         }
     }
 
-    // The icons of menu items (mygo's menuicon.go): Windows 11's popups,
+    // The icons of menu items: Windows 11's popups,
     // drawn here, show them in a column of their own, between the checks'
     // and the labels, as WinUI's MenuFlyoutItem does; Windows 10's show
     // them as the item's bitmap (hbmpItem), a DIB section of premultiplied
@@ -648,7 +648,7 @@ final class MenuDraw
     /**
      * The pixels of $ic fit to a box of $box pixels, a template one in color
      * $tint (0xRRGGBB): premultiplied 0xAARRGGBB, decoded once and kept with
-     * the icon by size and color (mygo's iconAt); null for an image that
+     * the icon by size and color; null for an image that
      * cannot be decoded.
      * @return ?array{w: int, h: int, px: list<int>}
      */
@@ -673,7 +673,7 @@ final class MenuDraw
         if (isset($p->sized[$key])) {
             return $p->sized[$key];
         }
-        [$w, $h] = $p->w >= $p->h ? [$box, max(1, intdiv($p->h * $box + intdiv($p->w, 2), $p->w))] : [max(1, intdiv($p->w * $box + intdiv($p->h, 2), $p->h)), $box]; // mygo's FitIcon
+        [$w, $h] = $p->w >= $p->h ? [$box, max(1, intdiv($p->h * $box + intdiv($p->w, 2), $p->w))] : [max(1, intdiv($p->w * $box + intdiv($p->h, 2), $p->h)), $box]; // the reference implementation's FitIcon
         $img = self::scale($p->w, $p->h, $p->px, $w, $h);
         if ($ic->template) {
             [$cr, $cg, $cb] = [($tint >> 16) & 0xFF, ($tint >> 8) & 0xFF, $tint & 0xFF];
@@ -685,7 +685,7 @@ final class MenuDraw
         return $p->sized[$key] = ['w' => $w, 'h' => $h, 'px' => $img];
     }
 
-    /** Premultiplied pixels of $sw × $sh scaled to $w × $h, each the average of the source pixels it covers, by how much (mygo's Scale). @param list<int> $src @return list<int> */
+    /** Premultiplied pixels of $sw × $sh scaled to $w × $h, each the average of the source pixels it covers, by how much. @param list<int> $src @return list<int> */
     private static function scale(int $sw, int $sh, array $src, int $w, int $h): array
     {
         if ($w === $sw && $h === $sh) {
@@ -711,7 +711,7 @@ final class MenuDraw
         return $out;
     }
 
-    /** For each of $n pixels of a row (or column) scaled from $size, the source pixels it covers and by how much (mygo's spans). @return list<list<array{0: int, 1: float}>> */
+    /** For each of $n pixels of a row (or column) scaled from $size, the source pixels it covers and by how much. @return list<list<array{0: int, 1: float}>> */
     private static function spans(int $size, int $n): array
     {
         $out = [];
@@ -727,7 +727,7 @@ final class MenuDraw
         return $out;
     }
 
-    /** An icon's pixels drawn over a bitmap's opaque ones ($px, $w × $h), centered in the box of $box pixels at ($x, $y), at an opacity (mygo's drawIcon, Over). @param array{w: int, h: int, px: list<int>} $img */
+    /** An icon's pixels drawn over a bitmap's opaque ones ($px, $w × $h), centered in the box of $box pixels at ($x, $y), at an opacity (the reference implementation's drawIcon, Over). @param array{w: int, h: int, px: list<int>} $img */
     private static function drawIcon(CData $px, int $w, int $h, array $img, int $x, int $y, int $box, float $opacity): void
     {
         $x += intdiv($box - $img['w'], 2);
@@ -751,7 +751,7 @@ final class MenuDraw
         }
     }
 
-    /** The bitmap of an item of Windows 10's menus: a 32-bit top-down DIB section of the icon's premultiplied pixels at $dpi, a template one in the menus' text color, which its menu's owner frees; null for none (mygo's iconBitmap). */
+    /** The bitmap of an item of Windows 10's menus: a 32-bit top-down DIB section of the icon's premultiplied pixels at $dpi, a template one in the menus' text color, which its menu's owner frees; null for none. */
     public static function iconBitmap(MenuIcon $ic, int $dpi): ?CData
     {
         $tint = self::dark() && !self::highContrast() ? 0xFFFFFF : self::dib(self::user()->GetSysColor(7)); // COLOR_MENUTEXT
@@ -784,7 +784,7 @@ final class MenuDraw
         return max(96, self::user()->GetDpiForSystem());
     }
 
-    /** Gives the items drawn here of a menu, which had no icon, a column for icons, as one gets one: set again, Windows measures them again (mygo's iconColumn). */
+    /** Gives the items drawn here of a menu, which had no icon, a column for icons, as one gets one: set again, Windows measures them again. */
     public static function iconColumn(int $menu): void
     {
         $u = self::user();
@@ -805,13 +805,13 @@ final class MenuDraw
 
     // The menu bar, which the window draws.
 
-    /** Whether the window draws its menu bar: on Windows 11 always, on Windows 10 when dark; a contrast theme keeps the system's colors (mygo's drawsMenuBar). */
+    /** Whether the window draws its menu bar: on Windows 11 always, on Windows 10 when dark; a contrast theme keeps the system's colors. */
     public static function drawsBar(): bool
     {
         return !self::highContrast() && (self::fluent() || self::dark());
     }
 
-    /** @return array{0: int, 1: int, 2: int, 3: int, 4: int} the bar's background, the backplates of an item hovered and of one open, the text of an item and of a disabled one (mygo's menuBarColors) */
+    /** @return array{0: int, 1: int, 2: int, 3: int, 4: int} the bar's background, the backplates of an item hovered and of one open, the text of an item and of a disabled one */
     private static function barColors(): array
     {
         if (!self::fluent()) {
@@ -835,7 +835,7 @@ final class MenuDraw
     }
 
     /**
-     * The messages that draw the menu bar, while the window draws it (mygo's
+     * The messages that draw the menu bar, while the window draws it (the reference implementation's
      * menuBarMessage): its background, its items measured taller and wider
      * on Windows 11, each item's backplate and label, and the frame's light
      * line below it covered while dark. Null for one left to DefWindowProc.
@@ -872,7 +872,7 @@ final class MenuDraw
         return $result;
     }
 
-    /** An item of the bar: its backplate and its label; on Windows 11 the backplate inset, its corners rounded (mygo's drawMenuBarItem). */
+    /** An item of the bar: its backplate and its label; on Windows 11 the backplate inset, its corners rounded. */
     private static function barItem(CData $hwnd, CData $d): void
     {
         $u = self::user(); $g = self::gdi();

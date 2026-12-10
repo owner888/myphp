@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP;
 
 /**
- * A change in a watched file or directory (mygo's FileEvent). A watch
+ * A change in a watched file or directory. A watch
  * compares what it sees with what it saw before, so events say what is
  * different, not every step that made it so: a file written twice in a row
  * is one write, and one created and removed in between is nothing. Treat
@@ -22,7 +22,7 @@ final class FileEvent implements \JsonSerializable
         public readonly bool $isDir = false,
     ) {}
 
-    /** As mygo's JSON: {op, path, oldPath (only for a rename), isDir}. @return array<string, string|bool> */
+    /** As the reference implementation's JSON: {op, path, oldPath (only for a rename), isDir}. @return array<string, string|bool> */
     public function jsonSerialize(): array
     {
         $e = ['op' => $this->op->value, 'path' => $this->path];

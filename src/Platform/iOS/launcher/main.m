@@ -1861,7 +1861,7 @@ void myphp_ios_edit_menu(int how, float x, float y, float w, float h) {
 // myphp_ios_access_update): one UIAccessibilityElement per element, kept by its node's id from frame to frame so that
 // VoiceOver's cursor stays on it, in the Metal view's accessibilityElements. What VoiceOver does to them (activate,
 // adjust, a custom action, escape) goes back as AccessNode actions, which PHP polls (myphp_ios_poll_access_action).
-// PHP describes its frames only once something asked for the elements (myphp_ios_poll_access_on). Not mygo's.
+// PHP describes its frames only once something asked for the elements (myphp_ios_poll_access_on). Not the reference implementation's.
 
 typedef struct {
     int64_t id;

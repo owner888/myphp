@@ -7,7 +7,7 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * Custom URL schemes served by PHP (mygo's Protocol), such as files made
+ * Custom URL schemes served by PHP, such as files made
  * at run time:
  *
  *     Protocol::handle('thumbs', Protocol::fileServer($cacheDir));
@@ -24,7 +24,7 @@ use InvalidArgumentException;
  */
 final class Protocol
 {
-    /** The scheme of the app's frontend (mygo's "mygo"). */
+    /** The scheme of the app's frontend (the reference implementation's "the reference implementation"). */
     public const FRONTEND = 'myphp';
     /** Schemes WebKit handles itself, or that mean other things. */
     public const RESERVED = ['http', 'https', 'file', 'about', 'data', 'blob', 'javascript', 'ws', 'wss', 'ftp', 'mailto', 'webkit'];
@@ -70,7 +70,7 @@ final class Protocol
     }
 
     /**
-     * Serves the files of the directory $dir (mygo's FileServer): with
+     * Serves the files of the directory $dir: with
      * their content type, ranges for audio and video, index.html for a
      * directory, and index.html for unknown paths without an extension, so
      * client-side routers work.

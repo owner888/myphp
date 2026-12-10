@@ -1,5 +1,5 @@
 <?php
-// Flex and absolute layout (mygo's style_test.go TestFlexOptions and
+// Flex and absolute layout (the reference implementation's style_test.go TestFlexOptions and
 // primitives_test.go TestAttachTo): gaps and alignContent, stretched
 // lines, reverse and wrapReverse, automatic margins, relative offsets and
 // percentages, absolute nodes in the padding box, the largest sizes and
@@ -96,7 +96,7 @@ flexSame(['moved' => [3, 5, 20, 20], 'next' => [20, 0, 20, 20], 'quarter' => [40
     flexBox($c, 10, 10, 'half')->absolute()->leftPercent(50)->topPercent(50);
 }, 200, 200, 'moved', 'next', 'quarter', 'tenth', 'half'), 'relative offsets and percentages');
 
-// A maximum that is a percentage of the parent binds on the main axis as one in points does, though the automatic minimum is measured where it does not resolve (mygo's bbcc7b7).
+// A maximum that is a percentage of the parent binds on the main axis as one in points does, though the automatic minimum is measured where it does not resolve.
 $row = flexBoxes(function (Context $c) {
     $c->row()->size(400, 100);
       $c->text('supercalifragilisticexpialidocious')->maxWidthPercent(10)->shrink(0)->label('pct');
@@ -169,7 +169,7 @@ same([330.0, 124.0], $panel(), 'below near the right edge: its right edge aligne
 $t->h = 140;
 same(66.0, $panel()[1], 'above where there is no room below, apart by its top margin');
 
-// Flexbox as Chrome lays it out, where it strayed from CSS (mygo's layout_css_test.go, the sizes Chrome's), in a 600×500 column.
+// Flexbox as Chrome lays it out, where it strayed from CSS (the reference implementation's layout_css_test.go, the sizes Chrome's), in a 600×500 column.
 $css = function (\Closure $build, string ...$labels): array {
     return flexBoxes(function (Context $c) use ($build) { $c->column()->size(600, 500); $build($c); $c->end(); }, 600, 500, ...$labels);
 };
@@ -211,7 +211,7 @@ $b = $css(function (Context $c) {
 }, 'fixed', 'capped');
 check($near($b['fixed'], 47, 0) && $near($b['capped'], 117, 0), 'a row as wide as its content counts its items\' bases: ' . json_encode($b));
 
-// Children lined up by their baselines (mygo's baseline_test.go; the boxes without text Chrome's).
+// Children lined up by their baselines (the reference implementation's baseline_test.go; the boxes without text Chrome's).
 $t = new Headless(function (Context $c) use (&$bl) {
     $bl['row'] = $c->row(0, 4)->alignItems(Node::BASELINE);
       $bl['price'] = $c->text('$42')->fontSize(40)->padding(10, 0, 0, 0); // the test's metrics are one size: the padding makes the ascent larger
@@ -259,7 +259,7 @@ $b = flexBoxes(function (Context $c) {
 }, 400, 300, 'a', 'b');
 flexSame(['a' => [190, 0, 50, 10], 'b' => [190, 10, 100, 10]], $b, 'across a column, the starts line up, right to left too');
 
-// A grid child's percentages are of its area, not the grid's (mygo's TestGridPercentages).
+// A grid child's percentages are of its area, not the grid's.
 $b = flexBoxes(function (Context $c) {
     $c->grid(2, 12);
       $c->column()->widthPercent(100)->padding(12)->label('a'); $c->text('card-a'); $c->end();
@@ -276,7 +276,7 @@ $b = flexBoxes(function (Context $c) {
 }, 500, 100, 'a', 'b', 'c');
 flexSame(['a' => [0, 0, 80, 10], 'b' => [80, 0, 30, 10], 'c' => [140, 0, 260, 10]], $b, 'percentages of columns fitting their content');
 
-// A hidden node takes no room: its siblings close up with one gap between them, in rows, columns and grids, and what sizes itself by its content does not count it (mygo's TestHiddenTakesNoRoom).
+// A hidden node takes no room: its siblings close up with one gap between them, in rows, columns and grids, and what sizes itself by its content does not count it.
 $hide = true; $nodes = [];
 $t = new Headless(function (Context $c) use (&$hide, &$nodes) {
     $c->column()->alignItems(Node::START);
@@ -305,7 +305,7 @@ check($nodes['c']->x === $nodes['a']->x + 70.0 && $nodes['inside']->w === 5.0, '
 $hide = true;
 $hiddenChecks('hidden again');
 
-// A wrapping row in reverse (mygo's flipMain): each line goes from the right, in order, the lines still top to bottom; right to left, from the left.
+// A wrapping row in reverse: each line goes from the right, in order, the lines still top to bottom; right to left, from the left.
 foreach ([false, true] as $rtl) {
     $n = [];
     $h = new Headless(function (Context $c) use (&$n, $rtl) {
@@ -319,7 +319,7 @@ foreach ([false, true] as $rtl) {
     same($rtl ? [[0.0, 0.0], [40.0, 0.0], [0.0, 20.0]] : [[60.0, 0.0], [20.0, 0.0], [60.0, 20.0]], [$at('a'), $at('b'), $at('c')], ($rtl ? 'right to left: ' : '') . 'a reversed wrapping row: each line from the far side');
 }
 
-// A wrapping row given no width (wrap(0)), or another than it gets: wrapped at the width it is arranged at, as high as its lines, in the same frame (mygo's Wrap);
+// A wrapping row given no width (wrap(0)), or another than it gets: wrapped at the width it is arranged at, as high as its lines, in the same frame;
 // what follows it in a column goes below its lines: the gallery's rich text toolbar went under the editor.
 $r = $below = null;
 $h = new Headless(function (Context $c) use (&$r, &$below) {
@@ -333,7 +333,7 @@ $h = new Headless(function (Context $c) use (&$r, &$below) {
 $h->frame(1);
 $last = end($r->kids);
 check($last->y + $last->h <= $r->y + $r->h + 0.5 && $below->y >= $r->y + $r->h, 'a row wrapping at the width it got is as high as its lines, what follows below them: ' . json_encode([$r->h, $last->y, $below->y]));
-// Its lines break at its children's flex base sizes, their basis (mygo's hypothetical sizes): cards of basis 320 two by two in 715 points, not four.
+// Its lines break at its children's flex base sizes, their basis: cards of basis 320 two by two in 715 points, not four.
 $cards = [];
 $h = new Headless(function (Context $c) use (&$cards) {
     $c->row(0, 16)->wrap(0)->alignItems(Node::START);

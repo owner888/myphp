@@ -8,7 +8,7 @@ use MyPHP\UI\{DisplayList, Painter, Span, TextPainter};
 
 /**
  * Spans shaped by the text system, kept to paint and to ask where carets
- * are (mygo's ui.TextLayout of ShapeRichTextWith): offsets are runes of
+ * are: offsets are runes of
  * the layout, which the editor's paragraph and its composition make.
  *
  * @internal
@@ -58,7 +58,7 @@ final class ParaLayout
     /** The rectangles, [x, y, w, h], of the runes from $a to $b. @return list<array{0: float, 1: float, 2: float, 3: float}> */
     public function selectionRects(int $a, int $b): array { return $this->l->selection($a, $b); }
 
-    /** The whole-grapheme offset before rune $i, for deleting and moving by graphemes (mygo's PreviousBoundary). */
+    /** The whole-grapheme offset before rune $i, for deleting and moving by graphemes. */
     public function previousBoundary(int $i): int
     {
         $b = $this->boundaries();
@@ -66,7 +66,7 @@ final class ParaLayout
         return $b[max(0, $k - 1)];
     }
 
-    /** The whole-grapheme offset after rune $i (mygo's NextBoundary). */
+    /** The whole-grapheme offset after rune $i. */
     public function nextBoundary(int $i): int
     {
         $b = $this->boundaries();
@@ -106,7 +106,7 @@ final class ParaLayout
     }
 
     /**
-     * The inline objects of the layout, in the order of the text (mygo's
+     * The inline objects of the layout, in the order of the text (the reference implementation's
      * Objects): the rune of each object replacement character and its box,
      * [x, y, w, h], standing on its line's baseline.
      *
@@ -117,7 +117,7 @@ final class ParaLayout
         return \MyPHP\UI\TextLayout::objectBoxes($this->l);
     }
 
-    /** Paints the layout at ($x, $y), $rgb at $alpha the color of what its spans leave uncolored (mygo's Painter.TextLayout). */
+    /** Paints the layout at ($x, $y), $rgb at $alpha the color of what its spans leave uncolored. */
     public function paint(DisplayList $list, TextPainter $text, float $x, float $y, int $rgb, float $alpha): void
     {
         Painter::paintSpans($list, $text, $this->l, $this->spans, $x, $y, $rgb, $alpha);

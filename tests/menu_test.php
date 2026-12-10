@@ -1,5 +1,5 @@
 <?php
-// Context menus and menu buttons (mygo's menu_test.go, and the menus of
+// Context menus and menu buttons (the reference implementation's menu_test.go, and the menus of
 // textselection_test.go): items, check marks, submenus, disabled items,
 // shortcuts, the innermost menu, the keyboard, text inputs' and selectable
 // text's editing items, editItems().

@@ -5,7 +5,7 @@ namespace MyPHP;
 
 /**
  * Given to a page's 'contextMenu' listeners as its context menu is about to
- * open (mygo's ContextMenuEvent of Page.OnContextMenu, as Electron's
+ * open (the reference implementation's ContextMenuEvent of Page.OnContextMenu, as Electron's
  * context-menu event): what was right-clicked, and $menu, the menu the web
  * view is about to show, which listeners change or replace.
  * preventDefault() shows no menu.
@@ -50,7 +50,7 @@ final class ContextMenuEvent
         public readonly string $selectionText = '',
         /** Over a text field or editable content, whose menu has the web view's editing items. */
         public readonly bool $editable = false,
-        /** The URL of the frame clicked; "" on macOS, whose WebKit tells none, as mygo's. */
+        /** The URL of the frame clicked; "" on macOS, whose WebKit tells none, as the reference implementation's. */
         public readonly string $frameURL = '',
         public ?Menu $menu = null,
     ) {}

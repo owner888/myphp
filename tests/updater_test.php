@@ -1,5 +1,5 @@
 <?php
-// The updater plugin (mygo's plugins/updater tests): the update window's
+// The updater plugin: the update window's
 // flow without a window, its fibers run here (the open function records the
 // sessions that would show one); the preferences; the schedule; its
 // languages; its release notes; its page.
@@ -11,7 +11,7 @@ use DateTimeImmutable;
 use MyPHP\Native\Fibers;
 use MyPHP\Plugins\Updater\{Checker, Markdown, Options, Release, Session, Strings, Text, Translations, UpdateWindow, Updater};
 
-/** The updater without windows (mygo's harness). */
+/** The updater without windows. */
 final class UpdHarness
 {
     public Checker $u;
@@ -312,7 +312,7 @@ function updRelease(string $version, ?\Closure $install = null): Release
 })();
 
 (function () {
-    // A window keeps the language it opened in; after the app's language changes, the next window and the menu item take the new one (mygo's TestLanguageChange).
+    // A window keeps the language it opened in; after the app's language changes, the next window and the menu item take the new one.
     $h = new UpdHarness;
     $proceed = false;
     $h->result = function () use (&$proceed) { return updRelease('2.0.0', function () use (&$proceed): void { Fibers::until(function () use (&$proceed): bool { return $proceed; }); }); };
@@ -337,7 +337,7 @@ function updRelease(string $version, ?\Closure $install = null): Release
 })();
 
 (function () {
-    // Soon after every launch, however recent the last check of an earlier launch, then an interval after it (mygo's TestCheckAtLaunch).
+    // Soon after every launch, however recent the last check of an earlier launch, then an interval after it.
     $h = new UpdHarness();
     $waits = [];
     $h->u->after = function (float $s, \Closure $fn) use (&$waits): void { $waits[] = $s; };
@@ -458,7 +458,7 @@ function updRelease(string $version, ?\Closure $install = null): Release
 })();
 
 (function () {
-    // Session::present (mygo's frontend_test): the update window of a background check, as Sparkle shows it.
+    // Session::present: the update window of a background check, as Sparkle shows it.
     $win = fn() => new class {
         public bool $visible = false, $focused = false;
         /** @var list<\Closure> */
@@ -521,7 +521,7 @@ function updRelease(string $version, ?\Closure $install = null): Release
 })();
 
 (function () {
-    // The version a check found (Updater::availableVersion, mygo's AvailableVersion): onChange tells each change, a failed check clears it, as an up-to-date one does.
+    // The version a check found (Updater::availableVersion, the reference implementation's AvailableVersion): onChange tells each change, a failed check clears it, as an up-to-date one does.
     $h = new UpdHarness;
     same('', $h->u->available, 'none before a check');
     $seen = [];

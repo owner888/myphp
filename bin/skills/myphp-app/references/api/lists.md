@@ -90,7 +90,7 @@ DisclosureGroup, as SwiftUI's: $title, and its content shown while expanded: $is
 - `public static function flexible(float $minimum = 10, ?float $maximum = null): self;`
 
 ## `MyPHP\UI\SortOrder` (`src/UI/SortOrder.php:7`)
-How a table's rows are sorted: by the column whose id is $column, ascending unless $descending (mygo's SortOrder).
+How a table's rows are sorted: by the column whose id is $column, ascending unless $descending.
 - `public function __construct( public readonly string $column, public readonly bool $descending = false, );`
 
 ## `MyPHP\UI\Declarative\ScrollViewProxy` (`src/UI/Declarative/ScrollViewProxy.php:9`)

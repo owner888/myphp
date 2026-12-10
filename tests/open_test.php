@@ -1,5 +1,5 @@
 <?php
-// Deep links, files opened with the app and the single instance (mygo's
+// Deep links, files opened with the app and the single instance (the reference implementation's
 // deeplink.go and single_instance.go tests): Info.plist's schemes and
 // document types read back, the arguments that are URLs or files, a second
 // instance handing its command line over to the first.
@@ -92,7 +92,7 @@ check(str_contains($threw, 'does not declare the URL scheme "other"'), "a scheme
 $threw = '';
 try { App::registerURLScheme('9x'); } catch (\RuntimeException $e) { $threw = $e->getMessage(); }
 check(str_contains($threw, 'invalid URL scheme'), 'an invalid scheme');
-check(DeepLink::handles('other'), 'registering it still makes the app take its URLs, as mygo\'s');
+check(DeepLink::handles('other'), 'registering it still makes the app take its URLs, as the reference implementation\'s');
 
 // One instance: the lock's socket, per user and app, short; Windows's comes with its stage (no socket of Unix's in its PHP).
 if (PHP_OS_FAMILY !== 'Windows') {

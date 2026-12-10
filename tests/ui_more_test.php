@@ -1,5 +1,5 @@
 <?php
-// More of ui_test.go (mygo's TestClickCounts, TestTyping, TestTabFocus,
+// More of ui_test.go (the reference implementation's TestClickCounts, TestTyping, TestTabFocus,
 // TestAutoFocus, TestElementsGoneInARebuild, TestHoverWhilePressed): a
 // small window clicked and typed in, the focus moving with Tab and taken
 // by what comes, the hover held by a press.
@@ -120,7 +120,7 @@ $h->drag(20, 60);
 check(!$rowHovered && $otherHovered && $h->byText('Remove') === null, 'the button over the row gone with the hover: what is under the pointer hovers');
 $h->release(20, 60);
 same(1, $removes, 'released away from it: no click');
-// A press on what is inside a node, in a part of the window that takes presses around it, keeps that node hovered, as the nodes under the pointer as the press began do (mygo's Hovered): a page's scroll bars stayed hidden while a press was held on it.
+// A press on what is inside a node, in a part of the window that takes presses around it, keeps that node hovered, as the nodes under the pointer as the press began do: a page's scroll bars stayed hidden while a press was held on it.
 $inner = false;
 $h = new Headless(function (Context $c) use (&$inner): void {
     $outer = $c->column(0, 0, 1)->fill();

@@ -1,6 +1,6 @@
 <?php
 // A notes editor of Markdown and text files in native UI, built on
-// Documents (mygo's examples/documents): the File menu, a window per
+// Documents: the File menu, a window per
 // note, autosave, recovery after a crash, the proxy icon and the edited
 // dot, notes changed by other apps.
 // Run: myphp run -d macos examples/documents [file.md…]

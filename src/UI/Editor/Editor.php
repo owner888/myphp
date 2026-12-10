@@ -7,9 +7,9 @@ use MyPHP\L10n;
 use MyPHP\UI\{Runtime, TextInputClient, TextPainter, Theme as UITheme};
 
 /**
- * A code editor (mygo's editor): a view of a buffer with selections, the
+ * A code editor: a view of a buffer with selections, the
  * input that edits it, and its overlays. A State keeps one; a diff viewer
- * one a side. Its methods are those of mygo's editor's files, a trait
+ * one a side. Its methods are those of the reference implementation's editor's files, a trait
  * each: edit, commands, lines, multicursor, brackets, fold, input, paint,
  * build and lsp.
  */
@@ -58,7 +58,7 @@ final class Editor implements TextInputClient
     public float $gutterW = 0.0;
     public float $textX = 0.0;
     public float $viewH = 0.0;
-    /** The top of the horizontal scroll bar, at the bottom of the part of the editor the window showed last frame (mygo's hbarY). */
+    /** The top of the horizontal scroll bar, at the bottom of the part of the editor the window showed last frame. */
     public float $hbarY = 0.0;
     /** @var array{0: int, 1: int} the first and last lines the last frame showed */
     public array $shown = [0, 0];
@@ -201,7 +201,7 @@ final class Editor implements TextInputClient
      * Moves a selection through changes: a caret with the text inserted
      * at it, and a selection keeping what it holds, the text inserted at
      * its edges left out, as Zed's anchors. A new Sel: selections are
-     * values, as mygo's.
+     * values, as the reference implementation's.
      * @param list<Change> $cs
      */
     public static function mapSel(Sel $s, array $cs): Sel
@@ -218,7 +218,7 @@ final class Editor implements TextInputClient
         return $s;
     }
 
-    /** Copies of selections, which can change without changing them: selections are values, as mygo's. @param list<Sel> $sels @return list<Sel> */
+    /** Copies of selections, which can change without changing them: selections are values, as the reference implementation's. @param list<Sel> $sels @return list<Sel> */
     public static function cloneSels(array $sels): array
     {
         return array_map(fn(Sel $s) => clone $s, $sels);

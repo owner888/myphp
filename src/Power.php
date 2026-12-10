@@ -6,7 +6,7 @@ namespace MyPHP;
 use Closure;
 
 /**
- * Power and session changes (mygo's Power): the system going to sleep and
+ * Power and session changes: the system going to sleep and
  * waking up, the screen locking and unlocking. Listeners run on the main
  * thread; the system is watched from the first one, once the app is
  * ready.
@@ -18,25 +18,25 @@ final class Power
     private static int $next = 0;
     private static bool $watching = false;
 
-    /** Calls $fn when the system is about to sleep (mygo's OnSuspend); returns a function that stops it. */
+    /** Calls $fn when the system is about to sleep; returns a function that stops it. */
     public static function onSuspend(Closure $fn): Closure
     {
         return self::add('suspend', $fn);
     }
 
-    /** Calls $fn when the system woke up (mygo's OnResume): timers stop while it sleeps, so what is due is late. */
+    /** Calls $fn when the system woke up: timers stop while it sleeps, so what is due is late. */
     public static function onResume(Closure $fn): Closure
     {
         return self::add('resume', $fn);
     }
 
-    /** Calls $fn when the screen locks (mygo's OnLockScreen). */
+    /** Calls $fn when the screen locks. */
     public static function onLockScreen(Closure $fn): Closure
     {
         return self::add('lockScreen', $fn);
     }
 
-    /** Calls $fn when the screen unlocks (mygo's OnUnlockScreen). */
+    /** Calls $fn when the screen unlocks. */
     public static function onUnlockScreen(Closure $fn): Closure
     {
         return self::add('unlockScreen', $fn);
@@ -45,7 +45,7 @@ final class Power
     /**
      * Keeps the computer from sleeping while idle, and with $display the
      * display from turning off, as during a long task or while a video
-     * plays, until the function it returns is called (mygo's KeepAwake):
+     * plays, until the function it returns is called:
      *
      *     $release = Power::keepAwake('Exporting the video', false);
      *     try { ... } finally { $release(); }
@@ -58,7 +58,7 @@ final class Power
         return App::backend()->power()->keepAwake($display, $reason);
     }
 
-    /** Whether the computer runs on battery power (mygo's IsOnBattery). */
+    /** Whether the computer runs on battery power. */
     public static function isOnBattery(): bool
     {
         return App::backend()->power()->onBattery();
@@ -70,7 +70,7 @@ final class Power
         return App::backend()->power()->batteryLevel();
     }
 
-    /** How long, in seconds, the user has not used the keyboard or the mouse (mygo's IdleTime). */
+    /** How long, in seconds, the user has not used the keyboard or the mouse. */
     public static function idleTime(): float
     {
         self::needsApp();

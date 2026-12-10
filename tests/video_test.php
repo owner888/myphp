@@ -1,5 +1,5 @@
 <?php
-// Videos (mygo's ui/video_test.go): a video shows each frame as it comes
+// Videos: a video shows each frame as it comes
 // due, asking for the frame with after(), ends at its last frame or plays
 // again when it loops; a paused one holds its frame; one out of the view
 // or out of sight stands and goes on from there; less motion shows the

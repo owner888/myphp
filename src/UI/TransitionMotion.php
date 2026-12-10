@@ -5,7 +5,7 @@ namespace MyPHP\UI;
 
 /**
  * Where a node appearing comes from, or where one going goes, from its
- * place in the layout (mygo's Motion, which is the name of the helpers
+ * place in the layout (the reference implementation's Motion, which is the name of the helpers
  * here): an ElementTransition's enter and exit.
  */
 final class TransitionMotion

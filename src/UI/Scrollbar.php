@@ -7,7 +7,7 @@ namespace MyPHP\UI;
  * The scroll bar of a view that scrolls itself rather than through a
  * scroll container, as a code editor or a terminal does, laid out and
  * painted as a scroll container's are, so that every bar of an app looks
- * alike and follows the theme (Theme::$scrollbar, $scrollbarWidth) (mygo's
+ * alike and follows the theme (Theme::$scrollbar, $scrollbarWidth) (the reference implementation's
  * ui.Scrollbar). The view paints it with Painter::scrollbar() while it
  * shows it, as a container's show while the pointer is over the container
  * or drags a thumb, and maps a drag of the thumb to an offset with thumb()
@@ -111,7 +111,7 @@ final class Scrollbar
         $travel = $inner - $thumb;
         $at = max(0.0, min($travel, $travel * $offset / $range));
         return $horizontal
-            ? [$r[0] + 2 + ($rtl ? $travel - $at : $at), $r[1] + $r[3] - $width - 3, $thumb, $width] // three points in from the edge (mygo's scrollBars), two from the ends
+            ? [$r[0] + 2 + ($rtl ? $travel - $at : $at), $r[1] + $r[3] - $width - 3, $thumb, $width] // three points in from the edge, two from the ends
             : [$rtl ? $r[0] + 3 : $r[0] + $r[2] - $width - 3, $r[1] + 2 + $at, $width, $thumb];
     }
 

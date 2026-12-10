@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Native;
 
 /**
- * Drag regions move the window with a press (mygo's window_drag.go): the
+ * Drag regions move the window with a press: the
  * press of a page's `--app-region: drag`, which the page tells a few
  * milliseconds after the web view got it, or of native UI's
  * Node::dragWindow, which asks while the frame handles the press.

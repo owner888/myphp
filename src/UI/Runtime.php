@@ -46,7 +46,7 @@ final class Runtime
     /** Set by a frame that needs another one right after (a list left a gap). */
     public bool $needsFrame = false;
     private array $clicks = [];     // [x, y, mods, takers] of left mouse-ups this frame (takers: clickTakers())
-    /** The modifiers of the click clicked() last took (mygo's ClickModifiers): Shift, Command. */
+    /** The modifiers of the click clicked() last took: Shift, Command. */
     public int $clickMods = 0;
     private array $rightClicks = []; // [x, y] of right mouse-ups this frame
     private array $middleClicks = []; // and of the middle button's
@@ -58,7 +58,7 @@ final class Runtime
     private array $doubleClicks = []; // [x, y] of second presses this frame
     private bool $consumed = false;
     public int $passes = 0;
-    /** The zooms setZoom takes; others are clamped to them (mygo's minZoom, maxZoom). */
+    /** The zooms setZoom takes; others are clamped to them (the reference implementation's minZoom, maxZoom). */
     public const MIN_ZOOM = 0.25, MAX_ZOOM = 5.0;
     /** The content's zoom (Context::setZoom), 1 for none; and the one the frame being built, or the last, was laid out at, which the window draws and maps the pointer by. @internal Window: $frameZoom */
     public float $zoom = 1.0, $frameZoom = 1.0;
@@ -68,12 +68,12 @@ final class Runtime
     public Closure $openURL;
     /** Moves the window with the mouse (1 click) or zooms or minimizes it (2) for a press on a Node::dragWindow handle; the window sets it. */
     public ?Closure $dragWindow = null;
-    /** Called after a frame in which an Escape came that nothing took (mygo's host escape): a flyout or a panel closes on it. */
+    /** Called after a frame in which an Escape came that nothing took: a flyout or a panel closes on it. */
     public ?Closure $escape = null;
-    /** A touch screen (Android, iOS): a press on nothing to focus takes the focus from a field too, which closes the keyboard, as a tap beside a field is meant on a phone; with a mouse a field keeps it (mygo's). */
+    /** A touch screen (Android, iOS): a press on nothing to focus takes the focus from a field too, which closes the keyboard, as a tap beside a field is meant on a phone; with a mouse a field keeps it. */
     public bool $touch = false;
 
-    /** What plays a haptic (Haptics' kinds), null for the platform's: the tests record them. Not mygo's. */
+    /** What plays a haptic (Haptics' kinds), null for the platform's: the tests record them. Not the reference implementation's. */
     public ?\Closure $playHaptic = null;
 
     /**
@@ -81,7 +81,7 @@ final class Runtime
      * do of themselves (a switch flipped, segments or a menu's choice
      * changed, a row swiped through): 'light' and the other impact
      * styles, or 'selection'. Nothing on the desktop, whose controls
-     * play none. Not mygo's.
+     * play none. Not the reference implementation's.
      */
     public function haptic(string $kind): void
     {
@@ -102,7 +102,7 @@ final class Runtime
     /** Whether the keyboard focus brought the tip rather than the pointer. */
     public bool $tipByFocus = false;
     /**
-     * Which tip shows (mygo's tooltips): the innermost node with a tip
+     * Which tip shows: the innermost node with a tip
      * under the pointer since $tipHoverSince, the one with the keyboard
      * focus since $tipFocusSince, the one whose tip a press or Escape hid
      * until neither the pointer nor the focus is on it, and when a tip
@@ -110,7 +110,7 @@ final class Runtime
      */
     private ?int $tipHover = null, $tipFocus = null, $tipDismissed = null;
     private float $tipHoverSince = 0.0, $tipFocusSince = 0.0, $tipLastShown = -INF;
-    /** How long the pointer rests on a node before its tip shows, and how soon after a tip goes another shows at once, as the pointer moves along a toolbar: Base UI's (mygo's tooltipDelay, tooltipWarm). */
+    /** How long the pointer rests on a node before its tip shows, and how soon after a tip goes another shows at once, as the pointer moves along a toolbar: Base UI's (the reference implementation's tooltipDelay, tooltipWarm). */
     public const TIP_DELAY = 0.6, TIP_WARM = 0.4;
     /** The pointer the window should show over the hovered node. */
     public Cursor $cursor = Cursor::Default;
@@ -123,13 +123,13 @@ final class Runtime
     ];
     private ?Transform $transformIdentity = null;
     private bool $animating = false;
-    /** The time of frames for tests (mygo's clock): nanoseconds, hrtime's when null. */
+    /** The time of frames for tests: nanoseconds, hrtime's when null. */
     public ?Closure $clock = null;
-    /** This frame's time, in nanoseconds (mygo's Context.Now), and its number, from 1 (mygo's frame). */
+    /** This frame's time, in nanoseconds, and its number, from 1. */
     public int $now = 0, $frameNumber = 0;
     /** The frame that Context::disableAnimations shows at once. */
     public int $instantFrame = 0;
-    /** That the desktop asks for less motion (macOS's Reduce Motion, mygo's Preferences.ReduceMotion): the window sets it from App::reduceMotion. */
+    /** That the desktop asks for less motion (macOS's Reduce Motion, the reference implementation's Preferences.ReduceMotion): the window sets it from App::reduceMotion. */
     public bool $reduceMotion = false;
     /** That none of the window shows (covered, minimized, on another space), as the frame builds, and when some of it last showed again (the clock's ns): a video stands out of sight (VideoPlayer::advance). The window sets them. @internal */
     public bool $occluded = false;
@@ -142,18 +142,18 @@ final class Runtime
     public int $dirOverride = 0;
     /** The inspector of the window's nodes, in a window whose developer tools are on (WindowOptions::$devTools); null in others. */
     public ?Inspector $inspector = null;
-    /** @var list<string> the mistakes found while building, the latest MAX_WARNINGS, which the inspector lists (mygo's warnings) */
+    /** @var list<string> the mistakes found while building, the latest MAX_WARNINGS, which the inspector lists */
     public array $warnings = [];
     public const MAX_WARNINGS = 50;
     /** @var array<int, true> the ids of the duplicate keys told of */
     private array $dupKeys = [];
-    /** A duplicate key throws, where it was given, rather than being told once: the tests' (mygo's strict Tester). */
+    /** A duplicate key throws, where it was given, rather than being told once: the tests'. */
     public bool $strict = false;
-    /** MYPHP_DIRECTION, read once: 1 for "ltr", 2 for "rtl", 0 unset (mygo's MYGO_DIRECTION). */
+    /** MYPHP_DIRECTION, read once: 1 for "ltr", 2 for "rtl", 0 unset. */
     private static ?int $envDirection = null;
 
     /**
-     * Whether the window is laid out right to left (mygo's direction): the
+     * Whether the window is laid out right to left: the
      * debugging override, MYPHP_DIRECTION=rtl (or ltr), which lays every
      * window out so to try an interface right to left without translating
      * it, as GTK's GTK_DEBUG=invert-text-dir and Qt's -reverse do, or the
@@ -169,7 +169,7 @@ final class Runtime
         };
     }
     /**
-     * The values that move, by node id and key (mygo's motions,
+     * The values that move, by node id and key (the reference implementation's motions,
      * colorMotions, sequences and anims): kept while their node is built.
      * @var array<int, array<string|int, MotionChannel>>
      */
@@ -182,7 +182,7 @@ final class Runtime
     public array $loops = [];
     /** @var array<int, array<string|int, TimelineState>> the nodes' timelines (Context::timeline) */
     public array $timelines = [];
-    /** The pass of the frame's build being built, from 0: a click that changed state builds the frame again (mygo's pass). */
+    /** The pass of the frame's build being built, from 0: a click that changed state builds the frame again. */
     public int $pass = 0;
     /** @var array<int, Affine> the maps from the layout of last frame's transformed nodes to the window, by id (Node::$world): for the pointer */
     private array $worlds = [];
@@ -202,7 +202,7 @@ final class Runtime
     private ?array $hold = null;
     /** Where the mouse went down this frame, for pressed(); a popover closes on a press outside it. */
     private array $presses = [];
-    /** The modifiers held as the left button last went down (mygo's pressMods). */
+    /** The modifiers held as the left button last went down. */
     public int $pressMods = 0;
     /** @var array<int, array{0: ListState, 1: int}> the first nodes of the rows of the last frame's lists with a selection, by id, with their list and row: a right-click chooses the row under it (chooseRowAt) */
     private array $listRows = [];
@@ -215,15 +215,15 @@ final class Runtime
     /** Each node's place in last frame's record order, and the place of the last node that blocks what was built before it (a modal's backdrop): nodes before it are inert. */
     private array $order = [];
     private int $barrier = 0, $counter = 0;
-    /** The node of the dialog on top in the last frame (a modal's backdrop, which blocks what was built before it), or null: the window's shortcuts built outside it wait (mygo's modal). */
+    /** The node of the dialog on top in the last frame (a modal's backdrop, which blocks what was built before it), or null: the window's shortcuts built outside it wait. */
     public ?int $modal = null;
     /** The overlays of the frame (a popover, a menu, a combobox's options: nodes placed at the root with Node::at), as [order, x, y, w, h]: a point in one reaches no node built before it. */
     private array $overlays = [];
-    /** The overlays built last frame (a popover, a menu, a modal: ids), and for each overlay the node that had the focus as it opened, to give it back as the overlay closes with the focus inside (mygo's openers and restoreFocus). */
+    /** The overlays built last frame (a popover, a menu, a modal: ids), and for each overlay the node that had the focus as it opened, to give it back as the overlay closes with the focus inside. */
     private array $overlayIds = [], $openers = [];
     /** Focus groups: each focusable's group id, the groups' orientation, selects flag and member on, and the member each group focused last. */
     private array $memberOf = [], $groups = [], $groupLast = [];
-    /** State a composite keeps across frames by its node's id (a sidebar's scroll offset and items), as mygo's local state: it goes with its node, unless a router keeps the page it is in. */
+    /** State a composite keeps across frames by its node's id (a sidebar's scroll offset and items), as the reference implementation's local state: it goes with its node, unless a router keeps the page it is in. */
     private array $locals = [];
     /** @var array<int, Declarative\Lifecycle> the onAppear, onDisappear and task of the views shown, by node @internal */
     public array $lifecycles = [];
@@ -251,10 +251,10 @@ final class Runtime
     private array $lastOverlayIds = [];
     /** Whether a frame is being built: a change asks for another pass of it, else for a frame (changed()). */
     private bool $building = false;
-    /** How far, in points, the pointer pressing a node moves before it drags it (mygo's dragStart). */
+    /** How far, in points, the pointer pressing a node moves before it drags it. */
     public const DRAG_START = 4;
     /**
-     * The left press of the pointer (mygo's pressed state): the node it
+     * The left press of the pointer: the node it
      * pressed, the innermost that takes the pointer under it last frame
      * (null for none), its moves (DragTrack), whether it is still down, and
      * once let go since the last frame, whether it moved (released) and how
@@ -267,7 +267,7 @@ final class Runtime
     /** @var array<int, true> the nodes that were draggable last frame (Node::$draggable) */
     private array $draggables = [];
     /**
-     * A value being dragged within the window (mygo's valueDrag): the node
+     * A value being dragged within the window: the node
      * dragging it, the value, where the press took the node (from its top
      * left), the node taking it under the pointer, whether Escape gave it
      * up, and the source's node in the frame, for its copy.
@@ -277,14 +277,14 @@ final class Runtime
     public ?array $valueDrag = null;
     /** The native drag sources of last frame (Node::$dataSource), its native drop targets (Node::$dataTarget), the nodes taking files (Node::$takesFiles). */
     private array $dataSources = [], $dataTargets = [], $fileTargets = [];
-    /** A native drag over the window (mygo's incoming) and the node taking it there; files dragged over a node taking them; transfers and files dropped since the last pass, by node. */
+    /** A native drag over the window and the node taking it there; files dragged over a node taking them; transfers and files dropped since the last pass, by node. */
     private ?DataDragEvent $incoming = null;
     private ?int $dataOver = null, $fileOver = null;
     private array $dataDropped = [], $filesDropped = [];
     /** The formats the drop targets take, as the view was told them last. @var list<string> */
     private array $dropFormats = [];
     /**
-     * The host's native drags (mygo's host): $startDataDrag(Data, local
+     * The host's native drags: $startDataDrag(Data, local
      * value, DragOptions, x, y) starts one, returning what failed or null;
      * $cancelDataDrag() cancels it, its end told the source at once;
      * $setDropFormats(list) tells the view what drops to take;
@@ -294,7 +294,7 @@ final class Runtime
     public ?Closure $startDataDrag = null, $cancelDataDrag = null, $setDropFormats = null, $snapshot = null;
     /** The nodes dragging values last frame (Context::drag) and their values; the nodes taking values (Context::drop, dragOver), by the type they take; the values dropped since the last pass, by the node taking them. */
     private array $dragSources = [], $dropTargets = [], $dropped = [];
-    /** The node around the one pressed that drags a value, which takes the press once it moves (mygo's pressDragger). */
+    /** The node around the one pressed that drags a value, which takes the press once it moves. */
     private ?int $pressDragger = null;
     /** Asks the window for a frame, after a change from outside a frame (a menu item going to another page); the window sets it. */
     public ?Closure $requestFrame = null;
@@ -322,11 +322,11 @@ final class Runtime
      * @var array<string, mixed>
      */
     public array $windowAsks = [];
-    /** @var list<array{t: Toast, key: int, spent: float, at: float}> the toasts, oldest first: how long each showed before $at, in seconds of $now, while the time of the toasts runs; the newest TOASTS show (mygo's toasts) */
+    /** @var list<array{t: Toast, key: int, spent: float, at: float}> the toasts, oldest first: how long each showed before $at, in seconds of $now, while the time of the toasts runs; the newest TOASTS show */
     private array $toasts = [];
     private int $nextToast = 0;
     private bool $toastsPaused = false;
-    /** How long a toast shows, and one with an action, which the user needs time to reach; how many show at once (mygo's toastTime, actionToastTime, toastLimit). */
+    /** How long a toast shows, and one with an action, which the user needs time to reach; how many show at once (the reference implementation's toastTime, actionToastTime, toastLimit). */
     public const TOASTS = 3, TOAST_FOR = 4.0, ACTION_TOAST_FOR = 8.0;
     private const HOLD_DELAY = 0.4, HOLD_RATE = 0.08;
     /** A thumb being dragged: its state, the pointer's last y and content points per thumb point. */
@@ -339,7 +339,7 @@ final class Runtime
     public ?int $focus = null;
     /** Explicit FocusState request for native UI; a desktop host can reclaim keyboard from an embedded page. @internal */
     public ?int $nativeFocusRequest = null;
-    /** Whether the focus came from the keyboard (Tab, the arrows, Enter, Space) and so shows a ring, as mygo's focusVisible; a press hides it. */
+    /** Whether the focus came from the keyboard (Tab, the arrows, Enter, Space) and so shows a ring, as the reference implementation's focusVisible; a press hides it. */
     private bool $focusVisible = false;
     private array $focusables = [];
     /** @var array<int, true> the check boxes, radio buttons and switches among them; and the one Enter was pressed at, which waits for the window's shortcuts */
@@ -367,7 +367,7 @@ final class Runtime
     private float $blinkStart = 0;
     private ?array $blinkSeen = null;
     public const BLINK = 0.5;
-    /** After this long without edits the caret asks for no more frames, stopping on: it blinks on in the frames something else asks for (mygo's). */
+    /** After this long without edits the caret asks for no more frames, stopping on: it blinks on in the frames something else asks for. */
     public const BLINK_FOR = 30.0;
     private ?int $activated = null;
     /** The node the keys or assistive technology clicked this frame, whose tip goes. */
@@ -375,7 +375,7 @@ final class Runtime
     /** What was typed this frame at a focused control that is no field. */
     private string $typed = '';
     private float $typedAt = 0.0;
-    /** Where a field's text starts from its edge: its border, a point, and mygo's Padding(Space(1.5), Space(2.5)) inside it (a border takes room, as mygo's): FIELD_INSET at the sides, FIELD_INSET_Y above and below the text of an area. */
+    /** Where a field's text starts from its edge: its border, a point, and the reference implementation's Padding(Space(1.5), Space(2.5)) inside it (a border takes room, as the reference implementation's): FIELD_INSET at the sides, FIELD_INSET_Y above and below the text of an area. */
     public const FIELD_INSET = 11.0, FIELD_INSET_Y = 7.0;
 
     public function __construct(public Input $input, private ?TextMetrics $metrics = null)
@@ -389,7 +389,7 @@ final class Runtime
         $this->readClipboard = function () use (&$clip): string { return $clip; };
         $data = new Data;
         $this->writeClipboard = function (string $s) use (&$clip, &$data) { $clip = $s; $data = Data::text($s); };
-        $this->writeClipboardData = function (Data $d) use (&$clip, &$data) { // its text, and the data whole, as mygo's headless host keeps
+        $this->writeClipboardData = function (Data $d) use (&$clip, &$data) { // its text, and the data whole, as the reference implementation's headless host keeps
             try { $clip = $d->read(Format::TEXT); } catch (FormatUnavailable) { $clip = ''; }
             $data = $d->formats() === [] ? new Data : $d->materialize($d->formats());
         };
@@ -402,27 +402,27 @@ final class Runtime
         $this->initMenus();
     }
 
-    /** Puts data on the clipboard, each representation of its items in the system's formats (mygo's WriteClipboardData): the window sets it to the system's pasteboard. @var Closure(Data): void */
+    /** Puts data on the clipboard, each representation of its items in the system's formats: the window sets it to the system's pasteboard. @var Closure(Data): void */
     public Closure $writeClipboardData;
 
-    /** Reads the representations of $formats the clipboard holds, of each item (mygo's ReadClipboardData): the window sets it to the system's pasteboard. @var Closure(string ...): Data */
+    /** Reads the representations of $formats the clipboard holds, of each item: the window sets it to the system's pasteboard. @var Closure(string ...): Data */
     public Closure $readClipboardData;
 
-    /** The formats on the clipboard, without reading them, as a paste decides what to read (mygo's ClipboardFormats): the window sets it to the system's pasteboard. @var Closure(): list<string> */
+    /** The formats on the clipboard, without reading them, as a paste decides what to read: the window sets it to the system's pasteboard. @var Closure(): list<string> */
     public Closure $clipboardFormats;
 
-    /** Write text to the clipboard and read it (mygo's Services' WriteClipboard and ReadClipboard), for what edits text itself, as a code editor: the window sets them to the system's pasteboard; without one, a clipboard of the runtime's own. */
+    /** Write text to the clipboard and read it (the reference implementation's Services' WriteClipboard and ReadClipboard), for what edits text itself, as a code editor: the window sets them to the system's pasteboard; without one, a clipboard of the runtime's own. */
     public Closure $writeClipboard, $readClipboard;
     /** When a frame is due of its own accord, as asked by after(): seconds of the clock, or null. */
     private ?float $wakeAt = null;
     /** How many times what was built or painted asked for the next frame (animationFrame): a memo painted asking is painted every frame. */
     private int $frameAsks = 0;
 
-    /** Asks for a frame $seconds from now, for what changes then, as a caret's blink or a hover's delay (mygo's Context.After and Painter.After): the earliest asked since the last frame began. */
+    /** Asks for a frame $seconds from now, for what changes then, as a caret's blink or a hover's delay: the earliest asked since the last frame began. */
     public function after(float $seconds): void
     {
         $at = $this->clockNow() / 1e9 + max(0.0, $seconds);
-        if ($this->painting) { // a drawing's (mygo's Painter.After): a frame that paints again, unless something else changes before
+        if ($this->painting) { // a drawing's: a frame that paints again, unless something else changes before
             if ($this->repaintAt === null || $at < $this->repaintAt) { $this->repaintAt = $at; }
             $this->paintAsked();
             return;
@@ -433,7 +433,7 @@ final class Runtime
     /**
      * @internal Window, Headless: set while the frame's nodes paint, when
      * what asks for frames (animationFrame, after) asks for frames that
-     * only paint again (mygo's repainting and repaintAt)
+     * only paint again
      */
     public bool $painting = false;
     /** What the paint asked for: the next frame at the display's rate (animationFrame), and when drawings change next (after). */
@@ -441,7 +441,7 @@ final class Runtime
     private ?float $repaintAt = null;
 
     /**
-     * Frames that paint again only the drawings that asked (mygo's
+     * Frames that paint again only the drawings that asked (the reference implementation's
      * paintPart, repaintParts): the window's list the frame paints, the
      * draw callbacks of it that asked to be painted again, with where their
      * quads are and the list's state as they began, and the list as it was
@@ -468,13 +468,13 @@ final class Runtime
         return $this->drag === null && $this->valueDrag === null && ($this->inspector === null || !$this->inspector->open);
     }
 
-    /** A drawing painting asked for frames: by itself, as its part, from a draw callback of the window's painting; else with the window whole (mygo's asks). */
+    /** A drawing painting asked for frames: by itself, as its part, from a draw callback of the window's painting; else with the window whole. */
     private function paintAsked(): void
     {
         $this->paintAsks++;
         if (!$this->inPart) { $this->untracked = true; }
     }
-    /** Whether the next frame may paint the last one's nodes again rather than build the view (mygo's redraw), as only drawings asked for it; and the size, scale and zoom the view was built at. */
+    /** Whether the next frame may paint the last one's nodes again rather than build the view, as only drawings asked for it; and the size, scale and zoom the view was built at. */
     private bool $redraw = false;
     private ?array $builtAt = null;
     /** Input::$pushed as the last frame asked for the next: an event since builds the view anew. */
@@ -509,11 +509,11 @@ final class Runtime
         foreach ($fns as $fn) { $fn(); }
     }
 
-    /** Asks for the next frame as soon as the display can show it, for what moves (mygo's AnimationFrame, Painter.AnimationFrame): while the frame is built (Context::animationFrame) or painted. */
+    /** Asks for the next frame as soon as the display can show it, for what moves (the reference implementation's AnimationFrame, Painter.AnimationFrame): while the frame is built (Context::animationFrame) or painted. */
     public function animationFrame(): void
     {
         $this->frameAsks++;
-        if ($this->painting) { // a drawing that moves (mygo's Painter.AnimationFrame): frames that only paint again
+        if ($this->painting) { // a drawing that moves: frames that only paint again
             $this->repaintFull = true;
             $this->paintAsked();
         } elseif ($this->building) { // asked as the frame is built: kept past its end, which clears what came before
@@ -526,7 +526,7 @@ final class Runtime
     /** The most frames a second the drawings that move ask for with Painter::animationFrameRate, in this frame. */
     private float $repaintRate = 0.0;
 
-    /** animationFrame() for a drawing that moves as smoothly at $fps frames a second, while painted (mygo's Painter.AnimationFrameRate; Painter::animationFrameRate says more). */
+    /** animationFrame() for a drawing that moves as smoothly at $fps frames a second, while painted (the reference implementation's Painter.AnimationFrameRate; Painter::animationFrameRate says more). */
     public function animationFrameRate(float $fps): void
     {
         $this->frameAsks++;
@@ -536,7 +536,7 @@ final class Runtime
 
     /**
      * The refreshes of a display of $hz a second the next frame comes after
-     * (mygo's engine.pace): 1, the next refresh, while anything asks for a
+     *: 1, the next refresh, while anything asks for a
      * frame at the display's rate (needsFrame), else every so many, the
      * most that still give the frames a second the drawings ask for
      * (animationFrameRate), so that they come evenly, as a 120 Hz display
@@ -545,7 +545,7 @@ final class Runtime
      */
     public function pace(float $hz): ?int
     {
-        // The next frame may only paint again while nothing but drawings asked for it (mygo's next): what else asks builds the view.
+        // The next frame may only paint again while nothing but drawings asked for it: what else asks builds the view.
         $this->redraw = !$this->needsFrame && ($this->repaintFull || $this->repaintRate > 0 || $this->repaintAt !== null);
         $this->pushedSeen = $this->input->pushed;
         if ($this->needsFrame || $this->repaintFull) { return 1; }
@@ -553,7 +553,7 @@ final class Runtime
         return $hz > 0 ? max(1, (int)($hz / $this->repaintRate + 0.05)) : 1; // a display of 59.94 Hz draws 30 frames a second every 2
     }
 
-    /** Whether the frame pace() asked for only paints again (mygo's redraw): the drawings alone asked for it. @internal Window */
+    /** Whether the frame pace() asked for only paints again: the drawings alone asked for it. @internal Window */
     public function repaints(): bool
     {
         return $this->redraw;
@@ -561,7 +561,7 @@ final class Runtime
 
     /**
      * Whether the frame to draw may paint the last frame's nodes again
-     * rather than build the view (mygo's surfaceFrame): only drawings asked
+     * rather than build the view: only drawings asked
      * for it since the last frame (repaints()), and the window has the
      * size, scale and zoom the view was built at, $at, no input came, and
      * nothing asked for a frame built anew. @param array{0: float, 1: float, 2: float} $at @internal Window
@@ -575,7 +575,7 @@ final class Runtime
     /**
      * Begins a frame that paints the last frame's nodes again, at the time
      * of this one, for drawings that move with it while nothing else
-     * changed (mygo's repaintFrame): the view is neither built nor laid out,
+     * changed: the view is neither built nor laid out,
      * so what moves costs only its painting. Its timers stay as the last
      * frame built armed them. @internal Window, Headless
      */
@@ -593,7 +593,7 @@ final class Runtime
         $this->builtAt = [...$at, $this->frameZoom];
     }
 
-    /** Whether a refresh $elapsed seconds after the last frame began is when a frame that comes every $every refreshes of a display of $hz is due: half a refresh early at most, as refreshes come a little late or early (mygo's paceSkips). @internal Metal */
+    /** Whether a refresh $elapsed seconds after the last frame began is when a frame that comes every $every refreshes of a display of $hz is due: half a refresh early at most, as refreshes come a little late or early. @internal Metal */
     public static function due(int $every, float $elapsed, float $hz): bool
     {
         return $every <= 1 || $hz <= 0 || $elapsed >= ($every - 0.5) / $hz;
@@ -623,7 +623,7 @@ final class Runtime
         $this->outsideSaid = [];
         $now = hrtime(true);
         $this->frameNumber++;
-        $this->metrics?->textSystem()->setLanguage(\MyPHP\App::locale()); // text naming no language is in the app's (mygo's Style.Lang from the locale)
+        $this->metrics?->textSystem()->setLanguage(\MyPHP\App::locale()); // text naming no language is in the app's
         $this->now = $this->clockNow();
         if ($this->pointerPress !== null && !$this->pointerPress['down']) {
             $this->pointerPress = null; // the frame after it was let go saw it
@@ -653,7 +653,7 @@ final class Runtime
                         break;
                     }
                     if (($t = $this->pressTarget($e[1], $e[2])) !== null && isset($this->menuNodes[$t]) && ($this->menuNodes[$t] & 2) !== 0) {
-                        $this->pressAt($e[1], $e[2]); // the focus as any press moves it, none inside what keeps it (Node::keepFocus), as mygo's pointerDown
+                        $this->pressAt($e[1], $e[2]); // the focus as any press moves it, none inside what keeps it (Node::keepFocus), as the reference implementation's pointerDown
                         $this->openMenuButton($t); // a menu button's menu opens as it goes down, and takes the release
                         $this->menuRelease = true;
                         break;
@@ -679,7 +679,7 @@ final class Runtime
                         $this->fields[$this->focus][0]->{$e[4] === 2 ? 'selectWord' : 'selectLine'}(); // a double click takes the word, a triple the line
                     }
                     $this->hold = [$e[1], $e[2], $this->now / 1e9, 0, false, $e[1], $e[2]];
-                    foreach ($this->steppers as $id => $_) { // a press on a stepper's half steps it at once, though released before the frame is built (mygo's stepper press)
+                    foreach ($this->steppers as $id => $_) { // a press on a stepper's half steps it at once, though released before the frame is built
                         if (!isset($this->disabledIds[$id]) && ($dir = $this->holding($id)) !== 0) { $this->steps[$id] = ($this->steps[$id] ?? 0) + $dir; $this->hold[3] = 1; }
                     }
                     $this->pointerPress = ['id' => $this->pressTarget($e[1], $e[2]), 'track' => new DragTrack($e[6] ?? $this->now, $e[1], $e[2]), 'down' => true, 'released' => false, 'v' => [0.0, 0.0], 'chain' => $this->hitChain($e[1], $e[2])];
@@ -693,7 +693,7 @@ final class Runtime
                     }
                     break;
                 case 'up':
-                    $pressedHere = $this->input->mouseDown; // a release whose press was elsewhere (another window, the Dock opening this one under the pointer) clicks nothing, as mygo's Clicked asks for both
+                    $pressedHere = $this->input->mouseDown; // a release whose press was elsewhere (another window, the Dock opening this one under the pointer) clicks nothing, as the reference implementation's Clicked asks for both
                     $this->input->mouseDown = false;
                     $this->selection->dragging = false;
                     $this->sliding = null;
@@ -745,7 +745,7 @@ final class Runtime
                         [$state, $last, $ratio, $horizontal, $from, $reach, $travel] = $this->drag;
                         if ($state instanceof ListState && !$horizontal) {
                             // As far through the rows as the thumb along its track, from where it started, though the rows measured
-                            // meanwhile change how far they go; the end of the track shows the end (mygo's dragTo).
+                            // meanwhile change how far they go; the end of the track shows the end.
                             $along = ($reach > 0 ? $from / $reach : 0.0) + ($travel > 0 ? ($e[2] - $last) / $travel : 0.0);
                             if ($along >= 1) { $state->scrollToEnd(); } else { $state->scrollToOffset(max(0.0, $along) * $state->extent()[1]); }
                         } elseif ($horizontal) {
@@ -795,7 +795,7 @@ final class Runtime
                         break;
                     }
                     if (($e[3] & Key::MODIFIERS) === Key::COMMAND && in_array(strtolower($e[1]), ['a', 'c'], true) && $this->textSelectionCommand(strtolower($e[1]) === 'a' ? 'selectAll' : 'copy')) {
-                        $this->keys[array_key_last($this->keys)][3] = true; // Cmd+A and Cmd+C on selectable text (mygo's textSelectionKey)
+                        $this->keys[array_key_last($this->keys)][3] = true; // Cmd+A and Cmd+C on selectable text
                     }
                     break;
                 case 'keyup':
@@ -820,7 +820,7 @@ final class Runtime
                         $this->openMenuButton($this->focus, true); // and Space
                         if ($this->keys !== []) { $this->keys[array_key_last($this->keys)][3] = true; }
                     } elseif ($e[1] === ' ' && $this->focus !== null && !isset($this->fields[$this->focus]) && $this->now / 1e9 - $this->typedAt >= 1.0) {
-                        $this->activated = $this->focus; // space presses a focused button; within a second of letters typed at it, it is typed too (mygo's typePause)
+                        $this->activated = $this->focus; // space presses a focused button; within a second of letters typed at it, it is typed too
                         $this->focusVisible = true;
                         if ($this->keys !== []) { $this->keys[array_key_last($this->keys)][3] = true; }
                     } elseif ($this->focus !== null && !isset($this->fields[$this->focus])) {
@@ -871,7 +871,7 @@ final class Runtime
             $this->doubleClicks = [];
             $this->keyUps = []; $this->buttonPresses = []; // the pass told them
             if ($this->pointerPress !== null) {
-                $this->pointerPress['released'] = false; // the pass handled the release (mygo's forgetInput)
+                $this->pointerPress['released'] = false; // the pass handled the release
             }
             $this->dropped = []; $this->dataDropped = []; $this->filesDropped = [];
         }
@@ -881,7 +881,7 @@ final class Runtime
         $this->revealIDs = []; // the frame's last pass showed them
         $this->resolveMenu();
         $this->dropped = []; $this->dataDropped = []; $this->filesDropped = []; // dropped on nodes the frame did not build
-        foreach ($this->keys as $i => $k) { // Escape hides the tip that shows, before what else takes it (mygo's tip OverlayShortcut)
+        foreach ($this->keys as $i => $k) { // Escape hides the tip that shows, before what else takes it
             if ($this->tip !== null && !$k[3] && $k[1] === Key::ESCAPE && $k[2] === 0) { $this->dismissTip(); $this->keys[$i][3] = true; }
         }
         if ($this->escape !== null) {
@@ -899,10 +899,10 @@ final class Runtime
             }
         }
         $keyScrolled = false;
-        foreach ($this->keys as $k) { // a key nothing took scrolls, as browsers' (mygo's scrollKey)
+        foreach ($this->keys as $k) { // a key nothing took scrolls, as browsers'
             if (!$k[3] && $this->scrollKey($k[1], $k[2])) { $keyScrolled = true; }
         }
-        // What the frame moves under a pointer standing still hovers (mygo's rehover): a row taking the place of one
+        // What the frame moves under a pointer standing still hovers: a row taking the place of one
         // removed sends no event that would. The control under it, by last frame's rects and by this frame's: another
         // asks for the frame that shows it hovering. Not while a press holds the hover.
         $still = $this->input->mouseInside && $this->drag === null && !($this->pointerPress['down'] ?? false);
@@ -943,7 +943,7 @@ final class Runtime
             $this->needsFrame = true;
         }
         if ($this->drag !== null || ($this->input->mouseInside && $this->overScrollbar($this->input->mouseX, $this->input->mouseY))) {
-            $this->cursor = Cursor::Default; // a scroll bar's track, and its thumb dragged wherever the pointer goes, show the arrow, not the cursor of the text under it (mygo's 166f789)
+            $this->cursor = Cursor::Default; // a scroll bar's track, and its thumb dragged wherever the pointer goes, show the arrow, not the cursor of the text under it
         }
         $this->syncTextSelection();
         foreach ($this->locals as $id => $_) { // a node not built takes its state with it, but in a page a router keeps
@@ -969,7 +969,7 @@ final class Runtime
             }
         }
         unset($moving);
-        if ($this->focus !== null && !$this->reachable($this->focus)) { // the focus was behind what now blocks it: into its first control, or none (mygo's Modal)
+        if ($this->focus !== null && !$this->reachable($this->focus)) { // the focus was behind what now blocks it: into its first control, or none
             $this->focus = array_find($this->focusables, $this->reachable(...));
         }
         $this->needsFrame = $this->needsFrame || $this->zoom !== $this->frameZoom // zoomed in the last pass: built at the new size in the next frame
@@ -992,7 +992,7 @@ final class Runtime
         $was = $this->input->client;
         [$this->input->client, $this->input->inputMethod] = $this->focus !== null && isset($this->textClients[$this->focus]) ? $this->textClients[$this->focus] : [null, true];
         if ($was !== null && $was !== $this->input->client && $was->markedRange() !== null) {
-            $was->unmarkText(); // the focus left it composing: what was composed stays, no longer marked (mygo's focus loss)
+            $was->unmarkText(); // the focus left it composing: what was composed stays, no longer marked
         }
         if ($this->input->client !== null) { $this->input->clientOrigin = [$this->rects[$this->focus][0], $this->rects[$this->focus][1]]; }
         $this->input->world = $this->focus !== null ? $this->worldOf($this->focus) : Affine::identity(); // the caret and the client's rectangles show through the focused node's transforms
@@ -1040,7 +1040,7 @@ final class Runtime
         }
     }
 
-    /** Whether the focused field's caret is in the shown half of its blink: it blinks for as long as frames come, an animation's after it has rested too, as mygo's and the Mac's. */
+    /** Whether the focused field's caret is in the shown half of its blink: it blinks for as long as frames come, an animation's after it has rested too, as the reference implementation's and the Mac's. */
     public function caretVisible(): bool
     {
         $phase = hrtime(true) / 1e9 - $this->blinkStart;
@@ -1049,13 +1049,13 @@ final class Runtime
 
     private bool $tipPending = false;
 
-    /** Whether the window is the key window, as of the frame: one that lost the keyboard lets go of the modifiers held, whose releases go to the window that has it (mygo's SetFocused). */
+    /** Whether the window is the key window, as of the frame: one that lost the keyboard lets go of the modifiers held, whose releases go to the window that has it. */
     public function setWindowFocus(bool $on): void
     {
         if (!$on && $this->windowFocus) {
             $this->input->mods = 0; // keys let go of elsewhere never come back up here
             $this->selection->dragging = false;
-            if ($this->input->mouseDown) { // its release will not come (mygo's SurfaceBlur): a node taking its input gets one now, and the press ends, clicking nothing
+            if ($this->input->mouseDown) { // its release will not come: a node taking its input gets one now, and the press ends, clicking nothing
                 if ($this->captured !== null) {
                     $up = ['up', $this->input->mouseX, $this->input->mouseY, $this->capturedButton, 1, 0];
                     $this->deliver($up);
@@ -1086,7 +1086,7 @@ final class Runtime
     }
 
     /**
-     * Decides the tip that shows after the frame (mygo's showTooltip): the
+     * Decides the tip that shows after the frame: the
      * innermost node with one under the pointer once it rested there
      * TIP_DELAY, at once within TIP_WARM of another tip going, or the one
      * with the keyboard focus from the keyboard, whichever came last. A
@@ -1125,11 +1125,11 @@ final class Runtime
     public function nextWake(): ?float
     {
         $build = $this->buildWake();
-        $paint = $this->repaintAt === null ? null : max(0.0, $this->repaintAt - $this->clockNow() / 1e9); // a drawing's (mygo's repaintAt)
+        $paint = $this->repaintAt === null ? null : max(0.0, $this->repaintAt - $this->clockNow() / 1e9); // a drawing's
         return $build === null ? $paint : ($paint === null ? $build : min($build, $paint));
     }
 
-    /** Whether the frame nextWake() asks for only paints again: a drawing's change comes first (mygo's repaintDue), and only drawings asked for frames. @internal Window */
+    /** Whether the frame nextWake() asks for only paints again: a drawing's change comes first, and only drawings asked for frames. @internal Window */
     public function wakeRepaints(): bool
     {
         if (!$this->redraw || $this->repaintAt === null) { return false; }
@@ -1174,7 +1174,7 @@ final class Runtime
 
     /**
      * Where the last frame showed web views, in the order it painted them
-     * (mygo's webPlaces): the view, its node, its frame and the part of it
+     *: the view, its node, its frame and the part of it
      * that shows, in the window's points. The painter notes them.
      * @var list<array{view: object, id: int, frame: array{0: float, 1: float, 2: float, 3: float}, clip: array{0: float, 1: float, 2: float, 3: float}, seq: int}>
      */
@@ -1203,7 +1203,7 @@ final class Runtime
      * a material's node holds paints in a view over them (iOS's: a
      * UIVisualEffectView blurs what the Metal layer under it shows, the page
      * itself): a systemMaterial node's painting is recorded in $overPaints
-     * for that view, and leaves no hole. Not mygo's.
+     * for that view, and leaves no hole. Not the reference implementation's.
      */
     public bool $overLayer = false, $paintingOver = false;
     /** @var list<array{node: Node, world: Affine, opacity: float, clip: array, mask: mixed}> the material nodes the frame met, to paint over the materials (overLayer) */
@@ -1215,16 +1215,16 @@ final class Runtime
     public array $underPaints = [];
     /** @internal while the window paints its layer under the materials */
     public bool $paintingUnder = false;
-    /** @internal the nodes painting skipped as their ink showed nowhere (Painter::paintNode), for tests (mygo's culled) */
+    /** @internal the nodes painting skipped as their ink showed nowhere (Painter::paintNode), for tests */
     public int $culled = 0;
 
-    /** Whether the focus came from the keyboard, as Tab moving it onto a web view's node, which enters its page from its first element, or its last with Shift (mygo's TabInto). */
+    /** Whether the focus came from the keyboard, as Tab moving it onto a web view's node, which enters its page from its first element, or its last with Shift. */
     public function focusFromKeyboard(): bool
     {
         return $this->focusVisible;
     }
 
-    /** The web view that takes the pointer at ($x, $y) (mygo's webViewAt): one shown there, whose node is what takes the pointer there, nothing painted over it taking it. */
+    /** The web view that takes the pointer at ($x, $y): one shown there, whose node is what takes the pointer there, nothing painted over it taking it. */
     public function webViewAt(float $x, float $y): ?object
     {
         $top = $this->pressTarget($x, $y);
@@ -1240,7 +1240,7 @@ final class Runtime
     /**
      * The boxes, within $clip, of the nodes built after the web view's node
      * $id last frame that take the pointer, which paint over its page
-     * (mygo's webPlace.covers): a host that cannot ask webViewAt() as the
+     *: a host that cannot ask webViewAt() as the
      * pointer moves (GTK's input shapes) lets the page have the rest of
      * the clip. Boxes inside one found already add nothing.
      * @param array{0: float, 1: float, 2: float, 3: float} $clip
@@ -1274,7 +1274,7 @@ final class Runtime
         return $out;
     }
 
-    /** The innermost node under ($x, $y) last frame that takes the pointer (mygo's interactive): clickable, focusable, draggable, a field, a link or a slider; null for none. */
+    /** The innermost node under ($x, $y) last frame that takes the pointer: clickable, focusable, draggable, a field, a link or a slider; null for none. */
     public function pressTarget(float $x, float $y): ?int
     {
         $best = null; $at = -1;
@@ -1355,7 +1355,7 @@ final class Runtime
         return null;
     }
 
-    /** Starts dragging the value of the source pressed once the pointer moved far enough, and follows the node taking it under the pointer (mygo's dragMove). */
+    /** Starts dragging the value of the source pressed once the pointer moved far enough, and follows the node taking it under the pointer. */
     private function dragMove(float $x, float $y): void
     {
         $p = &$this->pointerPress;
@@ -1409,7 +1409,7 @@ final class Runtime
         return isset($this->dragSources[$id]) || isset($this->dataSources[$id]);
     }
 
-    /** Hands the drag of source $src to the system (mygo's dragMove with a data source): the data made now, its own value offered to this process's targets; its end clears it, and tells the source. */
+    /** Hands the drag of source $src to the system (the reference implementation's dragMove with a data source): the data made now, its own value offered to this process's targets; its end clears it, and tells the source. */
     private function startNative(int $src, array $source, float $x, float $y, float $lx, float $ly): void
     {
         [$make, $o] = $source;
@@ -1431,7 +1431,7 @@ final class Runtime
     /**
      * The image of node $id as the last frame showed it, its visible part
      * at one pixel a point, at most 512 on a side, and the point of it the
-     * press at ($lx, $ly) in the node took (mygo's dataPreview); none for
+     * press at ($lx, $ly) in the node took; none for
      * a node showing nothing.
      *
      * @return array{0: ?Image, 1: array{0: int, 1: int}}
@@ -1450,7 +1450,7 @@ final class Runtime
     }
 
     /**
-     * The innermost node at ($x, $y) taking the native drag $d (mygo's
+     * The innermost node at ($x, $y) taking the native drag $d (the reference implementation's
      * dataTargetAt), with $d's effect and the formats it takes set: a node
      * taking its local value by type, else by its formats and operations.
      */
@@ -1484,7 +1484,7 @@ final class Runtime
         return null;
     }
 
-    /** A native drag over ($x, $y): whether a node takes it there, which then shows it (mygo's dataDragOver). */
+    /** A native drag over ($x, $y): whether a node takes it there, which then shows it. */
     public function dataDragOver(float $x, float $y, DataDragEvent $d): bool
     {
         $this->incoming = $d;
@@ -1503,7 +1503,7 @@ final class Runtime
         }
     }
 
-    /** A native drag dropped at ($x, $y): whether a node took it, its value by type or the formats it takes, read now (mygo's dataDrop). */
+    /** A native drag dropped at ($x, $y): whether a node took it, its value by type or the formats it takes, read now. */
     public function dataDrop(float $x, float $y, DataDragEvent $d): bool
     {
         $this->clearDataOver();
@@ -1557,7 +1557,7 @@ final class Runtime
         return $best;
     }
 
-    /** Files dragged from another app over ($x, $y), or out of the window for negative coordinates: whether a node takes them there (mygo's fileDrag). */
+    /** Files dragged from another app over ($x, $y), or out of the window for negative coordinates: whether a node takes them there. */
     public function fileDrag(float $x, float $y): bool
     {
         $over = $x >= 0 && $y >= 0 ? $this->fileTarget($x, $y) : null;
@@ -1568,7 +1568,7 @@ final class Runtime
         return $over !== null;
     }
 
-    /** Files dropped at ($x, $y): whether a node took them (mygo's fileDrop). @param list<string> $paths */
+    /** Files dropped at ($x, $y): whether a node took them. @param list<string> $paths */
     public function fileDrop(float $x, float $y, array $paths): bool
     {
         $this->fileDrag(-1, -1);
@@ -1597,7 +1597,7 @@ final class Runtime
         return $this->fileOver === $id;
     }
 
-    /** Tells the view the formats the drop targets take, when they changed (mygo's syncDropFormats): files, URLs and this process's drags always. */
+    /** Tells the view the formats the drop targets take, when they changed: files, URLs and this process's drags always. */
     private function syncDropFormats(): void
     {
         $formats = [Format::FILE_LIST, Format::URI_LIST, Format::DRAG_SESSION];
@@ -1625,7 +1625,7 @@ final class Runtime
         return $best;
     }
 
-    /** Drops the value dragged on the node taking it under ($x, $y), and reports whether a drag ended, which is no click (mygo's dragEnd). */
+    /** Drops the value dragged on the node taking it under ($x, $y), and reports whether a drag ended, which is no click. */
     private function dragEnd(float $x, float $y): bool
     {
         $d = $this->valueDrag;
@@ -1643,11 +1643,11 @@ final class Runtime
         return true;
     }
 
-    /** Scrolls the scrolling container under the pointer while a value is dragged near its top or bottom edge, faster nearer to it (mygo's dragScroll). */
+    /** Scrolls the scrolling container under the pointer while a value is dragged near its top or bottom edge, faster nearer to it. */
     private function dragScroll(): void
     {
         $d = $this->valueDrag;
-        if ($this->incoming !== null) { // a native drag over the window, from another app or this one, tells of itself only by its destination events: its target follows the content that scrolled under a still pointer (mygo's 8049993)
+        if ($this->incoming !== null) { // a native drag over the window, from another app or this one, tells of itself only by its destination events: its target follows the content that scrolled under a still pointer
             $over = $this->dataTargetAt($this->input->mouseX, $this->input->mouseY, $this->incoming);
             if ($over !== $this->dataOver) { $this->dataOver = $over; $this->changed(); }
         } elseif ($d === null || $d['canceled'] || $d['native']) {
@@ -1764,7 +1764,7 @@ final class Runtime
         return $this->pointerPress !== null && $this->pointerPress['id'] === $id ? $this->pointerPress : null;
     }
 
-    /** Whether the pointer holds node $id down; the frame the press lands in builds again, so that what the press chose shows in it (mygo's Pressed). */
+    /** Whether the pointer holds node $id down; the frame the press lands in builds again, so that what the press chose shows in it. */
     public function holds(int $id): bool
     {
         if (($this->pressOf($id)['down'] ?? false) !== true) { return false; }
@@ -1858,12 +1858,12 @@ final class Runtime
         return null;
     }
 
-    /** @var list<array{0: ?Node, 1: string, 2: Closure, 3: int|string, 4: int, 5: ?Handle}> what Node::onClick and the others ask for this pass: the node (none for the window's shortcuts, or a handle's, resolved once the pass is built), the kind, what runs, the key and its modifiers (mygo's actions) */
+    /** @var list<array{0: ?Node, 1: string, 2: Closure, 3: int|string, 4: int, 5: ?Handle}> what Node::onClick and the others ask for this pass: the node (none for the window's shortcuts, or a handle's, resolved once the pass is built), the kind, what runs, the key and its modifiers */
     private array $actions = [];
     /** @var list<\WeakReference<Handle>> the handles bound in this window */
     private array $focusHandles = [];
 
-    /** Runs $fn after this pass's build when $kind ('click', 'change', 'submit', 'shortcut') happens to $n, to the node $handle is bound to in the pass, or, with neither, a shortcut of the window (mygo's actions). */
+    /** Runs $fn after this pass's build when $kind ('click', 'change', 'submit', 'shortcut') happens to $n, to the node $handle is bound to in the pass, or, with neither, a shortcut of the window. */
     public function addAction(?Node $n, string $kind, Closure $fn, int|string $key = 0, int $mods = 0, ?Handle $handle = null): void
     {
         $this->actions[] = [$n, $kind, $fn, $key, $mods, $handle];
@@ -1914,7 +1914,7 @@ final class Runtime
         return null;
     }
 
-    /** The fields bound to the focus, after the pass is built (mygo's applyFocusBindings): a value the app set asks for the focus, waiting while its control is not built; the user's focus otherwise sets the field. Whether either changed. */
+    /** The fields bound to the focus, after the pass is built: a value the app set asks for the focus, waiting while its control is not built; the user's focus otherwise sets the field. Whether either changed. */
     private function applyFocusBindings(): bool
     {
         $changed = false;
@@ -1955,7 +1955,7 @@ final class Runtime
         return $changed;
     }
 
-    /** The members of each field the frame's last pass bound, which focusedValue reads (mygo's commitFocusBindings). */
+    /** The members of each field the frame's last pass bound, which focusedValue reads. */
     private function commitFocusBindings(): void
     {
         foreach ($this->focusFields as &$f) {
@@ -1964,7 +1964,7 @@ final class Runtime
         unset($f);
     }
 
-    /** Gives the focus to the controls whose handles asked for it, bound in this pass and not disabled (mygo's applyFocusRequests); whether one took it. */
+    /** Gives the focus to the controls whose handles asked for it, bound in this pass and not disabled; whether one took it. */
     private function applyFocusRequests(): bool
     {
         $took = false;
@@ -1980,7 +1980,7 @@ final class Runtime
         return $took;
     }
 
-    /** Runs the actions whose input came, changes and submissions first, as mygo's runNoticeActions and runActions; whether one ran. */
+    /** Runs the actions whose input came, changes and submissions first, as the reference implementation's runNoticeActions and runActions; whether one ran. */
     private function runActions(): bool
     {
         $ran = [];
@@ -2009,7 +2009,7 @@ final class Runtime
     /** @var list<\Closure(): void> what openURLThen gives its done, before the next frame builds */
     private array $opened = [];
 
-    /** Opens $url with the system, and gives $done what came of it, the error or null, before the next frame builds, which then shows what it changed (mygo's OpenURLThen); without $done an error goes unheard, as mygo's OpenURL drops it. */
+    /** Opens $url with the system, and gives $done what came of it, the error or null, before the next frame builds, which then shows what it changed; without $done an error goes unheard, as the reference implementation's OpenURL drops it. */
     public function openURLThen(string $url, ?Closure $done = null): void
     {
         $err = null;
@@ -2032,7 +2032,7 @@ final class Runtime
     }
 
     /**
-     * Zooms the window's content by $z (Context::setZoom, mygo's SetZoom):
+     * Zooms the window's content by $z (Context::setZoom, the reference implementation's SetZoom):
      * NaN or none is 1, others clamped to MIN_ZOOM to MAX_ZOOM. The frame
      * being built is of the old zoom: another pass builds it at the new
      * size, or the next frame when this is its last.
@@ -2070,7 +2070,7 @@ final class Runtime
         $this->activated = $id;
     }
 
-    /** Shows $t, or changes the toast of its id, which shows anew, and returns its id (mygo's AddToast). */
+    /** Shows $t, or changes the toast of its id, which shows anew, and returns its id. */
     public function addToast(Toast $t): string
     {
         $this->nextToast++;
@@ -2090,7 +2090,7 @@ final class Runtime
         return $t->id;
     }
 
-    /** Closes the toast of $id, or every toast for '', and runs their onClose (mygo's CloseToast). */
+    /** Closes the toast of $id, or every toast for '', and runs their onClose. */
     public function closeToast(string $id): void
     {
         $closed = [];
@@ -2205,7 +2205,7 @@ final class Runtime
             if ($n->memo === 2 && $this->memoReplay($n, $args)) { return; }
             $mark = $this->memoRecordBegin();
         }
-        $hidden = $hidden || $n->invisible; // in its room, but showing nothing and taking neither the pointer nor the focus (mygo's Invisible)
+        $hidden = $hidden || $n->invisible; // in its room, but showing nothing and taking neither the pointer nor the focus
         $this->rects[$n->id] = [$n->x, $n->y, $n->w, $n->h];
         if ($this->touchMenu !== null && $n->id === ($this->touchMenu['target'] ?? 0)) { // what a phone's context menu lifts (Context::touchMenu): the cell around, else the node; on the color behind it
             $this->liftNode = $this->recordCell ?? $n;
@@ -2229,7 +2229,7 @@ final class Runtime
         $disabled = $n->disabled || $n->disabledIn;
         $ignoring = $n->ignoreInput || $n->ignoringIn;
         if ($disabled) { $this->disabledIds[$n->id] = true; }
-        if ($ignoring) { // it shows and reads to assistive technology, but takes neither the pointer nor the focus (mygo's ignoreInput)
+        if ($ignoring) { // it shows and reads to assistive technology, but takes neither the pointer nor the focus
             $this->passing[$n->id] = true;
             if ($this->focus === $n->id) { $this->focus = null; }
         } elseif ($n->hitTestable && !$hidden) {
@@ -2261,7 +2261,7 @@ final class Runtime
         }
         $tId = $this->transformIdentity ??= Transform::identity();
         $tAt = ($n->pose === null && !$n->poseM->set && $n->transform === $tId) ? $n->poseM : $n->transformAt();
-        $n->world = $parent === null ? $tAt : ($parent->world->set ? $parent->world->mul($tAt) : $tAt); // its transform after its ancestors' (mygo's world)
+        $n->world = $parent === null ? $tAt : ($parent->world->set ? $parent->world->mul($tAt) : $tAt); // its transform after its ancestors'
         if ($n->world->set) {
             $this->worlds[$n->id] = $n->world;
             [$bx, $by, $bw, $bh] = $n->world->bounds($n->x, $n->y, $n->w, $n->h); // as it shows in the window
@@ -2277,11 +2277,11 @@ final class Runtime
         if ($vx1 > $vx && $vy1 > $vy && !($n->backface && $n->transform->facesAway()) && !$hidden) {
             $this->shown[$n->id] = true;
         }
-        $this->visible[$n->id] = [$vx, $vy, $vx1 > $vx ? $vx1 - $vx : 0.0, $vy1 > $vy ? $vy1 - $vy : 0.0]; // as it shows, clipped (mygo's vx, vy, vw, vh)
+        $this->visible[$n->id] = [$vx, $vy, $vx1 > $vx ? $vx1 - $vx : 0.0, $vy1 > $vy ? $vy1 - $vy : 0.0]; // as it shows, clipped (the reference implementation's vx, vy, vw, vh)
         if ($clipper !== 0) { $this->clippedBy[$n->id] = $clipper; }
         $scrollClips = $n->scroll !== null && !$n->scrollUnclipped;
         $axes = ($scrollClips ? Node::CLIP_X | Node::CLIP_Y : 0) | $n->clip;
-        if ($axes !== 0 && $parent !== null) { // what is inside it takes the pointer only within it, in its own layout (mygo's clip chain)
+        if ($axes !== 0 && $parent !== null) { // what is inside it takes the pointer only within it, in its own layout
             $this->clipAxes[$n->id] = $axes;
             $clipper = $n->id;
         }
@@ -2346,7 +2346,7 @@ final class Runtime
                 $n->url !== null => Cursor::Pointer,
                 $field => Cursor::Text,
                 $n->cursor !== null => $n->cursor,
-                default => Cursor::Default, // a cursor around stops at what is clicked, which has its own (mygo's cursor of clickable elements)
+                default => Cursor::Default, // a cursor around stops at what is clicked, which has its own
             };
         }
         if ($n->wraps ? abs($n->w - $n->wrapWidth) > 0.5 : ($n->wrapLast && $parent !== null && abs($parent->w - 2 * $parent->padX() - $n->wrapWidth) > 0.5)) {
@@ -2372,7 +2372,7 @@ final class Runtime
         }
         if ($n->scroll !== null) {
             if ($n->hideScrollbars && $this->drag !== null && $this->drag[0] === $n->scroll) {
-                $this->drag = null; // its bars hid as one was dragged: it lets go (mygo's)
+                $this->drag = null; // its bars hid as one was dragged: it lets go
             }
             if ($this->showScrollbar($n)) {
                 $this->barsShown[$n->id] = true; // its bars show this frame, as the painter draws them: a press on them is theirs next frame
@@ -2410,7 +2410,7 @@ final class Runtime
     }
 
     /**
-     * Sets $n's ink once those of the nodes inside it are set (mygo's
+     * Sets $n's ink once those of the nodes inside it are set (the reference implementation's
      * setInk): the union of the areas in which each paints its own content,
      * its box grown by its shadows' reach and 4 points (a focus ring), as it
      * shows in the window, through its transform, so that painting, where none of it
@@ -2449,7 +2449,7 @@ final class Runtime
         $n->noCull = $no;
     }
 
-    /** The window's point (x, y) in last frame's layout of node $id, from its top left, through its transform (mygo's WindowToLocal); null for a singular transform. @return ?array{0: float, 1: float} */
+    /** The window's point (x, y) in last frame's layout of node $id, from its top left, through its transform; null for a singular transform. @return ?array{0: float, 1: float} */
     public function toLocal(int $id, float $x, float $y): ?array
     {
         $r = $this->rects[$id] ?? [0.0, 0.0];
@@ -2469,7 +2469,7 @@ final class Runtime
         return $this->worlds[$id] ?? Affine::identity();
     }
 
-    /** The point (x, y) of last frame's layout of node $id, from its top left, in the window, through its transform (mygo's LocalToWindow). @return array{0: float, 1: float} */
+    /** The point (x, y) of last frame's layout of node $id, from its top left, in the window, through its transform. @return array{0: float, 1: float} */
     public function toWindow(int $id, float $x, float $y): array
     {
         $r = $this->rects[$id] ?? [0.0, 0.0];
@@ -2502,7 +2502,7 @@ final class Runtime
         return $this->focus === $id;
     }
 
-    /** Whether node $id, or one inside it, has the keyboard focus, as of the last frame (mygo's FocusWithin). */
+    /** Whether node $id, or one inside it, has the keyboard focus, as of the last frame. */
     public function focusWithin(int $id): bool
     {
         for ($at = $this->focus; $at !== null && $at !== 0; $at = $this->parents[$at] ?? 0) {
@@ -2551,7 +2551,7 @@ final class Runtime
                 $id = $this->captured;
                 $ev = new InputEvent(InputEvent::POINTER_UP, mods: ($e[5] ?? 0) & Key::MODIFIERS, button: $e[3], clicks: max(1, $e[4] ?? 1));
                 break;
-            case 'scroll': // from the innermost node taking input out, the first to take it (mygo's 8e7c49c): one that leaves it passes it to those around it, as an editor scrolls under what shields its presses; scroll containers move only when none takes it
+            case 'scroll': // from the innermost node taking input out, the first to take it: one that leaves it passes it to those around it, as an editor scrolls under what shields its presses; scroll containers move only when none takes it
                 $under = [];
                 foreach ($this->inputs as $id => $_) {
                     $r = $this->rects[$id] ?? null;
@@ -2564,7 +2564,7 @@ final class Runtime
                     if (($this->inputs[$id])($ev)) { $this->needsFrame = true; return true; }
                 }
                 return false;
-            case 'magnify': // a pinch, to the innermost node under the pointer taking input that takes it (mygo's InputZoom); what none takes goes on to Context::magnified
+            case 'magnify': // a pinch, to the innermost node under the pointer taking input that takes it; what none takes goes on to Context::magnified
                 if ($e[3] == 0) { return false; }
                 $under = [];
                 foreach ($this->inputs as $id => $_) {
@@ -2621,7 +2621,7 @@ final class Runtime
         return $took || $e[0] === 'move' || $e[0] === 'drag' || $e[0] === 'up';
     }
 
-    /** A press at a point focuses the innermost focusable node under it, or nothing, as mygo's pointerDown does before the node pressed hears of it. */
+    /** A press at a point focuses the innermost focusable node under it, or nothing, as the reference implementation's pointerDown does before the node pressed hears of it. */
     private function focusAt(float $x, float $y): void
     {
         if ($this->keepsFocus($x, $y)) { return; }
@@ -2640,7 +2640,7 @@ final class Runtime
     }
 
     /**
-     * The system's $n-th quick press at ($x, $y), counted from the first on the node pressed (mygo's countPress): the
+     * The system's $n-th quick press at ($x, $y), counted from the first on the node pressed: the
      * innermost of the press's target and the node taking its input, so that a click then a click on its neighbor is no
      * double click, nor one on what the first click put under the pointer, and two handlers in one focusable node, or two
      * buttons in one handler, count apart.
@@ -2686,7 +2686,7 @@ final class Runtime
         }
         if ($best === null) {
             if ($this->focusedText() !== null || ($this->touch && $this->focus !== null && isset($this->fields[$this->focus]))) {
-                $this->focus = null; // a press on nothing to focus takes it from selectable text, as mygo's pointerDown; on a touch screen from a field too
+                $this->focus = null; // a press on nothing to focus takes it from selectable text, as the reference implementation's pointerDown; on a touch screen from a field too
             }
             return;
         }
@@ -2731,7 +2731,7 @@ final class Runtime
         $g = Scrollbar::GRAB;
         foreach ($this->scrolls as $id => $state) {
             if (!$this->reachable($id) || !isset($this->barsShown[$id])) {
-                continue; // hidden bars take no press, as AppKit's overlay scrollers (mygo's a8e04d9): it goes to what is under them
+                continue; // hidden bars take no press, as AppKit's overlay scrollers: it goes to what is under them
             }
             [$horizontal, $vertical, $rtl, $inset, $barW] = $this->scrollAxes[$id];
             $r = Scrollbar::track($this->rects[$id], $inset);
@@ -2807,7 +2807,7 @@ final class Runtime
             case 'pageDown:': $toLine(min($layout->count() - 1, $line + $page)); break;
             case 'moveToBeginningOfLine:': $state->setCursor($a, $extend); break;
             case 'moveToEndOfLine:': $state->setCursor($end, $extend); break;
-            case 'moveToLeftEndOfLine:': case 'moveToRightEndOfLine:': $state->setCursor(($base === 'moveToRightEndOfLine:') !== $state->paragraphRTL() ? $end : $a, $extend); break; // the way the arrow points (mygo's caretParagraphRTL)
+            case 'moveToLeftEndOfLine:': case 'moveToRightEndOfLine:': $state->setCursor(($base === 'moveToRightEndOfLine:') !== $state->paragraphRTL() ? $end : $a, $extend); break; // the way the arrow points
             case 'deleteToBeginningOfLine:': if (!$state->hasSelection()) { $state->anchor = $a; } $state->insert(''); break;
             case 'deleteToEndOfLine:': // to the end of the line as it wraps, at its end joining the next
                 $state->anchor = $state->cursor; $state->cursor = $state->cursor === $end && ($state->text[$end] ?? '') === "\n" ? $end + 1 : $end;
@@ -2820,7 +2820,7 @@ final class Runtime
     /**
      * An Edit menu's command (copy, cut, paste, selectAll, undo, redo) that
      * the focus does not take, as a list with nothing editable, goes to the
-     * shortcuts of its key (mygo's commandKey): the Edit menu takes
+     * shortcuts of its key: the Edit menu takes
      * Command+V and the others before the window sees the key, so
      * `shortcut('v', Key::COMMAND)` would otherwise run only from a field.
      */
@@ -2844,7 +2844,7 @@ final class Runtime
         return $can;
     }
 
-    /** The keys of the Edit menu's commands: character, key code, modifiers (mygo's commandKeys). */
+    /** The keys of the Edit menu's commands: character, key code, modifiers. */
     private const COMMAND_KEYS = [
         'copy' => ['c', Key::C, Key::COMMAND], 'cut' => ['x', Key::X, Key::COMMAND], 'paste' => ['v', Key::V, Key::COMMAND],
         'selectAll' => ['a', Key::A, Key::COMMAND], 'undo' => ['z', Key::Z, Key::COMMAND], 'redo' => ['z', Key::Z, Key::COMMAND | Key::SHIFT],
@@ -2853,7 +2853,7 @@ final class Runtime
     /** @var array<string, int> the shortcuts asked for ("c|mods", or "#code|mods"), by the frame that last asked: what the Edit menu's items go by (commandShortcut) */
     private array $askedKeys = [];
 
-    /** Whether a shortcut the last frame asked for would take the key of the Edit menu's command $name, as commandKey gives it (mygo's commandShortcut). */
+    /** Whether a shortcut the last frame asked for would take the key of the Edit menu's command $name, as commandKey gives it. */
     private function commandShortcut(string $name): bool
     {
         [$char, $code, $mods] = self::COMMAND_KEYS[$name] ?? [null, 0, 0];
@@ -2896,7 +2896,7 @@ final class Runtime
                 if ($l->choosesCells()) { $l->cellKeys(0, false, false, true, $this, $this->focus); }
                 return true;
             }
-            if ($selector === 'insertNewline:') { // Enter submits the chosen row, or edits its editable text (mygo's listInput)
+            if ($selector === 'insertNewline:') { // Enter submits the chosen row, or edits its editable text
                 if ($l->selected >= 0) { if ($l->editables) { $l->editAsked = true; } else { $l->submit(); } }
                 return true;
             }
@@ -2910,13 +2910,13 @@ final class Runtime
                 case 'moveDown:': $this->steps[$this->focus] = ($this->steps[$this->focus] ?? 0) - 1; return true;
                 case 'moveToBeginningOfDocument:': case 'moveToBeginningOfLine:': $this->jumps[$this->focus] = -1; return true; // Home: the least
                 case 'moveToEndOfDocument:': case 'moveToEndOfLine:': $this->jumps[$this->focus] = 1; return true;
-                case 'pageUp:': case 'scrollPageUp:': $this->pages[$this->focus] = ($this->pages[$this->focus] ?? 0) + 1; return true; // a tenth of the range (mygo's sliderInput)
+                case 'pageUp:': case 'scrollPageUp:': $this->pages[$this->focus] = ($this->pages[$this->focus] ?? 0) + 1; return true; // a tenth of the range
                 case 'pageDown:': case 'scrollPageDown:': $this->pages[$this->focus] = ($this->pages[$this->focus] ?? 0) - 1; return true;
             }
         }
         if ($this->focus !== null && isset($this->steppers[$this->focus])) {
             switch ($selector) {
-                case 'moveLeft:': case 'moveRight:': // the way they point: right to left, Left steps up (mygo's Stepper)
+                case 'moveLeft:': case 'moveRight:': // the way they point: right to left, Left steps up
                     $this->steps[$this->focus] = ($this->steps[$this->focus] ?? 0) + (($selector === 'moveRight:') !== $this->steppers[$this->focus] ? 1 : -1);
                     return true;
                 case 'moveUp:': $this->steps[$this->focus] = ($this->steps[$this->focus] ?? 0) + 1; return true;
@@ -2937,7 +2937,7 @@ final class Runtime
             case 'cancelOperation:': // Escape: a control lets the focus go once the frame is built, the key seen around it (a toast closing); a field keeps it; the window still gets the key
                 return false;
             case 'insertNewline:':
-                if ($this->focus !== null && isset($this->toggles[$this->focus])) { // a toggle takes Space before the window's shortcuts, and Enter after them (mygo's flagToggle)
+                if ($this->focus !== null && isset($this->toggles[$this->focus])) { // a toggle takes Space before the window's shortcuts, and Enter after them
                     $this->enterToggle = $this->focus;
                     return false;
                 }
@@ -2980,7 +2980,7 @@ final class Runtime
 
     /**
      * $order with the focusables of popovers moved after their anchors,
-     * a popover of a popover after its own (mygo's placePopovers): a
+     * a popover of a popover after its own: a
      * popover is built at the window's root, after the view, but Tab goes
      * into it from what opened it. @param list<int> $order @return list<int>
      */
@@ -3020,7 +3020,7 @@ final class Runtime
         return $group;
     }
 
-    /** Gives the keyboard focus to $id, visibly, remembering it for its group, and scrolls it into view (mygo's moveFocus). */
+    /** Gives the keyboard focus to $id, visibly, remembering it for its group, and scrolls it into view. */
     private function focusTo(int $id): void
     {
         $this->focus = $id;
@@ -3032,10 +3032,10 @@ final class Runtime
         $this->reveal($id);
     }
 
-    /** @var list<int> the nodes to scroll into view once the frame is laid out (mygo's revealIDs) */
+    /** @var list<int> the nodes to scroll into view once the frame is laid out */
     private array $revealIDs = [];
 
-    /** Scrolls node $id into view in the frame, once it is laid out (mygo's reveal). */
+    /** Scrolls node $id into view in the frame, once it is laid out. */
     private function reveal(int $id): void
     {
         if (!in_array($id, $this->revealIDs, true)) {
@@ -3048,7 +3048,7 @@ final class Runtime
      * The nodes to scroll into view as the frame's pass is laid out: those
      * the runtime asked for and those the pass did (Node::scrollIntoView);
      * the pass's are kept for the next pass, which may not ask again
-     * (mygo's layoutTree and runFrame). Layout::layout takes them.
+     *. Layout::layout takes them.
      * @param list<int> $asked
      * @return list<int>
      */
@@ -3092,7 +3092,7 @@ final class Runtime
     public function clicked(int $id): bool
     {
         if (isset($this->disabledIds[$id])) {
-            return false; // disabled, or inside a disabled node, last frame (mygo's disabled)
+            return false; // disabled, or inside a disabled node, last frame
         }
         $this->clickable[$id] = true; // assistive technology presses it
         if ($this->activated === $id) {
@@ -3136,7 +3136,7 @@ final class Runtime
     /** @var array<int, int> the modifiers held at the last click of each node, by id */
     private array $clickModsOf = [];
 
-    /** The modifiers held at the last click of node $id, a click by the keys none (mygo's ClickModifiers). */
+    /** The modifiers held at the last click of node $id, a click by the keys none. */
     public function clickModifiers(int $id): int
     {
         return $this->clickModsOf[$id] ?? 0;
@@ -3166,14 +3166,14 @@ final class Runtime
         return false;
     }
 
-    /** Gives node $id the focus from code, as mygo's Focus; the ring shows when $visible, as after a key. */
+    /** Gives node $id the focus from code, as the reference implementation's Focus; the ring shows when $visible, as after a key. */
     public function focusOn(int $id, bool $visible = false): void
     {
         $this->focus = $id;
         if ($visible) { $this->focusVisible = true; }
     }
 
-    /** Whether the mouse went down this frame on the node this id had last frame (mygo's Pressed, at the press). */
+    /** Whether the mouse went down this frame on the node this id had last frame (the reference implementation's Pressed, at the press). */
     public function pressed(int $id): bool
     {
         foreach ($this->presses as [$x, $y]) {
@@ -3229,7 +3229,7 @@ final class Runtime
      * list with a selection under it, unless it is chosen or the list's
      * $menuKeepsSelection is set: the menu acts on the row it is on, as in
      * Finder, and on all those chosen when it is one of them; in a table
-     * choosing cells, on the cell, unless it is in the block (mygo's
+     * choosing cells, on the cell, unless it is in the block (the reference implementation's
      * chooseRowAt). The next frame's build reports the choice.
      */
     private function chooseRowAt(float $x, float $y): void
@@ -3407,7 +3407,7 @@ final class Runtime
     /**
      * How far the pointer moved since this was last asked while the mouse
      * is down from a press on node $id (its last-frame rect): [dx, dy] in
-     * points, or null when it is not being dragged (mygo's Dragged). A
+     * points, or null when it is not being dragged. A
      * drag counts as consumed input: the frame builds again with what it
      * moved.
      */
@@ -3440,13 +3440,13 @@ final class Runtime
         return $this->hold !== null;
     }
 
-    /** Asks, while building, for the next frame as an animation would (a list scrolling under a drag near its edge), or for what the build changed to show (mygo's Invalidate). */
+    /** Asks, while building, for the next frame as an animation would (a list scrolling under a drag near its edge), or for what the build changed to show. */
     public function animate(): void
     {
         $this->animating = true;
     }
 
-    /** Asks for the next frame built anew, while painting too, where animationFrame() asks for one that only paints again: what painting found the view must build otherwise, as a diff's nodes laid out for other lines (mygo's services.Invalidate). */
+    /** Asks for the next frame built anew, while painting too, where animationFrame() asks for one that only paints again: what painting found the view must build otherwise, as a diff's nodes laid out for other lines. */
     public function invalidate(): void
     {
         if ($this->building) {
@@ -3480,7 +3480,7 @@ final class Runtime
      * this frame with exactly $mods (Key::SHIFT|CONTROL|OPTION|COMMAND),
      * wherever the focus is, unless a focused control took it first (a
      * field its typing and moves, a button Enter and Space, a list the
-     * arrows), as mygo's Context.Shortcut.
+     * arrows), as the reference implementation's Context.Shortcut.
      */
     /**
      * @internal Context: offers $take the keys pressed this frame that no
@@ -3528,7 +3528,7 @@ final class Runtime
     /**
      * Whether key $k, chorded with Command, Control or Option, matches the
      * character $key by its place on a US keyboard, as Cmd-S does on a
-     * Cyrillic layout, which types no Latin letter there (mygo's
+     * Cyrillic layout, which types no Latin letter there (the reference implementation's
      * KeyByPosition): plain typing is untouched.
      * @param array{0: string, 1: int, 2: int, 3: bool} $k
      */
@@ -3579,7 +3579,7 @@ final class Runtime
         return !isset($this->inertIds[$id]) && ($this->order[$id] ?? 0) >= $this->barrier;
     }
 
-    /** Whether a press at (x, y) is a drag handle's: on one, and on no focusable, slider, scroll or link inside it (those keep their presses, as mygo's interactive flags). */
+    /** Whether a press at (x, y) is a drag handle's: on one, and on no focusable, slider, scroll or link inside it (those keep their presses, as the reference implementation's interactive flags). */
     private function onHandle(float $x, float $y): bool
     {
         $under = fn(int $id): bool => $this->under($id, $x, $y);
@@ -3601,7 +3601,7 @@ final class Runtime
      * Tells of a node given the key of another node of the pass in its
      * scope: they have one id, and so share one state, so that the
      * pointer, the focus and scrolling meant for one go to the other
-     * (mygo's duplicateKey). Strict (the tests'), it throws there; else it
+     *. Strict (the tests'), it throws there; else it
      * logs it once, and the inspector lists it.
      */
     public function duplicateKey(int $id, string|int $key, string $at): void
@@ -3700,7 +3700,7 @@ final class Runtime
         return true;
     }
 
-    /** When the finger went down (seconds), and how long what it pressed waits to look pressed: a finger that sets off to scroll within it presses nothing that shows, as UIScrollView's delaysContentTouches. Not mygo's. */
+    /** When the finger went down (seconds), and how long what it pressed waits to look pressed: a finger that sets off to scroll within it presses nothing that shows, as UIScrollView's delaysContentTouches. Not the reference implementation's. */
     private float $touchPressAt = 0.0;
     private const TOUCH_PRESS_DELAY = 0.1;
 
@@ -3835,10 +3835,10 @@ final class Runtime
         for ($a = $this->parents[$p] ?? 0, $n = 0; $a !== 0 && $n < 1024; $a = $this->parents[$a] ?? 0, $n++) {
             if ($a === $id) { return true; } // around the node pressed
         }
-        return isset($this->pointerPress['chain'][$id]); // while a press is held, the nodes under the pointer as it began hover, the one pressed and those around it, a scroll container's bars staying, as long as the pointer is over them; the others hover no more (mygo's Hovered)
+        return isset($this->pointerPress['chain'][$id]); // while a press is held, the nodes under the pointer as it began hover, the one pressed and those around it, a scroll container's bars staying, as long as the pointer is over them; the others hover no more
     }
 
-    /** The topmost node at ($x, $y) and those around it, by id (mygo's hitChain): what hovers while a press that began there is held. @return array<int, true> */
+    /** The topmost node at ($x, $y) and those around it, by id: what hovers while a press that began there is held. @return array<int, true> */
     private function hitChain(float $x, float $y): array
     {
         $top = null; $at = -1;
@@ -3853,7 +3853,7 @@ final class Runtime
     /**
      * Scrolls with the keys that scroll pages in browsers the innermost
      * container around the focus that can go that way, or under the
-     * pointer without one, and reports whether one moved (mygo's
+     * pointer without one, and reports whether one moved (the reference implementation's
      * scrollKey): the arrows a line of 40 points, Page Up and Page Down
      * (Space and Shift-Space) a page less a line, Home and End (Cmd-Up and
      * Cmd-Down) to the ends. A focused field keeps them.
@@ -3917,8 +3917,8 @@ final class Runtime
     /** Scrolls the innermost scrolling container under (x, y) by the wheel's dx and dy points, on the axes it scrolls. */
     /**
      * The wheel over ($x, $y): the innermost scroll container under it that it moves, those around it taking what it
-     * cannot (at its end), as browsers chain them (mygo's scroll); a text area inside one takes it over it. A mouse
-     * wheel's notches ($precise false) glide there, as browsers scroll them (mygo's wheelScroll); a touchpad's small
+     * cannot (at its end), as browsers chain them; a text area inside one takes it over it. A mouse
+     * wheel's notches ($precise false) glide there, as browsers scroll them; a touchpad's small
      * moves follow the fingers at once.
      */
     /** A finger scrolling container $id at height $y takes the focus from a field, which closes the keyboard, where the container closes it from (scrollDismissesKeyboard). */
@@ -3991,10 +3991,10 @@ final class Runtime
      */
     private array $wheels = [];
 
-    /** How the notches of a mouse wheel scroll: along a short ease out, as browsers scroll them (mygo's wheelAnimation). */
+    /** How the notches of a mouse wheel scroll: along a short ease out, as browsers scroll them. */
     private const WHEEL_SECONDS = 0.15;
 
-    /** Whether a notch scrolling ($dx, $dy) moves $s further than the notches on their way already do (mygo's wheelMoves). */
+    /** Whether a notch scrolling ($dx, $dy) moves $s further than the notches on their way already do. */
     private function wheelMoves(Scrollable $s, float $dx, float $dy): bool
     {
         $g = $this->wheels[spl_object_id($s)] ?? null;
@@ -4031,7 +4031,7 @@ final class Runtime
         $this->animating = true;
     }
 
-    /** Moves the containers the notches of a wheel scroll to the frame's time (mygo's glideWheels); an app scrolling them, or a scrollTo, takes over. */
+    /** Moves the containers the notches of a wheel scroll to the frame's time; an app scrolling them, or a scrollTo, takes over. */
     private function glideWheels(): void
     {
         foreach ($this->wheels as $k => $g) {

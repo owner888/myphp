@@ -10,7 +10,7 @@ use MyPHP\UI\TextInputRange;
 /**
  * Every edit of the editor goes through its document, as one of its steps
  * of undo, so that undoing it brings its attributes back with its text
- * (mygo's richtext edit.go).
+ *.
  *
  * @internal part of View
  */
@@ -57,7 +57,7 @@ trait ViewEdit
         $this->reveal = true;
     }
 
-    /** Runs $fn as an edit of the document in the action's step, and takes what it changed (mygo's lockedEdit). @param Closure(Edit): void $fn */
+    /** Runs $fn as an edit of the document in the action's step, and takes what it changed. @param Closure(Edit): void $fn */
     private function editInStep(Closure $fn): void
     {
         $d = $this->doc;

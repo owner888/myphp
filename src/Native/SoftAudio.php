@@ -10,7 +10,7 @@ use RuntimeException;
 /**
  * An audio track decoded in PHP, as mpv decodes what the system does not
  * (Vorbis, which CoreAudio has no decoder of): each packet decoded by the
- * Vorbis codec of the app's own sound (Audio\Vorbis\Codec, mygo's), its
+ * Vorbis codec of the app's own sound (Audio\Vorbis\Codec, the reference implementation's), its
  * frames made 32-bit float PCM, interleaved, in the order of WAVE's
  * channels (Vorbis's order of them, section 4.3.9, put so), which the
  * audio renderer plays as it plays what it decodes itself.

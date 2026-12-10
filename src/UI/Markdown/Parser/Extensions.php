@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown\Parser;
 
-/** The syntax a Document reads beyond CommonMark (mygo's parser.Extensions), a bitmask. */
+/** The syntax a Document reads beyond CommonMark, a bitmask. */
 final class Extensions
 {
     /** GitHub's tables, of cells between pipes. */

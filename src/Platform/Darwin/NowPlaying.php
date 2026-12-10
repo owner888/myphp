@@ -6,7 +6,7 @@ namespace MyPHP\Platform\Darwin;
 use MyPHP\Native;
 use MyPHP\Platform;
 
-/** MPNowPlayingInfoCenter and MPRemoteCommandCenter (mygo's darwin nowplaying.go). */
+/** MPNowPlayingInfoCenter and MPRemoteCommandCenter. */
 final class NowPlaying implements Platform\NowPlaying
 {
     public function __construct(private readonly Backend $b) {}

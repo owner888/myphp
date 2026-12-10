@@ -7,7 +7,7 @@ use DateTimeImmutable;
 use InvalidArgumentException;
 
 /**
- * The cookies of a session's pages, HttpOnly ones included (mygo's
+ * The cookies of a session's pages, HttpOnly ones included (the reference implementation's
  * CookiesModule): Session::$cookies; Cookies, statically, those of the
  * default session. They wait for the store, the app handling events
  * meanwhile, and need the running app.
@@ -18,7 +18,7 @@ final class CookiesModule
     public function __construct(private readonly Session $session) {}
 
     /**
-     * The cookies $f chooses, sorted by domain, path and name (mygo's List).
+     * The cookies $f chooses, sorted by domain, path and name.
      * @return list<Cookie>
      */
     public function list(CookieFilter $f = new CookieFilter): array
@@ -47,7 +47,7 @@ final class CookiesModule
         return $out;
     }
 
-    /** Adds the cookie, or replaces the one of its name, domain and path (mygo's Set), as Cookies::set says. */
+    /** Adds the cookie, or replaces the one of its name, domain and path, as Cookies::set says. */
     public function set(Cookie $c): void
     {
         $c = Cookies::normalize($c);
@@ -58,14 +58,14 @@ final class CookiesModule
         Session::controller()->setCookie($this->session->dataStore(), $c);
     }
 
-    /** Deletes the cookie of $c's name, domain and path (mygo's Delete), as Cookies::delete says. */
+    /** Deletes the cookie of $c's name, domain and path, as Cookies::delete says. */
     public function delete(Cookie $c): void
     {
         [$name, $domain, $path] = Cookies::key($c->name, $c->domain, $c->path);
         Session::controller()->deleteCookie($this->session->dataStore(), $name, $domain, $path);
     }
 
-    /** Deletes every cookie of the session, and nothing else its pages stored (mygo's Clear). */
+    /** Deletes every cookie of the session, and nothing else its pages stored. */
     public function clear(): void
     {
         Session::controller()->clearCookies($this->session->dataStore());

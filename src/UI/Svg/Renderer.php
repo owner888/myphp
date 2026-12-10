@@ -5,7 +5,7 @@ namespace MyPHP\UI\Svg;
 
 /**
  * Draws nodes into layers of premultiplied RGBA pixels, w × h, as
- * mygo's internal/svg renderer: shapes rasterized into coverage, painted
+ * the reference implementation's internal/svg renderer: shapes rasterized into coverage, painted
  * with colors and gradients, group opacity, clip paths and masks through
  * layers of their own.
  */

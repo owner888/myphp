@@ -7,16 +7,16 @@ use RuntimeException;
 use MyPHP\Logger;
 
 /**
- * Finds a plugin's native library (mygo's terminal/internal/library and
+ * Finds a plugin's native library (the reference implementation's terminal/internal/library and
  * sqlite's library.go, one here): next to the app, in the user's cache, or
- * downloaded there, as the plugin's mygo-plugin.json names it, the same
- * builds as mygo's. $plugin names the plugin in errors ("terminal").
+ * downloaded there, as the plugin's myphp-plugin.json names it, the same
+ * builds as the reference implementation's. $plugin names the plugin in errors ("terminal").
  *
  * @internal
  */
 final class NativeLibrary
 {
-    /** The build of library $name for this platform that the manifest at $manifest names, checked as mygo checks it: a SHA-256 and a plain file name. @return array{name: string, url: string, sha256: string} */
+    /** The build of library $name for this platform that the manifest at $manifest names, checked as the reference implementation checks it: a SHA-256 and a plain file name. @return array{name: string, url: string, sha256: string} */
     public static function file(string $manifest, string $name, string $plugin): array
     {
         $n = json_decode((string)file_get_contents($manifest), true, flags: JSON_THROW_ON_ERROR);
@@ -34,7 +34,7 @@ final class NativeLibrary
         throw new RuntimeException("$plugin: $name has no build for $target");
     }
 
-    /** The platform as mygo-plugin.json names it, Go's GOOS-GOARCH. */
+    /** The platform as myphp-plugin.json names it, Go's GOOS-GOARCH. */
     private static function target(): string
     {
         $os = match (PHP_OS_FAMILY) { 'Darwin' => 'darwin', 'Linux' => 'linux', 'Windows' => 'windows', default => strtolower(PHP_OS_FAMILY) };
@@ -43,11 +43,11 @@ final class NativeLibrary
     }
 
     /**
-     * The library a plugin loads, the first of (mygo's Find and
+     * The library a plugin loads, the first of (the reference implementation's Find and
      * LibraryPath): the file $env names; the one among the app's resources
      * (Contents/Resources of the .app the framework runs from); the one
      * next to the executable (Bundle::executable); the one in the user's cache,
-     * where mygo's CLI downloads it (<cache>/mygo/natives/<sha256>/),
+     * where the reference implementation's CLI downloads it (<cache>/myphp/natives/<sha256>/),
      * which programs that are not packaged apps download there when it
      * is missing, checking its SHA-256. Packaged apps never download it, nor does an app of a phone (iOS, Android): code
      * downloaded to be run is barred there.
@@ -90,7 +90,7 @@ final class NativeLibrary
         return \MyPHP\Native\Bundle::resources();
     }
 
-    /** Where mygo's CLI and this keep a downloaded library (Go's os.UserCacheDir). @param array{name: string, sha256: string} $f */
+    /** Where the reference implementation's CLI and this keep a downloaded library (Go's os.UserCacheDir). @param array{name: string, sha256: string} $f */
     private static function cachePath(array $f): string
     {
         if (PHP_OS_FAMILY === 'Darwin') {
@@ -163,7 +163,7 @@ final class NativeLibrary
      * FFI::cdef($cdef, $path), the library's own symbols bound inside it.
      * On Linux PHP's CLI (8.5) opens a library RTLD_GLOBAL without
      * RTLD_DEEPBIND, so the calls a library makes to its own exported
-     * functions go to the first library loaded that has them: mygo's
+     * functions go to the first library loaded that has them: the reference implementation's
      * SQLite called PHP's libsqlite3 (pdo_sqlite's) and crashed. The
      * library is opened first with RTLD_DEEPBIND, which cdef's dlopen of the
      * same path then finds. macOS's two-level namespaces bind a library to

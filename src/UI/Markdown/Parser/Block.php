@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Markdown\Parser;
 
 /**
- * A block of a document (mygo's parser.Block): blocks are in document
+ * A block of a document: blocks are in document
  * order, a block's children right after it, up to its $next.
  */
 final class Block

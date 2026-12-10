@@ -4,12 +4,12 @@ declare(strict_types=1);
 namespace MyPHP;
 
 /**
- * Writes numbers in a locale with options, for writing many (mygo's
+ * Writes numbers in a locale with options, for writing many (the reference implementation's
  * i18n.NumberFormatter): the locale's decimal and grouping separators, its
  * grouping (the Indian 12,34,567 too, and none of four digits where it
  * groups from five, as Spanish and Polish do), its minus and percent signs,
  * and the digits of its numbering system ("-u-nu-latn" asks for Latin
- * ones). The symbols and patterns are ICU's, the writing mygo's, so that a
+ * ones). The symbols and patterns are ICU's, the writing the reference implementation's, so that a
  * decimal string is exact however many digits it has.
  * I18n::formatNumber keeps one per locale and options.
  */
@@ -42,7 +42,7 @@ final class NumberFormatter
     }
 
     /**
-     * Writes $n (mygo's Format): an int, a float (its fewest digits that
+     * Writes $n: an int, a float (its fewest digits that
      * read back as it, then rounded: 1.005 is "1.01" with two fraction
      * digits, as Intl writes it), or a string of a decimal number, exact
      * however many digits it has. NaN and infinities are the locale's
@@ -73,7 +73,7 @@ final class NumberFormatter
         return $s;
     }
 
-    /** @internal writes a decimal string, "-1234.5", as mygo's formatDecimal. */
+    /** @internal writes a decimal string, "-1234.5", as the reference implementation's formatDecimal. */
     public function formatDecimal(string $decimal): string
     {
         $neg = str_starts_with($decimal, '-');

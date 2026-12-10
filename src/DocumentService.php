@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP;
 
 /**
- * Gives the pages of document windows their documents (mygo's
+ * Gives the pages of document windows their documents (the reference implementation's
  * DocumentService), through the generated TypeScript client: bind it
  * under the name the client calls it by,
  *

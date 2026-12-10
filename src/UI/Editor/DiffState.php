@@ -8,7 +8,7 @@ use MyPHP\App;
 use MyPHP\UI\{Context, Font, Node, Painter, Role, Theme as UITheme};
 
 /**
- * A diff viewer's state, kept by the app across frames (mygo's
+ * A diff viewer's state, kept by the app across frames (the reference implementation's
  * DiffState): the texts it compares, its options, and what it keeps of
  * its own, as the lines expanded and its scroll position. The defaults
  * are those of Pierre's diffs. view($c) builds the viewer.
@@ -291,7 +291,7 @@ final class DiffState
         return $o;
     }
 
-    /** Builds the diff viewer (mygo's DiffView): a container, to size as the app's layout needs (grow, size). */
+    /** Builds the diff viewer: a container, to size as the app's layout needs (grow, size). */
     public function view(Context $c): Node
     {
         $this->ensure();
@@ -372,7 +372,7 @@ final class DiffState
 
     /**
      * Lays out a diff that fits its content as its drawing does, its unchanged lines folded, at the size its editors
-     * were built at (mygo's fit): a diff not drawn yet, as one below the view of a scroll container, is then as high
+     * were built at: a diff not drawn yet, as one below the view of a scroll container, is then as high
      * as it shows, not as all its lines, else it would shrink as it came into view, and the container's end with it,
      * under the user scrolling.
      */
@@ -710,7 +710,7 @@ final class DiffState
         });
     }
 
-    /** Builds the viewer's own gutter button into $btn (mygo's DefaultGutterButton): a + on the accent color. */
+    /** Builds the viewer's own gutter button into $btn: a + on the accent color. */
     public static function defaultGutterButton(Context $c, Node $btn, DiffLineRange $r): void
     {
         $t = $c->theme;
@@ -726,7 +726,7 @@ final class DiffState
     // patch.go
 
     /**
-     * Shows a file's patch without the files (mygo's SetPatch): its hunks'
+     * Shows a file's patch without the files: its hunks'
      * lines, numbered as in the files, each hunk under its header, as
      * Pierre's diffs show partial patches. Old and New become texts of
      * those lines, not editable, and unchanged lines do not collapse.

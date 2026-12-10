@@ -7,7 +7,7 @@ use MyPHP\UI\{Context, Font, Node, Role, ScrollState, Span};
 
 /**
  * An editor's list of completions, as State::$renderCompletions builds it
- * (mygo's CompletionMenu): the completions matching the word typed, best
+ *: the completions matching the word typed, best
  * first, and the one chosen, which the arrows move and Enter or Tab
  * inserts.
  */
@@ -69,7 +69,7 @@ final class CompletionMenu
 
     /**
      * Builds the editor's own list of completions into $panel, as Zed's
-     * (mygo's DefaultCompletions): each with its kind, label and detail,
+     *: each with its kind, label and detail,
      * nine rows high, and the documentation of the one chosen below them.
      */
     public static function default(Context $c, Node $panel, CompletionMenu $m): void

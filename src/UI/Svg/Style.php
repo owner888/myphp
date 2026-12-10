@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Svg;
 
 /**
- * The computed style of an element, as mygo's internal/svg style: colors
+ * The computed style of an element, as the reference implementation's internal/svg style: colors
  * are [r, g, b, a] from 0 to 1 (straight); a paint as written is
  * [kind, color, id, fallback] — none, a color, currentColor, or a
  * reference to a gradient with what to paint when it is not one.

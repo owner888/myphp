@@ -1,5 +1,5 @@
 <?php
-// The WebSocket server of tests/websocket_test.php (mygo's testServer and
+// The WebSocket server of tests/websocket_test.php (the reference implementation's testServer and
 // echo), on the plugin's own Conn as the server's side: php ws_server.php
 // PORT. "/" echoes; "close" makes it close the connection with 4000 "bye",
 // "ping" pings, "split" sends a fragmented message, "origin" sends the

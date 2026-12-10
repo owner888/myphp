@@ -6,7 +6,7 @@ namespace MyPHP\UI\RichText;
 use Closure;
 
 /**
- * Changes a document as one step of undo, in Document::edit() (mygo's
+ * Changes a document as one step of undo, in Document::edit() (the reference implementation's
  * richtext.Edit). Offsets are into the text as the edit's changes so far
  * left it, and the selection follows them.
  */

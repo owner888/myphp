@@ -6,7 +6,7 @@ namespace MyPHP\UI\Editor;
 use MyPHP\UI\Theme as UITheme;
 
 /**
- * Colors editors and diffs (mygo's editor.Theme). A color is [0xRRGGBB,
+ * Colors editors and diffs. A color is [0xRRGGBB,
  * alpha]; colors left null take those of defaults() for the window's
  * theme, which follow it.
  */
@@ -21,7 +21,7 @@ final class Theme
     public const NAMES = ['background', 'text', 'lineNumber', 'activeLineNumber', 'activeLine', 'selection', 'inactiveSelection', 'cursor', 'matchingBracket',
         'match', 'currentMatch', 'occurrence', 'indentGuide', 'activeIndentGuide', 'wrapGuide', 'whitespace', 'error', 'warning', 'info', 'hint', 'added', 'deleted', 'modified'];
 
-    /** The code theme for a window's theme: its background and text, with GitHub's colors for code (mygo's DefaultTheme). */
+    /** The code theme for a window's theme: its background and text, with GitHub's colors for code. */
     public static function defaults(UITheme $t): self
     {
         $ct = new self;
@@ -87,7 +87,7 @@ final class Theme
         };
     }
 
-    /** $a mixed toward $b by $t in Oklab, as people see the colors between them (mygo's mixLab): [rgb, alpha]. */
+    /** $a mixed toward $b by $t in Oklab, as people see the colors between them: [rgb, alpha]. */
     public static function mixLab(array $a, array $b, float $t): array
     {
         $dec = function (float $v): float { $x = abs($v); return $x <= 0.04045 ? $v / 12.92 : ($v < 0 ? -1 : 1) * (($x + 0.055) / 1.055) ** 2.4; };
@@ -117,7 +117,7 @@ final class Theme
     }
 
     /**
-     * The tints of changes over the background (mygo's diffColors): the
+     * The tints of changes over the background: the
      * background of changed lines, of their gutters, the words changed in
      * them, and the bars and numbers.
      * @return array<string, array{0: int, 1: float}> addedLine, deletedLine, addedGutter, deletedGutter, addedWord, deletedWord, added, deleted, modified

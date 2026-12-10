@@ -7,7 +7,7 @@ use MyPHP\{I18n, Message, Plural, SyntaxError};
 
 /**
  * Reads the catalogs of an app's messages, checks them, and writes their
- * typed accessors (mygo's internal/i18ngen): a PHP class in the catalogs'
+ * typed accessors: a PHP class in the catalogs'
  * directory, which registers them as it is required, and a TypeScript
  * module that formats the same messages in pages. `myphp generate`,
  * `myphp dev`, `myphp build` and `myphp i18n check` use it.
@@ -435,7 +435,7 @@ final class I18nGen
 
     /**
      * The PHP accessors of an app's catalog, the source of <Class>.php in
-     * the catalogs' directory (mygo's catalog_gen.go, whose package is a
+     * the catalogs' directory (the reference implementation's catalog_gen.go, whose package is a
      * class here): the class $class, named after the directory, whose
      * static method per key says its message in the language the app shows
      * (I18n::locale), as Locales::filesSelected(3), and whose in() says
@@ -506,7 +506,7 @@ final class I18nGen
     }
 
     /**
-     * The TypeScript module of a catalog, which pages import (mygo's TS):
+     * The TypeScript module of a catalog, which pages import:
      * built on the formatter of messages of myphp-runtime/i18n
      * (packages/runtime/src/i18n.ts), the messages of every language, which
      * it formats in the language the page shows, and a typed function per

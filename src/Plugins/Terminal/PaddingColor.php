@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-/** What the padding around a terminal's grid shows (Options::$paddingColor), as Ghostty's window-padding-color (mygo's terminal.PaddingColor). */
+/** What the padding around a terminal's grid shows (Options::$paddingColor), as Ghostty's window-padding-color. */
 enum PaddingColor: int
 {
     /** The terminal's background, or nothing when it is transparent. */

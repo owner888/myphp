@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Editor;
 
 /**
- * What a language server gives an editor, as Zed shows it (mygo's
+ * What a language server gives an editor, as Zed shows it (the reference implementation's
  * lsp.go): completions, hovers, diagnostics and inlay hints, which the app
  * asks its own server for, or makes itself.
  */

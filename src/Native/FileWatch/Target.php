@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Native\FileWatch;
 
 /**
- * A file or directory the scan enrolls in a backend (mygo's
+ * A file or directory the scan enrolls in a backend (the reference implementation's
  * platform.FileWatchTarget). IDs are never reused within a watch.
  *
  * @internal

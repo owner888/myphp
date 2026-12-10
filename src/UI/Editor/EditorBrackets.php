@@ -3,12 +3,12 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** Bracket matching, outside strings and comments by the tokens of the lines, within a bounded scan as Zed bounds its queries (mygo's brackets.go). */
+/** Bracket matching, outside strings and comments by the tokens of the lines, within a bounded scan as Zed bounds its queries. */
 trait EditorBrackets
 {
     /** How many lines a scan for a bracket reads at most. */
     private static int $bracketScanLines = 1000;
-    /** The bytes a scan goes through at most, as well (mygo's 8ba374c): 1000 lines of 250 KB are a file of 100 MB, scanned on every caret move. */
+    /** The bytes a scan goes through at most, as well: 1000 lines of 250 KB are a file of 100 MB, scanned on every caret move. */
     private const BRACKET_SCAN_BYTES = 64 << 10;
 
     /** The language's brackets of one byte each: openers and closers. @return array{0: string, 1: string} */

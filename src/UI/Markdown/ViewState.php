@@ -9,7 +9,7 @@ use MyPHP\UI\{Context, Key, Menu, Node, Role, Router, SelectedText, Span, SVG, P
 use MyPHP\UI\Markdown\Parser\{Block, Document, Inline};
 use MyPHP\Transfer\{Data, Format, Item, Representation};
 
-/** What a Markdown view keeps from frame to frame, and builds its blocks with (mygo's viewState). */
+/** What a Markdown view keeps from frame to frame, and builds its blocks with. */
 final class ViewState
 {
     public Options $o;
@@ -19,9 +19,9 @@ final class ViewState
     public ?Theme $def = null;
     public Theme $th;
     public string $thKey = '';
-    /** @var array<int, array{start: int, end: int, kind: int, rev: int, base: string, p: Para}> the paragraphs made, by block (mygo's paraCache) */
+    /** @var array<int, array{start: int, end: int, kind: int, rev: int, base: string, p: Para}> the paragraphs made, by block */
     public array $paras = [];
-    /** @var list<array{0: int, 1: int, 2: int}> for copying, the block each paragraph's node shows, and for a code block's chunk its first line: node id, block, line (mygo's elemInfo) */
+    /** @var list<array{0: int, 1: int, 2: int}> for copying, the block each paragraph's node shows, and for a code block's chunk its first line: node id, block, line */
     public array $elems = [];
     public RevealState $reveal;
     /** @var array<int, CodeState> by the block's start */
@@ -47,7 +47,7 @@ final class ViewState
         $this->sb = new SpanBuilder();
     }
 
-    /** Builds the view of $src in $c (mygo's build). */
+    /** Builds the view of $src in $c. */
     public static function build(Context $c, string $src, ?Options $o, bool $streaming): Node
     {
         static $defaults = null;
@@ -108,7 +108,7 @@ final class ViewState
         return $root;
     }
 
-    /** Resolves the theme of the frame (mygo's theme). */
+    /** Resolves the theme of the frame. */
     private function theme(Context $c): void
     {
         $key = serialize($c->theme);
@@ -126,7 +126,7 @@ final class ViewState
         $this->sb->d = $this->doc; $this->sb->th = $this->th;
     }
 
-    /** Drops what the view made of its blocks (mygo's forget). */
+    /** Drops what the view made of its blocks. */
     private function forget(): void
     {
         $this->paras = []; $this->codes = []; $this->tables = [];
@@ -137,7 +137,7 @@ final class ViewState
         $this->elems[] = [$id, $block, $line];
     }
 
-    /** Builds the children of block $parent, spaced; $tight tells the items of a tight list (mygo's blocks). */
+    /** Builds the children of block $parent, spaced; $tight tells the items of a tight list. */
     public function blocks(int $parent, bool $tight, SpanStyle $base): void
     {
         $d = $this->doc; $th = $this->th;
@@ -167,7 +167,7 @@ final class ViewState
         }
     }
 
-    /** Builds block $i, through Options::$block (mygo's block). */
+    /** Builds block $i, through Options::$block. */
     private function block(int $i, bool $tight, SpanStyle $base): Node
     {
         $c = $this->c;
@@ -252,7 +252,7 @@ final class ViewState
         return $box;
     }
 
-    /** A row scrolling sideways, its scroll state kept by the node (mygo's ScrollHorizontal); built in until end(). */
+    /** A row scrolling sideways, its scroll state kept by the node; built in until end(). */
     private function scrollHorizontal(): Node
     {
         $c = $this->c;
@@ -261,7 +261,7 @@ final class ViewState
         return $n->scroll($state, true, false);
     }
 
-    /** Fades in a block revealed a moment ago: text fades by its spans, the rest of blocks, as a code block's box or a table's lines, by their opacity (mygo's fadeIn). */
+    /** Fades in a block revealed a moment ago: text fades by its spans, the rest of blocks, as a code block's box or a table's lines, by their opacity. */
     private function fadeIn(Node $el, Block $b): void
     {
         if ($this->fade === null || in_array($b->kind, [Block::PARAGRAPH, Block::HEADING, Block::LIST], true)) {
@@ -272,7 +272,7 @@ final class ViewState
         }
     }
 
-    /** The paragraph of block $i in style $base, built anew only when it changed (mygo's para). */
+    /** The paragraph of block $i in style $base, built anew only when it changed. */
     public function para(int $i, SpanStyle $base): Para
     {
         $b = $this->doc->block($i);
@@ -294,7 +294,7 @@ final class ViewState
         return $p;
     }
 
-    /** Builds the text of block $i: a paragraph, a heading or a cell (mygo's paragraph). */
+    /** Builds the text of block $i: a paragraph, a heading or a cell. */
     public function paragraph(int $i, SpanStyle $base): Node
     {
         $c = $this->c;
@@ -337,7 +337,7 @@ final class ViewState
         return null;
     }
 
-    /** Builds a link, or text after one, within a paragraph (mygo's piece). @param array{0: int, 1: list<Span>} $pc */
+    /** Builds a link, or text after one, within a paragraph. @param array{0: int, 1: list<Span>} $pc */
     private function piece(int $block, array $pc): void
     {
         $c = $this->c;
@@ -357,7 +357,7 @@ final class ViewState
         }
     }
 
-    /** Builds a link to $in's destination whose text $children builds (mygo's link). */
+    /** Builds a link to $in's destination whose text $children builds. */
     private function link(Inline $in, Closure $children): void
     {
         $c = $this->c;
@@ -383,7 +383,7 @@ final class ViewState
         }
     }
 
-    /** Whether a link's destination opens without Options::$onLink: one Context::safeToOpen allows, or, in a router, a path without a scheme, which goes there (mygo's linkAllowed). */
+    /** Whether a link's destination opens without Options::$onLink: one Context::safeToOpen allows, or, in a router, a path without a scheme, which goes there. */
     public static function linkAllowed(string $dest, bool $router): bool
     {
         if (strpbrk($dest, "\\\0") !== false || str_starts_with($dest, '//')) {
@@ -396,7 +396,7 @@ final class ViewState
         return Context::safeToOpen($dest);
     }
 
-    /** The heading whose slug, as GitHub makes it, is $name, or -1 (mygo's headingNamed). */
+    /** The heading whose slug, as GitHub makes it, is $name, or -1. */
     private function headingNamed(string $name): int
     {
         $d = $this->doc;
@@ -408,7 +408,7 @@ final class ViewState
         return -1;
     }
 
-    /** Builds a list (mygo's list). */
+    /** Builds a list. */
     private function list(int $i, SpanStyle $base): Node
     {
         $c = $this->c; $d = $this->doc; $th = $this->th;
@@ -452,7 +452,7 @@ final class ViewState
         return $n;
     }
 
-    /** Builds an item's marker: a bullet, its number, or its check box (mygo's marker). */
+    /** Builds an item's marker: a bullet, its number, or its check box. */
     private function marker(Block $list, Block $item, int $n, int $depth, float $width): void
     {
         $c = $this->c; $th = $this->th;
@@ -483,7 +483,7 @@ final class ViewState
         $c->end();
     }
 
-    /** Numbers the footnotes by the order of their definitions (mygo's numberNotes). */
+    /** Numbers the footnotes by the order of their definitions. */
     private function numberNotes(): void
     {
         $this->notes = [];
@@ -501,7 +501,7 @@ final class ViewState
 
     public function noteNumber(string $label): int { return $this->notes[Document::normalizeLabel($label)] ?? 0; }
 
-    /** Builds the footnotes, below a rule, in order (mygo's footnotes). */
+    /** Builds the footnotes, below a rule, in order. */
     private function footnotes(): void
     {
         if ($this->notes === []) {
@@ -531,7 +531,7 @@ final class ViewState
         }
     }
 
-    // Code blocks (mygo's code.go).
+    // Code blocks.
 
     public function codeState(int $i): CodeState
     {
@@ -544,7 +544,7 @@ final class ViewState
         return $cs;
     }
 
-    /** Builds code block $i, through the hooks of the options (mygo's codeBlock). */
+    /** Builds code block $i, through the hooks of the options. */
     private function codeBlock(int $i): Node
     {
         $c = $this->c;
@@ -560,7 +560,7 @@ final class ViewState
         return Markdown::defaultCodeBlock($c, $cb);
     }
 
-    /** Tokenizes the lines of code block $i that changed, and makes the spans of the chunks they are in anew (mygo's highlight). */
+    /** Tokenizes the lines of code block $i that changed, and makes the spans of the chunks they are in anew. */
     public function highlight(CodeState $cs, int $i): void
     {
         $d = $this->doc;
@@ -619,9 +619,9 @@ final class ViewState
         unset($ch);
     }
 
-    // Tables (mygo's table.go).
+    // Tables.
 
-    /** Builds a table: rows of cells as wide as their column's widest, up to Theme::$tableMaxColumn, which wrap beyond, scrolling sideways when wider than the view (mygo's table). */
+    /** Builds a table: rows of cells as wide as their column's widest, up to Theme::$tableMaxColumn, which wrap beyond, scrolling sideways when wider than the view. */
     private function table(int $i, SpanStyle $base): Node
     {
         $c = $this->c; $d = $this->doc; $th = $this->th;
@@ -694,11 +694,11 @@ final class ViewState
         return $scroll;
     }
 
-    // Images (mygo's image.go).
+    // Images.
 
     /**
      * The image at $url once loaded, starting to load it the first time
-     * (mygo's image): in a fiber of its own (App::go), where Image's
+     *: in a fiber of its own (App::go), where Image's
      * decoding waits off the main thread; the window draws again once it
      * is done.
      */
@@ -726,7 +726,7 @@ final class ViewState
         return $o->images[$url][1];
     }
 
-    /** Builds a paragraph of images alone: each as large as it is, at most as wide as the view, its description showing until it loads (mygo's images). */
+    /** Builds a paragraph of images alone: each as large as it is, at most as wide as the view, its description showing until it loads. */
     private function images(int $i): Node
     {
         $c = $this->c; $th = $this->th;
@@ -748,7 +748,7 @@ final class ViewState
                 continue;
             }
             [$w, $h] = $src instanceof SVG ? [$src->w, $src->h] : [$src->w / $c->scale, $src->h / $c->scale];
-            $img = $c->image($src, $w, $h, $th->em(0.3))->maxWidthPercent(100)->label($alt); // at most as wide as the view, keeping its aspect (mygo's)
+            $img = $c->image($src, $w, $h, $th->em(0.3))->maxWidthPercent(100)->label($alt); // at most as wide as the view, keeping its aspect
             if ($w > 0 && $h > 0) {
                 $img->aspectRatio($w / $h);
                 $img->fh = 0.0; // its height follows its width
@@ -761,7 +761,7 @@ final class ViewState
         return $row;
     }
 
-    /** Whether the inlines are images, and the spaces between them, alone: a paragraph showing them as images (mygo's imagesOnly). @param list<Inline> $in */
+    /** Whether the inlines are images, and the spaces between them, alone: a paragraph showing them as images. @param list<Inline> $in */
     public static function imagesOnly(array $in): bool
     {
         $n = 0;
@@ -779,7 +779,7 @@ final class ViewState
         return $n > 0;
     }
 
-    // Copying (mygo's copy.go): as text, a view joins its paragraphs with blank lines, a code block's lines and a tight list's items with newlines and a table's cells with tabs; as Markdown, it copies the source between the selection's ends, with the syntax of emphasis, code and links cut by them completed.
+    // Copying: as text, a view joins its paragraphs with blank lines, a code block's lines and a tight list's items with newlines and a table's cells with tabs; as Markdown, it copies the source between the selection's ends, with the syntax of emphasis, code and links cut by them completed.
 
     /** @return ?array{0: int, 1: int, 2: int} */
     private function elem(int $id): ?array
@@ -790,7 +790,7 @@ final class ViewState
         return null;
     }
 
-    /** The text of the selected parts (mygo's copyText). @param list<SelectedText> $parts */
+    /** The text of the selected parts. @param list<SelectedText> $parts */
     public function copyText(array $parts): string
     {
         $out = ''; $prev = null;
@@ -805,7 +805,7 @@ final class ViewState
         return $out;
     }
 
-    /** The text of selected part $p of a node $inf tells of, with the source of the math drawn as objects, as $x_i$, in place of their characters (mygo's writeText). @param array{0: int, 1: int, 2: int} $inf */
+    /** The text of selected part $p of a node $inf tells of, with the source of the math drawn as objects, as $x_i$, in place of their characters. @param array{0: int, 1: int, 2: int} $inf */
     private function selectedText(array $inf, SelectedText $p): string
     {
         $text = mb_substr($p->text, $p->start, max(0, $p->end - $p->start), 'UTF-8');
@@ -822,7 +822,7 @@ final class ViewState
         return $out;
     }
 
-    /** The selection as Copy puts it on the clipboard: as text, as HTML and as Markdown (mygo's copyData). @param list<SelectedText> $parts */
+    /** The selection as Copy puts it on the clipboard: as text, as HTML and as Markdown. @param list<SelectedText> $parts */
     public function copyData(array $parts): Data
     {
         $md = $this->copyMarkdown($parts);
@@ -835,13 +835,13 @@ final class ViewState
         ));
     }
 
-    /** Markdown as Copy as Markdown puts it on the clipboard: as text, and as Markdown (mygo's markdownData). */
+    /** Markdown as Copy as Markdown puts it on the clipboard: as text, and as Markdown. */
     public static function markdownData(string $md): Data
     {
         return new Data(new Item(Representation::bytes(Format::TEXT, $md), Representation::bytes(Format::MARKDOWN, $md)));
     }
 
-    /** What goes between the text of two blocks copied (mygo's separator). @param array{0: int, 1: int, 2: int} $a @param array{0: int, 1: int, 2: int} $b */
+    /** What goes between the text of two blocks copied. @param array{0: int, 1: int, 2: int} $a @param array{0: int, 1: int, 2: int} $b */
     private function separator(array $a, array $b): string
     {
         $d = $this->doc;
@@ -876,7 +876,7 @@ final class ViewState
         return false;
     }
 
-    /** The source offset of rune $r of a node's text, for the end of a selection when $end (mygo's srcAt). @param array{0: int, 1: int, 2: int} $inf */
+    /** The source offset of rune $r of a node's text, for the end of a selection when $end. @param array{0: int, 1: int, 2: int} $inf */
     private function srcAt(array $inf, int $r, bool $end): int
     {
         $d = $this->doc;
@@ -906,7 +906,7 @@ final class ViewState
         return $b->start;
     }
 
-    /** The Markdown of the selected parts, or of the whole document when none is selected (mygo's copyMarkdown). @param list<SelectedText> $parts */
+    /** The Markdown of the selected parts, or of the whole document when none is selected. @param list<SelectedText> $parts */
     public function copyMarkdown(array $parts): string
     {
         $d = $this->doc;
@@ -964,7 +964,7 @@ final class ViewState
         return $off;
     }
 
-    /** The opening syntax of the inline spans of block $i that offset $at falls inside, outermost first (mygo's openAt). */
+    /** The opening syntax of the inline spans of block $i that offset $at falls inside, outermost first. */
     private function openAt(int $i, int $at): string
     {
         $in = $this->doc->inlines($i) ?? [];
@@ -975,7 +975,7 @@ final class ViewState
         return $out;
     }
 
-    /** The closing syntax of the inline spans of block $i that offset $at falls inside, innermost first (mygo's closeAt). */
+    /** The closing syntax of the inline spans of block $i that offset $at falls inside, innermost first. */
     private function closeAt(int $i, int $at): string
     {
         $in = $this->doc->inlines($i) ?? [];
@@ -1020,7 +1020,7 @@ final class ViewState
         return '';
     }
 
-    /** How many spaces a code line starts with that are not the source's at $at, standing for a tab partly taken by indentation (mygo's linePad). */
+    /** How many spaces a code line starts with that are not the source's at $at, standing for a tab partly taken by indentation. */
     private static function linePad(string $src, string $line, int $at): int
     {
         $pad = 0;

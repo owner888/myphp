@@ -8,7 +8,7 @@ use Fiber;
 use MyPHP\App;
 
 /**
- * Work that waits, as a goroutine of mygo's does, on the main thread: code
+ * Work that waits, as a goroutine of the reference implementation's does, on the main thread: code
  * App::go() runs in a Fiber, and a wait (sleep) suspends the fiber until
  * the run loop resumes it (App::after). Code that waits outside a fiber
  * turns the run loop while it does (App::wait), or sleeps when the app

@@ -1,5 +1,5 @@
 <?php
-// UIKit's text styles (Node::preferredFont, Font::preferred; not mygo's):
+// UIKit's text styles (Node::preferredFont, Font::preferred; not the reference implementation's):
 // the HIG's sizes and weights, iOS's on a touch screen and macOS's on the
 // desktop, scaled with the theme's text size; an unknown style throws.
 declare(strict_types=1);

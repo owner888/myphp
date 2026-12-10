@@ -1,5 +1,5 @@
 <?php
-// Channels' flow control (mygo's channel.go): a value asks the page to
+// Channels' flow control: a value asks the page to
 // acknowledge it every half window, and a channel a window ahead of the
 // page is full until the page says it took enough.
 declare(strict_types=1);

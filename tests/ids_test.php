@@ -2,7 +2,7 @@
 // Node ids as widgets' parts come and go: each widget built first and a
 // scroll after it, the scroll keeps its id (its place, its state) as the
 // widget opens, shows an error, gets a clear button (a node's id its
-// parent's mixed with its place there, as mygo's); two widgets keying
+// parent's mixed with its place there, as the reference implementation's); two widgets keying
 // their parts alike one after the other share no id; the video player's
 // nodes keep theirs whatever is built before it.
 declare(strict_types=1);

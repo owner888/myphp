@@ -7,7 +7,7 @@ use InvalidArgumentException;
 
 /**
  * The messages of an app, or of a library, in the languages it is
- * translated to (mygo's i18n.Catalog): a file of ARB-style JSON per
+ * translated to: a file of ARB-style JSON per
  * language, named after its BCP 47 tag, "en.json", "zh-Hant.json", whose
  * keys name messages of ICU MessageFormat (Message):
  *
@@ -52,7 +52,7 @@ final class Catalog
     /**
      * The catalog of the JSON files in $dir, "<tag>.json", whose source
      * language, the one its messages are written in first and the others
-     * fall back to, is $source (mygo's NewCatalog). The files must be
+     * fall back to, is $source. The files must be
      * named after BCP 47 tags in their canonical form; they are read as
      * they are needed. A message that does not parse, or a file that does
      * not, is left out, and its keys fall back as missing ones do:
@@ -74,7 +74,7 @@ final class Catalog
     }
 
     /**
-     * The catalog of a library, as the constructor's (mygo's
+     * The catalog of a library, as the constructor's (the reference implementation's
      * NewLibraryCatalog), whose messages an app changes, or translates to
      * other languages, with keys of its own catalogs named
      * "<namespace>.<key>": MyPHP's own strings (L10n) are a library's
@@ -129,7 +129,7 @@ final class Catalog
 
     /**
      * Adds the languages of the JSON files in $dir, named as the
-     * constructor's, to the catalog (mygo's Add): translations kept apart
+     * constructor's, to the catalog: translations kept apart
      * from it. Throws for a language the catalog has already, and for
      * files not named after a language.
      */

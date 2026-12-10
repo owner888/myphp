@@ -7,7 +7,7 @@ use Closure;
 
 /**
  * Where Updater gets updates from instead of the feed that myphp.json
- * configures (Updater::setSource, mygo's UpdateSource): an update service
+ * configures (Updater::setSource, the reference implementation's UpdateSource): an update service
  * the app already has, an endpoint that needs the user's credentials, or a
  * channel the app chooses while it runs. It serves what `myphp build`
  * publishes, from wherever the app keeps it, and Updater checks it as it

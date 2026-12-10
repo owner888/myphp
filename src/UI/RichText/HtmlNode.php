@@ -7,7 +7,7 @@ namespace MyPHP\UI\RichText;
  * A node of an HTML document as HtmlNode::parse() builds it: an element
  * (its lowercase tag, attributes and children), text, or the document.
  *
- * mygo parses with golang.org/x/net/html, a whole HTML5 tree builder; this
+ * the reference implementation parses with golang.org/x/net/html, a whole HTML5 tree builder; this
  * is a small one of its own for what a paste brings: tags and attributes,
  * entities, raw text in script and style, void elements, and the end tags
  * HTML implies (a <p> or a block closes an open <p>, an <li> closes the

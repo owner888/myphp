@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-/** What a secondary click does (Options::$rightClick), as Ghostty's right-click-action (mygo's terminal.RightClickAction). */
+/** What a secondary click does (Options::$rightClick), as Ghostty's right-click-action. */
 enum RightClickAction: int
 {
     /** Shows the context menu: Copy, Paste, Select All and Clear. */

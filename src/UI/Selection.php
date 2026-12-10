@@ -7,7 +7,7 @@ use Closure;
 
 /**
  * The rows chosen in a list, table or grid that lets the user choose
- * several (ListState::$selection, GridState::$selection), as mygo's
+ * several (ListState::$selection, GridState::$selection), as the reference implementation's
  * Selection: held by the keys of their items (ListState::$key), so the
  * choice stays with its items as rows come, go and move; without a key,
  * rows are their indices. The keys of items gone stay until removed. A
@@ -19,9 +19,9 @@ final class Selection
 {
     /** @var array<int|string, true> */
     private array $keys = [];
-    /** The row Shift extends from (pivot), and how far it extended last (span), as mygo's: Shift chooses in place of those it last chose. */
+    /** The row Shift extends from (pivot), and how far it extended last (span), as the reference implementation's: Shift chooses in place of those it last chose. */
     public int $pivot = -1, $span = 0;
-    /** The key of the pivot's item, which the pivot follows as rows come and go (mygo's anchor key). */
+    /** The key of the pivot's item, which the pivot follows as rows come and go. */
     private int|string|null $pivotKey = null;
 
     public function has(int|string $key): bool { return isset($this->keys[$key]); }
@@ -43,7 +43,7 @@ final class Selection
     /**
      * Chooses row $i as a click with $mods does, among $n rows keyed by
      * $key: alone, with Cmd added or taken out, with Shift those from the
-     * pivot to it (mygo's listFrame.click). Returns whether the choice
+     * pivot to it. Returns whether the choice
      * changed; $lead becomes $i.
      */
     public function click(int $i, int $mods, int $n, Closure $key, int &$lead): bool

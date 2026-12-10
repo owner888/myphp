@@ -253,7 +253,7 @@ again two seconds later; `Audio::err()` tells why. Nothing is thrown:
 the app goes on, silent for those seconds.
 
 `Audio::setLatency` sets how far ahead it mixes, as Web Audio's
-`latencyHint` (mygo's `SetLatency`):
+`latencyHint`:
 
 | latency | ahead | for |
 |---|---|---|

@@ -11,7 +11,7 @@ use MyPHP\Transfer\{Data, Format, FormatUnavailable, Item, Representation};
 use MyPHP\Native\Mem;
 
 /**
- * GTK's clipboard (CLIPBOARD, mygo's linux clipboard.go): the app's data
+ * GTK's clipboard (CLIPBOARD, the reference implementation's linux clipboard.go): the app's data
  * is offered by format, its targets the MIME types (text as UTF8_STRING
  * too, files as a URI list), and read only as an app pastes; the data of
  * other apps is read by target, an image of any type as PNG.
@@ -74,7 +74,7 @@ final class Clipboard implements Platform\Clipboard
     }
 
     /**
-     * GTK's targets of $formats (mygo's gtkTargets): text as UTF8_STRING
+     * GTK's targets of $formats: text as UTF8_STRING
      * too, files as a URI list; the entries and their number, their names
      * held by the entries' array.
      * @param list<string> $formats @return array{0: CData, 1: int}
@@ -105,7 +105,7 @@ final class Clipboard implements Platform\Clipboard
     /** The last targets made, held while GTK copies them. */
     private static ?CData $held = null;
 
-    /** The transfer format of a GTK target (mygo's gtkFormat). */
+    /** The transfer format of a GTK target. */
     public static function format(string $target): string
     {
         return $target === 'UTF8_STRING' || $target === 'text/plain;charset=utf-8' ? Format::TEXT : $target;
@@ -144,7 +144,7 @@ final class Clipboard implements Platform\Clipboard
 
     /**
      * The clipboard's targets as transfer formats, and the atom to read
-     * each by (mygo's clipboardTargets): a URI list is a file list too,
+     * each by: a URI list is a file list too,
      * an image of any type a PNG.
      * @return array{0: list<string>, 1: array<string, CData>}
      */
@@ -241,7 +241,7 @@ final class Clipboard implements Platform\Clipboard
         return new Data(new Item(...$reps));
     }
 
-    /** Hands a clipboard manager every representation of the app's data, which then stays as the app quits, and lets go of its providers (mygo's Flush). */
+    /** Hands a clipboard manager every representation of the app's data, which then stays as the app quits, and lets go of its providers. */
     public function flush(): void
     {
         if ($this->current === 0) {
@@ -305,7 +305,7 @@ final class Clipboard implements Platform\Clipboard
         }
     }
 
-    /** A GdkPixbuf as PNG, '' when GDK cannot write it (mygo's pngFromPixbuf). */
+    /** A GdkPixbuf as PNG, '' when GDK cannot write it. */
     public static function png(CData $pix): string
     {
         $f = Gtk::ffi();

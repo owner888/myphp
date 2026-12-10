@@ -9,7 +9,7 @@ use MyPHP\Platform;
 use RuntimeException;
 
 /**
- * The desktop through GIO (mygo's linux system.go, icon.go, apps.go): URIs
+ * The desktop through GIO (the reference implementation's linux system.go, icon.go, apps.go): URIs
  * open in their default application, files go to the trash, the file
  * manager shows a file by D-Bus (org.freedesktop.FileManager1), icons come
  * from the icon theme, and applications are the desktop entries.
@@ -26,7 +26,7 @@ final class Shell implements Platform\Shell
         self::launch(self::fileURI($path));
     }
 
-    /** Shows the file selected in the file manager, else opens its folder (mygo's ShowItemInFolder). */
+    /** Shows the file selected in the file manager, else opens its folder. */
     public function showItemInFolder(string $path): void
     {
         $reply = DBus::call(DBus::SESSION, 'org.freedesktop.FileManager1', '/org/freedesktop/FileManager1', 'org.freedesktop.FileManager1', 'ShowItems',
@@ -60,7 +60,7 @@ final class Shell implements Platform\Shell
     /**
      * The icon the file manager shows for a file or a folder, that of its
      * content type, or the icon of the application of a desktop entry, from
-     * the icon theme at $size by $size pixels (mygo's FileIcon).
+     * the icon theme at $size by $size pixels.
      */
     public function fileIcon(string $path, int $size): string
     {
@@ -87,7 +87,7 @@ final class Shell implements Platform\Shell
         return $png !== '' ? $png : throw new RuntimeException("myphp: the icon theme has no icon for \"$path\"");
     }
 
-    /** Starts the application of a desktop entry (mygo's OpenApplication). */
+    /** Starts the application of a desktop entry. */
     public function openApplication(string $path): void
     {
         $f = Gtk::ffi();
@@ -145,7 +145,7 @@ final class Shell implements Platform\Shell
     }
 
     /**
-     * The applications a launcher shows, their desktop entries (mygo's
+     * The applications a launcher shows, their desktop entries (the reference implementation's
      * Applications), sorted by name.
      * @return list<InstalledApp>
      */
@@ -166,7 +166,7 @@ final class Shell implements Platform\Shell
         return $apps;
     }
 
-    /** A GIcon drawn from the icon theme at $size by $size pixels, '' where the theme has none of its names (mygo's themeIcon). */
+    /** A GIcon drawn from the icon theme at $size by $size pixels, '' where the theme has none of its names. */
     private static function themeIcon(?CData $icon, int $size): string
     {
         if ($icon === null) {

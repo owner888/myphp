@@ -11,7 +11,7 @@ use MyPHP\Native\Mem;
 
 /**
  * Assistive technology, such as Orca, reads applications through AT-SPI,
- * which GTK bridges to ATK (mygo's internal/linux/surface_access.go). The
+ * which GTK bridges to ATK. The
  * area native UI draws in is a subclass of GtkGLArea whose accessible, a
  * subclass of GtkWidgetAccessible, has the nodes of the content's tree
  * below it: ATK objects of types registered here, which answer from the

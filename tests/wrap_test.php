@@ -1,5 +1,5 @@
 <?php
-// Text wraps at the width layout gives it, as mygo's: in a column, beside
+// Text wraps at the width layout gives it, as the reference implementation's: in a column, beside
 // what takes its room in a row, Chinese between its characters, up to its
 // largest number of lines; not on one line or without wrapping; again at
 // each width of the window, in the frame of the resize.
@@ -95,7 +95,7 @@ $h = new Headless(function (Context $c) use (&$n): void {
 $h->frame(1);
 check($h->rect($n['t'])[2] >= 10 * 6.5 - 0.01, 'no narrower than bbbbbbbbbb, laid out by the stub engine: ' . json_encode($h->rect($n['t'])));
 
-// A text with a largest width wraps there, as one its container narrows (mygo's MaxWidth on a text): the gallery's line under "Live data" ran past its card.
+// A text with a largest width wraps there, as one its container narrows: the gallery's line under "Live data" ran past its card.
 $n = null;
 $h = new Headless(function (Context $c) use (&$n) {
     $c->row(0, 16)->alignItems(Node::START);
@@ -109,7 +109,7 @@ $h->frame();
 check($n->w <= 260 && $n->h > 16 && $n->wrapWidth !== null, 'a text past its maxWidth wraps there: ' . json_encode([$n->w, $n->h]));
 
 // In a split's second pane, a wrapping text, an image paragraph of Markdown and a row that wraps (wrap(0)) settle: the
-// second pass of layout shares the room as the first did (their widths are what they ask unwrapped, mygo's max-content),
+// second pass of layout shares the room as the first did (their widths are what they ask unwrapped, the reference implementation's max-content),
 // so they are shown at the width they wrapped at, and no frame follows (a feedback loop drew 60 frames a second).
 foreach (['text', 'row'] as $what) {
     $side = 200.0; $t = null; $r = null;

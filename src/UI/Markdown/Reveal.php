@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Markdown;
 
 /**
- * How Markdown::stream shows text as it comes (mygo's Reveal): rather than
+ * How Markdown::stream shows text as it comes: rather than
  * in the bursts a network delivers, at an even pace that catches up with
  * what came within $catchUp, a unit at a time, each fading in, as the chat
  * apps show replies.

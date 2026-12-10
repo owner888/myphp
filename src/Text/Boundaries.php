@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Text;
 
-/** Grapheme and word boundaries in a text (mygo's text.Boundaries), in runes. */
+/** Grapheme and word boundaries in a text, in runes. */
 final class Boundaries
 {
     /** @var list<int> the runes */
@@ -52,7 +52,7 @@ final class Boundaries
     }
 
     /**
-     * Word boundaries without a dictionary (mygo's internal/text): a word is a run of letters, digits and underscores, as
+     * Word boundaries without a dictionary: a word is a run of letters, digits and underscores, as
      * in the scripts written with spaces between words (Latin, Cyrillic, Greek, Hangul…), except that each Han ideograph,
      * Hiragana and Katakana is a word of its own: Chinese and Japanese have no spaces between words, and only a
      * dictionary finds them (UAX #29 leaves them to one); a character at a time is what platforms do without one. Thai
@@ -66,7 +66,7 @@ final class Boundaries
         return preg_match('/^[\p{L}\p{Nd}]$/u', mb_chr($r, 'UTF-8')) === 1;
     }
 
-    /** Whether $r is a word on its own: a Han ideograph (with the iteration mark 々), a Hiragana or a Katakana (with the prolonged sound mark ー) (mygo's StandsAlone). */
+    /** Whether $r is a word on its own: a Han ideograph (with the iteration mark 々), a Hiragana or a Katakana (with the prolonged sound mark ー). */
     public static function standsAlone(int $r): bool
     {
         if ($r < 0x2e80) {
@@ -78,7 +78,7 @@ final class Boundaries
         return preg_match('/^[\p{Han}\p{Hiragana}\p{Katakana}]$/u', mb_chr($r, 'UTF-8')) === 1 && self::isWordRune($r);
     }
 
-    /** Whether $a and $b, next to each other, are in different words or runs of other runes: one is part of a word and the other is not, or either is a word on its own (mygo's WordBoundary). */
+    /** Whether $a and $b, next to each other, are in different words or runs of other runes: one is part of a word and the other is not, or either is a word on its own. */
     public static function wordBoundary(int $a, int $b): bool
     {
         return self::isWordRune($a) !== self::isWordRune($b) || self::standsAlone($a) || self::standsAlone($b);

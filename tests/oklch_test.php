@@ -1,5 +1,5 @@
 <?php
-// CSS's oklch() as a color myphp draws (mygo's widecolor_test.go, the parts
+// CSS's oklch() as a color myphp draws (the reference implementation's widecolor_test.go, the parts
 // of an sRGB renderer: TestOklchInsideSRGBHasNoWideColor,
 // TestOklchOutsideSRGBKeepsWideColor's sRGB fallback, TestOklchOddInput):
 // grays, white, the nearest sRGB of a vivid color, odd input.

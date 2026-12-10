@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP;
 
 /**
- * System dialogs, as mygo's Dialog module: open and save panels and
+ * System dialogs, as the reference implementation's Dialog module: open and save panels and
  * message boxes. With a parent window they show as its sheet, otherwise
  * app-modal; either way the call returns when the dialog closes.
  */
@@ -28,13 +28,13 @@ final class Dialog
         return App::backend()->dialogs()->message($o, $buttons, self::cancelFor($o->cancelButton, $buttons));
     }
 
-    /** @internal the button Escape activates for MessageOptions' $cancel: it, or for 0 the first labeled Cancel or No, else the first; -1 for none (mygo's Message). @param string[] $buttons */
+    /** @internal the button Escape activates for MessageOptions' $cancel: it, or for 0 the first labeled Cancel or No, else the first; -1 for none. @param string[] $buttons */
     public static function cancelFor(int $cancel, array $buttons): int
     {
         return $cancel === 0 ? max(self::cancelOf($buttons), 0) : $cancel;
     }
 
-    /** @internal the first of $buttons labeled Cancel or No, in English or the app's language, or -1 (mygo's Message). @param string[] $buttons */
+    /** @internal the first of $buttons labeled Cancel or No, in English or the app's language, or -1. @param string[] $buttons */
     public static function cancelOf(array $buttons): int
     {
         $cancel = L10n::in(App::locale())->get('cancel');
@@ -47,7 +47,7 @@ final class Dialog
     /**
      * @internal an alert with a text field, as $window's sheet (app-modal
      * without one): the text, or null when canceled. A page's prompt()
-     * (mygo's jsPrompt) is $prompt alone; IINA's quickPromptPanel has
+     * is $prompt alone; IINA's quickPromptPanel has
      * $detail under it and $check, what is wrong with the text ('' when
      * nothing), shown under the field as it is typed, OK disabled while
      * it is anything.
@@ -69,7 +69,7 @@ final class Dialog
         return App::backend()->dialogs()->login($window, $prompt, $detail, $user, $password);
     }
 
-    /** @internal a page's file input: files, folders too with $dirs, several with $multiple, as $window's sheet; null when canceled (mygo's jsFileInput) @return ?list<string> */
+    /** @internal a page's file input: files, folders too with $dirs, several with $multiple, as $window's sheet; null when canceled @return ?list<string> */
     public static function chooseForPage(Window $window, bool $multiple, bool $dirs): ?array
     {
         return App::backend()->dialogs()->chooseForPage($window, $multiple, $dirs);

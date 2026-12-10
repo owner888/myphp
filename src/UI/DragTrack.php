@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * The last moves of a press, to tell how fast it goes (mygo's dragTrack):
+ * The last moves of a press, to tell how fast it goes:
  * in the window's axes, from where the press began ($ox, $oy) by ($wx,
  * $wy). $far tells that the press went Runtime::DRAG_START points from
  * there.

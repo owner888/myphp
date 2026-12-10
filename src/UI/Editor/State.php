@@ -8,7 +8,7 @@ use MyPHP\App;
 use MyPHP\UI\{Context, Font, Node, Theme as UITheme};
 
 /**
- * A code editor's state, kept by the app across frames (mygo's
+ * A code editor's state, kept by the app across frames (the reference implementation's
  * editor.State): the buffer it edits, its options, and what the editor
  * keeps of its own, as its selections, folds and scroll position. Set the
  * options before building the editor (view()); the defaults are those of
@@ -119,7 +119,7 @@ final class State
     }
 
     /**
-     * Builds a code editor of the buffer, as Zed's (mygo's editor.View):
+     * Builds a code editor of the buffer, as Zed's:
      * syntax highlighting, several carets and selections, soft wraps,
      * folding, finding and replacing, completions, diagnostics, and the
      * commands and key bindings of code editors (Command, Keymap). Give
@@ -259,7 +259,7 @@ final class State
         if ($this->ed->isFolded($line)) { $this->ed->toggleFoldLine($line); }
     }
 
-    /** Folds the first run of imports of the text, or the first import alone by its brackets, as editors can on opening a file (Language::$imports; mygo's FoldImports). */
+    /** Folds the first run of imports of the text, or the first import alone by its brackets, as editors can on opening a file (Language::$imports; the reference implementation's FoldImports). */
     public function foldImports(): void
     {
         $this->ensure();
@@ -278,7 +278,7 @@ final class State
      * How far the editor's lines are scrolled up, in points, 0 for an
      * editor as high as its lines (fitContent); setScrollY scrolls them,
      * as far as they scroll, as editors side by side scroll together
-     * (mygo's ScrollY).
+     *.
      */
     public function scrollY(): float { return $this->ed->scrollY; }
 
@@ -295,7 +295,7 @@ final class State
      * lineTop of the count of lines is the height of them all. With soft
      * wrap, the lines of a long text far from the view may take the rows
      * they are estimated to for a few frames, until they are measured
-     * (mygo's LineTop).
+     *.
      */
     public function lineTop(int $line): float
     {

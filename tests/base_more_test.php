@@ -1,5 +1,5 @@
 <?php
-// More of mygo's base_test.go (TestToggleBases, TestSliderBaseMapsItsContentBox,
+// More of the reference implementation's base_test.go (TestToggleBases, TestSliderBaseMapsItsContentBox,
 // TestTabsBase, TestSelectBase, TestDialogAndPopoverBases, TestDismissed,
 // TestPopupsOpenWhereTheyFit, TestEnterWithWindowShortcut): the changes
 // the bases report, what assistive technology sees, the content box of a

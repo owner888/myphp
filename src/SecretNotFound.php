@@ -5,5 +5,5 @@ namespace MyPHP;
 
 use RuntimeException;
 
-/** What Secrets::get() throws when no secret is stored under the key (mygo's ErrSecretNotFound). */
+/** What Secrets::get() throws when no secret is stored under the key. */
 final class SecretNotFound extends RuntimeException {}

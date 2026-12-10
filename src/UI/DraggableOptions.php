@@ -5,7 +5,7 @@ namespace MyPHP\UI;
 
 use Closure;
 
-/** How a node the pointer drags moves (Context::draggable), and where it comes to rest once let go (mygo's DraggableOptions). */
+/** How a node the pointer drags moves (Context::draggable), and where it comes to rest once let go. */
 final class DraggableOptions
 {
     public function __construct(

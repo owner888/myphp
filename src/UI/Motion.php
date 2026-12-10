@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 use InvalidArgumentException;
 
 /**
- * What values that move need (mygo's motion.go): the helpers a view
+ * What values that move need: the helpers a view
  * computes targets with, rubberband() and project(), and the solving of
  * springs and playheads that MotionChannel and KeyframeSequence share.
  * Times are nanoseconds, as Runtime::$now; the API takes seconds.
@@ -55,7 +55,7 @@ final class Motion
 
     /**
      * A snap (DraggableOptions::$snap) choosing the nearest of $points, as
-     * the heights a sheet rests at (mygo's Nearest):
+     * the heights a sheet rests at:
      *
      *     snap: Motion::nearest([0, 0], [0, 200], [0, 400])
      * @param array{0: float, 1: float} ...$points
@@ -161,7 +161,7 @@ final class Motion
     /**
      * The color $k of the way from $a to $b, each [rgb, alpha], mixed with
      * premultiplied alpha, so that a color fading from transparent keeps
-     * its hue (mygo's mixPremultiplied).
+     * its hue.
      * @param array{0: int, 1: float} $a
      * @param array{0: int, 1: float} $b
      * @return array{0: int, 1: float}

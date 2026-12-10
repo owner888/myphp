@@ -1,5 +1,5 @@
 <?php
-// Painting skips the nodes whose ink shows nowhere (mygo's paintcull_test.go):
+// Painting skips the nodes whose ink shows nowhere:
 // a long column scrolled by a translation in a clip paints only the rows that
 // show, and every frame of trees changing and moving, styled to paint past
 // their boxes, paints with the skipping what it paints without.

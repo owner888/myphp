@@ -27,11 +27,11 @@ final class TextState
     public bool $multiline = false;
     /** Leaves Backspace to shortcut() while the text is empty (a token field takes out its last token on it). */
     public bool $leaveEmptyBackspace = false;
-    /** Shows the text without letting the user change it (mygo's ReadOnly): still selected and copied, from the keyboard too, as it takes the focus, without a caret. */
+    /** Shows the text without letting the user change it: still selected and copied, from the keyboard too, as it takes the focus, without a caret. */
     public bool $readOnly = false;
     /**
      * Hides what the field holds, in the frames whose build calls
-     * Node::password() (mygo's Password): bullets in its place, nothing to
+     * Node::password(): bullets in its place, nothing to
      * copy or cut, nothing for the input method or assistive technology to
      * read; a field that stops calling it shows its text again, as a
      * field's eye button does. Only single-line fields hide their text.
@@ -41,14 +41,14 @@ final class TextState
     public ?TextInputTraits $traits = null;
     /**
      * Sees a paste into the field, by Cmd+V or a Paste menu item, before
-     * it is inserted, as mygo's OnPaste: fn(string $text): bool with the
+     * it is inserted, as the reference implementation's OnPaste: fn(string $text): bool with the
      * clipboard's text ('' when it holds none, as with an image, which the
      * app reads itself), reporting whether it took the paste; one taken
      * inserts nothing.
      */
     public ?\Closure $onPaste = null;
     /**
-     * Sees a key pressed in the field before the field takes it, as mygo's
+     * Sees a key pressed in the field before the field takes it, as the reference implementation's
      * OnTextKey: fn(int $keyCode, string $chars, int $mods, TextState $s):
      * bool — Enter that sends a message, Up that edits the last one, Tab
      * that accepts a completion, Escape that cancels, Cmd+Enter. One taken
@@ -110,7 +110,7 @@ final class TextState
         return $this->marked === null ? $this->text : substr($this->text, 0, $this->cursor) . $this->marked . substr($this->text, $this->cursor);
     }
 
-    /** What the field shows: display(), or a bullet for each of its characters in a password (mygo's displayText). */
+    /** What the field shows: display(), or a bullet for each of its characters in a password. */
     public function shown(): string
     {
         return $this->password ? str_repeat('•', mb_strlen($this->display(), 'UTF-8')) : $this->display();
@@ -134,7 +134,7 @@ final class TextState
         return $this->marked === null ? $this->cursor : $this->cursor + $this->markedCaret;
     }
 
-    /** The user's edits so far, which a field built reports once as changed (mygo's Changed: what the program sets is no edit). @internal */
+    /** The user's edits so far, which a field built reports once as changed (the reference implementation's Changed: what the program sets is no edit). @internal */
     public int $edits = 0;
     private int $editsBuilt = 0;
 
@@ -182,7 +182,7 @@ final class TextState
         $this->cursor = strlen($this->text);
     }
 
-    /** Selects the runes of the text from $start to $end, or puts the caret at $start when they are equal, kept within the text, as after a word the app completed; the field brings the caret into view (mygo's SetTextSelection). */
+    /** Selects the runes of the text from $start to $end, or puts the caret at $start when they are equal, kept within the text, as after a word the app completed; the field brings the caret into view. */
     public function setTextSelection(int $start, int $end): void
     {
         $n = mb_strlen($this->text);
@@ -191,7 +191,7 @@ final class TextState
         $this->anchor = $byte($start); $this->cursor = $byte($end);
     }
 
-    /** The selection as offsets in runes into the text, in order (mygo's TextSelection). @return array{0: int, 1: int} */
+    /** The selection as offsets in runes into the text, in order. @return array{0: int, 1: int} */
     public function textSelection(): array
     {
         [$a, $b] = $this->selection();
@@ -202,7 +202,7 @@ final class TextState
      * The selection as offsets in runes into the text, from where it was
      * started to its caret: the anchor is after the caret when it was made
      * backwards, so an app's own keys that extend it, as Shift-Home, extend
-     * it from its anchor (mygo's TextAnchorCaret). @return array{0: int, 1: int}
+     * it from its anchor. @return array{0: int, 1: int}
      */
     public function textAnchorCaret(): array
     {
@@ -224,7 +224,7 @@ final class TextState
     public function setCursor(int $byte, bool $extend = false): void
     {
         $this->marked = null;
-        $this->lastEdit = ''; // a caret moved ends a step of typing (mygo's editor)
+        $this->lastEdit = ''; // a caret moved ends a step of typing
         $this->cursor = max(0, min(strlen($this->text), $byte));
         if (!$extend) {
             $this->anchor = $this->cursor;
@@ -309,7 +309,7 @@ final class TextState
             case 'moveRight:': case 'moveForward:':
                 if (!$extend && $this->hasSelection()) { $this->setCursor($this->selection()[1]); } else { $this->setCursor($this->next($this->cursor), $extend); }
                 return true;
-            case 'moveWordLeft:': case 'moveWordRight:': case 'moveToLeftEndOfLine:': case 'moveToRightEndOfLine:': // the way the arrow points: back in a left-to-right paragraph, forward in a right-to-left one, as AppKit's (mygo's caretParagraphRTL)
+            case 'moveWordLeft:': case 'moveWordRight:': case 'moveToLeftEndOfLine:': case 'moveToRightEndOfLine:': // the way the arrow points: back in a left-to-right paragraph, forward in a right-to-left one, as AppKit's
                 $forward = str_contains($base, 'Right') !== $this->paragraphRTL();
                 $to = str_contains($base, 'Word') ? ($forward ? $this->wordRight($this->cursor) : $this->wordLeft($this->cursor)) : ($forward ? strlen($this->text) : 0);
                 $this->setCursor($to, $extend); return true;
@@ -335,7 +335,7 @@ final class TextState
             case 'deleteToBeginningOfLine:':
                 if (!$this->hasSelection()) { $this->anchor = 0; }
                 $this->insert(''); return true;
-            case 'deleteToEndOfParagraph:': case 'deleteToEndOfLine:': // Control-K: to the paragraph's end, at its end joining the next (mygo's emacsKey)
+            case 'deleteToEndOfParagraph:': case 'deleteToEndOfLine:': // Control-K: to the paragraph's end, at its end joining the next
                 $nl = strpos($this->text, "\n", $this->cursor);
                 $end = $nl === false ? strlen($this->text) : ($nl === $this->cursor ? $nl + 1 : $nl);
                 $this->anchor = $this->cursor; $this->cursor = $end;
@@ -381,7 +381,7 @@ final class TextState
     public function selectWord(): void
     {
         $runes = mb_str_split($this->text, 1, 'UTF-8');
-        [$a, $b] = \MyPHP\Text\Boundaries::wordAround(array_map('mb_ord', $runes), mb_strlen(substr($this->text, 0, $this->cursor), 'UTF-8')); // the word, or the run of other runes: an ideograph or a kana alone (mygo's 5a134b4)
+        [$a, $b] = \MyPHP\Text\Boundaries::wordAround(array_map('mb_ord', $runes), mb_strlen(substr($this->text, 0, $this->cursor), 'UTF-8')); // the word, or the run of other runes: an ideograph or a kana alone
         $this->anchor = strlen(implode('', array_slice($runes, 0, $a))); $this->cursor = strlen(implode('', array_slice($runes, 0, $b)));
     }
 
@@ -393,7 +393,7 @@ final class TextState
         $this->anchor = $a === false ? 0 : $a + 1; $this->cursor = $b === false ? strlen($this->text) : $b;
     }
 
-    /** The start of the word before byte $i: letters, digits and underscores, each ideograph and kana a word alone (Text\Boundaries, as mygo's buffer). */
+    /** The start of the word before byte $i: letters, digits and underscores, each ideograph and kana a word alone (Text\Boundaries, as the reference implementation's buffer). */
     private function wordLeft(int $i): int
     {
         $runes = mb_str_split(substr($this->text, 0, $i), 1, 'UTF-8');

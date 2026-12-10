@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** The parts of a combobox without a look (mygo's ComboboxParts): $input, the text input whose text filters the options, its popup popup() builds and the options item() makes in it. */
+/** The parts of a combobox without a look: $input, the text input whose text filters the options, its popup popup() builds and the options item() makes in it. */
 final class ComboboxParts
 {
     /** @var list<string> the options this frame's popup built */

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP;
 
 /**
- * The commands of the media keys and the system's media controls (mygo's
+ * The commands of the media keys and the system's media controls (the reference implementation's
  * MediaCommand), as bits, so that NowPlayingInfo::$commands is a set of
  * them: MediaCommand::PLAY | MediaCommand::PAUSE.
  */

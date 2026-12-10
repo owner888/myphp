@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 /**
  * The state of an outline or an outline table (Context::outline,
  * outlineTable): its rows, as a list's, and the items open, showing their
- * children (mygo's OutlineState). The rows' keys are the items, ints or
+ * children. The rows' keys are the items, ints or
  * strings, so that their place, choice and state follow them as items
  * open and close above them.
  */

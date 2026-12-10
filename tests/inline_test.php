@@ -1,5 +1,5 @@
 <?php
-// Text inside a paragraph (mygo's inline_test.go; TestInlineOnlyText is in
+// Text inside a paragraph (the reference implementation's inline_test.go; TestInlineOnlyText is in
 // theme_units_test, text_test has the spans and the boxes of a link): a
 // link wrapping with its paragraph, clicked on any of its lines, reached
 // by Tab and Enter and by assistive technology; inline text that clicks,

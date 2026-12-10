@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
 
-/** What a paragraph is an item of (mygo's richtext.ListKind). */
+/** What a paragraph is an item of. */
 enum ListKind: int
 {
     case NoList = 0;

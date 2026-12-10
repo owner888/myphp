@@ -8,7 +8,7 @@ use RuntimeException;
 
 /**
  * Reads a .strings file, as an app ships an InfoPlist.strings among its
- * resources (mygo's parseStrings): the text format Xcode writes, "key" =
+ * resources: the text format Xcode writes, "key" =
  * "value"; in UTF-8 or UTF-16 with a byte order mark, or a property list of
  * strings in XML.
  */

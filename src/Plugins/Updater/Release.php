@@ -6,7 +6,7 @@ namespace MyPHP\Plugins\Updater;
 use Closure;
 
 /**
- * An update a check found (mygo's release): MyPHP\Update, or what tests
+ * An update a check found: MyPHP\Update, or what tests
  * make.
  *
  * @internal

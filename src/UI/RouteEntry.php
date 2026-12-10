@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * An entry of a Router's history: a location of a page (mygo's
+ * An entry of a Router's history: a location of a page (the reference implementation's
  * routeEntry). Router's own: an app reads the history through Router.
  */
 final class RouteEntry

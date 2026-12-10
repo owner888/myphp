@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** How the gutter numbers lines (mygo's editor.LineNumbers). */
+/** How the gutter numbers lines. */
 enum LineNumbers: int
 {
     case LineNumbersOn = 0;

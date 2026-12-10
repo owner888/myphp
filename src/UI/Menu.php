@@ -7,7 +7,7 @@ use MyPHP\MenuItem as NativeItem;
 
 /**
  * A menu being built, by the function given to Node::contextMenu or
- * Node::menu (mygo's Menu). Its items show in the order they are added.
+ * Node::menu. Its items show in the order they are added.
  * The function runs when the menu opens, collecting what it shows, and
  * again in the frame after an item was chosen, where the item's chosen()
  * reports it.
@@ -58,7 +58,7 @@ final class Menu
      * them without a context menu of its own: Copy and Select All for
      * selectable text, the text field's items for a text input. Choosing one
      * does its command on the text, without reaching the menu's function.
-     * It adds nothing to a menu that opened on no text (mygo's EditItems).
+     * It adds nothing to a menu that opened on no text.
      */
     public function editItems(): void
     {

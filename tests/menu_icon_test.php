@@ -1,5 +1,5 @@
 <?php
-// Icons on menu items (mygo's menu_icon_test.go, 6a95d8f): a PNG image
+// Icons on menu items (the reference implementation's menu_icon_test.go, 6a95d8f): a PNG image
 // made into an icon once, shared by the items showing the same image, set
 // and taken away; anything else refused; on macOS, the NSMenuItem's image,
 // fit to 16 points, a template one tinted.

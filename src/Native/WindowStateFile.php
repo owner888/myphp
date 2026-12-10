@@ -6,7 +6,7 @@ namespace MyPHP\Native;
 use MyPHP\{WindowState, WindowStateStore};
 use RuntimeException;
 
-/** The default WindowStateStore (mygo's stateFile): a JSON file, written through a temporary one. @internal */
+/** The default WindowStateStore: a JSON file, written through a temporary one. @internal */
 final class WindowStateFile implements WindowStateStore
 {
     public function __construct(private readonly string $path) {}

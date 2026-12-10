@@ -1,5 +1,5 @@
 <?php
-// A large editable document in an indexed text buffer (mygo's
+// A large editable document in an indexed text buffer (the reference implementation's
 // examples/text-buffer): 100 000 lines, with emoji and right-to-left text.
 // Run: myphp run -d macos examples/text-buffer
 declare(strict_types=1);

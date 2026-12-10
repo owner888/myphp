@@ -14,7 +14,7 @@ use MyPHP\Platform\Unsupported;
 use RuntimeException;
 
 /**
- * What pages store, over WebView2 (mygo's windows cookies.go and
+ * What pages store, over WebView2 (the reference implementation's windows cookies.go and
  * app.go's ClearBrowsingData): the cookies of the profile's
  * ICoreWebView2CookieManager, the data its ICoreWebView2Profile2 clears.
  * WebView2 has those only through a web view: a call takes that of a page
@@ -22,7 +22,7 @@ use RuntimeException;
  * window, made for it and closed once a page shows. Each call waits for
  * WebView2's completion handler, the message loop turning meanwhile
  * (App::wait). WebView2 changes cookies after its calls return, so a
- * change waits till GetCookies sees it (mygo's settle).
+ * change waits till GetCookies sees it.
  *
  * @internal App
  */
@@ -92,7 +92,7 @@ final class WebsiteData
         return $store instanceof DataStore ? $store : null;
     }
 
-    /** Every cookie of $store (mygo's ListCookies). @return list<Cookie> */
+    /** Every cookie of $store. @return list<Cookie> */
     public static function cookies(?Platform\DataStore $store): array
     {
         return self::withManager($store, function (CData $m): array {
@@ -104,7 +104,7 @@ final class WebsiteData
         });
     }
 
-    /** Adds the cookie, normalized, or replaces the one of its name, domain and path, once GetCookies sees it (mygo's SetCookie). */
+    /** Adds the cookie, normalized, or replaces the one of its name, domain and path, once GetCookies sees it. */
     public static function setCookie(?Platform\DataStore $store, Cookie $c): void
     {
         self::withManager($store, function (CData $m) use ($c): void {
@@ -126,7 +126,7 @@ final class WebsiteData
         });
     }
 
-    /** Deletes the cookie of the name, domain and path, which none is no error (mygo's DeleteCookie). */
+    /** Deletes the cookie of the name, domain and path, which none is no error. */
     public static function deleteCookie(?Platform\DataStore $store, string $name, string $domain, string $path): void
     {
         self::withManager($store, function (CData $m) use ($name, $domain, $path): void {
@@ -140,7 +140,7 @@ final class WebsiteData
         });
     }
 
-    /** Deletes every cookie, those there now; pages may set new ones meanwhile (mygo's ClearCookies). */
+    /** Deletes every cookie, those there now; pages may set new ones meanwhile. */
     public static function clearCookies(?Platform\DataStore $store): void
     {
         self::withManager($store, function (CData $m): void {
@@ -150,7 +150,7 @@ final class WebsiteData
         });
     }
 
-    /** Clears the data of $types (SiteData bits) of the profile (mygo's ClearBrowsingData): ClearBrowsingDataAll for all of it. */
+    /** Clears the data of $types (SiteData bits) of the profile: ClearBrowsingDataAll for all of it. */
     public static function clear(?Platform\DataStore $store, int $types): void
     {
         self::withView($store, function (CData $view) use ($types): void {
@@ -224,7 +224,7 @@ final class WebsiteData
 
     /**
      * Closes the hidden web view from the message loop once no call waits
-     * for WebView2 (mygo's closeCookieView and closeCookieViewNow): a call
+     * for WebView2: a call
      * may run in a completion handler, where closing a controller crashes
      * the message loop, and one waiting may be using the view.
      */

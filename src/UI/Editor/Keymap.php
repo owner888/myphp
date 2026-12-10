@@ -6,7 +6,7 @@ namespace MyPHP\UI\Editor;
 use MyPHP\UI\Key;
 
 /**
- * The key bindings of code editors (mygo's keymap.go): Zed's on macOS,
+ * The key bindings of code editors: Zed's on macOS,
  * the app's first, then the defaults.
  */
 final class Keymap

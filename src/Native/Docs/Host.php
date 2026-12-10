@@ -10,7 +10,7 @@ use MyPHP\{App, Dialog, MessageOptions, MessageResult, OpenDialogOptions, PathNa
  * What documents ask of the app: dialogs, the run loop's turns and timers,
  * the clock, the data directory, quitting again, and windows' frames.
  * Tests set them, so that the flows of documents run without AppKit, as
- * mygo's tests drive them with its fake backend.
+ * the reference implementation's tests drive them with its fake backend.
  *
  * @internal
  */
@@ -30,7 +30,7 @@ final class Host
     public static ?Closure $now = null;
     /** Where the recovery copies go, App::path(PathName::UserData) when null. */
     public static ?string $dataDir = null;
-    /** @var ?Closure(): void quits once the documents are taken care of (mygo's quitAgain) */
+    /** @var ?Closure(): void quits once the documents are taken care of */
     public static ?Closure $quit = null;
     /** @var ?Closure(): ?Frame the frame of the window that has the keyboard */
     public static ?Closure $focused = null;

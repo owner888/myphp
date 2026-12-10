@@ -5,7 +5,7 @@ namespace MyPHP\UI\Editor;
 
 /**
  * PHP's tokens beyond what the lexer of C-like languages makes of them
- * (the developer asked for PHP done as an editor of PHP does it; mygo's
+ * (the developer asked for PHP done as an editor of PHP does it; the reference implementation's
  * PHP is its lexer alone): heredocs and nowdocs, which go on to their
  * closing label, a heredoc's variables in it; # comments, and the #[ of
  * attributes; <?php, <?= and ?> as tags; and the names after -> and

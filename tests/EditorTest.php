@@ -67,7 +67,7 @@ final class EditorTest
     /** A key pressed, with the characters it types for the key bindings that look at them. */
     public function key(int $mods, int $key, string $chars = ''): void { $this->h->key($key, '', $mods, $chars); }
 
-    /** Typed, a character at a time, as the text input client gets it (no key events: mygo's Tester.Type). */
+    /** Typed, a character at a time, as the text input client gets it (no key events: the reference implementation's Tester.Type). */
     public function typ(string $s): void
     {
         foreach (mb_str_split($s, 1, 'UTF-8') as $r) {

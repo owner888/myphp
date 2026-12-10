@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform;
 
-/** What a website data store is (mygo's platform.DataStoreOptions, AppController::newDataStore). */
+/** What a website data store is (the reference implementation's platform.DataStoreOptions, AppController::newDataStore). */
 final class DataStoreOptions
 {
     public function __construct(

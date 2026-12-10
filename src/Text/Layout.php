@@ -4,12 +4,12 @@ declare(strict_types=1);
 namespace MyPHP\Text;
 
 /**
- * Shaped and wrapped text (mygo's text.Layout): positions in points from
+ * Shaped and wrapped text: positions in points from
  * the text's top-left corner, offsets in runes.
  */
 final class Layout
 {
-    // The edge a caret takes at a boundary: of the logical text before it (upstream) or after it (mygo's Affinity).
+    // The edge a caret takes at a boundary: of the logical text before it (upstream) or after it.
     public const DOWNSTREAM = 0, UPSTREAM = 1;
 
     /** @var list<Line> */
@@ -102,7 +102,7 @@ final class Layout
      * those of $dst, apart where visual runs are apart; $on, for the
      * layout of a paragraph of a longer text whose selection goes on past
      * its newline, shows that newline, as between the lines of a layout
-     * (mygo's AppendSelection).
+     *.
      *
      * @param list<array{0: float, 1: float, 2: float, 3: float}> $dst
      * @return list<array{0: float, 1: float, 2: float, 3: float}>
@@ -170,7 +170,7 @@ final class Layout
         return $out;
     }
 
-    // Visual carets (mygo's caret.go): affinity at bidi boundaries and soft line breaks.
+    // Visual carets: affinity at bidi boundaries and soft line breaks.
 
     /** @return list<int> */
     private function boundaries(): array
@@ -342,7 +342,7 @@ final class Layout
     /**
      * The logical ranges a visual gesture from caret $a to $b covers,
      * [start, end] each: one through mixed-direction text can cover
-     * several (mygo's SelectionRanges).
+     * several.
      *
      * @param array{0: int, 1: int} $a
      * @param array{0: int, 1: int} $b

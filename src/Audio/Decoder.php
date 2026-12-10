@@ -5,7 +5,7 @@ namespace MyPHP\Audio;
 
 /**
  * Decodes audio as interleaved samples in [-1, 1], one per channel for
- * each frame (mygo's audio.Decoder). Formats registered with
+ * each frame. Formats registered with
  * Audio::registerFormat return one; implement one to play sound an app
  * makes itself, as a synthesizer. A decoder with a close() method is
  * closed with the player that plays it.

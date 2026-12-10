@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Game\Gamepad;
 
 /**
- * A pad as a platform knows it (mygo's device).
+ * A pad as a platform knows it.
  *
  * @internal
  */

@@ -1,5 +1,5 @@
 <?php
-// A window without native chrome (mygo's examples/frameless): the page draws
+// A window without native chrome: the page draws
 // its own title bar, marks it draggable with `--app-region: drag` and drives
 // the window through window.myphp.window.
 // Run: myphp run -d macos examples/frameless

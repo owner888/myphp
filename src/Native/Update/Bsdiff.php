@@ -7,7 +7,7 @@ use MyPHP\Native\Zlib;
 use RuntimeException;
 
 /**
- * Binary patches (mygo's bsdiff.go), as Colin Percival's bsdiff: the new
+ * Binary patches, as Colin Percival's bsdiff: the new
  * file is made of blocks, each adding bytes of the old file to difference
  * bytes, followed by extra bytes that are new. A patch is
  *
@@ -132,7 +132,7 @@ final class Bsdiff
     }
 
     /**
-     * Bounds the matches search compares (mygo's maxMatch). diff searches at
+     * Bounds the matches search compares. diff searches at
      * each byte while a match is barely better than the previous alignment,
      * so comparing whole matches makes a long one cost time quadratic in its
      * length; a longer match is still taken, in pieces.

@@ -1,5 +1,5 @@
 <?php
-// A window in the style of a native macOS app, in native UI (mygo's
+// A window in the style of a native macOS app, in native UI (the reference implementation's
 // examples/vibrancy): a sidebar over a translucent material, under a hidden
 // title bar whose window controls sit over the view, inset over the
 // sidebar. Pick a material in the sidebar to see it behind the window.

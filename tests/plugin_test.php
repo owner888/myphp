@@ -1,5 +1,5 @@
 <?php
-// Plugins (mygo's plugin.go and the context of a call): App::use's checks,
+// Plugins (the reference implementation's plugin.go and the context of a call): App::use's checks,
 // a plugin's service bound as "plugin:<name>" and left out of the
 // TypeScript client, CallContext given to the methods that take one, and
 // its end.

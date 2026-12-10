@@ -8,7 +8,7 @@ use MyPHP\Native\Docs\{Files, Frame, Host, NotWritable, Registry, Untitled, Watc
 use RuntimeException;
 
 /**
- * An open document (mygo's Document): its content, the file it was read
+ * An open document: its content, the file it was read
  * from and is saved to, and its window. Documents makes them; a document
  * closes with its window.
  *

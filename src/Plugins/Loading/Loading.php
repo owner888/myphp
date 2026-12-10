@@ -7,7 +7,7 @@ use MyPHP\UI\{ConicGradient, Context, GradientStop, Node, Painter, Role, Transfo
 
 /**
  * The 29 loading indicators of loading.dev (https://loading.dev, Jakub
- * Krehel's loading-dev for React) for native UI (mygo's plugins/loading):
+ * Krehel's loading-dev for React) for native UI:
  * arcs, dots, bars and blocks that MyPHP draws itself, each a node that
  * moves as long as it shows.
  *
@@ -38,7 +38,7 @@ final class Loading
     /** An indicator's height when Options::$size is 0. */
     public const DEFAULT_SIZE = 20;
 
-    /** @return list<Spinner> the indicators, by name (mygo's All) */
+    /** @return list<Spinner> the indicators, by name */
     public static function all(): array
     {
         $out = [];

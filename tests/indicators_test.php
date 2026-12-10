@@ -1,5 +1,5 @@
 <?php
-// Indicators and the controls of a value (mygo's indicators_test.go
+// Indicators and the controls of a value (the reference implementation's indicators_test.go
 // TestSpinner, TestMeter, TestRating, TestStepper, TestStepSlider,
 // TestRangeSlider, TestAvatar, TestInitials; TestSpinnerColor is in
 // spinner_test): what assistive technology sees of them, and what clicks

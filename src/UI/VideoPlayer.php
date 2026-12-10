@@ -8,7 +8,7 @@ use Throwable;
 use WeakReference;
 
 /**
- * Plays a video, for Context::video to show (mygo's VideoPlayer): its
+ * Plays a video, for Context::video to show: its
  * frames decode as the playhead reaches them, and each reaches the screen
  * through its Image's update() as it comes due, frames passed over when the
  * next is due already. A new player plays as soon as a video node shows
@@ -103,7 +103,7 @@ final class VideoPlayer
      * clock. Only time it showed moves it: since the frame before, which
      * built it playing too, and since some of the window showed again; out
      * of sight, or with less motion asked for (the first frame then), it
-     * stands (mygo's advance).
+     * stands.
      * @internal Context::video
      */
     public function advance(Context $c): Image

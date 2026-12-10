@@ -11,12 +11,12 @@ use MyPHP\UI\Shader\{Code, Shader};
 use RuntimeException;
 
 /**
- * The Direct3D 11 renderer: Gl.php's, myphp's OpenGL renderer (mygo's
- * gpu/gl), on Direct3D 11, not a port of mygo's gpu/d3d11, which draws
- * mygo's scene ops (upstream-deviations.md): a frame's DisplayList drawn
+ * The Direct3D 11 renderer: Gl.php's, myphp's OpenGL renderer (the reference implementation's
+ * gpu/gl), on Direct3D 11, not a port of the reference implementation's gpu/d3d11, which draws
+ * the reference implementation's scene ops (upstream-deviations.md): a frame's DisplayList drawn
  * with instanced draws of the quads (D3dShader's HLSL, GlShader's line
  * for line), into a window's flip-model swap chain (attach, draw, present)
- * or off screen (readBack). Its shaders' HLSL is mygo's hlsl backend's
+ * or off screen (readBack). Its shaders' HLSL is the reference implementation's hlsl backend's
  * (UI\Shader\Hlsl).
  *
  * One device serves every window, as Metal's does: the shaders, states and
@@ -387,7 +387,7 @@ final class D3d
      * window without a redirection bitmap (a material behind its content):
      * a swap chain of premultiplied alpha shown through DirectComposition, a
      * visual of it the root of the window's target, its transparent pixels
-     * the material's (mygo's compositor.go).
+     * the material's.
      */
     public function attach(CData $hwnd, int $pw, int $ph, bool $composed = false): void
     {

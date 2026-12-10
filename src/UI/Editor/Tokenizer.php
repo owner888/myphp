@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Editor;
 
 /**
- * Splits lines of code into tokens (mygo's Tokenizer). tokenize appends
+ * Splits lines of code into tokens. tokenize appends
  * the tokens of $line, which has no newline, to $tokens, starting in
  * $state, and returns them with the state the line ends in, which the
  * next line starts in: 0 at the start of the text, and states that

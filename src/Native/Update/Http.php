@@ -8,7 +8,7 @@ use MyPHP\Native\{Curl, Fibers};
 use RuntimeException;
 
 /**
- * The updater's requests (mygo's httpGet): GETs over HTTPS, or plain HTTP
+ * The updater's requests: GETs over HTTPS, or plain HTTP
  * from the loopback interface for tests, through the system's libcurl,
  * following redirects, waiting with Fibers so that the app runs meanwhile.
  *
@@ -16,7 +16,7 @@ use RuntimeException;
  */
 final class Http
 {
-    /** The User-Agent of the requests: the updater's "myphp-updater", as mygo's "mygo-updater"; `myphp publish` its own. */
+    /** The User-Agent of the requests: the updater's "myphp-updater", as the reference implementation's "the reference implementation-updater"; `myphp publish` its own. */
     public static string $userAgent = 'MyPHP';
     /** A token for the GitHub API, which lifts its limit on requests, as `myphp build` passes CI's. */
     public static string $githubToken = '';

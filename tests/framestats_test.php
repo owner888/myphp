@@ -1,5 +1,5 @@
 <?php
-// Frame statistics (mygo's framestats_test.go TestFrameStatsSetting and
+// Frame statistics (the reference implementation's framestats_test.go TestFrameStatsSetting and
 // TestFrameStats): what MYPHP_FRAME_STATS sets, and the line of a frame
 // over the threshold, none under it.
 declare(strict_types=1);

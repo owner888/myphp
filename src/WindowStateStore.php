@@ -5,7 +5,7 @@ namespace MyPHP;
 
 /**
  * Keeps the states of the windows with a WindowOptions::$stateKey, by key,
- * for App::setWindowStateStore (mygo's WindowStateStore). It is called on
+ * for App::setWindowStateStore. It is called on
  * the run loop, so it should return quickly.
  */
 interface WindowStateStore

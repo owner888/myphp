@@ -7,7 +7,7 @@ use MyPHP\Plugins\Terminal\Vt\{ClipboardRead, ClipboardReply, DeferredClipboardR
 use MyPHP\Transfer\{Data, Format, Item, Representation};
 
 /**
- * Pasting (mygo's paste.go): bracketed when the program asks, or offered
+ * Pasting: bracketed when the program asks, or offered
  * to a program that reads the clipboard itself (mode 5522).
  *
  * @internal part of Terminal
@@ -48,7 +48,7 @@ trait TerminalPaste
 
     /**
      * @internal pastes the paths of files dropped on the terminal, as
-     * Ghostty does (mygo's dropFiles): each quoted for the program's shell,
+     * Ghostty does: each quoted for the program's shell,
      * spaces between them, so that a shell takes them as arguments and an
      * agent as files it attaches. A program that reads the clipboard itself
      * (mode 5522) is offered them as a file list too, when the paths make
@@ -127,7 +127,7 @@ trait TerminalPaste
     }
 
     /**
-     * Answers a program's read of the clipboard (mygo's clipboardRead):
+     * Answers a program's read of the clipboard:
      * what a paste offered the program, as it was; a read with a password
      * this terminal cannot grant is left to the terminal the paste was made
      * in, silent; other reads go by Options::$clipboardRead, refused, or

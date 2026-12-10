@@ -9,7 +9,7 @@ use MyPHP\Text\{Engine, Font, Glyph, Span, Style};
 use RuntimeException;
 
 /**
- * Pango lays out paragraphs on Linux (mygo's pango engine): fontconfig
+ * Pango lays out paragraphs on Linux: fontconfig
  * finds the fonts and the fallbacks for what a font lacks, HarfBuzz
  * shapes, and Pango breaks lines. Its fonts' glyphs rasterize through
  * Pango::rasterize, by their ids.
@@ -62,7 +62,7 @@ final class PangoEngine implements Engine
      * The family list of a style for Pango, where fontconfig knows the
      * generic families, and system-ui is the desktop's interface font when
      * known; what $before returns for the first generic family goes before
-     * it, or after a list without one (mygo's pangoFamily).
+     * it, or after a list without one.
      * @param ?\Closure(string): string $before
      */
     private function pangoFamily(string $list, ?\Closure $before = null): string
@@ -96,14 +96,14 @@ final class PangoEngine implements Engine
         return implode(',', $out);
     }
 
-    /** Whether a language writes Han characters (mygo's writesHan). */
+    /** Whether a language writes Han characters. */
     private static function writesHan(string $lang): bool
     {
         $base = strtolower(preg_split('/[-_]/', $lang)[0]);
         return in_array($base, ['zh', 'ja', 'ko', 'yue', 'cmn', 'wuu', 'hak', 'nan', 'gan', 'hsn', 'lzh', 'cjy', 'cpx', 'czh', 'czo', 'mnp', 'cdo'], true);
     }
 
-    /** Whether $r is a Han character, or punctuation or a full-width form the languages writing Han draw apart (mygo's isCJK). */
+    /** Whether $r is a Han character, or punctuation or a full-width form the languages writing Han draw apart. */
     private static function isCJK(int $r): bool
     {
         if ($r < 0x2E80) {
@@ -115,7 +115,7 @@ final class PangoEngine implements Engine
         return preg_match('/\p{Han}/u', mb_chr($r, 'UTF-8')) === 1;
     }
 
-    /** fontconfig's language for a language writing Han (mygo's fcHanLang). */
+    /** fontconfig's language for a language writing Han. */
     private static function fcHanLang(string $tag): string
     {
         $parts = array_values(array_filter(preg_split('/[-_]/', strtolower($tag)), fn(string $p): bool => $p !== ''));
@@ -138,7 +138,7 @@ final class PangoEngine implements Engine
         };
     }
 
-    /** The family fontconfig picks for a generic family in a language writing Han, when it supports the language, as fc-match does; '' otherwise (mygo's hanFamily). */
+    /** The family fontconfig picks for a generic family in a language writing Han, when it supports the language, as fc-match does; '' otherwise. */
     private function hanFamily(string $lang, string $generic): string
     {
         $lang = self::fcHanLang($lang);
@@ -169,7 +169,7 @@ final class PangoEngine implements Engine
         return $this->hanFamilies[$key] = $family;
     }
 
-    /** The font description of a style (mygo's desc). */
+    /** The font description of a style. */
     private function desc(Style $style): CData
     {
         $key = $style->family . "\0" . $style->fontSize() . "\0" . $style->weight() . "\0" . (int)$style->italic;
@@ -199,7 +199,7 @@ final class PangoEngine implements Engine
         return $out;
     }
 
-    /** The Font of a PangoFont, its id its address, held by Pango (mygo's fontOf). */
+    /** The Font of a PangoFont, its id its address, held by Pango. */
     private function fontOf(CData $font): Font
     {
         $id = $this->p->adopt($font);
@@ -269,7 +269,7 @@ final class PangoEngine implements Engine
             $f->pango_attr_list_unref($attrs);
         }
         if ($width > 0) {
-            // Whole Pango units, rounded up; and the letter spacing Pango applies after the last glyph when wrapping but trims from the measured line (mygo's shape).
+            // Whole Pango units, rounded up; and the letter spacing Pango applies after the last glyph when wrapping but trims from the measured line.
             $w = ceil($width * Pango::SCALE);
             if ($style->letterSpacing > 0) { $w += round($style->letterSpacing * Pango::SCALE); }
             $f->pango_layout_set_width($layout, (int)min($w, 0x7FFFFFFF));
@@ -309,7 +309,7 @@ final class PangoEngine implements Engine
         return $lines;
     }
 
-    /** The glyph and advance, in Pango units, of a whitespace rune in a font, from HarfBuzz as Pango shapes it (mygo's space). @return array{0: int, 1: int} */
+    /** The glyph and advance, in Pango units, of a whitespace rune in a font, from HarfBuzz as Pango shapes it. @return array{0: int, 1: int} */
     private function space(CData $font, int $r): array
     {
         $f = $this->f;
@@ -324,7 +324,7 @@ final class PangoEngine implements Engine
     /**
      * Pango's attributes of a style's letter spacing, OpenType features and
      * language over the whole text, and of its spans' styles over their
-     * runes; null without any (mygo's attributes).
+     * runes; null without any.
      * @param list<Span> $spans
      * @param list<int> $runes
      */
@@ -410,7 +410,7 @@ final class PangoEngine implements Engine
     /**
      * The runs of a text whose language the engine is told apart from $base:
      * those of spans of another, and Han characters in a language that does
-     * not write them, in the engine's own ('') (mygo's langRuns).
+     * not write them, in the engine's own ('').
      * @param list<int> $text @param list<Span> $spans @return list<array{0: int, 1: int, 2: string}>
      */
     private function langRuns(array $text, string $base, array $spans): array
@@ -440,7 +440,7 @@ final class PangoEngine implements Engine
 
     /**
      * The runs of a text's punctuation and full-width forms in the languages
-     * writing Han, each of one language and family (mygo's hanPunctRuns).
+     * writing Han, each of one language and family.
      * @param list<int> $text @param list<Span> $spans @return list<array{0: int, 1: int, 2: string, 3: string}>
      */
     private function hanPunctRuns(array $text, Style $style, array $spans): array
@@ -477,7 +477,7 @@ final class PangoEngine implements Engine
 
     /**
      * Adds a font file to fontconfig's fonts for the app, from the user's
-     * cache directory, and an alias for $family (mygo's register).
+     * cache directory, and an alias for $family.
      */
     public function register(string $data, string $family): void
     {
@@ -554,7 +554,7 @@ final class PangoEngine implements Engine
         return $names;
     }
 
-    /** The font map's families, without the generic ones Pango adds, which are aliases (mygo's fontMapFamilies). @return list<array{0: string, 1: bool}> */
+    /** The font map's families, without the generic ones Pango adds, which are aliases. @return list<array{0: string, 1: bool}> */
     private function mapFamilies(): array
     {
         $f = $this->f;

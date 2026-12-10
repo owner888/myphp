@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * A run of a menu's function (mygo's menuRun): the one collecting what
+ * A run of a menu's function: the one collecting what
  * the menu shows, or the one after an item was chosen, which finds it by
  * its place among the items and its label.
  */

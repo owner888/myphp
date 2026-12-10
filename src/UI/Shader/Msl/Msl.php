@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Ported to PHP from MyGo's internal/shaderir/msl, MyGo's fork of
+// Ported to PHP from the reference implementation's internal/shaderir/msl, the reference implementation's fork of
 // Ebitengine's (see ../LICENSE), by the MyPHP contributors.
 declare(strict_types=1);
 
@@ -49,7 +49,7 @@ final class Msl
      */
     private array $vertexFuncIndices = [];
 
-    /** For a fragment library (fragment()), whose functions take no front_facing: MyGo's renderers draw only front faces. */
+    /** For a fragment library (fragment()), whose functions take no front_facing: the reference implementation's renderers draw only front faces. */
     private function __construct(private readonly bool $library = false) {}
 
     private function isVertexFunc(int $index): bool

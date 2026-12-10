@@ -7,7 +7,7 @@ use MyPHP\{ThemePreferences, ThemeSource};
 use MyPHP\Platform;
 
 /**
- * Dark or light as GTK's settings say (mygo's linux theme): the app's
+ * Dark or light as GTK's settings say: the app's
  * choice, the theme's dark preference, the desktop portal's color scheme,
  * or a theme named dark. The app's choice sets the preference GTK draws
  * its widgets by, which WebKitGTK's prefers-color-scheme follows.
@@ -16,7 +16,7 @@ final class Theme implements Platform\Theme
 {
     /** The appearance setSource() was given last. */
     private ThemeSource $source = ThemeSource::System;
-    /** Whether setSource(Light) put the light variant in place of the desktop's dark theme (mygo's lightTheme). */
+    /** Whether setSource(Light) put the light variant in place of the desktop's dark theme. */
     private bool $lightTheme = false;
 
     public function isDark(): bool
@@ -41,7 +41,7 @@ final class Theme implements Platform\Theme
         return str_contains(strtolower(self::themeName($settings)), 'dark');
     }
 
-    /** mygo's SetSource: GTK's dark preference set by the choice, which GTK's widgets and WebKitGTK's pages follow. */
+    /** the reference implementation's SetSource: GTK's dark preference set by the choice, which GTK's widgets and WebKitGTK's pages follow. */
     public function setSource(ThemeSource $source): void
     {
         $this->source = $source;
@@ -52,7 +52,7 @@ final class Theme implements Platform\Theme
         }
         // A theme named for its dark variant, as Ubuntu's Yaru-dark in dark mode, keeps GTK and WebKitGTK's
         // prefers-color-scheme dark whatever gtk-application-prefer-dark-theme says: the light appearance takes the
-        // theme of the name without the suffix, and the others the desktop's theme again (mygo's).
+        // theme of the name without the suffix, and the others the desktop's theme again.
         if ($source !== ThemeSource::Light && $this->lightTheme) {
             $this->lightTheme = false;
             $f->gtk_settings_reset_property($settings, 'gtk-theme-name');
@@ -85,7 +85,7 @@ final class Theme implements Platform\Theme
         return $theme;
     }
 
-    /** The desktop portal's color scheme (0 no preference, 1 dark, 2 light), null when there is none (mygo's portalColorScheme). */
+    /** The desktop portal's color scheme (0 no preference, 1 dark, 2 light), null when there is none. */
     private static function portalColorScheme(): ?int
     {
         $f = Gtk::ffi();

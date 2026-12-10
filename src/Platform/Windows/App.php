@@ -9,7 +9,7 @@ use MyPHP\Platform;
 use MyPHP\Platform\Menu;
 
 /**
- * The app as Windows has it (mygo's appController): the user's languages
+ * The app as Windows has it: the user's languages
  * and regional formats (locale.go), its icon and its buttons' flashing on
  * the taskbar (Taskbar), the about panel as a message, its windows hidden
  * and brought forward together, its recent documents (jumplist.go).
@@ -25,7 +25,7 @@ final class App implements Platform\AppController
 
     /**
      * Brings the app forward as macOS does, its windows in their order
-     * (mygo's Activate): a window of the app in front stays there, else the
+     *: a window of the app in front stays there, else the
      * highest of its windows shown comes forward; a flyout that never takes
      * the keyboard brings nothing forward.
      */
@@ -47,14 +47,14 @@ final class App implements Platform\AppController
         }
     }
 
-    /** Hides the app's windows shown, as macOS hides an app (mygo's Hide). */
+    /** Hides the app's windows shown, as macOS hides an app. */
     public function hide(): void
     {
         $this->hidden = array_values(array_filter(Window::all(), fn(Window $w): bool => $w->isVisible()));
         foreach ($this->hidden as $w) { $w->hide(); }
     }
 
-    /** Shows the windows hide() hid again, without taking the keyboard (mygo's Unhide). */
+    /** Shows the windows hide() hid again, without taking the keyboard. */
     public function unhide(): void
     {
         foreach ($this->hidden as $w) {
@@ -68,7 +68,7 @@ final class App implements Platform\AppController
         return $this->hidden !== [];
     }
 
-    /** Whether the window in front is one of the app's (mygo's IsActive). */
+    /** Whether the window in front is one of the app's. */
     public function isActive(): bool
     {
         return Window::active() !== null;
@@ -84,7 +84,7 @@ final class App implements Platform\AppController
         return $this->badge;
     }
 
-    /** Flashes the windows' taskbar buttons till one comes to the front: the title bars too when $critical (mygo's Bounce). */
+    /** Flashes the windows' taskbar buttons till one comes to the front: the title bars too when $critical. */
     public function bounce(bool $critical): int
     {
         foreach (Window::all() as $w) {
@@ -100,7 +100,7 @@ final class App implements Platform\AppController
         }
     }
 
-    /** The app's icon, on the windows' title bars and taskbar buttons (mygo's SetDockIcon). */
+    /** The app's icon, on the windows' title bars and taskbar buttons. */
     public function setDockIcon(string $png): void
     {
         Taskbar::setAppIcon($png);
@@ -112,7 +112,7 @@ final class App implements Platform\AppController
     private int $privateStores = 0;
 
     /**
-     * The profile of a session (mygo's NewDataStore): "myphp-" and the
+     * The profile of a session: "myphp-" and the
      * session's UUID, or for an ephemeral session an InPrivate profile no
      * other store of the run has.
      */
@@ -146,13 +146,13 @@ final class App implements Platform\AppController
         WebsiteData::clearCookies($store);
     }
 
-    /** A list WebView2 pages match in PHP (ContentRuleList): WebView2 keeps nothing, so the rules are parsed each launch (mygo's windows CompileContentRules). */
+    /** A list WebView2 pages match in PHP (ContentRuleList): WebView2 keeps nothing, so the rules are parsed each launch. */
     public function compileContentRules(string $id, string $identifier, string $rules): mixed
     {
         return \MyPHP\Native\ContentRuleList::parse($rules);
     }
 
-    /** A message of the app's name over its versions, copyright and credits, titled "About" it, as mygo's: Windows has no standard about panel. */
+    /** A message of the app's name over its versions, copyright and credits, titled "About" it, as the reference implementation's: Windows has no standard about panel. */
     public function showAboutPanel(AboutPanelOptions $opts): void
     {
         $detail = $opts->applicationVersion . ($opts->version !== '' ? " ({$opts->version})" : '');
@@ -164,7 +164,7 @@ final class App implements Platform\AppController
         \MyPHP\App::backend()->dialogs()->message(new \MyPHP\MessageOptions(type: 'info', title: $t->get('menuAbout', ['app' => $name]), message: $name, detail: ltrim($detail, "\n")), [$t->get('ok')], 0);
     }
 
-    /** The display languages of Settings > Time & language, in order (GetUserPreferredUILanguages, as mygo's). */
+    /** The display languages of Settings > Time & language, in order (GetUserPreferredUILanguages, as the reference implementation's). */
     public function preferredLanguages(): array
     {
         $k = Win32::kernel32();
@@ -190,7 +190,7 @@ final class App implements Platform\AppController
         return false;
     }
 
-    /** The regional formats with the user's changes: their locale, first weekday (0 for Sunday) and the time format's hour cycle (mygo's Region). */
+    /** The regional formats with the user's changes: their locale, first weekday (0 for Sunday) and the time format's hour cycle. */
     public function region(): \MyPHP\Region
     {
         $first = self::localeInfo(0x100C); // LOCALE_IFIRSTDAYOFWEEK: 0 for Monday to 6 for Sunday
@@ -212,13 +212,13 @@ final class App implements Platform\AppController
         return $n > 0 ? Win32::str($k->cast('uint16_t *', FFI::addr($buf[0])), $n - 1) : '';
     }
 
-    /** Tells the shell the app opened $path: the Recent category of its jump list (of the types the app opens) and the user's recent files list it (SHAddToRecentDocs, SHARD_PATHW; mygo's). */
+    /** Tells the shell the app opened $path: the Recent category of its jump list (of the types the app opens) and the user's recent files list it (SHAddToRecentDocs, SHARD_PATHW; the reference implementation's). */
     public function addRecentDocument(string $path): void
     {
         FFI::cdef('void SHAddToRecentDocs(uint32_t flags, const void *path);', 'shell32.dll')->SHAddToRecentDocs(3, Win32::wide($path));
     }
 
-    /** Removes the app's destinations, the Recent category of its jump list (IApplicationDestinations::RemoveAllDestinations; mygo's): SHAddToRecentDocs(NULL) would clear every app's recent files. */
+    /** Removes the app's destinations, the Recent category of its jump list (IApplicationDestinations::RemoveAllDestinations; the reference implementation's): SHAddToRecentDocs(NULL) would clear every app's recent files. */
     public function clearRecentDocuments(): void
     {
         $f = FFI::cdef(<<<'C'

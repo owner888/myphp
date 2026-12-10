@@ -3,10 +3,10 @@ declare(strict_types=1);
 
 namespace MyPHP\Text;
 
-/** A text to lay out (mygo's text.Params). */
+/** A text to lay out. */
 final class Params
 {
-    // The horizontal alignment of the lines of a layout (mygo's Align).
+    // The horizontal alignment of the lines of a layout.
     /** Left, or right in right-to-left paragraphs. */
     public const START = 0;
     public const CENTER = 1;
@@ -41,9 +41,9 @@ final class Params
         public readonly bool $noBreakWords = false,
         /** Styles runs of the text apart from $style. */
         public readonly array $spans = [],
-        /** Moves the first line of the text this many points from the start of its paragraph's direction, the left or the right, and wraps it that much narrower, as CSS's text-indent; 0 or less is none. The lines after a newline are not indented (mygo's Indent). */
+        /** Moves the first line of the text this many points from the start of its paragraph's direction, the left or the right, and wraps it that much narrower, as CSS's text-indent; 0 or less is none. The lines after a newline are not indented. */
         public readonly float $indent = 0,
-        /** Stretches every line that $width wraps to $width, the whitespace ending it left out, by widening the spaces between its words and the room after Han characters and kana, as browsers justify text; $align places the last line of each paragraph, and a line with nothing to widen (mygo's Justify). */
+        /** Stretches every line that $width wraps to $width, the whitespace ending it left out, by widening the spaces between its words and the room after Han characters and kana, as browsers justify text; $align places the last line of each paragraph, and a line with nothing to widen. */
         public readonly bool $justify = false,
     ) {}
 

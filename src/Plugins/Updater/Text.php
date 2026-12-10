@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Updater;
 
 /**
- * The language the window shows, resolved once (mygo's text): its Strings,
+ * The language the window shows, resolved once: its Strings,
  * the language tag, and whether it writes numbers with a decimal comma and
  * from right to left.
  *

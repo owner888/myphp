@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** Sizes a column or a row of a grid, as mygo's Track: fixed, a share (Fr) of the room the other tracks leave, or as large as its content (FitContent). */
+/** Sizes a column or a row of a grid, as the reference implementation's Track: fixed, a share (Fr) of the room the other tracks leave, or as large as its content (FitContent). */
 final class Track
 {
     public const FIT = 0, FIXED = 1, FR = 2;

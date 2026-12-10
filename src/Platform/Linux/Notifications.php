@@ -8,7 +8,7 @@ use MyPHP\Platform\AppHandler;
 
 /**
  * Notifications through the freedesktop notification server, on the
- * session bus (mygo's linux system.go): a default action reports the
+ * session bus: a default action reports the
  * click, and a notification shown again with its ID replaces the one it
  * showed.
  */

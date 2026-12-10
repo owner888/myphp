@@ -1,5 +1,5 @@
 <?php
-// Choosing several rows, and rows by typing (mygo's selection_test.go, as
+// Choosing several rows, and rows by typing (the reference implementation's selection_test.go, as
 // on macOS; TestListMovesWithoutChoosing is Linux's and Windows', and
 // TestSelectionOfAnotherKeyPanics Go's generics): a click's modifiers,
 // Cmd- and Shift-clicks, Shift with the keys, the choice following its

@@ -5,7 +5,7 @@ namespace MyPHP\UI\Editor;
 
 use MyPHP\UI\{InputEvent, Key, Scrollbar, TextInputRange, TextInputSelection, TextState};
 
-/** The editor's input as it comes, and the editor as the system's input methods see it (mygo's input.go). */
+/** The editor's input as it comes, and the editor as the system's input methods see it. */
 trait EditorInput
 {
     /** Takes the editor's input as it comes. */
@@ -360,7 +360,7 @@ trait EditorInput
         return $moved;
     }
 
-    /** The room the scroll bar's track takes at the right edge: none while the editor shows no scroll bars, as with fitContent (mygo's trackWidth). */
+    /** The room the scroll bar's track takes at the right edge: none while the editor shows no scroll bars, as with fitContent. */
     public function trackWidth(): float
     {
         return $this->o->noScrollbar || $this->o->fitContent ? 0.0 : self::SCROLLBAR_WIDTH;
@@ -371,14 +371,14 @@ trait EditorInput
      * vertical one while it scrolls, as it does past the end of a short
      * text, and never for an editor as high as its content or the old side
      * of a split diff; the horizontal one while a line runs under the
-     * vertical one's track or beyond (mygo's scrollbars). @return array{0: bool, 1: bool}
+     * vertical one's track or beyond. @return array{0: bool, 1: bool}
      */
     public function scrollbars(): array
     {
         return [$this->trackWidth() > 0 && $this->scrollMax() > 0, !$this->view->wrap && $this->view->maxLine > $this->hTrack()];
     }
 
-    /** The length of the horizontal scroll bar's track: the text's width, short of the vertical one's (mygo's hTrack). */
+    /** The length of the horizontal scroll bar's track: the text's width, short of the vertical one's. */
     public function hTrack(): float
     {
         return $this->r[2] - $this->textX - $this->trackWidth();
@@ -428,7 +428,7 @@ trait EditorInput
     /**
      * A scroll bar, in the element's coordinates: the vertical one along its
      * right edge, the horizontal one under the text, at the bottom of what
-     * shows (hbarY), short of the vertical one's track (mygo's bar).
+     * shows (hbarY), short of the vertical one's track.
      */
     public function bar(bool $horizontal): Scrollbar
     {

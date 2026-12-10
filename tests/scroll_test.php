@@ -1,5 +1,5 @@
 <?php
-// Scrolling nodes into view (mygo's scroll_test.go): ScrollIntoView in the
+// Scrolling nodes into view: ScrollIntoView in the
 // frame that adds or chooses a node, nested containers, and Tab bringing the
 // focus into view.
 declare(strict_types=1);

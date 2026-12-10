@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Svg;
 
 /**
- * A path in user units, as mygo's internal/svg path: its ops, with the
+ * A path in user units, as the reference implementation's internal/svg path: its ops, with the
  * points of each flat in $pts (x, y, x, y…); its curves are cubic Bézier
  * curves, quadratic curves and arcs converted. $start is the first point
  * of the subpath, $cur the pen; $open is false before the first move and

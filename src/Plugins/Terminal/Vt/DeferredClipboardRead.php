@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Terminal\Vt;
 
 /**
- * A read of the clipboard answered after its effect returned (mygo's
+ * A read of the clipboard answered after its effect returned (the reference implementation's
  * vt.DeferredClipboardRead): the binding fills it as the library writes the
  * refusal it holds back. $kitty tells that the read came by the Kitty
  * clipboard protocol (OSC 5522) rather than OSC 52; for OSC 52, $prefix is
@@ -27,7 +27,7 @@ final class DeferredClipboardRead
     /** How many raw bytes of one MIME type a Kitty protocol DATA packet carries. */
     private const CHUNK = 4096;
 
-    /** Takes $p, what the library wrote to refuse the read, and keeps it for a denial; whether it was a refusal (mygo's setRefusal). */
+    /** Takes $p, what the library wrote to refuse the read, and keeps it for a denial; whether it was a refusal. */
     public function setRefusal(string $p): bool
     {
         if (str_starts_with($p, "\x1b]52;")) { // "\e]52;<selector>;<terminator>": the payload is empty
@@ -54,7 +54,7 @@ final class DeferredClipboardRead
         return false;
     }
 
-    /** The read's answer: $contents by MIME type, and $available for the types listing (mygo's AnswerClipboard), as the library encodes one. @param array<string, string> $contents @param list<string> $available */
+    /** The read's answer: $contents by MIME type, and $available for the types listing, as the library encodes one. @param array<string, string> $contents @param list<string> $available */
     public function answer(array $contents, array $available): string
     {
         if (!$this->kitty) {

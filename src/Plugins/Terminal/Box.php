@@ -8,7 +8,7 @@ use MyPHP\UI\{DisplayList, Path};
 
 /**
  * Characters of box drawing, blocks and Powerline's separators, drawn
- * rather than taken from the font, as Ghostty draws them (mygo's box.go):
+ * rather than taken from the font, as Ghostty draws them:
  * fonts leave gaps between the lines of cells taller than their glyphs,
  * and many lack the separators.
  *
@@ -41,7 +41,7 @@ final class Box
 
     /**
      * Whether $r is a shape rather than text, which keeps its color under
-     * the minimum contrast, as Ghostty's (mygo's noMinContrast): box
+     * the minimum contrast, as Ghostty's: box
      * drawing, block elements, the legacy computing symbols and Powerline's.
      */
     public static function noMinContrast(int $r): bool
@@ -93,7 +93,7 @@ final class Box
             return;
         }
         if ($r >= 0xe0b4 && $r <= 0xe0b7) {
-            // Powerline's rounded caps: half an ellipse spanning the cell, as the triangles do (mygo's); the font's glyph fell short of the taller cells a line height above 1 makes, next to the prompt's background.
+            // Powerline's rounded caps: half an ellipse spanning the cell, as the triangles do; the font's glyph fell short of the taller cells a line height above 1 makes, next to the prompt's background.
             $k = 0.5523; // a quarter circle's cubic control distance
             $ym = $y0 + $h / 2;
             [$ex, $fx] = $r >= 0xe0b6 ? [$x0, $x1] : [$x1, $x0]; // the cap's tip and its flat side
@@ -216,7 +216,7 @@ final class Box
     /**
      * Draws a sextant of the legacy computing symbols (U+1FB00 to U+1FB3B)
      * across the whole cell, which fonts often lack, and leave gaps in
-     * cells taller than their glyphs (mygo's drawSextant): a QR code drawn
+     * cells taller than their glyphs: a QR code drawn
      * with them is solid. The sixty are the six-bit masks but 0, 21, 42 and
      * 63, a space, ▌, ▐ and █; bit 0 is the upper left, then across and
      * down, and neighbors share an edge, as the quadrants do.

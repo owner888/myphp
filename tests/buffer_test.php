@@ -1,5 +1,5 @@
 <?php
-// The editor's buffer (mygo's buffer_test): edits, undo and redo, and the
+// The editor's buffer: edits, undo and redo, and the
 // log that moves offsets and lines through edits as the text moved.
 declare(strict_types=1);
 

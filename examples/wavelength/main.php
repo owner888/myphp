@@ -1,5 +1,5 @@
 <?php
-// Video is an animated background in native UI (mygo's examples/video,
+// Video is an animated background in native UI (the reference implementation's examples/video,
 // here examples/wavelength, as examples/video is the film player): a
 // short GIF that loops behind the window's content, as a launcher's
 // library or a music player's hero shows one.

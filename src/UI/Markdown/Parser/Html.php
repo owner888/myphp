@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown\Parser;
 
-/** A document as HTML, as cmark-gfm renders it (mygo's htmlWriter): what the specs' examples compare. @internal */
+/** A document as HTML, as cmark-gfm renders it: what the specs' examples compare. @internal */
 final class Html
 {
     private string $b = '';

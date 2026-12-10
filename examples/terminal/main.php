@@ -1,5 +1,5 @@
 <?php
-// A terminal app in native UI (mygo's examples/terminal): the user's shell
+// A terminal app in native UI: the user's shell
 // in a window, with the terminal plugin, which emulates it with Ghostty's
 // libghostty-vt. The window takes the shell's title and closes when the
 // shell exits.

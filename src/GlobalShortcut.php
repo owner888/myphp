@@ -9,7 +9,7 @@ use RuntimeException;
 
 /**
  * Keyboard shortcuts that work while the app is in the background, as
- * mygo's GlobalShortcut: register("CmdOrCtrl+Shift+Space", fn). Register
+ * the reference implementation's GlobalShortcut: register("CmdOrCtrl+Shift+Space", fn). Register
  * from App::whenReady(); the callback runs on the main thread.
  */
 final class GlobalShortcut

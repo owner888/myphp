@@ -5,7 +5,7 @@ namespace MyPHP;
 
 /**
  * Streams values from a bound method to the page that called it, as
- * mygo's Channel: the lines a command prints, the tokens of an answer.
+ * the reference implementation's Channel: the lines a command prints, the tokens of an answer.
  * A method takes it as a parameter and the page passes a `myphp.Channel`
  * in its place, iterating it or handling values with onmessage:
  *
@@ -24,7 +24,7 @@ namespace MyPHP;
  *
  * A generator that waits for something, as the network, yields
  * Channel::wait($seconds): nothing is sent, and it goes on that much later,
- * the run loop turning meanwhile (mygo's methods block on a goroutine).
+ * the run loop turning meanwhile (the reference implementation's methods block on a goroutine).
  *
  * Values arrive in order, before the call's result. The page may close
  * the channel (breaking out of the loop does): send() then throws
@@ -32,13 +32,13 @@ namespace MyPHP;
  * away or closing the window closes it too.
  *
  * A generator waits while the page has more than a MiB of values yet to
- * take (mygo's flow control), so a fast producer does not pile them up in
+ * take, so a fast producer does not pile them up in
  * the page's memory; send() itself never waits, as the main thread must
- * not (mygo's Send on the main thread doesn't either).
+ * not (the reference implementation's Send on the main thread doesn't either).
  */
 final class Channel
 {
-    /** How many bytes of values may wait for the page to take them (mygo's channelWindow). The page acknowledges what it took when a value asks for it, once every half window. */
+    /** How many bytes of values may wait for the page to take them. The page acknowledges what it took when a value asks for it, once every half window. */
     public const WINDOW = 1 << 20;
 
     private bool $closed = false;

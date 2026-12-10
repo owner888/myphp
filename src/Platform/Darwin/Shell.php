@@ -9,7 +9,7 @@ use MyPHP\Native\{Drag, ObjC};
 use MyPHP\Platform;
 use RuntimeException;
 
-/** NSWorkspace, the Finder and the Trash (mygo's darwin shell). */
+/** NSWorkspace, the Finder and the Trash. */
 final class Shell implements Platform\Shell
 {
     private static ?FFI $kit = null;
@@ -92,7 +92,7 @@ final class Shell implements Platform\Shell
 
     /**
      * The applications installed on the Mac, sorted by name, as a launcher
-     * shows them (mygo's darwin Applications): the .app bundles in
+     * shows them: the .app bundles in
      * /Applications, /System/Applications, ~/Applications and CoreServices'
      * Applications, and in their folders (Utilities), plus the Finder.
      * @return list<InstalledApp>
@@ -136,7 +136,7 @@ final class Shell implements Platform\Shell
         return $e === false ? [] : array_values(array_filter($e, fn($n) => $n[0] !== '.'));
     }
 
-    /** $img drawn in an sRGB bitmap of $size by $size pixels, as PNG (mygo's pngOfImage). */
+    /** $img drawn in an sRGB bitmap of $size by $size pixels, as PNG. */
     private static function png($img, int $size): ?string
     {
         $rep = ObjC::msg('p:pllllbbpll', ObjC::alloc('NSBitmapImageRep'), 'initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bytesPerRow:bitsPerPixel:',

@@ -1,5 +1,5 @@
 <?php
-// Node::cache (mygo's cache_test.go), as far as the display lists tell: a
+// Node::cache, as far as the display lists tell: a
 // kept subtree is drawn into a canvas of its layer's area, rendered again
 // only when what it paints differs, and shown as one image; the window's
 // frame finds that image the same. The pixels are the GPU's.

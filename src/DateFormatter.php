@@ -8,7 +8,7 @@ use IntlDateFormatter;
 use IntlDatePatternGenerator;
 
 /**
- * Writes times in a locale with options, for writing many (mygo's
+ * Writes times in a locale with options, for writing many (the reference implementation's
  * i18n.DateFormatter), over ICU: the pattern of the options as V8's
  * Intl.DateTimeFormat works it out, written in the Gregorian calendar
  * with the locale's names and digits. I18n::formatDate keeps one per
@@ -39,7 +39,7 @@ final class DateFormatter
         return str_replace("\u{202F}", ' ', (string)$this->icu->format($t));
     }
 
-    /** The pattern of $o in $locale, as mygo's datePattern. */
+    /** The pattern of $o in $locale, as the reference implementation's datePattern. */
     private static function patternOf(string $locale, DateOptions $o): string
     {
         $gen = new IntlDatePatternGenerator($locale);

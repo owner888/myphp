@@ -6,9 +6,9 @@ namespace MyPHP\Platform;
 use MyPHP\{MessageOptions, MessageResult, OpenDialogOptions, SaveDialogOptions, Window};
 
 /**
- * Native dialogs (mygo's platform.Dialogs): with a parent window they
+ * Native dialogs: with a parent window they
  * show attached to it, otherwise app-modal. myphp's return once the
- * dialog closes, the run loop turning meanwhile (mygo's take a callback).
+ * dialog closes, the run loop turning meanwhile.
  */
 interface Dialogs
 {

@@ -5,7 +5,7 @@ namespace MyPHP\Plugins\Terminal;
 
 /**
  * The URLs and file paths programs print as text, which a Command+click
- * opens (mygo's links.go).
+ * opens.
  *
  * @internal
  */
@@ -15,10 +15,10 @@ final class Links
     /** Absolute, from ~, ./ or ../, with a slash, or a file name with an extension; each may end in :line or :line:col. */
     private const PATH = '~(?:(?:\~|\.{1,2})?/[^\s"\'<>`\x00-\x1f:]+|[\w.@+-]+(?:/[\w.@+-]+)+/?)(?::\d+(?::\d+)?)?|[\w@+-][\w.@+-]*\.\w+(?::\d+(?::\d+)?)?~u';
 
-    /** The URL of a row, whose runes $text are in columns $cols, at column $col, and the columns it spans, x0 up to x1: ['', 0, 0] for none (mygo's urlAt). @param list<string> $text @param list<int> $cols @return array{0: string, 1: int, 2: int} */
+    /** The URL of a row, whose runes $text are in columns $cols, at column $col, and the columns it spans, x0 up to x1: ['', 0, 0] for none. @param list<string> $text @param list<int> $cols @return array{0: string, 1: int, 2: int} */
     public static function urlAt(array $text, array $cols, int $col): array { return self::matchAt(self::URL, $text, $cols, $col); }
 
-    /** The file path of a row at column $col, as urlAt() (mygo's pathAt). @param list<string> $text @param list<int> $cols @return array{0: string, 1: int, 2: int} */
+    /** The file path of a row at column $col, as urlAt(). @param list<string> $text @param list<int> $cols @return array{0: string, 1: int, 2: int} */
     public static function pathAt(array $text, array $cols, int $col): array
     {
         $m = self::matchAt(self::PATH, $text, $cols, $col);
@@ -48,7 +48,7 @@ final class Links
         return ['', 0, 0];
     }
 
-    /** Trims what likely ends the sentence around a URL rather than the URL: punctuation, and closing brackets that the URL did not open (mygo's trimURL). */
+    /** Trims what likely ends the sentence around a URL rather than the URL: punctuation, and closing brackets that the URL did not open. */
     public static function trimURL(string $u): string
     {
         while ($u !== '') {

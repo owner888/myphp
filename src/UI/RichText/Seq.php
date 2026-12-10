@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\RichText;
 
 /**
- * A persistent sequence (mygo's richtext seq): an AVL tree whose leaves
+ * A persistent sequence: an AVL tree whose leaves
  * hold up to Seq::CHUNK items each, as the rope's leaves hold text, and
  * whose nodes count the items below them. Replacing items copies the
  * leaves it touches and the path to them and shares the rest with the

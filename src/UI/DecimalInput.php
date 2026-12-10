@@ -7,14 +7,14 @@ use MyPHP\L10n;
 
 /**
  * @internal What a decimalInput (Context::decimalInput) keeps from frame
- * to frame (mygo's decimalInput). Values are integers in units of
+ * to frame. Values are integers in units of
  * 10^-scale, written in decimal digits after an optional '-' ("-150" for
- * -1.50 at scale 2): math/big's integers in mygo, added and compared here
+ * -1.50 at scale 2): math/big's integers in the reference implementation, added and compared here
  * digit by digit, so no amount is ever a float.
  */
 final class DecimalInput
 {
-    /** What is wrong with a decimal typed (mygo's decimalFault): nothing, not a number, more decimals than the step's (not zeros), below lo, above hi. */
+    /** What is wrong with a decimal typed: nothing, not a number, more decimals than the step's (not zeros), below lo, above hi. */
     public const FINE = 0, INVALID = 1, TOO_EXACT = 2, BELOW = 3, ABOVE = 4;
 
     /** What the input shows. */
@@ -38,7 +38,7 @@ final class DecimalInput
         $this->text = new TextState('');
     }
 
-    /** Parses the bounds and the step as they change, and reports whether they did (mygo's limits). Throws for one that is not a decimal, and for lo or hi with more decimals than step. */
+    /** Parses the bounds and the step as they change, and reports whether they did. Throws for one that is not a decimal, and for lo or hi with more decimals than step. */
     public function limits(string $lo, string $hi, string $step): bool
     {
         if ($this->ready && $lo === $this->lo && $hi === $this->hi && $step === $this->step) {
@@ -64,7 +64,7 @@ final class DecimalInput
         return true;
     }
 
-    /** Shows $s, a value the app set or typing did: written in full, or as it is when it is not a number of the scale, which is then wrong (mygo's show). */
+    /** Shows $s, a value the app set or typing did: written in full, or as it is when it is not a number of the scale, which is then wrong. */
     public function show(string $s): void
     {
         [$this->shown, $this->v, $this->fault] = [$s, null, self::FINE];
@@ -89,13 +89,13 @@ final class DecimalInput
         $this->text->setCursor(strlen($s));
     }
 
-    /** The value written in full (mygo's full). */
+    /** The value written in full. */
     public function full(): string
     {
         return $this->v === null ? $this->shown : self::formatDecimal($this->v, $this->scale);
     }
 
-    /** Whether $v is below lo or above hi (mygo's inRange). */
+    /** Whether $v is below lo or above hi. */
     public function inRange(string $v): int
     {
         if ($this->min !== null && self::cmp($v, $this->min) < 0) { return self::BELOW; }
@@ -103,7 +103,7 @@ final class DecimalInput
         return self::FINE;
     }
 
-    /** What the input says of its fault, in the language of $texts (mygo's message). */
+    /** What the input says of its fault, in the language of $texts. */
     public function message(L10n $texts): string
     {
         return match ($this->fault) {
@@ -116,7 +116,7 @@ final class DecimalInput
 
     /**
      * $s, a decimal as "-1,234.50", in units of 10^-$scale, with what is
-     * wrong with it (mygo's parseDecimal): digits, with '.' before the
+     * wrong with it: digits, with '.' before the
      * decimals and ',' between groups of three digits before it, after a
      * sign. Decimals past $scale must be zeros, which it never rounds.
      * @return array{0: ?string, 1: int}
@@ -143,7 +143,7 @@ final class DecimalInput
         return [$v === '' ? '0' : ($neg ? "-$v" : $v), self::FINE];
     }
 
-    /** $v, in units of 10^-$scale, written with $scale decimals (mygo's formatDecimal). */
+    /** $v, in units of 10^-$scale, written with $scale decimals. */
     public static function formatDecimal(string $v, int $scale): string
     {
         [$sign, $s] = str_starts_with($v, '-') ? ['-', substr($v, 1)] : ['', $v];
@@ -152,7 +152,7 @@ final class DecimalInput
         return $sign . substr($s, 0, -$scale) . '.' . substr($s, -$scale);
     }
 
-    /** $v, in units of 10^-$scale, as the nearest float (mygo's decimalFloat), for assistive technology alone. */
+    /** $v, in units of 10^-$scale, as the nearest float, for assistive technology alone. */
     public static function decimalFloat(string $v, int $scale): float
     {
         return (float)self::formatDecimal($v, $scale);
@@ -217,7 +217,7 @@ final class DecimalInput
         return $neg && $digits !== '0' ? "-$digits" : $digits;
     }
 
-    /** $s quoted, as Go's strconv.Quote writes it in mygo's messages. */
+    /** $s quoted, as Go's strconv.Quote writes it in the reference implementation's messages. */
     private static function quote(string $s): string
     {
         return json_encode($s, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

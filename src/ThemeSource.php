@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** The appearance the app takes (mygo's ThemeSource), for Theme::setSource. */
+/** The appearance the app takes, for Theme::setSource. */
 enum ThemeSource: string
 {
     case System = 'system';

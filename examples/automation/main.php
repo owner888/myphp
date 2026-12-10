@@ -40,7 +40,7 @@ App::whenReady(function () use ($s) {
         ]),
     ]));
     new Window(new WindowOptions(title: 'Automation', width: 420, height: 400, content: Content::file(__DIR__ . '/view.php', $s)));
-    // Made hidden, it shows once its first frame is drawn (mygo 0cb6d05).
+    // Made hidden, it shows once its first frame is drawn.
     $hidden = new Window(new WindowOptions(title: 'Shown when ready', width: 260, height: 120, hidden: true,
         content: Content::view(fn() => Text('Drawn while hidden, then shown'))));
     $hidden->on('readyToShow', fn() => $hidden->show());

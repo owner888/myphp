@@ -27,7 +27,7 @@ import java.util.Map;
  * their node's id from frame to frame so that TalkBack's focus stays on them. Touch exploration finds them under the
  * finger (onHover); what TalkBack does to them (click, long click, scroll, a custom action, dismiss) goes back to PHP
  * as AccessNode actions (nativeAccessAction). PHP describes its frames only once a screen reader is on (nativeAccessOn).
- * Not mygo's.
+ * Not the reference implementation's.
  */
 final class MyphpAccess extends AccessibilityNodeProvider {
     // The AccessNode bits the elements carry.

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform;
 
-/** The system appearance and its override (mygo's platform.Theme). */
+/** The system appearance and its override. */
 interface Theme
 {
     public function isDark(): bool;

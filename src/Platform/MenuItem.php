@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform;
 
 /**
- * A snapshot of a menu item (mygo's platform.MenuItem). $id identifies the
+ * A snapshot of a menu item. $id identifies the
  * public item it was built from, which AppHandler::menuItemClicked reports;
  * the core expanded its role into a label, an accelerator and a submenu.
  */

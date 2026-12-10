@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform;
 
 /**
- * A website data store a backend made (mygo's platform.DataStore): the
+ * A website data store a backend made: the
  * cookies, local and session storage, IndexedDB, caches and service
  * workers that the pages using it share, apart from those of other
  * stores. The default store is null wherever one is taken.

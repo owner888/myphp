@@ -1,6 +1,6 @@
 <?php
 // The TypeScript client: a backed enum is the union of its values, as
-// mygo's typed constants are, and a call's enum argument comes from its
+// the reference implementation's typed constants are, and a call's enum argument comes from its
 // value.
 declare(strict_types=1);
 

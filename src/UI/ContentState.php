@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 use Closure;
 
 /**
- * What a node's ContentTransition keeps from frame to frame (mygo's
+ * What a node's ContentTransition keeps from frame to frame (the reference implementation's
  * contentRec): what it showed (its text, its draw closure and icon, its
  * picture) and what it showed before, which goes as $k goes from 0 to 1;
  * $frame is the last frame that painted it.

@@ -1,6 +1,6 @@
 <?php
 // Shortcuts on layouts that type no US key there go by the key's place
-// (mygo's physical_key_test.go TestPhysicalKeyMatchesShortcutOnOtherLayout,
+// (the reference implementation's physical_key_test.go TestPhysicalKeyMatchesShortcutOnOtherLayout,
 // TestPhysicalPunctuationShortcutOnOtherLayout, TestPhysicalKeyKeepsCyrillicTyping):
 // Cmd-S on a Cyrillic layout saves, plain typing is untouched. And the
 // modifiers held go with the window's keyboard (modifiers_test.go).
@@ -40,7 +40,7 @@ $h->key(Key::S, '', 0, 'ы');
 $h->type('ы');
 same('xы', $text->text, 'ы typed');
 
-// The modifiers held go with the window's keyboard (mygo's modifiers_test.go TestModifiersHeld).
+// The modifiers held go with the window's keyboard.
 $seen = [];
 $h = new Headless(function (Context $c) use (&$seen): void {
     $seen[] = $c->modifiers();
@@ -53,7 +53,7 @@ check($h->byText('Shortcuts') !== null, 'Cmd held');
 $h->rt->setWindowFocus(false); $h->frame();
 check($h->byText('Shortcuts') === null && end($seen) === 0, 'the window losing the keyboard lets go of Cmd');
 
-// Headless::shortcut() sends the key's code with its character, as the window does (mygo's Tester.Key): shortcut(Key::N) takes Cmd+N; Cmd+A goes as the Edit menu's Select All, which a focused field takes.
+// Headless::shortcut() sends the key's code with its character, as the window does: shortcut(Key::N) takes Cmd+N; Cmd+A goes as the Edit menu's Select All, which a focused field takes.
 $hits = 0; $field = new TextState('hello');
 $h = new Headless(function (Context $c) use (&$hits, $field): void {
     $c->input($field)->label('Field');

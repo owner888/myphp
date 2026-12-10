@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Updater;
 
-/** Configure the plugin (mygo's updater.Options). */
+/** Configure the plugin. */
 final class Options
 {
     /** @param array<string, Strings> $strings */

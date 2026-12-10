@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * Colors outside the sRGB gamut (mygo's Color with its wide twin): a
+ * Colors outside the sRGB gamut (the reference implementation's Color with its wide twin): a
  * color is an int whose low 24 bits are its 0xRRGGBB, the nearest sRGB
  * color, found as CSS Color 4 maps a color into a gamut; a wide one holds,
  * above them, the id of its components in extended sRGB (sRGB-encoded,
@@ -13,9 +13,9 @@ namespace MyPHP\UI;
  * what reads a color's bytes reads its sRGB twin, and what draws it finds
  * the wide one (DisplayList).
  *
- * The components are kept in fixed point, ONE a unit, as mygo's: a color
+ * The components are kept in fixed point, ONE a unit, as the reference implementation's: a color
  * mixed with itself is itself. The last KEEP colors made are kept; an
- * older one draws its sRGB twin, as mygo's past what a scene counts.
+ * older one draws its sRGB twin, as the reference implementation's past what a scene counts.
  */
 final class WideColor
 {
@@ -30,7 +30,7 @@ final class WideColor
     private static array $ids = [];
     private static int $next = 1;
 
-    /** The color of extended sRGB components $r, $g, $b (sRGB-encoded, past 0 to 1 outside the gamut): its 0xRRGGBB when inside sRGB, else its nearest sRGB with the wide color kept (mygo's fromWide). */
+    /** The color of extended sRGB components $r, $g, $b (sRGB-encoded, past 0 to 1 outside the gamut): its 0xRRGGBB when inside sRGB, else its nearest sRGB with the wide color kept. */
     public static function of(float $r, float $g, float $b): int
     {
         if (!is_finite($r) || !is_finite($g) || !is_finite($b)) {
@@ -62,7 +62,7 @@ final class WideColor
         return $rgb >> self::SHIFT !== 0;
     }
 
-    /** The color's sRGB twin, 0xRRGGBB (mygo's SRGB). */
+    /** The color's sRGB twin, 0xRRGGBB. */
     public static function srgb(int $rgb): int
     {
         return $rgb & 0xffffff;
@@ -75,13 +75,13 @@ final class WideColor
         return $c === null ? null : [$c[0], $c[1], $c[2]];
     }
 
-    /** The extended sRGB components of $rgb: its wide ones, else its bytes from 0 to 1 (mygo's extended). @return array{0: float, 1: float, 2: float} */
+    /** The extended sRGB components of $rgb: its wide ones, else its bytes from 0 to 1. @return array{0: float, 1: float, 2: float} */
     public static function components(int $rgb): array
     {
         return self::wide($rgb) ?? [($rgb >> 16 & 255) / 255, ($rgb >> 8 & 255) / 255, ($rgb & 255) / 255];
     }
 
-    /** $a mixed with $b by $k, one of them wide: their extended components mixed, wide only where the mix is outside sRGB (mygo's mixWide). */
+    /** $a mixed with $b by $k, one of them wide: their extended components mixed, wide only where the mix is outside sRGB. */
     public static function mix(int $a, int $b, float $k): int
     {
         [$ar, $ag, $ab] = self::components($a);

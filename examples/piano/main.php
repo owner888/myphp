@@ -1,5 +1,5 @@
 <?php
-// A piano in native UI that plays with MyPHP\Audio (mygo's examples/piano):
+// A piano in native UI that plays with MyPHP\Audio:
 // click or drag across its keys, play it from the keyboard, or have it play
 // a tune. Its sound is synthesized, a sound per key, decoded nowhere; the
 // keys are made one at a time after the window shows, and a key pressed

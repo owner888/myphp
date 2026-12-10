@@ -1,5 +1,5 @@
 <?php
-// Popovers from a small window of native UI (mygo's examples/flyout): a
+// Popovers from a small window of native UI: a
 // list of colors, a note to edit and an About box, as SwiftUI's popovers on
 // a Mac, the system's there. They take the keyboard, and close as the user
 // clicks elsewhere or presses Escape. They extend beyond the window, and

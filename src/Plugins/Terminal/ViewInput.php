@@ -8,7 +8,7 @@ use MyPHP\Transfer\{Data, Format};
 use MyPHP\UI\{InputEvent, Key, Scrollbar};
 
 /**
- * The terminal's input as it comes (mygo's view.go): keys, text, edit
+ * The terminal's input as it comes: keys, text, edit
  * commands, the pointer and the wheel.
  *
  * @internal part of View
@@ -330,7 +330,7 @@ trait ViewInput
         $this->invalidate();
     }
 
-    /** Selects all the terminal holds, and copies it with Options::$copyOnSelect, as a release of the pointer does (mygo's selectAll). */
+    /** Selects all the terminal holds, and copies it with Options::$copyOnSelect, as a release of the pointer does. */
     private function selectAll(): void
     {
         $term = $this->t->term;
@@ -485,7 +485,7 @@ trait ViewInput
         return ($ref = $term->cellAt($col, $row)) !== null ? $term->hyperlink($ref) : '';
     }
 
-    /** Whether the scroll bar takes the pointer at ($x, $y): over its strip while there is a scrollback, which shows the bar, or while it is dragged (mygo's overScrollbar). */
+    /** Whether the scroll bar takes the pointer at ($x, $y): over its strip while there is a scrollback, which shows the bar, or while it is dragged. */
     private function overScrollbar(float $x, float $y): bool
     {
         if ($this->barHeld) { return true; }
@@ -499,7 +499,7 @@ trait ViewInput
      * Drags the scroll bar, and reports whether it took the event: a press
      * on the thumb holds it where it is pressed, and one on the rest of the
      * strip by its middle, which comes to the pointer; the moves until the
-     * release scroll the scrollback along (mygo's scrollbarEvent).
+     * release scroll the scrollback along.
      */
     private function scrollbarEvent(InputEvent $ev): bool
     {
@@ -523,7 +523,7 @@ trait ViewInput
         return true;
     }
 
-    /** Scrolls the scrollback so that the thumb's top is $barGrab above $y (mygo's dragScrollbar). */
+    /** Scrolls the scrollback so that the thumb's top is $barGrab above $y. */
     private function dragScrollbar(float $y): void
     {
         $term = $this->t->term;
@@ -536,7 +536,7 @@ trait ViewInput
         }
     }
 
-    /** The scroll bar of the scrollback $sb (total, offset and length, in rows), along the right edge of $box (mygo's bar). @param array{0: int, 1: int, 2: int} $sb @param array{0: float, 1: float, 2: float, 3: float} $box */
+    /** The scroll bar of the scrollback $sb (total, offset and length, in rows), along the right edge of $box. @param array{0: int, 1: int, 2: int} $sb @param array{0: float, 1: float, 2: float, 3: float} $box */
     private static function bar(array $sb, array $box): Scrollbar
     {
         return new Scrollbar($box, false, (float)$sb[2], (float)$sb[0], (float)$sb[1]);
@@ -568,7 +568,7 @@ trait ViewInput
         }
     }
 
-    /** Which way a Shift-click drag past the top (-1) or the bottom (1) scrolls, or 0 (mygo's selectionScrollDirection). */
+    /** Which way a Shift-click drag past the top (-1) or the bottom (1) scrolls, or 0. */
     private function extendScroll(): int
     {
         $y = $this->pointer[1] * $this->scale;
@@ -603,7 +603,7 @@ trait ViewInput
             return false;
         }
         $zooming = ($ev->mods & Key::COMMAND) !== 0;
-        if ($ev->precise) { // a touchpad gesture keeps what it began as, though Command comes down while its momentum still runs (mygo's 9c69cf8)
+        if ($ev->precise) { // a touchpad gesture keeps what it began as, though Command comes down while its momentum still runs
             if (!$ev->momentum) { $this->scrollZoom = $zooming; }
             $zooming = $this->scrollZoom;
         }

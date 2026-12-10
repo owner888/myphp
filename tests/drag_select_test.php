@@ -1,6 +1,6 @@
 <?php
 // Choosing by dragging over rows, blocks of cells, a right-click choosing
-// its row, and a cell seeing its row's double click (mygo's
+// its row, and a cell seeing its row's double click (the reference implementation's
 // dragselect_test.go, cellselect_test.go, list_test.go and
 // rowclick_test.go of 87d400a).
 declare(strict_types=1);
@@ -184,7 +184,7 @@ $h->press($x, $y); $h->drag($x, $y + 3); $h->drag($x2, $y2); $h->release($x2, $y
 wantBlock($s, $sel, 'drag r0c2 to r2c1', [0, 1, 2], new ColumnRange('A', 'B'), ['A', 'B']);
 check(!$h->byText('r1c1')->selected && dsCell($h, 'r1c1')->selected && dsCell($h, 'r1c2')->selected && !dsCell($h, 'r1c3')->selected && !dsCell($h, 'r3c1')->selected, 'the cells of the block show chosen, those outside not');
 check(dsCell($h, 'r1c1')->role === \MyPHP\UI\Role::CELL, 'a cell');
-check($h->byText('r1c1')->fg === $h->theme->accentText && $h->byText('r3c1')->fg !== $h->theme->accentText, "the block's text in the accent's text color, as a chosen row's (mygo's cellselect_test)");
+check($h->byText('r1c1')->fg === $h->theme->accentText && $h->byText('r3c1')->fg !== $h->theme->accentText, "the block's text in the accent's text color, as a chosen row's");
 check($s->cellSelected(1, 1) && $s->cellSelected(2, 2) && !$s->cellSelected(1, 3) && !$s->cellSelected(4, 1) && !$s->cellSelected(1, 0), 'cellSelected tells the block');
 
 /** The cell holding $text. */
@@ -302,7 +302,7 @@ $h->click($x, $y); $h->click($x, $y, 0, 2);
 same([[1, 1]], $seen, 'the cell double-clicked sees it, the others not');
 check($s->selected === 1 && $s->submitted(), 'the row still takes the click and the double click');
 
-// In a list shorter than its two edges, a drag held below its middle scrolls it down and one held above scrolls it up (mygo's TestDragSelectShortListScrollsTowardThePointer).
+// In a list shorter than its two edges, a drag held below its middle scrolls it down and one held above scrolls it up.
 $s = new ListState(); $s->selected = -1; $s->selection = new Selection(); $s->dragSelect = true;
 $short = null;
 $h = new Headless(function (Context $c) use ($s, &$short): void {

@@ -7,7 +7,7 @@ use Closure;
 
 /**
  * A value going from $from to $to along $ease over $duration seconds,
- * which a Timeline places and plays (mygo's Tween). With no ease it eases
+ * which a Timeline places and plays. With no ease it eases
  * out (Easing::easeOut), as an Animation does.
  */
 final class Tween

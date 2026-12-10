@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * Where along a Timeline a tween or a label starts (mygo's Placement):
+ * Where along a Timeline a tween or a label starts:
  * relative to the tween before it, at a label, or at a time, as GSAP's
  * position parameter. With no placement, what comes next follows the
  * tween before it at once, as afterPrevious(0). Nothing starts before the

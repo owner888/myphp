@@ -6,7 +6,7 @@ namespace MyPHP\UI\Editor;
 use MyPHP\UI\{Context, Key, Node, Role, TextState};
 
 /**
- * An editor's find bar, as State::$renderFindBar builds it (mygo's
+ * An editor's find bar, as State::$renderFindBar builds it (the reference implementation's
  * FindBar): the query and its options, which the matches follow as they
  * change, and what the bar does. The editor places the bar, a row open
  * as the render function is called, to style and fill.
@@ -118,7 +118,7 @@ final class FindBar
     }
 
     /**
-     * Builds the editor's own find bar into $bar, as Zed's (mygo's
+     * Builds the editor's own find bar into $bar, as Zed's (the reference implementation's
      * DefaultFindBar): the query with its options, the count of matches
      * and the buttons going through them, and the replacement below it
      * while replacing.

@@ -1,5 +1,5 @@
 <?php
-// The examples ported from mygo, run without their windows as mygo's
+// The examples ported from the reference implementation, run without their windows as the reference implementation's
 // examples' main_test.go run them: each view built and clicked as a user
 // would.
 declare(strict_types=1);
@@ -62,7 +62,7 @@ check($t->byText('How do I cache?') !== null, 'the message shows');
 check($t->byText('A few things to note:') !== null && $t->byText('Copy') !== null, 'the reply, with its code block\'s Copy: ' . json_encode(array_slice($t->texts(), 0, 20)));
 $s->messages = [$s->messages[0]]; $s->messages[0]->done = true; $t->frame(2);
 $mine = $t->rect($t->byText('How do I cache?'));
-check($mine[1] > 500, 'rows short of the list at its end, as mygo\'s Justify(End): ' . json_encode($mine));
+check($mine[1] > 500, 'rows short of the list at its end, as the reference implementation\'s Justify(End): ' . json_encode($mine));
 
 // clipboard: the note as data, and data received.
 [$view, $s] = Headless::load('clipboard');
@@ -132,7 +132,7 @@ $t = new Headless($view, 280, 230);
 $t->frame();
 check($t->byText('Sessions of 25 minutes') !== null, 'the session length');
 $switches = []; $walk = function (Node $n) use (&$walk, &$switches) { if ($n->kind === Node::SWITCH) { $switches[] = $n; } foreach ($n->kids as $k) { $walk($k); } }; $walk($t->root);
-$t->clickOn($switches[0]); $t->frame(); // the switch labeled Focus mode, after the text that shows it: clickLabel() finds the first in the tree, as mygo's Tester.Click
+$t->clickOn($switches[0]); $t->frame(); // the switch labeled Focus mode, after the text that shows it: clickLabel() finds the first in the tree, as the reference implementation's Tester.Click
 check($s->focus, 'the switch turns focus mode on');
 
 // flyout: the window's buttons, the list of colors chosen in its popover (in the window, as a test has no window to show one outside), the note typed.
@@ -476,7 +476,7 @@ same([], array_values($missing), 'and in Chinese');
 \MyPHP\App::setLocale($saved);
 \MyPHP\App::setLanguages('en');
 
-// notes (mygo's TestNotes), laid out as an app of its own (src/, tests/): its own test passes. It types into a note,
+// notes, laid out as an app of its own (src/, tests/): its own test passes. It types into a note,
 // searches, saves, reads back and deletes.
 exec(escapeshellarg(PHP_BINARY) . ' -d ffi.enable=1 ' . escapeshellarg(__DIR__ . '/../examples/notes/tests/ui_test.php') . ' 2>&1', $lines, $code);
 check($code === 0, "notes: its own test passes:\n" . implode("\n", $lines));
@@ -851,7 +851,7 @@ $lines = array_map(fn(array $k) => $k[9] ?? 0, $kinds);
 check(count($lines) === 3 && min($lines) > 100 && max($lines) < 2 * 1000 + 3, 'chart-streaming: three lines of capsules, a few a column: ' . json_encode($lines));
 check($t->byLabel('Three live waveforms') !== null && $t->byText('-10s') !== null && $t->byText('0s') !== null, 'chart-streaming: the chart named, its axis in seconds: ' . json_encode($t->texts()));
 
-// wind (mygo's TestGrid): the grid's cells are 6.5 DIPs wide, in whole pixels, twice as high, centered on the pane and overhanging it; a pane too small has none.
+// wind: the grid's cells are 6.5 DIPs wide, in whole pixels, twice as high, centered on the pane and overhanging it; a pane too small has none.
 [$view, $s] = Headless::load('wind');
 $g = \MyPHP\Examples\Wind\Grid::of(2200, 1440, 2);
 same([13, 26, 170, 56], [$g->cellW, $g->cellH, $g->cols, $g->rows], 'wind: the grid of 2200×1440 at 2');
@@ -938,7 +938,7 @@ $tex->still = false;
 $render($tex);
 same(0.0, $tex->windValues['Reveal'], 'wind: nothing lit moving again, settled');
 
-// blackhole (mygo's TestInput): a drag orbits the camera and keeps it turning after a throw, slowing to its own orbit; a scroll comes closer, no nearer than NEAR; the hint fades once the user moved the camera.
+// blackhole: a drag orbits the camera and keeps it turning after a throw, slowing to its own orbit; a scroll comes closer, no nearer than NEAR; the hint fades once the user moved the camera.
 [$view, $a] = Headless::load('blackhole');
 $t = new Headless($view, 1200, 760);
 $t->frame();
@@ -949,7 +949,7 @@ check(abs($a->cam->yaw - ($yaw - 120 * 0.005)) <= 0.05, "blackhole: yaw {$a->cam
 check($a->cam->pitch > $pitch, "blackhole: pitch {$a->cam->pitch} after dragging down from $pitch");
 for ($i = 0; $i < 10; $i++) { $a->step(0.1, false); }
 same(0.0, $a->hint, 'blackhole: the hint faded after moving the camera');
-// A scroll of InputEvent dy -200 each, as mygo's Scroll(0, -200): the wheel's raw delta, which the event turns around.
+// A scroll of InputEvent dy -200 each, as the reference implementation's Scroll(0, -200): the wheel's raw delta, which the event turns around.
 for ($i = 0; $i < 40; $i++) { $t->wheel(600, 380, 0, 200); }
 same((float)\MyPHP\Examples\Blackhole\NEAR, $a->cam->dist, 'blackhole: scrolled in a long way, at the nearest');
 // TestCamera: the camera looks at the hole, its axes a right-handed frame.
@@ -973,7 +973,7 @@ check(count($list->shaders) === 1 && $list->shaders[0][0] === $q->sh->post->code
 check($q->scene->list->shaders[0][0] === $q->sh->hole->code && $q->glow->list->shaders[0][0] === $q->sh->bloom->code, 'blackhole: the scene and its glow, in their canvases');
 same([[1200, 760], [300, 190]], [$q->scene->size(), $q->glow->size()], 'blackhole: the canvases at the window\'s pixels and a quarter');
 
-// chat-glow (mygo's TestReply): a suggestion asks the assistant, which thinks, the window glowing, then writes its reply word by word, and the glow fades once it is done.
+// chat-glow: a suggestion asks the assistant, which thinks, the window glowing, then writes its reply word by word, and the glow fades once it is done.
 [$view, $a] = Headless::load('chat-glow');
 $cgSh = $a->sh;
 $t = poseTester($view, $now, 860, 700);
@@ -1071,7 +1071,7 @@ $t->frame();
 [$r, $limit] = $cgEnd();
 check($r[1] + $r[3] <= $limit, 'chat-glow: the reply that came at once in view at once: ' . json_encode([$r, $limit]));
 
-// wavelength (mygo's examples/video): the background plays behind the content, and the button pauses it and plays it again; on macOS, which decodes the GIF.
+// wavelength: the background plays behind the content, and the button pauses it and plays it again; on macOS, which decodes the GIF.
 if (PHP_OS_FAMILY === 'Darwin') {
     [$view, $s] = Headless::load('wavelength');
     same([192, 108], $s->waves->size(), 'the clip is 192 by 108');

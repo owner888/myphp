@@ -6,13 +6,13 @@ namespace MyPHP\Native;
 use RuntimeException;
 
 /**
- * Rules in WebKit's content blocker format matched in PHP (mygo's
+ * Rules in WebKit's content blocker format matched in PHP (the reference implementation's
  * contentrules package), for the engines that have no content blockers
  * (WebView2): parse() takes the rules as WebKit compiles them, failing on
  * what it would not; match() tells what lists do to a load;
  * hidingScript() hides what their css-display-none rules select.
  *
- * A list indexes its rules as mygo's does: those whose url-filter
+ * A list indexes its rules as the reference implementation's does: those whose url-filter
  * matches only a domain and its subdomains (as converters write Adblock
  * Plus's "||") by that domain, the others by four bytes of the literal
  * every URL they match has, so a load tries few of them.
@@ -36,7 +36,7 @@ final class ContentRuleList
     /**
      * The suffixes under which sites are registered of more than one label
      * that the registrable domain (eTLD+1) takes: a short list of
-     * publicsuffix.org's, where mygo has the whole of it
+     * publicsuffix.org's, where the reference implementation has the whole of it
      * (docs/upstream-deviations.md); besides them a country's two letters
      * under one of SLDS are one.
      */
@@ -64,7 +64,7 @@ final class ContentRuleList
 
     private function __construct() {}
 
-    /** The rules parsed, as WebKit compiles them; throws with what is wrong (mygo's Parse). */
+    /** The rules parsed, as WebKit compiles them; throws with what is wrong. */
     public static function parse(string $rules): self
     {
         $raw = json_decode($rules);
@@ -162,7 +162,7 @@ final class ContentRuleList
      * What the lists do to a load of $url for the page at $top ('' for
      * the page itself), of $type (TYPE bits, any of which a rule's
      * resource-type may name): each list applies its rules in order, and
-     * its ignore-previous-rules undoes only what its own did (mygo's Match).
+     * its ignore-previous-rules undoes only what its own did.
      * @param list<self> $lists
      * @return array{block: bool, blockCookies: bool, makeHTTPS: bool}
      */
@@ -183,7 +183,7 @@ final class ContentRuleList
     /**
      * JavaScript that hides, in a document of a page applying $lists, the
      * elements their css-display-none rules select for its URL, '' when
-     * they hide nothing (mygo's HidingScript): a style sheet the document
+     * they hide nothing: a style sheet the document
      * adopts, each selector a rule of its own, so that one the engine does
      * not take leaves the others be. @param list<self> $lists
      */
@@ -287,7 +287,7 @@ final class ContentRuleList
 
     /**
      * A regular expression of WebKit's, as PCRE, with the longest literal
-     * every match contains (mygo's newPattern): WebKit's content blockers
+     * every match contains: WebKit's content blockers
      * take no alternatives, counted repetitions, classes as \d, "^" but at
      * the start, nor what is not ASCII. @return array{0: string, 1: string, 2: bool}
      */
@@ -308,7 +308,7 @@ final class ContentRuleList
         return [$re, $sensitive ? $literal : strtolower($literal), $sensitive];
     }
 
-    /** What of $source WebKit's content blockers do not take, null for none (mygo's webKitRegexp). */
+    /** What of $source WebKit's content blockers do not take, null for none. */
     private static function unsupported(string $source): ?string
     {
         $class = false;
@@ -372,7 +372,7 @@ final class ContentRuleList
         return $items;
     }
 
-    /** The longest string every match of the items contains (mygo's longestLiteral). */
+    /** The longest string every match of the items contains. */
     private static function literalOf(array $items): string
     {
         $best = $run = '';
@@ -389,7 +389,7 @@ final class ContentRuleList
         return strlen($run) > strlen($best) ? $run : $best;
     }
 
-    /** The domain a url-filter matches only URLs of, with its subdomains, as DOMAIN_PREFIX starts it; '' for none (mygo's filterDomain). */
+    /** The domain a url-filter matches only URLs of, with its subdomains, as DOMAIN_PREFIX starts it; '' for none. */
     public static function filterDomain(string $filter): string
     {
         if (!str_starts_with($filter, self::DOMAIN_PREFIX)) {
@@ -473,7 +473,7 @@ final class ContentRuleList
      * adopts, which needs no element to exist yet and which a page setting
      * its adoptedStyleSheets keeps; the rules' domains are the page's, as
      * in WebKit, which a frame of another origin knows by its referrer
-     * (mygo's cosmeticScript).
+     *.
      */
     private const COSMETIC = <<<'JS'
         const url=location.href;

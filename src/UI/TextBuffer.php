@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 use MyPHP\UI\Editor\Rope;
 
 /**
- * Editable UTF-8 text in an indexed, persistent tree (mygo's TextBuffer):
+ * Editable UTF-8 text in an indexed, persistent tree:
  * a small edit copies the chunks it touches and the path to them, not the
  * document. Offsets are runes, as slice() and replace() take them;
  * utf16Offset, runeOffset and textForRange bridge native input's UTF-16.

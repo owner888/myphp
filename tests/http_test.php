@@ -21,12 +21,12 @@ try {
 (function () {
     $dir = sys_get_temp_dir() . '/myphp-http-api-' . getmypid();
     @mkdir($dir);
-    file_put_contents("$dir/repo.json", json_encode(['name' => 'mygo', 'stargazers_count' => 42]));
+    file_put_contents("$dir/repo.json", json_encode(['name' => 'myphp', 'stargazers_count' => 42]));
     [$base, $stop] = rangeServer($dir);
     try {
         $r = Http::get("$base/repo.json");
         check($r instanceof HttpResponse && $r->status === 200 && $r->ok(), "a GET: {$r->status}");
-        same(['name' => 'mygo', 'stargazers_count' => 42], $r->json(), 'its body, as JSON');
+        same(['name' => 'myphp', 'stargazers_count' => 42], $r->json(), 'its body, as JSON');
         same('application/octet-stream', $r->headers['content-type'] ?? null, 'its headers, by their names in lower case');
         $missing = Http::get("$base/nothing.json");
         check($missing->status === 404 && !$missing->ok() && $missing->body === 'not found', 'a 404 is a response, not an error');

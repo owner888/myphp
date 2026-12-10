@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** An element of an AccessTree (mygo's platform.AccessNode). */
+/** An element of an AccessTree. */
 final class AccessNode
 {
     /** The states of an element. CHECKED is the choice among a tab list's tabs, a tree's items, and the rows of a list or a table that are SELECTABLE. */
@@ -24,7 +24,7 @@ final class AccessNode
     /**
      * ACTION_SHOW_MENU opens the element's context menu, as a long press does on a phone (VoiceOver's and TalkBack's
      * actions); ACTION_DISMISS closes what is on top, a menu, a sheet or an alert, as Escape does (VoiceOver's two-finger
-     * scrub, Android's Back). Not mygo's.
+     * scrub, Android's Back). Not the reference implementation's.
      */
     public const ACTION_SHOW_MENU = 1 << 7, ACTION_DISMISS = 1 << 8;
 
@@ -58,7 +58,7 @@ final class AccessNode
     public int $actions = 0;
     /** @var list<string> the names of the element's own actions, which a screen reader offers among its actions (UIAccessibilityCustomAction, TalkBack's): a row's swipe actions */
     public array $customActions = [];
-    /** The web view (MyPHP\WebView) whose page the node stands for, its elements the page's own, which the tree leaves out (mygo's WebView); null for others. */
+    /** The web view (MyPHP\WebView) whose page the node stands for, its elements the page's own, which the tree leaves out; null for others. */
     public ?object $webView = null;
 
     /**

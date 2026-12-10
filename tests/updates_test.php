@@ -1,5 +1,5 @@
 <?php
-// Updates (mygo's updater.go and internal/update tests): versions, release
+// Updates: versions, release
 // notes, Ed25519 (RFC 8032's vectors), archives, binary patches and delta
 // updates, feeds of GitHub releases, fibers, then a check and installs
 // from a local server (php -S) into a bundle, from the archive and from a
@@ -162,7 +162,7 @@ function updThrows(\Closure $fn): string
     check(strlen(Bsdiff::diff($old, $new)) < 2000, 'a small change, a small patch');
 
     // A long match also in the old file at the previous match's alignment, but for a byte at either end:
-    // diff steps through it byte by byte, quadratic in its length while each search compared it whole (mygo's TestDiffShiftedMatch).
+    // diff steps through it byte by byte, quadratic in its length while each search compared it whole.
     $x = random_bytes(300 << 10);
     $near = $x; $near[0] = chr(ord($near[0]) ^ 1); $near[-1] = chr(ord($near[-1]) ^ 1);
     $head = 'a header found once in the old file';
@@ -236,7 +236,7 @@ function updThrows(\Closure $fn): string
     same($plain, Feed::resolve($plain, $get), 'other feeds are the manifest');
     check(updThrows(fn() => Feed::resolve('https://example.com/{version}/update.json', $get)) !== '', '{version} outside GitHub releases');
 
-    // Prereleases (mygo's TestResolvePrereleaseFeed): the highest version that is not a draft.
+    // Prereleases: the highest version that is not a draft.
     $latest = 'https://github.com/me/app/releases/latest/download/update-linux-amd64.json';
     $tagged = Feed::tagged('me/app', 'desktop-v', 'update-linux-amd64.json');
     $dl = 'https://github.com/me/app/releases/download/';
@@ -255,7 +255,7 @@ function updThrows(\Closure $fn): string
     same($plain, Feed::resolvePrerelease($plain, fn() => throw new \RuntimeException('read')), 'other feeds are the manifest, unread');
     check(updThrows(fn() => Feed::resolvePrerelease('https://example.com/{version}/update.json', $get)) !== '', 'prereleases: {version} outside GitHub releases');
 
-    // The pages read (mygo's TestResolvePrereleaseFeedPages): up to the one with a stable release.
+    // The pages read: up to the one with a stable release.
     $nightlies = function (int $n) use ($rel): array {
         $rs = [];
         for ($i = 0; $i < $n; $i++) { $rs[] = $rel('v2.0.0-nightly.' . ($n - $i), false, true); }
@@ -278,7 +278,7 @@ function updThrows(\Closure $fn): string
     }
     check(str_contains(updThrows(fn() => Feed::resolvePrerelease($latest, fn() => throw new \RuntimeException('GET: 403 Forbidden'))), '403'), 'an error reading the releases is the check\'s');
 
-    // Updater::setPrereleases (mygo's TestUpdaterPrereleases).
+    // Updater::setPrereleases.
     same(false, Updater::prereleases(), 'prereleases off at launch');
     Updater::setPrereleases(true);
     same(true, Updater::prereleases(), 'setPrereleases(true)');
@@ -414,7 +414,7 @@ try {
         // Builds without updates.
         Updater::$target = null;
 
-        // A source of the app's own (mygo's TestUpdaterSource): its manifest names the files by ids only open() knows, the feed unread.
+        // A source of the app's own: its manifest names the files by ids only open() knows, the feed unread.
         $src = new class($www, $manifest) implements \MyPHP\UpdateSource {
             public array $pre = [], $opened = [];
             public function __construct(private string $www, public array $m) {}

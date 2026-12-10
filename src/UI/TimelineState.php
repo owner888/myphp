@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * What a Timeline keeps between frames (mygo's timelineState): how long
+ * What a Timeline keeps between frames: how long
  * its playhead has run, and the labels its last frame built, which this
  * frame's playhead folds around. A node keeps one per key, in
  * Runtime::$timelines, and it goes with the node. Times in nanoseconds.

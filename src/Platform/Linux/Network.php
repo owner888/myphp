@@ -8,7 +8,7 @@ use MyPHP\Platform;
 use MyPHP\Platform\AppHandler;
 
 /**
- * The network as GLib's GNetworkMonitor sees it (mygo's linux network.go):
+ * The network as GLib's GNetworkMonitor sees it:
  * a singleton GLib keeps current, its network-changed signal the event.
  */
 final class Network implements Platform\Network

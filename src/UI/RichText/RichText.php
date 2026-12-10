@@ -6,7 +6,7 @@ namespace MyPHP\UI\RichText;
 use MyPHP\UI\{Context, Node};
 
 /**
- * The package of rich text (mygo's ui/richtext): its editor, its codecs
+ * The package of rich text: its editor, its codecs
  * and the clipboard's formats; Text, Document and their parts are its
  * types.
  */
@@ -14,7 +14,7 @@ final class RichText
 {
     /**
      * The clipboard's format of rich text copied from an Editor: its
-     * paragraphs, styles and runs as JSON, which other myphp and MyGo apps
+     * paragraphs, styles and runs as JSON, which other myphp and the reference implementation apps
      * paste whole, as Lexical and Slate copy a format of their own first.
      */
     public const FORMAT = 'application/x-myphp-rich-text';
@@ -53,7 +53,7 @@ final class RichText
 
     /**
      * An editor of $doc's rich text, as NSTextView edits attributed text
-     * (mygo's Editor): bold, italic, underline, strikethrough, code, fonts,
+     *: bold, italic, underline, strikethrough, code, fonts,
      * sizes and colors, links, headings, lists, tasks, quotations, blocks of
      * code, alignment and attachments, with the shortcuts of word
      * processors (⌘B, ⌘I, ⌘U, ⌘K, ⇧⌘7, ⇧⌘8, ⌘], …), undo of formats with
@@ -77,7 +77,7 @@ final class RichText
         return View::build($c, $doc, $options, true);
     }
 
-    /** An editor without padding, background, border or corners, for an editor of the app's own look (mygo's EditorBase). */
+    /** An editor without padding, background, border or corners, for an editor of the app's own look. */
     public static function editorBase(Context $c, Document $doc, ?EditorOptions $options = null): Node
     {
         return View::build($c, $doc, $options, false);

@@ -1,5 +1,5 @@
 <?php
-// Canvases (mygo's canvas_test.go), as far as the display lists tell: a
+// Canvases, as far as the display lists tell: a
 // canvas drawn once, into its own list, rendered once and shown every
 // frame from its place among the canvases' pages, pixelated; canvases
 // drawn inside others rendered first; places taken again once the pages
@@ -119,7 +119,7 @@ same(1, $threw, 'it has no place to ask for');
 $threw = 0;
 try { new Canvas(Canvas::MAX + 1, 10); } catch (\InvalidArgumentException) { $threw++; }
 try { $cv->bitmap()->pixels(); } catch (\RuntimeException) { $threw++; }
-same(2, $threw, 'larger than mygo\'s largest, and its pixels, which the GPU has');
+same(2, $threw, 'larger than the reference implementation\'s largest, and its pixels, which the GPU has');
 same($cv->bitmap(), $cv->bitmap()->smaller(8), 'no smaller levels of a canvas');
 same([1, 1], (new Canvas(0, -3))->size(), 'at least a pixel');
 CanvasAtlas::reset();

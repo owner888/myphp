@@ -1,8 +1,8 @@
 <?php
-// Dates, times and colors (mygo's datetime_test.go TestCalendar,
+// Dates, times and colors (the reference implementation's datetime_test.go TestCalendar,
 // TestTimeInput, TestTimeInput12, TestCalendarRegion, TestColorPicker,
 // TestColorWell, TestTimeLayout): what clicks and keys choose, in the
-// formats of the language shown. mygo sets the regional formats of a
+// formats of the language shown. the reference implementation sets the regional formats of a
 // tester (SetRegion); here the language shown (setLocale) brings CLDR's,
 // as it does without the system's.
 declare(strict_types=1);
@@ -46,7 +46,7 @@ $h->input->push(['accessOn']); $h->frame();
 $n = dtNode($h->rt->accessTree, Role::BUTTON, 'October 31, 2026');
 check($h->rt->accessTree->focus === $n->id && ($n->states & AccessNode::CHECKED) !== 0, 'assistive technology is on the day chosen');
 
-// Browsing (mygo's b7e6bdd): the buttons, Page Down and the arrows move without choosing; a click, Enter or Space chooses; the cursor follows a date the app sets.
+// Browsing: the buttons, Page Down and the arrows move without choosing; a click, Enter or Space chooses; the cursor follows a date the app sets.
 $day = new \DateTimeImmutable('2026-10-15 09:41:00', new \DateTimeZone('UTC')); $changes = 0;
 $h = new Headless(function (Context $c) use (&$day, &$changes): void {
     if ($c->changed($c->calendar($day)->browse())) { $changes++; }

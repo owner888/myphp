@@ -1,5 +1,5 @@
 <?php
-// The server of fetch_test.php (mygo's httptest mux), run by php -S.
+// The server of fetch_test.php, run by php -S.
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 switch ($path) {
     case '/echo':

@@ -9,7 +9,7 @@ use Closure;
  * Shows what the app plays where the system shows media, Now Playing in
  * Control Center and the menu bar (MPNowPlayingInfoCenter), and reports
  * the media keys of keyboards and headsets, and those controls, as
- * commands while it shows something (mygo's NowPlaying):
+ * commands while it shows something:
  *
  *     NowPlaying::set(new NowPlayingInfo(title: 'Spring', artist: 'Vivaldi',
  *         duration: 200, commands: MediaCommand::PLAY | MediaCommand::PAUSE | MediaCommand::NEXT));

@@ -6,7 +6,7 @@ namespace MyPHP\Plugins\Glass;
 use MyPHP\UI\{LinearGradient, Material, Painter};
 
 /**
- * The scroll edge effect of macOS 26 and later, a material (mygo's
+ * The scroll edge effect of macOS 26 and later, a material (the reference implementation's
  * glass.ScrollEdge): what macOS draws over content scrolling under a bar
  * of controls, so that they stand out from it, as SwiftUI's safeAreaBar
  * with scrollEdgeEffectStyle does. Fill a node over the content's edge

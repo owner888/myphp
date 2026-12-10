@@ -6,7 +6,7 @@ namespace MyPHP\UI\RichText;
 use MyPHP\UI\Theme as UITheme;
 
 /**
- * How the editor's text looks (mygo's richtext.Theme): its colors, the
+ * How the editor's text looks: its colors, the
  * font of code, the styles of headings, and the room of paragraphs, lists,
  * quotations and blocks of code. What it leaves unset (0, '' or null) takes the value
  * of defaultTheme() for the window's theme, so that a theme sets only what
@@ -80,7 +80,7 @@ final class Theme
     }
 
     /**
-     * The editor's theme in a window's theme (mygo's DefaultTheme): its
+     * The editor's theme in a window's theme: its
      * text, muted, accent, selection and border colors, code tinted with its
      * text color, and headings from 1.8 times the text down to 0.9.
      */
@@ -101,7 +101,7 @@ final class Theme
 
     /**
      * $th with what it leaves unset taken from $def; the colors that default
-     * to others of $th take those (mygo's resolve). $firstLineIndent and
+     * to others of $th take those. $firstLineIndent and
      * $paragraphSpacing are none by default, as 0.
      *
      * @internal

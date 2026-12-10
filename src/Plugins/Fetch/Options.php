@@ -5,7 +5,7 @@ namespace MyPHP\Plugins\Fetch;
 
 use Closure;
 
-/** Configure the plugin (mygo's fetch.Options). */
+/** Configure the plugin. */
 final class Options
 {
     /** @param ?Closure(Request): bool $allow */

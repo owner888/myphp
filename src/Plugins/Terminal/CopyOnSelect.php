@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-/** Where a selection is copied as it ends (Options::$copyOnSelect, mygo's terminal.CopyOnSelect). */
+/** Where a selection is copied as it ends (Options::$copyOnSelect, the reference implementation's terminal.CopyOnSelect). */
 enum CopyOnSelect: int
 {
     /** Copies nothing, as Ghostty's none. */

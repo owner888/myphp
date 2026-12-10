@@ -3,7 +3,7 @@
 // slave as its stdin, stdout and stderr, it makes a session of its own whose
 // controlling terminal that is, so that the terminal's signals reach the
 // process group in the foreground, drops the other descriptors it got, and
-// becomes the program, as mygo's exec.Cmd with Setsid and Setctty does.
+// becomes the program, as the reference implementation's exec.Cmd with Setsid and Setctty does.
 declare(strict_types=1);
 
 // The options are the last argument: after the script's path, or after --myphp-pty-spawn in a static app's stub.

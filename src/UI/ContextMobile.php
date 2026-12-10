@@ -7,7 +7,7 @@ use Closure;
 use MyPHP\Haptics;
 
 /**
- * The widgets of a phone (not mygo's, which has no mobile platform;
+ * The widgets of a phone (not the reference implementation's, which has no mobile platform;
  * docs/upstream-deviations.md): a tab bar across the bottom, a navigation
  * bar across the top with the page's title and the way back, a sheet
  * rising from the bottom, an action sheet of choices, and the safe area
@@ -228,7 +228,7 @@ trait ContextMobile
      * a tap on that sets $expand. An item marked prominent (its third,
      * true) is apart at the bar's end, a circle of glass 56 wide holding its
      * icon, as iOS 27's TabRole.prominent (iOS 26's search tab); minimized,
-     * it stays. Not mygo's.
+     * it stays. Not the reference implementation's.
      * @param list<array{0: SVG|Closure(int): Image|null, 1: string, 2?: bool}> $items an icon (an SVG, or a function of the color drawing one), a label, and whether it is apart (prominent)
      */
     public function tabBar(array $items, int &$index, float $small = 0.0, ?bool &$expand = null): Node
@@ -310,7 +310,7 @@ trait ContextMobile
      * toolbar, as macOS 26's: 52 high, the title in 15 points, the back
      * button and the trailing capsule 32 high. $leading builds items at the
      * bar's start (a ToolbarItem placed 'leading') where there is no way back.
-     * Build it first in a column that fills the window. Not mygo's.
+     * Build it first in a column that fills the window. Not the reference implementation's.
      */
     public function navigationBar(string $title, ?Router $router = null, ?Closure $trailing = null, ?Scrollable $largeTitle = null, ?Closure $leading = null): Node
     {
@@ -401,7 +401,7 @@ trait ContextMobile
      * as the system does: on a phone's sheet, not on a page sheet. $flush: what it holds is a NavigationStack or a list,
      * which fills the sheet to its edges, as UIKit's, on the sheet's own (elevated) gray, not inset 16. With detents the
      * sheet moves as one piece as it is dragged, its content laid out at the largest height and its bottom, which the
-     * window cuts, kept clear by what the settled detent leaves under the window. Not mygo's.
+     * window cuts, kept clear by what the settled detent leaves under the window. Not the reference implementation's.
      * @param list<float> $detents
      */
     public function sheet(bool &$open, Closure $fn, array $detents = [], bool $dismissDisabled = false, ?float $cornerRadius = null, ?bool $grabber = null, bool $flush = false): ?Node
@@ -519,7 +519,7 @@ trait ContextMobile
      * a tap beside closes it; it fades in as it opens and out as it closes
      * (closing: the window under it takes the taps again). Build it last,
      * over the view (Window does).
-     * Not mygo's.
+     * Not the reference implementation's.
      */
     public function touchMenu(): void
     {
@@ -738,7 +738,7 @@ trait ContextMobile
      * until the app sets $refreshing false again (its work done), when it
      * goes back up. $state keeps the scroll's place, as scroll()'s; $fn
      * builds the content. On a touch screen; the desktop's wheel scrolls it
-     * as any scroll. Not mygo's.
+     * as any scroll. Not the reference implementation's.
      * @param Closure(): void $fn
      */
     public function refreshable(ScrollState $state, bool &$refreshing, Closure $fn): Node
@@ -776,7 +776,7 @@ trait ContextMobile
      * 34 points bold at the start of the content, 52 high, padded 16; build
      * it first in the page's scroll, and give the page's navigationBar the
      * same ScrollState, whose title then shows only once this one scrolled
-     * under the bar. Not mygo's.
+     * under the bar. Not the reference implementation's.
      */
     public function largeTitle(string $title): Node
     {
@@ -792,7 +792,7 @@ trait ContextMobile
      * and SwiftUI's List with .insetGrouped: a scroll filling what holds it,
      * on the grouped background (the gray in the light appearance, black in
      * the dark), with the sections $fn builds (section()) one under the
-     * other. Not mygo's.
+     * other. Not the reference implementation's.
      * @param Closure(): void $fn
      */
     public function insetGroupedList(Closure $fn): Node
@@ -817,7 +817,7 @@ trait ContextMobile
      * from the group's edge; a section without a header keeps 16 above its
      * group, as at its sides. Stretches across its
      * parent; build sections one under the other in a scroll(). cell()
-     * builds a row of UIKit's. Not mygo's.
+     * builds a row of UIKit's. Not the reference implementation's.
      * @param Closure(): void $rows
      */
     public function section(string $header, Closure $rows, string $footer = ''): Node
@@ -867,7 +867,7 @@ trait ContextMobile
      * a tap on a closed one is the row's clicked(). $action is the index of
      * the action tapped this frame, -1 for none. Returns the content's node,
      * the one dragged, which clicked() and focused() ask about; a key given
-     * before the call names the row around it. Not mygo's.
+     * before the call names the row around it. Not the reference implementation's.
      * @param Closure(): void $content
      */
     public function swipeActions(?int &$action, Closure $content, string ...$actions): Node
@@ -953,7 +953,7 @@ trait ContextMobile
      * it, as a row that opens a page; 44 points high at least, as the
      * list's other rows, padded 16 at the sides. Takes the focus and reports clicked();
      * pressed, it fills with the theme's pressed surface. Build it in a
-     * section(). Not mygo's.
+     * section(). Not the reference implementation's.
      */
     public function cell(string $title, string $detail = '', bool $disclosure = false): Node
     {

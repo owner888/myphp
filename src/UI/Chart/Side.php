@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Chart;
 
-/** A side of a plot, where an axis goes (mygo's chart.Side). */
+/** A side of a plot, where an axis goes. */
 enum Side
 {
     case Left;

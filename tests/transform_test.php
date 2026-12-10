@@ -1,5 +1,5 @@
 <?php
-// Transforms (mygo's transform_test.go and painter_transform_test.go): what a
+// Transforms: what a
 // node's transform does to its drawing, the pointer, the coordinates of its
 // layout and the window, and the bounds assistive technology sees; in 2D and
 // in 3D; clips nested in transforms, carets, input clients, selections,
@@ -208,7 +208,7 @@ $t->frame();
 $t->clickText('Under');
 same(1, $hits, 'an overlay moved away by its transform lets the pointer through where it no longer is');
 
-// Clips nested in transforms: the turned, scaled interior takes the pointer; past the inner clip, nothing does (mygo's TestTransformedNestedClips).
+// Clips nested in transforms: the turned, scaled interior takes the pointer; past the inner clip, nothing does.
 $clicks = 0; $child = null;
 $t = new Headless(function (Context $c) use (&$clicks, &$child, &$c0) {
     $c0 = $c;
@@ -227,7 +227,7 @@ same(1, $clicks, 'the clipped interior takes the click');
 $t->click($x, $y);
 same(1, $clicks, 'past the nested clip, no click');
 
-// A transformed input: its caret as it shows, what assistive technology sees, a popover below it as it shows, not turned (mygo's TestTransformCaretAccessibilityAndAnchor).
+// A transformed input: its caret as it shows, what assistive technology sees, a popover below it as it shows, not turned.
 $value = new \MyPHP\UI\TextState('hello'); $open = true; $input = null; $panel = null;
 $t = new Headless(function (Context $c) use ($value, &$open, &$input, &$panel, &$c0) {
     $c0 = $c;
@@ -251,7 +251,7 @@ $p = $t->rect($panel);
 check($p[1] >= $b[1] + $b[3] - 0.01, 'the popover is below the input as it shows: ' . json_encode([$p, $b]));
 check(!$t->rt->worldOf($panel->id)->set, 'and does not take its transform');
 
-// A text input client of the app's own, transformed: the rectangles the window gets and the index at a point go through it; collapsed, nothing is hit (mygo's TestTransformedTextInputClientGeometry).
+// A text input client of the app's own, transformed: the rectangles the window gets and the index at a point go through it; collapsed, nothing is hit.
 require_once __DIR__ . '/PrimitiveClient.php';
 $client = new PrimitiveClient('hello', new \MyPHP\UI\TextInputSelection(new \MyPHP\UI\TextInputRange(3, 3)));
 $xScale = 1.5; $e = null;
@@ -272,7 +272,7 @@ same(4, $t->input->clientIndex($x, $y), 'the index at a point, through the trans
 $xScale = 0; $t->frame();
 same(null, $t->input->clientIndex($x, $y), 'collapsed, nothing is hit');
 
-// A selection dragged across the texts of a turned column copies what it went over (mygo's TestTransformedContainerTextSelection).
+// A selection dragged across the texts of a turned column copies what it went over.
 $first = null; $second = null;
 $t = new Headless(function (Context $c) use (&$first, &$second, &$c0) {
     $c0 = $c;
@@ -289,7 +289,7 @@ $t->drag($x, $y); $t->release($x, $y);
 $t->shortcut('c', \MyPHP\UI\Key::COMMAND);
 same("pha beta\nGamm", ($t->rt->readClipboard)(), 'the turned selection copies what it went over');
 
-// A node taking text of its own, transformed: its caret as it shows, the composition and the text it hears; a press on it captures the pointer, in its layout (mygo's TestTransformedCustomCaretAndCapture).
+// A node taking text of its own, transformed: its caret as it shows, the composition and the text it hears; a press on it captures the pointer, in its layout.
 $got = []; $e = null;
 $t = new Headless(function (Context $c) use (&$got, &$e, &$c0) {
     $c0 = $c;
@@ -315,7 +315,7 @@ check($ev->kind === InputEvent::POINTER_MOVE && abs($ev->x - 70) < 0.01 && abs($
 $t->input->push(['up', $x, $y, 0, 1, 0]);
 same(InputEvent::POINTER_UP, end($got)->kind, 'and the release');
 
-// A node moving in a transition, turned: halfway, its layout is halfway, its turned shape there (mygo's TestTransformUpdatesDamageAndTransitionGeometry).
+// A node moving in a transition, turned: halfway, its layout is halfway, its turned shape there.
 $now = 0; $bx = 0.0; $angle = 0.0; $e = null;
 $t = poseTester(function (Context $c) use (&$bx, &$angle, &$e, &$c0) {
     $c0 = $c;
@@ -327,7 +327,7 @@ $now += 500_000_000; $t->frame(1);
 closeFloat(50, $c0->layoutBounds($e)[0], 'halfway, its layout halfway');
 check($t->rt->worldOf($e->id)->set, 'turned on the way');
 
-// Inline text turned and moved takes the pointer where it shows (mygo's TestInlineTransformMovesGlyphsAndInteraction).
+// Inline text turned and moved takes the pointer where it shows.
 $link = null; $clicks = 0;
 $t = new Headless(function (Context $c) use (&$link, &$clicks, &$c0) {
     $c0 = $c;

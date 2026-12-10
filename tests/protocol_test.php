@@ -1,5 +1,5 @@
 <?php
-// Custom schemes and the frontend (mygo's TestProtocol, TestProtocolCORS,
+// Custom schemes and the frontend (the reference implementation's TestProtocol, TestProtocolCORS,
 // TestFrontend and TestUntrustedOriginsCannotCall): what handlers answer
 // through a task, streaming, failures, the CORS headers of the app's own
 // pages, files with ranges, the frontend's URLs and files, downloads,

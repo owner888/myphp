@@ -7,7 +7,7 @@ use MyPHP\UI\Transform;
 
 /**
  * Maps (x, y) to (a*x + c*y + e, b*x + d*y + f): where an indicator's
- * parts are, in a viewBox or its own square (mygo's loading affine).
+ * parts are, in a viewBox or its own square.
  *
  * @internal Loading
  */

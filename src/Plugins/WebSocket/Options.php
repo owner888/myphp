@@ -5,7 +5,7 @@ namespace MyPHP\Plugins\WebSocket;
 
 use Closure;
 
-/** Configure the plugin (mygo's websocket.Options). */
+/** Configure the plugin. */
 final class Options
 {
     /** @param ?Closure(Request): bool $allow */

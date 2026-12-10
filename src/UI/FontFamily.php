@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** A font family text can use, as Font::families lists it (mygo's FontFamily). */
+/** A font family text can use, as Font::families lists it. */
 final class FontFamily
 {
     public function __construct(

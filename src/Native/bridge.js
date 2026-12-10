@@ -1,6 +1,6 @@
 // The runtime MyPHP installs in every page as window.myphp, before any
 // script of the page runs. __CONFIG__ is replaced with the window's
-// configuration. Messages follow mygo's bridge: calls go out with the
+// configuration. Messages follow the reference implementation's bridge: calls go out with the
 // window's secret, replies, events and channel values come back through
 // __deliver.
 (function () {
@@ -76,7 +76,7 @@
       channels.set(this.#id, this);
       return this.#id;
     }
-    /** A value from PHP; ask: PHP waits to hear once it is taken (mygo's flow control). */
+    /** A value from PHP; ask: PHP waits to hear once it is taken. */
     __push(value, ask) {
       if (this.#closed) return;
       const item = { value, n: ++this.#pushed, ask };
@@ -117,7 +117,7 @@
 
   const windowCall = (name) => () => window.myphp.call("myphp:window." + name);
 
-  // mygo's Runtime, which myphp-runtime (packages/runtime) types and wraps.
+  // the reference implementation's Runtime, which myphp-runtime (packages/runtime) types and wraps.
   window.myphp = {
     platform: cfg.platform,
     windowId: cfg.windowId,
@@ -193,7 +193,7 @@
       }
     },
   };
-  // Find in page (Window::findInPage, mygo's find.ts): matches are marked with the CSS Custom
+  // Find in page (Window::findInPage, the reference implementation's find.ts): matches are marked with the CSS Custom
   // Highlight API, which leaves the page's DOM and selection alone; engines without it select
   // the active match instead.
   let findState = null;
@@ -263,7 +263,7 @@
   Object.defineProperty(window, "__myphp", { value: Object.freeze({ find, stopFind, calls }) });
   window.myphp.on("myphp:title-bar", (t) => setVars({ "--myphp-titlebar-height": `${t.height}px`, "--myphp-titlebar-inset-left": `${t.left}px`, "--myphp-titlebar-inset-right": `${t.right}px` }));
   window.myphp.on("myphp:preferences", (p) => setVars({ "--myphp-accent": p.accent, "--myphp-text-scale": String(p.textScale) }));
-  // The page's theme color (Page::themeColor, mygo's theme-color.ts): the content of the first <meta name="theme-color"> in the head whose
+  // The page's theme color (Page::themeColor, the reference implementation's theme-color.ts): the content of the first <meta name="theme-color"> in the head whose
   // media is absent, empty or matches, and whose content is a color, as browsers pick it; told as #rrggbbaa, or "" for none, as it changes.
   // Before the DOM is ready only a color is told, so that going from a page to another of the same color tells nothing; once it is, none too.
   const themeColorReady = (() => {
@@ -348,7 +348,7 @@
     update();
     return () => { ready = true; report(current()); };
   })();
-  // A window that takes the size of its page's content (FlyoutOptions::$fitContent, WindowOptions::$fitContent; mygo's fit-content.ts), as
+  // A window that takes the size of its page's content (FlyoutOptions::$fitContent, WindowOptions::$fitContent; the reference implementation's fit-content.ts), as
   // browsers size the popups of their extensions: the root is laid out at the width of its content within the window's limits (cfg.fit, in
   // CSS pixels, 0 for none; myphp:fit-content as the zoom changes them), by a rule without specificity so that a page's own size for html
   // wins, the room of a vertical scrollbar left out of the widths while the content is taller than the maximum height, so that text wraps
@@ -405,7 +405,7 @@
       addEventListener("resize", () => measure(false)); // the window's own size changed what scrollbars show
     };
   })();
-  // What a context menu is opened on (Page's 'contextMenu' listeners; mygo's contextTarget), which WebKit does not tell: the link and its
+  // What a context menu is opened on (Page's 'contextMenu' listeners; the reference implementation's contextTarget), which WebKit does not tell: the link and its
   // text, the image, the media, the selection, and whether it is editable, at the point it opened, told just before the menu opens.
   const nonText = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]);
   const contextTarget = (el, selection) => {
@@ -437,7 +437,7 @@
     const el = e.composedPath()[0];
     try { post({ t: "context-menu", x: e.clientX, y: e.clientY, ...contextTarget(el instanceof Element ? el : null, getSelection()?.toString() ?? "") }); } catch {}
   }, true);
-  // Whether the document has a video in picture in picture (PageOptions::$pictureInPicture; mygo's pipScript), told as the page shows and
+  // Whether the document has a video in picture in picture (PageOptions::$pictureInPicture; the reference implementation's pipScript), told as the page shows and
   // as a video goes in or out: WebKit's own flag knows of its media controls' picture in picture only, not of requestPictureInPicture().
   if (cfg.pip) {
     const tell = () => post({ t: "pip", v: !!document.pictureInPictureElement });
@@ -446,7 +446,7 @@
     addEventListener("pageshow", tell);
   }
   document.addEventListener("DOMContentLoaded", () => { themeColorReady(); fitStart(); post({ t: "dom-ready" }); });
-  // A press on an element whose --app-region (or -webkit-app-region) is drag moves the window; a double click zooms it as macOS is set to (mygo's drag regions). Controls stay controls.
+  // A press on an element whose --app-region (or -webkit-app-region) is drag moves the window; a double click zooms it as macOS is set to. Controls stay controls.
   const controls = 'input,textarea,select,button,a[href],summary,label,[contenteditable]:not([contenteditable="false"]),video[controls],audio[controls]';
   const webkitRegion = typeof CSS !== "undefined" && CSS.supports("-webkit-app-region", "drag");
   const region = (el) => {

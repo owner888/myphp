@@ -5,21 +5,21 @@ namespace MyPHP;
 
 use Closure;
 
-/** The connected displays (mygo's Screen). Call it once the app runs. */
+/** The connected displays. Call it once the app runs. */
 final class Screen
 {
     /** @var array<int, Closure> */
     private static array $onChanged = [];
     private static int $next = 0;
 
-    /** The displays, the primary one first (mygo's Displays). @return list<Display> */
+    /** The displays, the primary one first. @return list<Display> */
     public static function displays(): array
     {
         self::needsApp();
         return App::backend()->screen()->displays();
     }
 
-    /** The display with the menu bar (mygo's PrimaryDisplay); one of no size without any. */
+    /** The display with the menu bar; one of no size without any. */
     public static function primaryDisplay(): Display
     {
         $ds = self::displays();
@@ -29,14 +29,14 @@ final class Screen
         return $ds[0] ?? new Display;
     }
 
-    /** Where the pointer is (mygo's CursorScreenPoint). */
+    /** Where the pointer is. */
     public static function cursorScreenPoint(): Point
     {
         self::needsApp();
         return App::backend()->screen()->cursorPoint();
     }
 
-    /** The display nearest $p (mygo's DisplayNearestPoint). */
+    /** The display nearest $p. */
     public static function displayNearestPoint(Point $p): Display
     {
         $best = new Display; $bestDist = INF;
@@ -51,7 +51,7 @@ final class Screen
         return $best;
     }
 
-    /** The display $r overlaps most (mygo's DisplayMatching). */
+    /** The display $r overlaps most. */
     public static function displayMatching(Rectangle $r): Display
     {
         $best = new Display; $bestArea = -1;
@@ -66,7 +66,7 @@ final class Screen
         return $best;
     }
 
-    /** Calls $fn when displays are added or removed, or change resolution (mygo's OnDisplaysChanged). Returns a function that removes it. */
+    /** Calls $fn when displays are added or removed, or change resolution. Returns a function that removes it. */
     public static function onDisplaysChanged(Closure $fn): Closure
     {
         $k = self::$next++;

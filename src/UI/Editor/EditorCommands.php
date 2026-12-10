@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** Running the commands keys are bound to (mygo's commands.go). */
+/** Running the commands keys are bound to. */
 trait EditorCommands
 {
     /** Runs $cmd, and reports whether it did something. */

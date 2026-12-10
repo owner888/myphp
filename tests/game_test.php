@@ -1,5 +1,5 @@
 <?php
-// The game plugin (mygo's plugins/game tests): the loop's fixed steps and
+// The game plugin: the loop's fixed steps and
 // input, a game's own rate, the camera, pixel-perfect fitting; the
 // gamepads over fake devices.
 declare(strict_types=1);

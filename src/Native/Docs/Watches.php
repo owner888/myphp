@@ -6,7 +6,7 @@ namespace MyPHP\Native\Docs;
 use MyPHP\{App, FileOp, FileWatcher, FileWatchOptions, Logger};
 
 /**
- * Documents notice what other apps do to their files (mygo's
+ * Documents notice what other apps do to their files (the reference implementation's
  * document_watch.go): one App::watchFiles per open document's file, which
  * a timer looks at, and a look when a document's window gets the
  * keyboard, since watches miss changes (VS Code and Notepad++ look then
@@ -85,10 +85,10 @@ final class Watches
     {
         $f = self::$files[$path];
         $moved = '';
-        // The file that went away, by what it was when the watch last saw it (mygo's 924b727), as a look now may come
+        // The file that went away, by what it was when the watch last saw it, as a look now may come
         // after the next rename, or else as the document last read or wrote it: the watch looks once changes settle, so a file that
         // replaced the one it saw, which the document read (when the watch started, or its window got the keyboard),
-        // can be renamed before the watch ever saw it (mygo's 8f6864d).
+        // can be renamed before the watch ever saw it.
         $docs = Registry::at($path);
         if (end($events)->op === FileOp::FileRemove) {
             $moved = self::findRenamed(dirname($path), [$f['watcher']->gone(), ...array_map(fn($d) => $d->fileIdentity(), $docs)]); // the documents' own spelling of the directory, not the watch's resolved one (Windows's long names of RUNNER~1)
@@ -100,7 +100,7 @@ final class Watches
 
     /**
      * The device, inode and type of the file at $path, which a rename keeps, or null: the type too, as a file system
-     * such as ext4 gives a freed inode to the next file created (mygo's 0915563).
+     * such as ext4 gives a freed inode to the next file created.
      * @return ?array{0: int, 1: int, 2: int}
      */
     private static function identity(string $path): ?array

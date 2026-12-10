@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Editor;
 
 /**
- * A step of undo (mygo's editor.transaction): the text before and after,
+ * A step of undo: the text before and after,
  * the changes of each version it made, and where the editor making it
  * had its selections before and after.
  */

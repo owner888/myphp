@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Transfer;
 
-/** What a native drag does (mygo's transfer.Operation): a bitmask of COPY and MOVE, or one of them. */
+/** What a native drag does: a bitmask of COPY and MOVE, or one of them. */
 final class Operation
 {
     public const NONE = 0, COPY = 1, MOVE = 2;

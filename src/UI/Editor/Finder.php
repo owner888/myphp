@@ -7,7 +7,7 @@ use MyPHP\L10n;
 use MyPHP\UI\TextState;
 
 /**
- * An editor's find bar and its matches, as Zed's buffer search (mygo's
+ * An editor's find bar and its matches, as Zed's buffer search (the reference implementation's
  * finder): a query, case sensitive or not, whole words, a regular
  * expression (PCRE), in the selections or everywhere, and its
  * replacement.

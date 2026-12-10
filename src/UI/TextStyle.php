@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 use MyPHP\Text\Style;
 
 /**
- * The text styling a node sets, which the text inside it inherits (mygo's
+ * The text styling a node sets, which the text inside it inherits (the reference implementation's
  * textStyle): what it leaves null comes from the nodes around it, then the
  * theme. Node's fontSize(), font(), fontWeight(), italic(), textColor()…
  * set it.

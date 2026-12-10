@@ -6,7 +6,7 @@ namespace MyPHP\UI\RichText;
 use MyPHP\Text\Params;
 
 /**
- * The style of a paragraph of a Text (mygo's richtext.ParagraphStyle):
+ * The style of a paragraph of a Text:
  * what it is (a heading, an item of a list, a quote, a block of code) and
  * how its lines align. Lists are flat, as in Quill and Automerge: an
  * item's indent is its level, and items next to each other make a list.
@@ -34,7 +34,7 @@ final class ParagraphStyle
         public bool $codeBlock = false,
         /**
          * The app's name for the paragraph, the key of what it keeps about
-         * it, which the editor does not show (mygo's ID). It stays with the
+         * it, which the editor does not show. It stays with the
          * paragraph's text as it is edited (Text::replace): a paragraph
          * split keeps it in its first half (the second when split at its
          * start), paragraphs joined keep the first's, and the paragraphs an

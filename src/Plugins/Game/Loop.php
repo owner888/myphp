@@ -6,7 +6,7 @@ namespace MyPHP\Plugins\Game;
 use MyPHP\UI\{InputEvent, Key, Painter};
 
 /**
- * What a game's view keeps from frame to frame (mygo's loop): its input,
+ * What a game's view keeps from frame to frame: its input,
  * the time of the last frame and the time owed to steps, in nanoseconds.
  *
  * @internal

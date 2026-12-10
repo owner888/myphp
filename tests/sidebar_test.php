@@ -1,5 +1,5 @@
 <?php
-// A sidebar (mygo's sidebar_test.go TestSidebar): a click chooses an item,
+// A sidebar: a click chooses an item,
 // the keys choose among the items across sections, as does typing their
 // first letters; one stop of Tab; a section hidden is skipped.
 declare(strict_types=1);

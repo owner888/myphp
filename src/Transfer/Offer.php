@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Transfer;
 
-/** A drag over a target, described without reading its bytes (mygo's transfer.Offer). */
+/** A drag over a target, described without reading its bytes. */
 final class Offer
 {
     /** @param list<string> $formats */

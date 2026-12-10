@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Chart;
 
 /**
- * Divides the plot into a band for each of its labels (mygo's
+ * Divides the plot into a band for each of its labels (the reference implementation's
  * chart.Band), as d3's scaleBand and Swift Charts' scales of categories:
  * the bars of a bar chart, one for each month.
  *

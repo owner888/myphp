@@ -5,7 +5,7 @@ namespace MyPHP\UI\Editor;
 
 /**
  * A version of a text, read by bytes and lines, as code editing counts
- * (mygo's rope.Text). A text never changes: replace() returns another
+ *. A text never changes: replace() returns another
  * version, sharing the tree with this one.
  */
 final class RopeText
@@ -111,7 +111,7 @@ final class RopeText
         $to = min($to, $this->lineCount());
         for ($i = max(0, $from); $i < $to;) {
             $a = $this->lineStart($i);
-            $end = min($i + 256, $to, max($i + 1, $this->lineOf($a + self::BATCH_BYTES))); // 256 lines, or 64 KB of long ones, but a line at least (mygo's 9965d50): copying 256 lines of 250 KB took 64 MB for a scan that stops at the first
+            $end = min($i + 256, $to, max($i + 1, $this->lineOf($a + self::BATCH_BYTES))); // 256 lines, or 64 KB of long ones, but a line at least: copying 256 lines of 250 KB took 64 MB for a scan that stops at the first
             $text = $this->slice($a, $this->lineEnd($end - 1));
             for ($at = 0; $i < $end; $i++) {
                 $n = strpos($text, "\n", $at);

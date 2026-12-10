@@ -7,7 +7,7 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * Values that move (mygo's motion.go, and widgets.go's Animate, AnimateWith
+ * Values that move (the reference implementation's motion.go, and widgets.go's Animate, AnimateWith
  * and Loop): animated by a node and a key, which tells apart the node's
  * animated values, they keep frames coming while they move and go with
  * the node once it is no longer built. Without a runtime (a view measured
@@ -17,7 +17,7 @@ trait ContextMotion
 {
     /**
      * A value that moves to $target over $seconds, easing out, and keeps
-     * frames coming while it moves (mygo's Animate). The value starts at
+     * frames coming while it moves. The value starts at
      * the first target. When the desktop asks for less motion, it goes to
      * $target at once. animateTo takes springs and delays too.
      */
@@ -34,7 +34,7 @@ trait ContextMotion
 
     /**
      * A value that goes to $target as $a says, and keeps frames coming
-     * while it moves (mygo's AnimateTo); animate(), animateWith() and
+     * while it moves; animate(), animateWith() and
      * spring() share the node's keys. The value starts at the first target
      * (jump() sets it elsewhere first). A new target on the way, or a new
      * kind of Animation, takes over from where the value is: a spring
@@ -87,7 +87,7 @@ trait ContextMotion
         return $ch->value;
     }
 
-    /** A value following $target with a spring, as animateTo() with new Animation(spring: $options) (mygo's Spring): smooth()'s spring without options. */
+    /** A value following $target with a spring, as animateTo() with new Animation(spring: $options): smooth()'s spring without options. */
     public function spring(Node $n, string|int $key, float $target, SpringOptions $options = new SpringOptions()): float
     {
         return $this->animateTo($n, $key, $target, new Animation(spring: $options));
@@ -95,7 +95,7 @@ trait ContextMotion
 
     /**
      * Sets the value animated under $key to $value at once, as a drag moves
-     * it under the pointer, and returns it (mygo's Jump). The value's
+     * it under the pointer, and returns it. The value's
      * velocity follows the jumps from frame to frame, so that a spring
      * taking over from the last (animateTo) keeps going the way it went.
      */
@@ -125,13 +125,13 @@ trait ContextMotion
         return $value;
     }
 
-    /** How fast, in its units per second, the value animated under $key goes in this frame: zero for one at rest or unknown (mygo's Velocity). */
+    /** How fast, in its units per second, the value animated under $key goes in this frame: zero for one at rest or unknown. */
     public function velocity(Node $n, string|int $key): float
     {
         return $this->runtime?->motions[$n->id][$key]->velocity ?? 0.0;
     }
 
-    /** Whether the value animated under $key, by animateTo, animate, spring, animateColor or keyframes, rests at its target in this frame: true for an unknown key (mygo's Settled). */
+    /** Whether the value animated under $key, by animateTo, animate, spring, animateColor or keyframes, rests at its target in this frame: true for an unknown key. */
     public function settled(Node $n, string|int $key): bool
     {
         $rt = $this->runtime;
@@ -150,7 +150,7 @@ trait ContextMotion
         return true;
     }
 
-    /** Whether the value animated under $key came to rest at its target in this frame, after moving there: true in that frame only, for the view to go on, as by removing what faded out (mygo's Arrived). */
+    /** Whether the value animated under $key came to rest at its target in this frame, after moving there: true in that frame only, for the view to go on, as by removing what faded out. */
     public function arrived(Node $n, string|int $key): bool
     {
         $rt = $this->runtime;
@@ -161,7 +161,7 @@ trait ContextMotion
         return $rested === $rt->frameNumber;
     }
 
-    /** Whether some of the node showed in the window in the frame before, within the scrolling containers and clips around it: to animate it in as it scrolls into view, as Motion's whileInView (mygo's InView). */
+    /** Whether some of the node showed in the window in the frame before, within the scrolling containers and clips around it: to animate it in as it scrolls into view, as Motion's whileInView. */
     public function inView(Node $n): bool
     {
         return $this->runtime?->shown($n->id) ?? false;
@@ -171,7 +171,7 @@ trait ContextMotion
      * A color, $rgb with $alpha, that goes to its target as $a says, mixed
      * with premultiplied alpha as transitions mix colors, so that a color
      * fading from transparent keeps its hue; the color shown, [rgb, alpha]
-     * (mygo's AnimateColor). It starts at the first target. As changing
+     *. It starts at the first target. As changing
      * colors moves nothing, colors still change smoothly while the desktop
      * asks for less motion; disableAnimations() shows them at once.
      * @return array{0: int, 1: float}
@@ -223,7 +223,7 @@ trait ContextMotion
 
     /**
      * Plays a sequence of Keyframes, holding its last value when done
-     * (mygo's Keyframes). It starts on the first call, with the first
+     *. It starts on the first call, with the first
      * frame's value. Keep the node and key stable, and change the options'
      * run when changing the sequence. Only active playback asks for
      * frames. Reduced motion completes playback at its final value,
@@ -271,7 +271,7 @@ trait ContextMotion
     /**
      * The progress of an animation that starts over every $period seconds,
      * from 0 to 1 along $ease, which keeps frames coming while the node is
-     * built (mygo's Loop). A spinner turns with
+     * built. A spinner turns with
      * loop($n, 'spin', 1, Easing::linear(...)) * 360, and a placeholder
      * pulses with an alpha of 0.5 + 0.5 * loop($n, 'pulse', $d,
      * Easing::bounce(Easing::easeInOut(...))).
@@ -289,7 +289,7 @@ trait ContextMotion
     }
 
     /**
-     * The timeline $n keeps under $key, playing as $o says (mygo's
+     * The timeline $n keeps under $key, playing as $o says (the reference implementation's
      * Timeline): every tween added to it shares one playhead, and returns
      * the value it shows in this frame. $key tells apart the node's
      * timelines, and a node asks for each of its timelines once a build.
@@ -322,7 +322,7 @@ trait ContextMotion
     }
 
     /**
-     * Animates $n as $t asks (mygo's Transition): from what the last frame
+     * Animates $n as $t asks: from what the last frame
      * showed to what the layout makes of it in this one. The node needs the
      * same id from frame to frame: a key, or the same place among its
      * siblings. Nodes that the change moves as well need a transition of
@@ -342,7 +342,7 @@ trait ContextMotion
 
     /**
      * Lets the pointer move $n from its place in the layout by $offset
-     * ([x, y]), and returns $n (mygo's Draggable). As the pointer drags it,
+     * ([x, y]), and returns $n. As the pointer drags it,
      * it follows the pointer along its parent's axes, and $offset with it;
      * once let go, $offset is where it comes to rest, as $o says, and it goes
      * there. Setting $offset moves it there as well, as $o->animation says;
@@ -459,7 +459,7 @@ trait ContextMotion
     /** The fastest a throw goes, in points per second, as Flutter's and Android's flings: moves the window delivers at once after a slow frame would otherwise throw a node far away. */
     public const MAX_FLING = 8000.0;
 
-    /** $v, no faster than MAX_FLING (mygo's flingVelocity). @return array{0: float, 1: float} */
+    /** $v, no faster than MAX_FLING. @return array{0: float, 1: float} */
     public static function fling(array $v): array
     {
         $n = hypot($v[0], $v[1]);
@@ -479,7 +479,7 @@ trait ContextMotion
         }
     }
 
-    /** Where draggable() shows $n in this frame, from its place in the layout: following the pointer, or on its way to rest (mygo's DragOffset). Call it after draggable(). @return array{0: float, 1: float} */
+    /** Where draggable() shows $n in this frame, from its place in the layout: following the pointer, or on its way to rest. Call it after draggable(). @return array{0: float, 1: float} */
     public function dragOffset(Node $n): array
     {
         $rt = $this->runtime;
@@ -495,7 +495,7 @@ trait ContextMotion
     }
 
     /**
-     * Makes $n the source of $value (mygo's Drag), dragged within the window
+     * Makes $n the source of $value, dragged within the window
      * once the pointer pressing it moves a few points: a copy of $n follows
      * the pointer, and the node taking the value under it gets it when the
      * pointer is released (drop()); Escape gives the drag up. A press on a
@@ -518,7 +518,7 @@ trait ContextMotion
      * Makes $n take values of $type dragged within the window (drag()), a
      * class or interface or one of PHP's types as get_debug_type names them
      * ('string', 'int'), and reports whether one was dropped on it since
-     * the last frame, setting $value to it (mygo's Drop). The innermost node
+     * the last frame, setting $value to it. The innermost node
      * under the pointer taking a value gets it.
      *
      *     if ($c->drop($folder, File::class, $f)) { move($f, $dir); }
@@ -534,7 +534,7 @@ trait ContextMotion
         return true;
     }
 
-    /** Makes $n take values of $type, as drop() does, and reports whether one is being dragged over it, setting $value to it: for showing it would take it (mygo's DragOver). */
+    /** Makes $n take values of $type, as drop() does, and reports whether one is being dragged over it, setting $value to it: for showing it would take it. */
     public function dragOver(Node $n, string $type, mixed &$value = null): bool
     {
         $n->accepts = $type;
@@ -552,7 +552,7 @@ trait ContextMotion
         return true;
     }
 
-    /** Whether $n is dragging its value (drag()), or the pointer is dragging $n (draggable()) once it moved a few points (mygo's Dragging). */
+    /** Whether $n is dragging its value (drag()), or the pointer is dragging $n (draggable()) once it moved a few points. */
     public function dragging(Node $n): bool
     {
         $rt = $this->runtime;
@@ -564,7 +564,7 @@ trait ContextMotion
         return $p !== null && $p['down'] && !$n->disabled && $r !== null && $r->frame + 1 >= $rt->frameNumber && $p['track']->far;
     }
 
-    /** Whether $n's transition was moving it, or changing its colors, in the frame before: false once it is where it goes (mygo's Transitioning). */
+    /** Whether $n's transition was moving it, or changing its colors, in the frame before: false once it is where it goes. */
     public function transitioning(Node $n): bool
     {
         return $this->runtime?->transitioning($n->id) ?? false;
@@ -573,7 +573,7 @@ trait ContextMotion
     /**
      * Makes the values that animate in this frame go to their targets at
      * once, as when the window first shows, or the view jumps to a state
-     * rather than changing to it (mygo's DisableAnimations).
+     * rather than changing to it.
      */
     public function disableAnimations(): void
     {
@@ -582,7 +582,7 @@ trait ContextMotion
         }
     }
 
-    /** Whether this frame shows animated values at once (disableAnimations): a view that animates a value of its own shows its change settled in the same frames (mygo's Instant). */
+    /** Whether this frame shows animated values at once (disableAnimations): a view that animates a value of its own shows its change settled in the same frames. */
     public function instant(): bool
     {
         return $this->runtime?->instant() ?? false;

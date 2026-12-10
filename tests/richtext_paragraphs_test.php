@@ -1,5 +1,5 @@
 <?php
-// The rich text editor's paragraphs (mygo's ui/richtext paragraph_test.go,
+// The rich text editor's paragraphs (the reference implementation's ui/richtext paragraph_test.go,
 // 7e510df and a8f25ed): body paragraphs indented on their first line or
 // spaced apart, the paragraphs in view where the editor paints them, and
 // paragraphs' IDs following their text through edits, undo, JSON and the
@@ -15,7 +15,7 @@ use MyPHP\Text\Params;
 
 require_once __DIR__ . '/RichTextTest.php';
 
-/** An editorBase of $doc, 10 points an em in theme $th, filling a window 300 wide and $h high, focused; its view reads the paragraphs in view as it builds, as an app's gutter does, into $boxes (mygo's proseTester). */
+/** An editorBase of $doc, 10 points an em in theme $th, filling a window 300 wide and $h high, focused; its view reads the paragraphs in view as it builds, as an app's gutter does, into $boxes. */
 function proseTester(Document $doc, ?Theme $th, float $h, mixed &$boxes): Headless
 {
     $boxes = [];
@@ -29,7 +29,7 @@ function proseTester(Document $doc, ?Theme $th, float $h, mixed &$boxes): Headle
     return $t;
 }
 
-/** Puts the caret at $i and returns where the editor shows it (mygo's caretAt). @return array{0: float, 1: float, 2: float, 3: float} */
+/** Puts the caret at $i and returns where the editor shows it. @return array{0: float, 1: float, 2: float, 3: float} */
 function proseCaret(Headless $t, Document $doc, int $i): array
 {
     $doc->setSelection($i, $i);

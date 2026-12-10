@@ -5,7 +5,7 @@ namespace MyPHP\UI\Editor;
 
 /**
  * A range of a text an edit replaced, in bytes and lines, before (old)
- * and after (new) the edit (mygo's editor.change, and its public Change
+ * and after (new) the edit (the reference implementation's editor.change, and its public Change
  * as the first four). The changes of a version are in order and do not
  * overlap; newLine is oldLine moved by the lines the changes before it
  * added. An incremental parser takes them from the last: each starts at

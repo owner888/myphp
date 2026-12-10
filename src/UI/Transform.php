@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 use InvalidArgumentException;
 
 /**
- * A visual transform, in 2D, or in 3D seen in perspective (mygo's
+ * A visual transform, in 2D, or in 3D seen in perspective (the reference implementation's
  * Transform). Transform::identity() changes nothing. It changes drawing and
  * interaction, leaving the space the layout reserved as it is. Build one
  * with translation, scaling, rotation and skewing, and in 3D rotationX,

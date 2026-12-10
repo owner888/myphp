@@ -66,7 +66,7 @@ final class Notes
         $this->preview->scrollTo(y: $f * $this->previewRange);
     }
 
-    /** Words in the editor: runs between spaces, as mygo's notes count them. */
+    /** Words in the editor: runs between spaces, as the reference implementation's notes count them. */
     public function words(): int
     {
         return count(preg_split('/\s+/u', $this->text, -1, PREG_SPLIT_NO_EMPTY));

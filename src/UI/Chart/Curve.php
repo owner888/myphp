@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Chart;
 
-/** How a line goes from a point to the next (mygo's chart.Curve), as Swift Charts' interpolation methods and d3's curves. */
+/** How a line goes from a point to the next, as Swift Charts' interpolation methods and d3's curves. */
 enum Curve
 {
     /** Straight lines. */

@@ -16,13 +16,13 @@ use MyPHP\Plugin;
  */
 final class WebSocket
 {
-    /** The plugin with the default options (mygo's websocket.Plugin). */
+    /** The plugin with the default options. */
     public static function plugin(): Plugin
     {
         return self::new(new Options);
     }
 
-    /** The plugin with options (mygo's websocket.New). */
+    /** The plugin with options. */
     public static function new(Options $opts): Plugin
     {
         return new Plugin('websocket', new Service($opts));

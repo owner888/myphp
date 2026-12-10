@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * An application-owned text-input target (mygo's TextInputClient,
+ * An application-owned text-input target (the reference implementation's TextInputClient,
  * Node::handleTextInput). It provides native input methods with document
  * queries, composition and geometry; it owns the text, selection, marked
  * range, editing policy and undo history. All ranges count UTF-16 code

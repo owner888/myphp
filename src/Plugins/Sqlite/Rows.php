@@ -5,7 +5,7 @@ namespace MyPHP\Plugins\Sqlite;
 
 /**
  * Columns and their values in order, preserving duplicate column names
- * (mygo's sqlite.Rows). Values are null, int, float, string (TEXT) or Blob,
+ *. Values are null, int, float, string (TEXT) or Blob,
  * copied out of SQLite.
  */
 final class Rows

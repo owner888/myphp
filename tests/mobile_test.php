@@ -1,5 +1,5 @@
 <?php
-// The widgets of a phone (ContextMobile, not mygo's): the safe area and
+// The widgets of a phone (ContextMobile, not the reference implementation's): the safe area and
 // the keyboard a safeArea keeps out of; iOS 26's tab bar, a capsule over
 // the safe area's bottom; a navigation bar 44 high under its top with the
 // router's way back; a sheet rising from the bottom that Escape and a tap

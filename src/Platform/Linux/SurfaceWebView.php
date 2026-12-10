@@ -8,7 +8,7 @@ use MyPHP\Platform;
 use MyPHP\Native\Mem;
 
 /**
- * A web view in a window of native UI on Linux (mygo's linux webview.go):
+ * A web view in a window of native UI on Linux:
  * the page's WebKitWebView is a child of a GtkLayout under the window's
  * GtkGLArea, in a GtkOverlay (Window::webLayer), hidden until the content
  * places it. The area's frames are transparent in the web views' holes,
@@ -27,7 +27,7 @@ final class SurfaceWebView implements Platform\WebView
         $f = Gtk::ffi();
         $web = $page->web;
         // GTK moves the keyboard with Tab through focus signals, which WebKit's Tab past the page's ends starts: the content takes it
-        // back, and GTK moving it into a page by itself, as a window shows, leaves it with the content (mygo's cbWebViewFocus).
+        // back, and GTK moving it into a page by itself, as a window shows, leaves it with the content.
         Gtk::connect($web, 'focus', 'focus', function ($widget, int $direction, $data): int {
             $f = Gtk::ffi();
             if ($this->closed) { return 0; }
@@ -45,7 +45,7 @@ final class SurfaceWebView implements Platform\WebView
             return 1;
         });
         if ($scrollToContainer) {
-            $page->scrollTo = fn($event): bool => $this->host->scrollFrom($this->page->web, $event); // the wheel scrolls the content around it (mygo's cbWebViewScroll)
+            $page->scrollTo = fn($event): bool => $this->host->scrollFrom($this->page->web, $event); // the wheel scrolls the content around it
         }
         if ($transparent) {
             WebKit::ffi()->webkit_web_view_set_background_color($web, WebKit::ffi()->new('double[4]')); // GdkRGBA: all zero
@@ -63,7 +63,7 @@ final class SurfaceWebView implements Platform\WebView
     }
 
     /**
-     * Gives the page the keyboard as Tab does (mygo's TabInto): WebKitGTK
+     * Gives the page the keyboard as Tab does: WebKitGTK
      * focuses no element of the page as the view takes it: the page lets go
      * of the one it had, and the Tab that got here goes on into the page,
      * to its first element, or its last going back.
@@ -94,7 +94,7 @@ final class SurfaceWebView implements Platform\WebView
         WebKit::ffi()->webkit_web_view_set_background_color($this->page->web, $c);
     }
 
-    /** Shows the view at $frame in the layout, which is where the area is (mygo's PlaceWebViews); the area's shape follows (Window::shapeWebLayer). */
+    /** Shows the view at $frame in the layout, which is where the area is; the area's shape follows (Window::shapeWebLayer). */
     public function place(?array $frame, ?array $clip, float $height): void
     {
         if ($this->closed) { return; }

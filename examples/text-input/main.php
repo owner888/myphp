@@ -1,6 +1,6 @@
 <?php
 // A custom text field built from MyPHP's text-input and layout primitives
-// (mygo's examples/text-input): the app owns the text, the selection, the
+//: the app owns the text, the selection, the
 // marked text of input methods and the drawing; handleTextInput gives the
 // field the system's text services.
 // Run: myphp run -d macos examples/text-input

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game\Gamepad;
 
-/** A game controller, from when it connects until it disconnects; connected again, it is a Pad anew (mygo's gamepad.Pad). */
+/** A game controller, from when it connects until it disconnects; connected again, it is a Pad anew. */
 final class Pad
 {
     /** @internal */

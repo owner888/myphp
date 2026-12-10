@@ -7,7 +7,7 @@ namespace MyPHP\UI;
  * Where a text area laid out the lines of its text, kept in the app's
  * state with Node::trackLines, for an app that paints beside them: line
  * numbers by the first row of each line where the text wraps, or marks on
- * a line (mygo's TextLines). The lines are the text's, between newlines;
+ * a line. The lines are the text's, between newlines;
  * a line the area wraps takes several rows. Between a frame's build and
  * its paint they are the last frame's, at the area's last width; before
  * the area is first painted, each line is LINE_HEIGHT high, and a line it
@@ -24,7 +24,7 @@ final class TextLines
         return $this->state === null ? 0 : substr_count($this->state->text, "\n") + 1;
     }
 
-    /** The height of a line not laid out yet, as mygo's: lines before the area's first layout are placed this far apart. */
+    /** The height of a line not laid out yet, as the reference implementation's: lines before the area's first layout are placed this far apart. */
     public const LINE_HEIGHT = 18.0;
 
     /** The top of line $i in the area's content, from the top of its first line: below the padding, before the area scrolls; before the area laid it out, LINE_HEIGHT a line. */

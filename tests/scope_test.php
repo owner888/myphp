@@ -1,5 +1,5 @@
 <?php
-// Dialogs and popovers as scopes of the focus and the keys (mygo's
+// Dialogs and popovers as scopes of the focus and the keys (the reference implementation's
 // scope_test.go; TestUnhandledEscape is in flyout_test): a dialog takes and
 // keeps the focus and gives it back, Escape closes the overlay on top,
 // shortcuts behind it wait, assistive technology sees only it, a popover's

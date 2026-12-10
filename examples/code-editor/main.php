@@ -1,5 +1,5 @@
 <?php
-// Code editor shows MyPHP's code editor (mygo's examples/code-editor):
+// Code editor shows MyPHP's code editor:
 // files of several languages to edit, with completions of the words of
 // the file, hovers, diagnostics of TODO comments and the changes against
 // the file as it was in the gutter; and the diff of those changes, side by

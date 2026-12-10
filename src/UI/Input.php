@@ -15,7 +15,7 @@ final class Input
     public float $mouseX = -1, $mouseY = -1;
     public bool $mouseInside = false;
     public bool $mouseDown = false;
-    /** The modifiers held (Key::SHIFT…), as of the last key, flag change or pointer event (mygo's Context.Modifiers). */
+    /** The modifiers held (Key::SHIFT…), as of the last key, flag change or pointer event. */
     public int $mods = 0;
     /** The content's zoom the frame shown was laid out at (Runtime::$frameZoom): what comes in the window's points is divided by it, what goes out multiplied. @internal Runtime */
     public float $zoom = 1.0;
@@ -51,7 +51,7 @@ final class Input
 
     /**
      * Offers a key pressed in the focused field to its onTextKey before the
-     * field sees it, and reports whether fn took it (mygo's OnTextKey):
+     * field sees it, and reports whether fn took it:
      * only keys that type no text, Enter, Tab, Escape, the arrows, Delete
      * and chords of Command or Control among them; typing goes to the
      * field.
@@ -80,10 +80,10 @@ final class Input
      * next frame when that node leaves it. Reports whether the node took
      * it. Where it happened is in the window's points, as how far a
      * touchpad scrolls, which the content follows: both come in the
-     * content's; a wheel's lines scroll as far as unzoomed (mygo's
+     * content's; a wheel's lines scroll as far as unzoomed (the reference implementation's
      * fromWindow).
      */
-    /** How many events were pushed: a frame that only paints again comes while none came since the last frame (Runtime::mayRepaint, mygo's input). */
+    /** How many events were pushed: a frame that only paints again comes while none came since the last frame (Runtime::mayRepaint, the reference implementation's input). */
     public int $pushed = 0;
 
     public function push(array $event): bool
@@ -139,7 +139,7 @@ final class Input
         return $b === null ? [$this->shown([$ox, $oy, 0.0, 0.0]), null] : [$this->shown([$ox + $b[0][0], $oy + $b[0][1], $b[0][2], $b[0][3]]), $b[1]];
     }
 
-    /** The index, in UTF-16 units, of the client's text at view point ($x, $y), through the node's transforms; null where none shows, as a node collapsed to nothing (mygo's IndexForPoint). */
+    /** The index, in UTF-16 units, of the client's text at view point ($x, $y), through the node's transforms; null where none shows, as a node collapsed to nothing. */
     public function clientIndex(float $x, float $y): ?int
     {
         $inv = $this->world->inverse();

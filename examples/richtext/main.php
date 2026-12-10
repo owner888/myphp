@@ -1,5 +1,5 @@
 <?php
-// A rich text editor (mygo's gallery Rich Text page): a note with headings,
+// A rich text editor: a note with headings,
 // tasks, lists, a quote, code and a link, and a toolbar formatting the
 // selection, which shows the selection's formats. ⌘B, ⌘I, ⌘U, ⇧⌘X, ⌘E and
 // ⌘K format; ⇧⌘7, ⇧⌘8 and ⇧⌘L make lists, Tab and ⇧Tab indent them;

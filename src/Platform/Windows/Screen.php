@@ -9,7 +9,7 @@ use MyPHP\Native\Mem;
 use MyPHP\{Display, Point, Rectangle};
 use MyPHP\Platform;
 
-/** The monitors (mygo's windows screen): their areas in points, a monitor's pixels over its DPI's scale (96 a point). */
+/** The monitors: their areas in points, a monitor's pixels over its DPI's scale (96 a point). */
 final class Screen implements Platform\Screen
 {
     public function displays(): array

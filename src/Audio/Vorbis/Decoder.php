@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Audio\Vorbis;
 
 /**
- * Decodes Ogg Vorbis files (Vorbis I), in PHP: mygo plays them with
+ * Decodes Ogg Vorbis files (Vorbis I), in PHP: the reference implementation plays them with
  * jfreymuth/oggvorbis (package audio/vorbis). Floors of type 1, which
  * every encoder since libvorbis 1.0 writes; type 0 throws. It seeks by the
  * pages' granule positions, decoding from a page before the frame asked

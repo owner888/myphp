@@ -1,5 +1,5 @@
 <?php
-// Web pages in a window of native UI (mygo's examples/embed-webview): a
+// Web pages in a window of native UI: a
 // sidebar of tabs, each a web view, under a toolbar whose menu, picker,
 // tooltip, sheet and alert show over the page, as the badge over its
 // corner does. The notes page calls PHP and hears from it through the bridge.

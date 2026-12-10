@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** The parts of a toast without a look, which Context::toastBase makes (mygo's ToastParts): $root, a status Escape closes while the focus is in it, to build in until end(). */
+/** The parts of a toast without a look, which Context::toastBase makes: $root, a status Escape closes while the focus is in it, to build in until end(). */
 final class ToastParts
 {
     public function __construct(public readonly Node $root, private readonly Context $c, private readonly string $id, private readonly float $age, private readonly float $left) {}

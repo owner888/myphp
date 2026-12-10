@@ -1,5 +1,5 @@
 <?php
-// Charts (mygo's ui/chart tests): ticks, nice domains and labels as
+// Charts: ticks, nice domains and labels as
 // d3's (d3-array 3.2.4, d3-scale 4.0.2, d3-shape 3.2.0), bands, time
 // ticks, stacks, pies, the nearest point, curves, paths, a plot's layout
 // and a selection the pointer and the keys move.
@@ -209,7 +209,7 @@ $h->tab();
 $h->left();
 same(2, $selected, 'left from none goes to the last');
 
-// minMax: the extremes of each pixel column in their order, the ends of each run (mygo's TestMinMax).
+// minMax: the extremes of each pixel column in their order, the ends of each run.
 foreach ([
     ['extrema order', [0, .01, .02, .03, .04, .05, .06], [3, 8, 2, 9, 0, 4, 5], 1, [0, 3, 4, 6]],
     ['two per bucket', [0, .1, .2, .3, .4, .5, .6, .7, .8, .9], [2, 0, 4, 3, 2, 2, 0, 4, 3, 2], 2, [0, 1, 2, 6, 7, 9]],
@@ -245,7 +245,7 @@ same(Chart::line($r, [0.0, 0.5, NAN, 0.8, 1.0], [0.2, 0.9, 0.1, 0.3, 0.6])->cmds
 same([null, null], [$kept->kept, $kept->phases], 'lineInto: untrimmed');
 same([[Path::MOVE, 10.0, 100.0, 0, 0, 0, 0], [Path::LINE, 110.0, 30.0, 0, 0, 0, 0]], Chart::line($r, [0.0, 0.5], [0.2, 0.9])->cmds, 'line: straight, where x() and y() put the points');
 
-// strokePolyline: an opaque line a capsule a segment, a translucent one a stroked path, a point alone nothing (mygo's StrokePolyline).
+// strokePolyline: an opaque line a capsule a segment, a translucent one a stroked path, a point alone nothing.
 $kinds = function (array $points, float $alpha) {
     $h = new Headless(function (Context $c) use ($points, $alpha): void {
         $c->column()->fill()->draw(function (\MyPHP\UI\Painter $p, array $r) use ($points, $alpha): void {

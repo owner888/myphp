@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** A hunk of a FilePatch (mygo's PatchHunk): lines from $oldStart (from 1) of the old file, $oldLines of them, and $newStart and $newLines of the new. */
+/** A hunk of a FilePatch: lines from $oldStart (from 1) of the old file, $oldLines of them, and $newStart and $newLines of the new. */
 final class PatchHunk
 {
     /**

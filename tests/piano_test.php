@@ -1,5 +1,5 @@
 <?php
-// The piano example (mygo's examples/piano/main_test.go): its buttons, its
+// The piano example: its buttons, its
 // keys' geometry, its tunes on the keyboard, and A4 at 440 Hz. Keys are
 // not pressed, which would sound.
 declare(strict_types=1);

@@ -4,8 +4,7 @@ MyPHP runs on a phone as it does on the desktop: the same immediate-mode
 UI drawn on the GPU (GLES 3 on Android, Metal on iOS), the same PHP, the
 app's `main.php` unchanged. What a phone has that the desktop lacks —
 touch, the safe area, the software keyboard, the system's Back, the
-pickers — is myphp's own (mygo has no mobile platform;
-`docs/upstream-deviations.md`, "The phone").
+pickers — is handled by the mobile platform backends.
 
 ## Building and running
 
@@ -158,8 +157,8 @@ system colors (systemBlue, label and secondaryLabel, systemBackground,
 the separator, systemRed, the grouped backgrounds, pure black in the dark),
 17-point text, corners rounded 12, and UIKit's control sizes — buttons,
 fields and selects 44 points high (buttons as capsules), switches 63 × 28 (iOS 26's),
-segmented controls 32 — the one design on both. The desktop keeps mygo's
-theme and sizes. `Color::systemGroupedBackground` and
+segmented controls 32 — the one design on both. Desktop layouts use
+macOS-style theme and metrics. `Color::systemGroupedBackground` and
 `secondarySystemGroupedBackground` are a `Form`'s page and sections.
 
 On iOS the glass of the tab bar and the navigation bar, and any

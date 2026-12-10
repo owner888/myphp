@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Audio;
 
-/** How far ahead of what is heard the output mixes, as Web Audio's latencyHint (mygo's audio.Latency). */
+/** How far ahead of what is heard the output mixes, as Web Audio's latencyHint. */
 enum Latency
 {
     /** About 85 ms ahead (four buffers of 21.3 ms), so that sounds start, stop and change as soon as they are asked to, as games and interfaces want. The default. */

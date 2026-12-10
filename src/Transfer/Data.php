@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Transfer;
 
 /**
- * Data exchanged through native drag and drop (mygo's transfer.Data): an
+ * Data exchanged through native drag and drop: an
  * immutable list of items, each with representations, never PHP values.
  */
 final class Data
@@ -112,7 +112,7 @@ final class Data
                 throw new \InvalidArgumentException("transfer: file path must be absolute: \"$path\"");
             }
             $slashed = $path;
-            if (PHP_OS_FAMILY === 'Windows') { // mygo's: file:///C:/x for C:\x, file:////server/share for \\server\share
+            if (PHP_OS_FAMILY === 'Windows') { // the reference implementation's: file:///C:/x for C:\x, file:////server/share for \\server\share
                 $slashed = strtr($path, '\\', '/');
                 $slashed = str_starts_with($slashed, '/') ? $slashed : "/$slashed";
             }

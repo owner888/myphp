@@ -7,7 +7,7 @@ use MyPHP\UI\{Context, Material, MaterialBuilder, Node, Painter};
 
 /**
  * Liquid Glass in native UI, as macOS 26 and later draw it (AppKit's
- * NSGlassEffectView; mygo's plugins/glass), a material: what the nodes
+ * NSGlassEffectView; the reference implementation's plugins/glass), a material: what the nodes
  * under it painted shows through, blurred, bent near its edges as through
  * the rim of a lens, and lit along its hairline rim. Node::material() fills
  * a node with it, in place of a background, shaped by its round():
@@ -33,7 +33,7 @@ final class Glass implements MaterialBuilder
         public float $lit = 0,
         /**
          * From 0 to 1, makes panes as large as sidebars clearer, the content
-         * under them reading through (mygo's Clarity): 0, the default, is
+         * under them reading through: 0, the default, is
          * macOS's material, as frosty as a control's; 0.5 blurs half as much
          * and lightens (or darkens) less; 1 is nearly clear. Panes up to 100
          * points keep their material whatever it is; it takes full effect
@@ -45,7 +45,7 @@ final class Glass implements MaterialBuilder
 
     /**
      * A parameter of a large pane's material at clarity 0 (the measured
-     * material's), 0.5 and 1 (mygo's paneTone): the most it blurs, in
+     * material's), 0.5 and 1: the most it blurs, in
      * points; what black maps to in light mode (white to 1); what black
      * and white map to in dark mode; how bright the rim is lit; how wide
      * the bezel curves, in points.
@@ -53,7 +53,7 @@ final class Glass implements MaterialBuilder
     private const BLUR = [10.0, 5.0, 2.0], LIGHT_LOW = [0.541, 0.35, 0.2], DARK_LOW = [0.15, 0.15, 0.1], DARK_HIGH = [0.51, 0.6, 0.85],
         RIM = [0.35, 0.5, 0.5], BEZEL = [36.0, 48.0, 48.0];
 
-    /** How much an interactive glass lights up with the pointer over it: white over dark glass, black over light (the developer asked for it; mygo's reacts to the press alone). */
+    /** How much an interactive glass lights up with the pointer over it: white over dark glass, black over light (the developer asked for it; the reference implementation's reacts to the press alone). */
     private const LIT_DARK = 0.1, LIT_LIGHT = 0.05;
 
     /**
@@ -125,7 +125,7 @@ final class Glass implements MaterialBuilder
     /**
      * The material of a pane whose shorter side is $m points, at $s pixels
      * a point, of clarity $k from 0 to 1, clear or regular, in dark mode or
-     * light (mygo's paneMaterial): the blur and the bezel in pixels, how
+     * light: the blur and the bezel in pixels, how
      * bright the rim is, what black (low) and white (high) map to. Panes
      * up to 100 points, as controls, keep the measured material; from 200,
      * as sidebars and inspectors, theirs is clarity's; between, it eases

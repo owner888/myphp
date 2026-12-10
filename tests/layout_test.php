@@ -70,7 +70,7 @@ same([43.0, 14.0], [$r($n['a'])[0], $r($n['a'])[2]], 'centered in a 100 column: 
 same(186.0, $r($n['b'])[0], 'justifySelf end: at the right of the second column');
 same([0.0, 100.0], [$r($n['c'])[0], $r($n['c'])[2]], 'justifySelf stretch fills the cell'); same(100.0, $r($n['d'])[0], 'start');
 
-// A grid child's automatic margins take the room it leaves in its area, which it is not stretched over, before justifySelf (mygo's gridPlaceIn); right to left, a physical margin keeps its side.
+// A grid child's automatic margins take the room it leaves in its area, which it is not stretched over, before justifySelf; right to left, a physical margin keeps its side.
 foreach ([false, true] as $rtl) {
     $n = [];
     $h = new Headless(function (Context $c) use (&$n, $rtl) {
@@ -101,7 +101,7 @@ same(400.0 - 50, $r($n['in'])[2] + $r($n['u'])[2], 'the rows and the text share 
 check(abs($r($n['in'])[2] / $r($n['u'])[2] - 720 / 210) < 0.01, 'in proportion to their widths');
 same(round($r($n['in'])[2] - 20, 6), round($r($n['t'])[2], 6), 'the nested row shrinks its own text');
 
-// Margins, automatic ones taking the free space, and borders inside the edges (mygo's style_test.go).
+// Margins, automatic ones taking the free space, and borders inside the edges.
 $n = [];
 $h = new Headless(function (Context $c) use (&$n) {
     $c->column()->size(200, 0);

@@ -8,7 +8,7 @@ use MyPHP\UI\Painter;
 use MyPHP\UI\Transform;
 
 /**
- * An indicator's frame being painted (mygo's loading drawing): its square
+ * An indicator's frame being painted: its square
  * of side $s at ($x, $y), how many cycles it has run, its options; what
  * its parts are drawn with.
  *

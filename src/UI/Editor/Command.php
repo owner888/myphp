@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Editor;
 
 /**
- * Commands of code editors, as Zed's editor actions (mygo's
+ * Commands of code editors, as Zed's editor actions (the reference implementation's
  * editor.Command): what a key binding runs, `$state->run(Command::TOGGLE_COMMENT)`.
  */
 final class Command

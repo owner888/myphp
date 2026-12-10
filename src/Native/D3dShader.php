@@ -542,7 +542,7 @@ final class D3dShader
      * SHADER_FRAGMENT_MAIN, as HLSL), after COMMON: its own vertex stage
      * (svs), which places the quads as QUAD's does, and, after the shader's
      * library (Hlsl::fragment's shaderFragment, its uniforms the cbuffer in
-     * b2, its images T0 to T3 in t6 to t9, as mygo's), the pixel stage
+     * b2, its images T0 to T3 in t6 to t9, as the reference implementation's), the pixel stage
      * (sps) that colors a rectangle (kind 16) or a glyph's mask (17) with
      * it: the pixel in the target's pixels from the top, the point in
      * points from the corner of the box it fills; its premultiplied color

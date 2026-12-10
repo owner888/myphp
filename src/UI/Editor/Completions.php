@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** The list of completions an editor shows (mygo's completions). */
+/** The list of completions an editor shows. */
 final class Completions
 {
     public bool $shown = false;

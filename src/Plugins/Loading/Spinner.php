@@ -5,7 +5,7 @@ namespace MyPHP\Plugins\Loading;
 
 use Closure;
 
-/** One of the indicators, by name, as a gallery lists them (mygo's loading.Spinner). */
+/** One of the indicators, by name, as a gallery lists them. */
 final class Spinner
 {
     public function __construct(

@@ -1,5 +1,5 @@
 <?php
-// Colors outside the sRGB gamut (mygo's widecolor_test.go): Oklch's wide
+// Colors outside the sRGB gamut: Oklch's wide
 // colors and their sRGB twins, odd input, mixing them; what the display
 // list draws of them: the sRGB twin, and the wide color once the frame is
 // shown in a wide gamut, for fills, shadows, stripes, gradients, text,

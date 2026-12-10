@@ -5,7 +5,7 @@ namespace MyPHP\UI\Editor;
 
 /**
  * Highlights a buffer's text and follows its edits, as Zed's syntax map
- * does (mygo's Highlighter): editors give it the edits of the text, have
+ * does: editors give it the edits of the text, have
  * it work toward the lines they show, and paint the tokens it gives.
  *
  * A highlighter can also know the structure of the text, as a parser's

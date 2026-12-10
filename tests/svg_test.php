@@ -145,7 +145,7 @@ $ln = (new \MyPHP\UI\Path)->moveTo(2, 4)->lineTo(6, 4);
 $m = \MyPHP\UI\Svg\Mask::of($ln, 2, 1.0, 0, 0, 8, 8);
 check(ord($m[3 * 8 + 4]) === 255 && ord($m[3 * 8 + 1]) > 0 && ord($m[3 * 8 + 0]) <= 1 && ord($m[1 * 8 + 4]) === 0, 'a line stroked 2 wide with round caps: they reach a pixel past the ends');
 
-// Caps, joins and dashes (mygo's d9d45f4): a path sets how it is stroked; one that sets none strokes as before.
+// Caps, joins and dashes: a path sets how it is stroked; one that sets none strokes as before.
 $P = \MyPHP\UI\Path::class;
 $cap = fn(int $c) => \MyPHP\UI\Svg\Mask::of((new $P)->moveTo(4, 8)->lineTo(12, 8)->cap($c), 4, 1.0, 0, 0, 16, 16);
 $butt = $cap($P::CAP_BUTT); $square = $cap($P::CAP_SQUARE); $round = $cap($P::CAP_ROUND);
@@ -175,7 +175,7 @@ same([], (new $P)->dash(0, 0, 0)->dash, 'as do lengths adding up to none');
 same(1.0, (new $P)->miterLimit(0.5)->miter, 'a miter limit is at least 1');
 same(4.0, (new $P)->join($P::JOIN_MITER)->reach(2), 'a mitered stroke reaches the limit past its points');
 
-// A path's mask cut in tiles (Text::pathQuad past the atlas, mygo's b0d5f43): each the whole path's, cut to the tile, so tiles meet as the pixels of one mask do.
+// A path's mask cut in tiles (Text::pathQuad past the atlas, the reference implementation's b0d5f43): each the whole path's, cut to the tile, so tiles meet as the pixels of one mask do.
 $tri = (new \MyPHP\UI\Path)->moveTo(0.3, 0.7)->lineTo(19.6, 3.2)->lineTo(7.1, 19.4)->close();
 $whole = \MyPHP\UI\Svg\Mask::of($tri, 0, 1.0, 0, 0, 20, 20);
 $left = \MyPHP\UI\Svg\Mask::of($tri, 0, 1.0, 0, 0, 9, 20); $right = \MyPHP\UI\Svg\Mask::of($tri, 0, 1.0, 9, 0, 11, 20);

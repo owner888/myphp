@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game\Gamepad;
 
-/** A button of the standard layout, named by place (mygo's gamepad.Button): South is A on an Xbox controller, Cross on a PlayStation one, B on a Nintendo one; in the order of the W3C's standard gamepad. */
+/** A button of the standard layout, named by place: South is A on an Xbox controller, Cross on a PlayStation one, B on a Nintendo one; in the order of the W3C's standard gamepad. */
 enum Button: int
 {
     case South = 0;

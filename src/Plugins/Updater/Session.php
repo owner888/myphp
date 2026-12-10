@@ -10,7 +10,7 @@ use MyPHP\UI\Content;
 
 /**
  * A check for updates and what follows it: the update window, the
- * download, the offer to relaunch (mygo's session). The window shows the
+ * download, the offer to relaunch. The window shows the
  * session's current view, which the session keeps up to date even while
  * the window is not shown, so that it can show at any point. Its waits
  * are its fiber's.
@@ -19,14 +19,14 @@ use MyPHP\UI\Content;
  */
 final class Session
 {
-    /** The light and dark colors of the window: the gray of dialogs on macOS (mygo's frontend.Background). */
+    /** The light and dark colors of the window: the gray of dialogs on macOS. */
     public const LIGHT = '#ececec', DARK = '#1e1e1e';
 
     /** The user asked for the check: the window shows from the start and says when the app is up to date. */
     public bool $user;
     public bool $shown = false;
     public bool $ended = false;
-    /** Ended, canceled by the user, or its window closed (mygo's context). */
+    /** Ended, canceled by the user, or its window closed. */
     public bool $canceled = false;
     /** @var array<string, mixed> the view: prompt, release, title, message, detail, notes (blocks), bar, progress, checkbox, checked, buttons */
     public array $view = ['prompt' => 0, 'title' => '', 'buttons' => []];
@@ -47,7 +47,7 @@ final class Session
     /**
      * Creates the session's window, hidden, showing $content, or the page
      * $html: the session resizes it for its views and closes it when it
-     * ends, and the window closing cancels it (mygo's NewWindow).
+     * ends, and the window closing cancels it.
      */
     public function newWindow(?Content $content, ?string $html = null): Window
     {
@@ -75,7 +75,7 @@ final class Session
     public static ?array $app = null;
 
     /**
-     * Shows the window as Sparkle shows its update alert (mygo's
+     * Shows the window as Sparkle shows its update alert (the reference implementation's
      * frontend.Show): in front, with the keyboard, when the user asked for
      * the check or the app is active. A check in the background takes the
      * keyboard from no other app: the window waits until the app becomes

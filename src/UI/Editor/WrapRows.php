@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** How many rows beyond the first each line wraps into (mygo's wrapRows): per line, with a Fenwick tree of the sums. */
+/** How many rows beyond the first each line wraps into: per line, with a Fenwick tree of the sums. */
 final class WrapRows
 {
     public const UNKNOWN = 0xffff;

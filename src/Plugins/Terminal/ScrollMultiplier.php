@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-/** How far scrolling goes (Options::$scrollMultiplier), as Ghostty's mouse-scroll-multiplier = precision:…,discrete:… (mygo's ScrollMultiplier). */
+/** How far scrolling goes (Options::$scrollMultiplier), as Ghostty's mouse-scroll-multiplier = precision:…,discrete:…. */
 final class ScrollMultiplier
 {
     public function __construct(

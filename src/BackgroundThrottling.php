@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** Whether a page slows down while it cannot be seen (PageOptions::$backgroundThrottling, mygo's BackgroundThrottling). */
+/** Whether a page slows down while it cannot be seen (PageOptions::$backgroundThrottling, the reference implementation's BackgroundThrottling). */
 enum BackgroundThrottling
 {
     /** The default: the web view slows down a page it cannot see: its timers fire once a second at most, requestAnimationFrame waits, and macOS may suspend the page of a window behind others. */

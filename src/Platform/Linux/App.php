@@ -7,7 +7,7 @@ use MyPHP\{AboutPanelOptions, ActivationPolicy};
 use MyPHP\Platform;
 use MyPHP\Platform\{Menu, Unsupported};
 
-/** What the app is on the desktop (mygo's linux appController): GTK has no Dock, so what is the Dock's does nothing, as upstream's. */
+/** What the app is on the desktop: GTK has no Dock, so what is the Dock's does nothing, as upstream's. */
 final class App implements Platform\AppController
 {
     private string $badge = '';
@@ -70,7 +70,7 @@ final class App implements Platform\AppController
 
     public function setDockMenu(?Menu $menu): void {}
 
-    /** A web context with a website data manager of its own (mygo's linux NewDataStore). */
+    /** A web context with a website data manager of its own. */
     public function newDataStore(Platform\DataStoreOptions $opts): Platform\DataStore
     {
         return WebsiteData::newStore($opts);
@@ -96,7 +96,7 @@ final class App implements Platform\AppController
         WebsiteData::deleteCookie($store, $name, $domain, $path);
     }
 
-    /** The cookies of the store's website data, its other data kept (mygo's ClearCookies). */
+    /** The cookies of the store's website data, its other data kept. */
     public function clearCookies(?Platform\DataStore $store): void
     {
         WebsiteData::clear($store, \MyPHP\SiteData::COOKIES);
@@ -107,7 +107,7 @@ final class App implements Platform\AppController
         return WebsiteData::compileContentRules($id, $identifier, $rules);
     }
 
-    /** GTK's shared recent files, the item recorded under the application's name (mygo's: GTK writes the list later, its failure unseen). */
+    /** GTK's shared recent files, the item recorded under the application's name (the reference implementation's: GTK writes the list later, its failure unseen). */
     public function addRecentDocument(string $path): void
     {
         $g = self::recent();
@@ -121,7 +121,7 @@ final class App implements Platform\AppController
         }
     }
 
-    /** Removes the items of GTK's shared list the application recorded, those of earlier runs too, the other applications' left (mygo's). */
+    /** Removes the items of GTK's shared list the application recorded, those of earlier runs too, the other applications' left. */
     public function clearRecentDocuments(): void
     {
         $g = self::recent();
@@ -167,7 +167,7 @@ final class App implements Platform\AppController
         throw new Unsupported('myphp: the about panel is not on Linux yet');
     }
 
-    /** The languages of the environment as gettext reads them: LANGUAGE, a list, unless the locale of messages is C, then that locale (mygo's PreferredLanguages). */
+    /** The languages of the environment as gettext reads them: LANGUAGE, a list, unless the locale of messages is C, then that locale. */
     public function preferredLanguages(): array
     {
         $locale = self::envLocale('LC_MESSAGES');
@@ -202,7 +202,7 @@ final class App implements Platform\AppController
         return false;
     }
 
-    /** The formats of LC_TIME as glibc has them for the environment's locale: its hour cycle, from its time format; the first weekday left to CLDR (mygo's Region, which reads it from glibc too). */
+    /** The formats of LC_TIME as glibc has them for the environment's locale: its hour cycle, from its time format; the first weekday left to CLDR (the reference implementation's Region, which reads it from glibc too). */
     public function region(): \MyPHP\Region
     {
         $locale = self::envLocale('LC_TIME');

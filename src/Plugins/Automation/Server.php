@@ -7,7 +7,7 @@ use Closure;
 use RuntimeException;
 
 /**
- * The automation plugin's socket (mygo's listen and serve): a Unix domain
+ * The automation plugin's socket: a Unix domain
  * socket only its user reads and writes (mode 0600), polled on the run
  * loop as SingleInstance's is. Each connection's requests are answered
  * in order, each once the one before it is; one waiting (idle) holds its

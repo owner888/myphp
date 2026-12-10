@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Svg;
 
-/** The colors CSS names, as 0xRRGGBB (mygo's internal/svg colors.go). */
+/** The colors CSS names, as 0xRRGGBB. */
 final class Colors
 {
     public const NAMED = [

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-/** What a key bound to it does (Keybind), as an action of Ghostty's keybind option (mygo's terminal.Action). */
+/** What a key bound to it does (Keybind), as an action of Ghostty's keybind option. */
 enum Action: int
 {
     /** Unbinds a key, which then goes to the program, as Ghostty's unbind. */

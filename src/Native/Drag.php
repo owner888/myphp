@@ -9,7 +9,7 @@ use MyPHP\{Point, Screen};
 use MyPHP\UI\DataDragEvent;
 
 /**
- * Native drags of the window's view (mygo's darwin surface_drag.go): as a
+ * Native drags of the window's view: as a
  * source, each item of the data an NSPasteboardItem whose formats a
  * provider gives when a destination asks for one, the session's key among
  * them; as a destination, the view's NSDraggingDestination methods, which
@@ -25,7 +25,7 @@ final class Drag
     /** @var array<string, string> the system's types of formats found so far, and back */
     private static array $types = [], $formats = [];
     /**
-     * The drags on, by the address of their source object (mygo's
+     * The drags on, by the address of their source object (the reference implementation's
      * macDragSources): the request, the view, its provider objects, its
      * NSDraggingSession, what failed providing, itself, whether it was
      * given up (Escape, or cancel()) rather than let go over no target,
@@ -47,7 +47,7 @@ final class Drag
         self::$onEvent = $onEvent;
     }
 
-    /** The system's type of $format (mygo's macType). */
+    /** The system's type of $format. */
     public static function macType(string $format): string
     {
         switch ($format) {
@@ -72,7 +72,7 @@ final class Drag
         return $t;
     }
 
-    /** The format of a system type (mygo's macFormat). */
+    /** The format of a system type. */
     public static function macFormat(string $type): string
     {
         switch ($type) {
@@ -109,7 +109,7 @@ final class Drag
         return (($n & 1) !== 0 ? Operation::COPY : 0) | (($n & 16) !== 0 ? Operation::MOVE : 0);
     }
 
-    /** Lets $view take drags of $formats (mygo's SetDropFormats). @param list<string> $formats */
+    /** Lets $view take drags of $formats. @param list<string> $formats */
     public static function setFormats($view, array $formats): void
     {
         $types = ObjC::msg('p:', ObjC::cls('NSMutableArray'), 'array');
@@ -123,7 +123,7 @@ final class Drag
     }
 
     /**
-     * Starts the system's drag from $view (mygo's StartDataDrag), from its
+     * Starts the system's drag from $view, from its
      * last press $lastDown: $r holds data, session, operations, x and y
      * (negative: where the press was), preview (BGRA pixels at one a
      * point, or null for the system's documents icon), width, height,
@@ -145,7 +145,7 @@ final class Drag
             $rep = ObjC::msg('p:pllllbbpLll', ObjC::alloc('NSBitmapImageRep'), 'initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bitmapFormat:bytesPerRow:bitsPerPixel:',
                 null, $width, $height, 8, 4, true, false, ObjC::str('NSDeviceRGBColorSpace'), 0 /* RGBA, premultiplied */, $width * 4, 32)
                 ?? throw new \RuntimeException('drag image');
-            // RGBA, as mygo's PNG of it: the rep took BGRA's alpha-first little-endian format as ARGB, the gray of a card showing a saturated blue.
+            // RGBA, as the reference implementation's PNG of it: the rep took BGRA's alpha-first little-endian format as ARGB, the gray of a card showing a saturated blue.
             $pix = $r['preview'];
             for ($i = 0, $n = strlen($pix); $i < $n; $i += 4) {
                 [$pix[$i], $pix[$i + 2]] = [$pix[$i + 2], $pix[$i]];
@@ -182,7 +182,7 @@ final class Drag
         ObjC::msg('v:b', $session, 'setAnimatesToStartingPositionsOnCancelOrFail:', true);
     }
 
-    /** Cancels the drag $view sources, posting Escape to AppKit's tracking loop, as NSDraggingSession has no cancel (mygo's CancelDataDrag). */
+    /** Cancels the drag $view sources, posting Escape to AppKit's tracking loop, as NSDraggingSession has no cancel. */
     public static function cancel($view): void
     {
         if (!isset(self::$viewDrags[Mem::addr($view)])) {
@@ -195,7 +195,7 @@ final class Drag
         ObjC::msg('v:pb', ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'), 'postEvent:atStart:', $e, true);
     }
 
-    /** The view's NSDraggingDestination methods (mygo's surface view's). */
+    /** The view's NSDraggingDestination methods (the reference implementation's surface view's). */
     public static function methods(): array
     {
         $dragged = fn($self, $cmd, $info) => self::dataOperation($self, $info);
@@ -228,7 +228,7 @@ final class Drag
     }
 
     /**
-     * The drag over $view to the content (mygo's nativeDataEvent): offered
+     * The drag over $view to the content: offered
      * by the pasteboard's types, unread; for a drop, once the content took
      * it there, the formats it took read into its data, then dropped.
      */
@@ -307,7 +307,7 @@ final class Drag
         return $r !== '' ? $r : $b;
     }
 
-    /** One pasteboard item for each item of the drag's data, a provider giving its formats and the session's key (mygo's pasteboardItems). @return list<mixed> */
+    /** One pasteboard item for each item of the drag's data, a provider giving its formats and the session's key. @return list<mixed> */
     private static function pasteboardItems(int $key): array
     {
         $r = self::$sources[$key]['request'];
@@ -331,7 +331,7 @@ final class Drag
         return $items;
     }
 
-    /** Ends drag $key with the destination's NSDragOperation (mygo's finish). */
+    /** Ends drag $key with the destination's NSDragOperation. */
     private static function finish(int $key, int $operation): void
     {
         $src = self::$sources[$key];

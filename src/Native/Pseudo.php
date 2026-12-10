@@ -6,7 +6,7 @@ namespace MyPHP\Native;
 use MyPHP\I18n;
 
 /**
- * The pseudo locales' transforms of a message, as Android's (mygo's
+ * The pseudo locales' transforms of a message, as Android's (the reference implementation's
  * pseudo.go): en-XA accents the letters, pads the text by 40% and brackets
  * it; ar-XB shows each word right to left. One formats one message.
  *

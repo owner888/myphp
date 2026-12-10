@@ -8,7 +8,7 @@ use MyPHP\Native\Zlib;
 use RuntimeException;
 
 /**
- * The Debian package of a Linux app (mygo's writeDeb): the app in
+ * The Debian package of a Linux app: the app in
  * /opt/<slug>, a link in /usr/bin for each name of linux.command, its
  * desktop entry, its icons in the hicolor theme and its MIME package; an ar
  * archive of debian-binary, control.tar.gz and data.tar.gz, written here,
@@ -86,7 +86,7 @@ final class Deb
         return $out;
     }
 
-    /** The control file of the package, $size the bytes of the app installed (mygo's). @param list<string> $depends */
+    /** The control file of the package, $size the bytes of the app installed. @param list<string> $depends */
     public static function control(array $c, string $name, string $arch, int $size, array $depends): string
     {
         $description = (string)($c['linux']['comment'] ?? '');

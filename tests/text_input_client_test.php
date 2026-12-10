@@ -1,5 +1,5 @@
 <?php
-// A text input client of the app's own (mygo's text_input_client_test.go
+// A text input client of the app's own (the reference implementation's text_input_client_test.go
 // TestTextInputClientCompositionAndReplacement,
 // TestTextInputClientQueriesGeometryAndLifetime,
 // TestTextInputClientSwappingAndTypedNil): typing and composing in UTF-16

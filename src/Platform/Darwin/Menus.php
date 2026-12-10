@@ -8,7 +8,7 @@ use MyPHP\Platform\{Menu, MenuItem};
 use MyPHP\Native\Mem;
 
 /**
- * NSMenus built of menu snapshots (mygo's darwin menu.go). Native items are
+ * NSMenus built of menu snapshots. Native items are
  * tracked per owner (the menu bar, the Dock's, a tray's, a pop-up, a
  * submenu filled as it opens) so that they are updated in place and let
  * go when the owner is built again.
@@ -20,7 +20,7 @@ final class Menus
     /** The owner of the menu bar's items. */
     public const APP_MENU = 0;
 
-    /** The roles AppKit performs, by the action sent down the responder chain (mygo's nativeRoleSel). */
+    /** The roles AppKit performs, by the action sent down the responder chain. */
     private const ROLE_SELECTORS = [
         'undo' => 'undo:', 'redo' => 'redo:', 'cut' => 'cut:', 'copy' => 'copy:', 'paste' => 'paste:', 'pasteAndMatchStyle' => 'pasteAsPlainText:',
         'delete' => 'delete:', 'selectAll' => 'selectAll:', 'minimize' => 'performMiniaturize:', 'zoom' => 'performZoom:', 'close' => 'performClose:',
@@ -28,7 +28,7 @@ final class Menus
         'hideOthers' => 'hideOtherApplications:', 'unhide' => 'unhideAllApplications:', 'quit' => 'terminate:', 'startSpeaking' => 'startSpeaking:',
         'stopSpeaking' => 'stopSpeaking:',
     ];
-    /** The roles of the editing commands, which native UI answers whether it would take (UI\Runtime::commandEnabled), and the speech roles, which it never takes: a menu holding one has AppKit ask the first responder (mygo's validatesItem). */
+    /** The roles of the editing commands, which native UI answers whether it would take (UI\Runtime::commandEnabled), and the speech roles, which it never takes: a menu holding one has AppKit ask the first responder. */
     private const VALIDATED = ['undo', 'redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'delete', 'selectAll', 'startSpeaking', 'stopSpeaking'];
     private const KEYS = [
         'enter' => "\r", 'return' => "\r", 'tab' => "\t", 'space' => ' ', 'escape' => "\e", 'esc' => "\e",
@@ -127,7 +127,7 @@ final class Menus
                 $p = ObjC::msg('q:qp', $view, 'convertPoint:fromView:', ObjC::msg('q:', $window, 'mouseLocationOutsideOfEventStream'), null);
             }
             $was = null;
-            if ($m->rightToLeft) { // NSUserInterfaceLayoutDirectionRightToLeft: the items from the right, submenus to the left; a menu popped up in a view takes the view's direction, which it has only while the menu shows (mygo's popupMenu)
+            if ($m->rightToLeft) { // NSUserInterfaceLayoutDirectionRightToLeft: the items from the right, submenus to the left; a menu popped up in a view takes the view's direction, which it has only while the menu shows
                 ObjC::msg('v:l', $native, 'setUserInterfaceLayoutDirection:', 1);
                 if ($view !== null) {
                     $was = ObjC::msg('l:', $view, 'userInterfaceLayoutDirection');
@@ -171,7 +171,7 @@ final class Menus
         }
     }
 
-    /** The NSMenuItem of $it, tracked as $owner's (mygo's buildItem). */
+    /** The NSMenuItem of $it, tracked as $owner's. */
     public function item(MenuItem $it, int $owner): mixed
     {
         if ($it->type === MenuItem::SEPARATOR || $it->type === MenuItem::HEADER) {
@@ -226,7 +226,7 @@ final class Menus
     }
 
     /**
-     * Gives $ns $it's state (mygo's applyItemState): its image, enabled as
+     * Gives $ns $it's state: its image, enabled as
      * the app set it, a role's item sent down the responder chain, which
      * the first responder would enable in a menu that validates its items,
      * targeting the menu target while disabled, which lacks its action, so
@@ -246,7 +246,7 @@ final class Menus
         }
     }
 
-    /** Gives every native item of $it's id its state (mygo's UpdateMenuItem). */
+    /** Gives every native item of $it's id its state. */
     public function update(MenuItem $it): void
     {
         [$key, $mask] = self::keyEquivalent($it->accelerator);

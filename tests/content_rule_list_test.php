@@ -1,5 +1,5 @@
 <?php
-// Content rules matched in PHP (mygo's contentrules_test.go), as WebView2
+// Content rules matched in PHP, as WebView2
 // applies them: what a list does to a load, what rules it refuses and
 // takes, the domain and literal it indexes a rule by, its hiding script.
 declare(strict_types=1);

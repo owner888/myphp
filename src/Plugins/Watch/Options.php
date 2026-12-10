@@ -5,7 +5,7 @@ namespace MyPHP\Plugins\Watch;
 
 use Closure;
 
-/** Configures the plugin (mygo's watch.Options). */
+/** Configures the plugin. */
 final class Options
 {
     /**

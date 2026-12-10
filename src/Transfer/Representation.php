@@ -5,7 +5,7 @@ namespace MyPHP\Transfer;
 
 use Closure;
 
-/** One format of an Item (mygo's transfer.Representation), made with bytes() or lazy(). */
+/** One format of an Item, made with bytes() or lazy(). */
 final class Representation
 {
     /** @param array{provider: ?Closure, bytes: ?string, error: ?\Throwable, done: bool} $value shared by the copies of a snapshot's representation */

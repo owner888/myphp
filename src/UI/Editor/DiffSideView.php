@@ -5,7 +5,7 @@ namespace MyPHP\UI\Editor;
 
 use MyPHP\UI\{Context, DisplayList, InputEvent, Key, Node, TextPainter};
 
-/** Shows a side of a diff in an editor (mygo's diffSide): its colors, words, numbers and blocks. */
+/** Shows a side of a diff in an editor: its colors, words, numbers and blocks. */
 final class DiffSideView implements Decor
 {
     /** @var list<array{0: int, 1: int}> the lines it hides */
@@ -89,7 +89,7 @@ final class DiffSideView implements Decor
     {
         if ($b->kind === Block::SPACER) {
             if ($b->from === 0) { return; }
-            // A filler: hatched at -45°, every 8 points from its bottom-left corner, as Pierre's; only the stripes in sight (mygo's fed2cc2): a filler across a whole file added is millions of points high.
+            // A filler: hatched at -45°, every 8 points from its bottom-left corner, as Pierre's; only the stripes in sight: a filler across a whole file added is millions of points high.
             [$rx, $ry, $rw, $rh] = $r;
             $tx = $rx + $ed->gutterW; $tw = $rw - $ed->gutterW;
             $c = $ed->theme->c['text'];
@@ -105,7 +105,7 @@ final class DiffSideView implements Decor
      * The stripes of a filler whose bottom-left corner is at $corner, from
      * the bottom of $v, what shows of it, to its top: lines at -45°, up to
      * the right, every 8 points along its bottom from the corner, those
-     * crossing $v alone, each as high as it (mygo's fillerStripes).
+     * crossing $v alone, each as high as it.
      * @param array{0: float, 1: float, 2: float, 3: float} $v
      * @param array{0: float, 1: float} $corner
      * @return list<array{0: float, 1: float, 2: float, 3: float}> [x0, y0, x1, y1] each

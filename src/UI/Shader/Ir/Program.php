@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Ported to PHP from MyGo's internal/shaderir, MyGo's fork of Ebitengine's
+// Ported to PHP from the reference implementation's internal/shaderir, the reference implementation's fork of Ebitengine's
 // (see ../LICENSE), by the MyPHP contributors.
 declare(strict_types=1);
 
@@ -183,7 +183,7 @@ final class Program
 
     /**
      * The program as a library for a renderer that draws with a vertex
-     * stage of its own, as MyGo's do (shaderir's FragmentLibrary): a program
+     * stage of its own, as the reference implementation's do (shaderir's FragmentLibrary): a program
      * without entry points, whose fragment entry point is the function
      * entry, taking the fragment's position (vec4) and the varyings, and the
      * functions entry reaches, entry last. Backends emit it as a function of

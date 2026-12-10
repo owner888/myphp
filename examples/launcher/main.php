@@ -1,6 +1,6 @@
 <?php
 // An app launcher in the manner of Spotlight and Raycast, in native UI
-// (mygo's examples/launcher): Alt+Shift+Space shows a panel over every app,
+//: Alt+Shift+Space shows a panel over every app,
 // full-screen ones included, without taking the active app away; type to
 // find an installed app, Up and Down to choose, Enter to open it, Escape to
 // clear or close. It lives in the menu bar, without a Dock icon.

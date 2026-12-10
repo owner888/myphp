@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Markdown\Parser;
 
 /**
- * An inline of a block's content (mygo's parser.Inline): inlines are in
+ * An inline of a block's content: inlines are in
  * document order, an inline's children right after it, up to its $next.
  */
 final class Inline
@@ -61,7 +61,7 @@ final class Inline
     }
 
     /**
-     * The text of inlines without their markup (mygo's PlainText): the
+     * The text of inlines without their markup: the
      * text of links and emphasis, code as its text, line breaks as spaces.
      *
      * @param list<Inline> $in

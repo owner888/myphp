@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
 
-/** How headings of one level look (mygo's richtext.HeadingStyle). */
+/** How headings of one level look. */
 final class HeadingStyle
 {
     /** @param ?array{0: int, 1: float} $color */

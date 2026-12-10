@@ -6,7 +6,7 @@ namespace MyPHP\Native;
 /**
  * The .app bundle the app runs from, as `myphp build` lays it out: the phar
  * of a static app's Contents/MacOS/<Name>, or the framework under
- * Contents/Resources/app/myphp/src; and what its Info.plist says (mygo's
+ * Contents/Resources/app/myphp/src; and what its Info.plist says (the reference implementation's
  * packageInfo). On Linux, the directory of the app's launcher, with app/,
  * the resources and info.json, which says what Info.plist does
  * (Build\Linux).

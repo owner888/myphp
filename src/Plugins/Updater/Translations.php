@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Updater;
 
 /**
- * The texts of the update window in the plugin's languages (mygo's
+ * The texts of the update window in the plugin's languages (the reference implementation's
  * translations.go), by language tag: formats in sprintf's syntax, whose
  * numbered arguments (%1$s) let a language order them.
  *

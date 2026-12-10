@@ -1,5 +1,5 @@
 <?php
-// A window's background colors (mygo's color.go): the CSS colors they are
+// A window's background colors: the CSS colors they are
 // written in, and light-dark() for the two appearances.
 declare(strict_types=1);
 

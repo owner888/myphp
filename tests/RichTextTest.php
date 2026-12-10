@@ -1,5 +1,5 @@
 <?php
-// Helpers of the tests of rich text (mygo's ui/richtext tests).
+// Helpers of the tests of rich text.
 declare(strict_types=1);
 
 namespace MyPHP\Tests;
@@ -8,7 +8,7 @@ use MyPHP\Text\Params;
 use MyPHP\UI\{Context, Key, TextInputRange};
 use MyPHP\UI\RichText\{Attributes, Document, EditorOptions, ListKind, Paragraph, ParagraphStyle, RichText, Run, Text};
 
-/** The runs of a text: their text, marked with what they are, as "plain|*bold*|_italic_|[link]" (mygo's runsOf). */
+/** The runs of a text: their text, marked with what they are, as "plain|*bold*|_italic_|[link]". */
 function runsOf(Text $at): string
 {
     $parts = [];
@@ -34,7 +34,7 @@ function runsOf(Text $at): string
     return implode('|', $parts);
 }
 
-/** The paragraphs of a text, their styles and runs, to compare (mygo's dump). */
+/** The paragraphs of a text, their styles and runs, to compare. */
 function dump(Text $t): string
 {
     $b = '';
@@ -54,7 +54,7 @@ function dump(Text $t): string
     return $b;
 }
 
-/** A text of every kind of paragraph and run (mygo's sample). */
+/** A text of every kind of paragraph and run. */
 function richSample(): Text
 {
     $bold = new Attributes(weight: 700);
@@ -74,7 +74,7 @@ function richSample(): Text
     );
 }
 
-/** An editor of $doc filling a window, focused at the end of its text (mygo's richTester); $changed is set when a build reports a change. */
+/** An editor of $doc filling a window, focused at the end of its text; $changed is set when a build reports a change. */
 function richTester(Document $doc, ?bool &$changed = null, ?EditorOptions $o = null): Headless
 {
     $changed = false;
@@ -89,16 +89,16 @@ function richTester(Document $doc, ?bool &$changed = null, ?EditorOptions $o = n
     return $h;
 }
 
-/** A key with modifiers, as the view sends it to an element taking its input (mygo's Tester.Key). */
+/** A key with modifiers, as the view sends it to an element taking its input. */
 function richKey(Headless $h, int $mods, int $key): void { $h->key($key, '', $mods); }
 
-/** Types $s a rune at a time, as a keyboard does (mygo's typeRunes). */
+/** Types $s a rune at a time, as a keyboard does. */
 function typeRunes(Headless $h, string $s): void
 {
     foreach (mb_str_split($s, 1, 'UTF-8') as $r) { $h->type($r); }
 }
 
-/** The pointer moved to ($x, $y), as the view sends it (mygo's Tester.Move). */
+/** The pointer moved to ($x, $y), as the view sends it. */
 function richMove(Headless $h, float $x, float $y): void
 {
     $h->input->mouse($x, $y);
@@ -106,14 +106,14 @@ function richMove(Headless $h, float $x, float $y): void
     $h->frame();
 }
 
-/** An edit command of the menus (mygo's Tester.Command). */
+/** An edit command of the menus. */
 function richCommand(Headless $h, string $name): void
 {
     $h->input->push(['edit', $name]);
     $h->frame();
 }
 
-/** The caret's rectangle, as the input methods see it (mygo's TextCaret). @return array{0: float, 1: float, 2: float, 3: float} */
+/** The caret's rectangle, as the input methods see it. @return array{0: float, 1: float, 2: float, 3: float} */
 function textCaret(Headless $h): array
 {
     $s = $h->input->client->selection();

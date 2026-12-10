@@ -6,7 +6,7 @@ namespace MyPHP\UI\Chart;
 use Closure;
 
 /**
- * Maps numbers from lo to hi onto the plot, lo at its start (mygo's
+ * Maps numbers from lo to hi onto the plot, lo at its start (the reference implementation's
  * chart.Linear), as d3's scaleLinear and Swift Charts' automatic scales of
  * numbers. Values outside the domain go outside the plot unless $clamp.
  *

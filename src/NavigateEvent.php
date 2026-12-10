@@ -5,7 +5,7 @@ namespace MyPHP;
 
 /**
  * Given to a page's 'willNavigate' listeners before it goes to
- * another URL, as a link or the page's script would take it (mygo's
+ * another URL, as a link or the page's script would take it (the reference implementation's
  * NavigateEvent of Page.OnWillNavigate); preventDefault() keeps the page.
  * Loads the app starts (WindowOptions' html and url) are not told.
  */

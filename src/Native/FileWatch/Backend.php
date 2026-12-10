@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Native\FileWatch;
 
 /**
- * A system's file watch (mygo's platform.FileWatch with its driver): the
+ * A system's file watch: the
  * scan adds and removes targets, and polls it for what changed, on the
  * main thread.
  *

@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Ported to PHP from MyGo's internal/shaderir (check.go), MyGo's fork of
+// Ported to PHP from the reference implementation's internal/shaderir (check.go), the reference implementation's fork of
 // Ebitengine's (see ../LICENSE), by the MyPHP contributors.
 declare(strict_types=1);
 
@@ -161,7 +161,7 @@ final class Check
         }
 
         // The operands of %, &, &^, |, ^ are integers of one kind: int and ivecN,
-        // or uint and uvecN (MyGo's), a vector with a vector of its size or a
+        // or uint and uvecN, a vector with a vector of its size or a
         // scalar (on either side, but for %).
         if (in_array($op, [Op::MOD_OP, Op::AND, Op::AND_NOT, Op::OR, Op::XOR], true)) {
             if (!$lhst->isInteger() || !$rhst->isInteger() || $lhst->scalar() !== $rhst->scalar()) {

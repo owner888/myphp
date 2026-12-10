@@ -13,7 +13,7 @@ use Closure;
  */
 final class Backends
 {
-    /** What tests watch with instead (mygo's fake backend): returns a Backend. @var ?Closure(): Backend */
+    /** What tests watch with instead: returns a Backend. @var ?Closure(): Backend */
     public static ?Closure $fake = null;
 
     public static function open(): Backend

@@ -9,7 +9,7 @@ use MyPHP\UI\Font;
 use RuntimeException;
 
 /**
- * The system's glyphs on Windows (mygo's dwrite engine, internal/text's
+ * The system's glyphs on Windows (the reference implementation's dwrite engine, internal/text's
  * dwrite_windows.go): DirectWrite's text layouts find the fonts, fall back
  * to others for what a font lacks, shape and break lines, and hand their
  * glyph runs to a renderer of PHP's (an IDWriteTextRenderer of closures,
@@ -156,7 +156,7 @@ final class DWrite implements \MyPHP\Platform\Fonts
         $this->settings();
     }
 
-    /** Whether the system draws text aliased (mygo's settings): font smoothing off, or rendering parameters that say so. */
+    /** Whether the system draws text aliased: font smoothing off, or rendering parameters that say so. */
     private function settings(): void
     {
         $u = FFI::cdef('int32_t SystemParametersInfoW(uint32_t action, uint32_t param, void *value, uint32_t winIni);', 'user32.dll');
@@ -219,7 +219,7 @@ final class DWrite implements \MyPHP\Platform\Fonts
         $this->scale = $scale;
     }
 
-    /** Natural symmetric rendering's four positions a pixel, aliased rendering's whole pixels (mygo's positions). */
+    /** Natural symmetric rendering's four positions a pixel, aliased rendering's whole pixels. */
     public function positions(float $px): int
     {
         return $this->aliased ? 1 : 4;
@@ -276,7 +276,7 @@ final class DWrite implements \MyPHP\Platform\Fonts
 
     /**
      * Rasterizes a glyph with IDWriteGlyphRunAnalysis, grayscale coverage,
-     * at scale(), or $scale, pixels a point (mygo's glyph), $dx its pen's
+     * at scale(), or $scale, pixels a point, $dx its pen's
      * part of a pixel: ox from the pen's pixel to the bitmap's left edge,
      * oy up from the baseline to its bottom edge, as CoreText::rasterize.
      * A color font's glyph draws in its own color, as its outline, till its
@@ -318,7 +318,7 @@ final class DWrite implements \MyPHP\Platform\Fonts
 
     /**
      * The coverage of glyph $glyph of $face at $px pixels an em, drawn with
-     * its pen at $dx (mygo's analyze): its bitmap's left and top from the
+     * its pen at $dx: its bitmap's left and top from the
      * pen's pixel and the baseline, its size, a byte a pixel; null for none.
      * @return ?array{0: int, 1: int, 2: int, 3: int, 4: string}
      */

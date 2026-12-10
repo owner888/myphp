@@ -10,7 +10,7 @@ use RuntimeException;
 use MyPHP\Native\Mem;
 
 /**
- * GTK 3, GDK, GLib and GObject over one FFI instance (mygo's linux ffi.go):
+ * GTK 3, GDK, GLib and GObject over one FFI instance:
  * the functions the Linux backend calls, the structs of GDK's events, and
  * signal handlers and sources made of PHP closures, kept alive here for as
  * long as their object lives (C keeps only their thunks).

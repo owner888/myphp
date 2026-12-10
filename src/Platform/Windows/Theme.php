@@ -9,7 +9,7 @@ use MyPHP\Platform;
 
 /**
  * Dark or light as Settings > Personalization > Colors says for apps
- * (mygo's windows theme), and the preferences: the accent of the title
+ *, and the preferences: the accent of the title
  * bars and Start, animation and transparency effects, contrast themes,
  * the size of text. The windows follow the appearance with their stage.
  */

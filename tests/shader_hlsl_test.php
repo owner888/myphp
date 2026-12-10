@@ -1,10 +1,10 @@
 <?php
 // The HLSL backend (UI\Shader\Hlsl): what it writes of the oracle's
-// programs is what mygo's hlsl.Fragment wrote, byte for byte, with
+// programs is what the reference implementation's hlsl.Fragment wrote, byte for byte, with
 // ui/shader's registers (the cbuffer b2, the textures from t6), and the
 // uniforms' lanes are where hlsl.UniformLanes put them in the cbuffer.
 // The cases are shader_glsl_test's; testdata/shader/hlsl.json.gz has
-// mygo's HLSL of each, made by its compiler from the cases' sources (a
+// the reference implementation's HLSL of each, made by its compiler from the cases' sources (a
 // fragment library of those GLSL has one of).
 declare(strict_types=1);
 
@@ -55,5 +55,5 @@ foreach ($sets as $set => $cases) {
 }
 foreach ($counts as $what => [$ok, $all]) {
     echo "  $what: $ok of $all match\n";
-    check($all > 0 && $ok === $all, "$what: as mygo's ($ok of $all)");
+    check($all > 0 && $ok === $all, "$what: as the reference implementation's ($ok of $all)");
 }

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform;
 
-/** A snapshot of a menu tree (mygo's platform.Menu), which a backend builds its native menu of. */
+/** A snapshot of a menu tree, which a backend builds its native menu of. */
 final class Menu
 {
     /**

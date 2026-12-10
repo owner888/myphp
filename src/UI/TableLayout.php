@@ -5,7 +5,7 @@ namespace MyPHP\UI;
 
 /**
  * The order and the widths the user gave the columns of a table, by their
- * ids (mygo's TableLayout). Columns it does not name keep the order and
+ * ids. Columns it does not name keep the order and
  * the widths the table gives them.
  */
 final class TableLayout
@@ -22,7 +22,7 @@ final class TableLayout
     /**
      * The indexes of $columns in the order the layout gives them: those it
      * names in its order, the others after them in theirs, and fixed
-     * columns where they are (mygo's arrange).
+     * columns where they are.
      * @param list<TableColumn> $columns
      * @return list<int>
      */
@@ -45,7 +45,7 @@ final class TableLayout
         return $order;
     }
 
-    /** The width of $col: the user's, or the table's, or null for one sharing the room left (mygo's width). */
+    /** The width of $col: the user's, or the table's, or null for one sharing the room left. */
     public function width(TableColumn $col): ?float
     {
         $w = $col->width;

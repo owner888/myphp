@@ -1,5 +1,5 @@
 <?php
-// More of mygo's outline_test.go (TestOutlineIndent, TestOutlineBuildsWhatShows,
+// More of the reference implementation's outline_test.go (TestOutlineIndent, TestOutlineBuildsWhatShows,
 // TestOutlineExpandsForAssistiveTechnology): the width a level adds, the
 // rows built of a hundred thousand, and opening and closing by assistive
 // technology, an outline's and a tree's.

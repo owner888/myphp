@@ -8,7 +8,7 @@ use FFI\CData;
 use RuntimeException;
 
 /**
- * A GhosttyTerminal (mygo's vt.Terminal): the screen, its scrollback, the
+ * A GhosttyTerminal: the screen, its scrollback, the
  * cursor and the modes, which the output of programs changes. Its
  * effects are called during write(); they must not call write().
  *
@@ -28,7 +28,7 @@ final class Terminal
     /** The steps of a command a shell reports with OSC 133 (GhosttySemanticPromptKind): its prompt drawn, its input started, its output started (it runs), it ended. */
     public const PROMPT_START = 1, INPUT_START = 2, OUTPUT_START = 3, COMMAND_END = 4;
 
-    /** The shape of the cursor (mygo's vt.CursorStyle). */
+    /** The shape of the cursor. */
     public const CURSOR_BAR = 0, CURSOR_BLOCK = 1, CURSOR_UNDERLINE = 2, CURSOR_BLOCK_HOLLOW = 3;
 
     // Modes (GhosttyMode): DEC private modes, or ANSI ones with bit 15.
@@ -52,7 +52,7 @@ final class Terminal
     /** What the library writes while it answers a clipboard read, which writePTY then gets at once; null when it answers none. */
     private ?string $reply = null;
 
-    /** A terminal of $cols columns and $rows rows (mygo's NewTerminal). */
+    /** A terminal of $cols columns and $rows rows. */
     public function __construct(int $cols, int $rows, private readonly Effects $effects)
     {
         $f = Lib::ffi();
@@ -377,7 +377,7 @@ final class Terminal
 
     /**
      * Moves the selection's end to $ref, keeping its anchor, also of a
-     * selection made backwards; false with no selection (mygo's
+     * selection made backwards; false with no selection (the reference implementation's
      * ExtendSelection). $ref is of a fresh snapshot: references do not
      * outlive output, scrolling or resizing.
      */
@@ -448,7 +448,7 @@ final class Terminal
 
     /**
      * $b, a VT snapshot, with the blank rows at the end of the screen the
-     * formatter leaves out (mygo's padRows). Without them, the rows written
+     * formatter leaves out. Without them, the rows written
      * scroll fewer into the scrollback of the terminal they are replayed
      * in: what was scrollback shows on the screen, as after clear, and the
      * cursor, on a blank row under the last one written, lands on that row,
@@ -630,7 +630,7 @@ final class Terminal
         if ($written !== '' && $this->effects->writePTY !== null) { ($this->effects->writePTY)($written); }
     }
 
-    /** Answers a read the clipboardRead effect deferred (mygo's AnswerClipboard): $allowed serves $contents by MIME type and $available for the types listing, else the refusal the library wrote and the binding held back is written. A read whose refusal never came says nothing. @param array<string, string> $contents @param list<string> $available */
+    /** Answers a read the clipboardRead effect deferred: $allowed serves $contents by MIME type and $available for the types listing, else the refusal the library wrote and the binding held back is written. A read whose refusal never came says nothing. @param array<string, string> $contents @param list<string> $available */
     public function answerClipboard(DeferredClipboardRead $d, bool $allowed, array $contents = [], array $available = []): void
     {
         if ($this->effects->writePTY === null || $d->refusal === '') {

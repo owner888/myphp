@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP;
 
 /**
- * What WindowOptions::$stateKey remembers of a window (mygo's WindowState):
+ * What WindowOptions::$stateKey remembers of a window:
  * its bounds in the normal state, in screen points from the primary
  * display's top left, which it gets back once it leaves the maximized or
  * full screen state, and that state.
@@ -20,7 +20,7 @@ final class WindowState
         public readonly bool $fullScreen = false,
     ) {}
 
-    /** The state as window-state.json keeps it, mygo's JSON. @return array<string, int|bool> */
+    /** The state as window-state.json keeps it, the reference implementation's JSON. @return array<string, int|bool> */
     public function toArray(): array
     {
         $a = ['x' => $this->x, 'y' => $this->y, 'width' => $this->width, 'height' => $this->height];

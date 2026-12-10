@@ -9,7 +9,7 @@ use MyPHP\Platform;
 use MyPHP\SecretNotFound;
 
 /**
- * Secrets as generic credentials of the Credential Manager (mygo's windows
+ * Secrets as generic credentials of the Credential Manager (the reference implementation's windows
  * secrets.go), as keytar keeps them: the target "service/account", the
  * user name the account, persisting as keytar's (roaming with the user's
  * profile on a domain). The system encrypts them for the user (DPAPI).

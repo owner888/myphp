@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal\Vt;
 
-/** The color of a style (mygo's vt.Color): none (the default), an index of the palette, or an RGB color, 0xRRGGBB. @internal */
+/** The color of a style: none (the default), an index of the palette, or an RGB color, 0xRRGGBB. @internal */
 final class Color
 {
     public const NONE = 0, PALETTE = 1, RGB = 2;

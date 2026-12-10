@@ -8,7 +8,7 @@ use MyPHP\{App, Update};
 use RuntimeException;
 
 /**
- * Signed updates as `myphp build` makes them (mygo's cmd/mygo updates.go):
+ * Signed updates as `myphp build` makes them:
  * an archive of the app signed with the private key, delta updates from
  * the versions before, and update-<target>.json, which apps built with the
  * public key check. myphp.json's "updates":
@@ -114,7 +114,7 @@ final class Publish
         return "https://github.com/{$this->github}/releases/download/" . rawurlencode($this->tagPrefix . $this->version()) . '/' . rawurlencode($name);
     }
 
-    /** The Info.plist keys that point the app for $target (darwin-arm64, darwin-universal) at its manifest (mygo's -ldflags of updateFlags). @return array<string, string> */
+    /** The Info.plist keys that point the app for $target (darwin-arm64, darwin-universal) at its manifest. @return array<string, string> */
     public function plist(string $target): array
     {
         return ['MyPHPUpdateFeed' => $this->file(Format::manifestName($target), true), 'MyPHPUpdateKey' => $this->publicKey];
@@ -151,7 +151,7 @@ final class Publish
         return $key;
     }
 
-    /** The release notes of this version, from the changelog (mygo's releaseNotes). */
+    /** The release notes of this version, from the changelog. */
     public function notes(): string
     {
         $name = (string)($this->u['changelog'] ?? '');
@@ -174,7 +174,7 @@ final class Publish
      * With the signing key, writes next to the app $entry (a bundle) for $target in $out its
      * signed archive, delta updates from the versions before, and the
      * manifest, and returns the files written; none without the key, which
-     * $log says (mygo's writeArchive).
+     * $log says.
      *
      * @param Closure(string): void $log
      * @return list<string>
@@ -230,7 +230,7 @@ final class Publish
     /**
      * Delta updates to the app $entry in $out from the versions before it,
      * as Sparkle makes them: the version of the published manifest and those
-     * it lists as previous, whose archives it downloads and checks (mygo's
+     * it lists as previous, whose archives it downloads and checks (the reference implementation's
      * writeDeltas). They go in $m, with the archives the next version makes
      * its deltas from. A version without one is skipped with a message.
      *
@@ -320,7 +320,7 @@ final class Publish
         return $n >= 1 << 20 ? sprintf('%.1f MB', $n / (1 << 20)) : sprintf('%.0f KB', $n / 1024);
     }
 
-    /** Writes the key pair that signs updates to $dir, and returns what to tell the developer (mygo's runKeygen). */
+    /** Writes the key pair that signs updates to $dir, and returns what to tell the developer. */
     public static function keygen(string $dir, bool $force): string
     {
         $secret = "$dir/myphp-update.key";

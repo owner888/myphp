@@ -11,16 +11,16 @@ use MyPHP\Platform;
 use MyPHP\Transfer\{Data, Format, Item, Representation};
 
 /**
- * The clipboard of Windows (mygo's windows clipboard), opened by the app's
+ * The clipboard of Windows, opened by the app's
  * window: plain text as CF_UNICODETEXT, every other format of a transfer
  * as a clipboard format registered by its name, its bytes as they are;
  * HTML also as CF_HTML ("HTML Format", a fragment in a header of byte
  * offsets), and a PNG image also as the registered "PNG" browsers and
- * Office copy and a CF_DIB, which other apps read (mygo's htmlData,
+ * Office copy and a CF_DIB, which other apps read (the reference implementation's htmlData,
  * imageToDIB). Read back, they are HTML and PNG again, a bitmap's pixels
  * encoded (dibToImage). The data is copied as it is written (its
  * providers run then, and are released); OLE's data object, with what it
- * renders as asked, is drag and drop's (DragDrop), as mygo's.
+ * renders as asked, is drag and drop's (DragDrop), as the reference implementation's.
  */
 final class Clipboard implements Platform\Clipboard
 {
@@ -175,7 +175,7 @@ final class Clipboard implements Platform\Clipboard
      * formats: plain text, those registered by a name of a type
      * ("image/png"), and other apps' HTML (CF_HTML) and images (the
      * registered "PNG", else a bitmap), where the app's own are not
-     * (mygo's clipboardFormats). @return array<string, int>
+     *. @return array<string, int>
      */
     private function offered(FFI $u): array
     {
@@ -238,7 +238,7 @@ final class Clipboard implements Platform\Clipboard
         return $h === null ? null : self::bytes($h, $wide);
     }
 
-    /** @internal DragDrop's too: CF_HTML of a fragment of markup, a header of byte offsets, the fragment in a document (mygo's htmlData). */
+    /** @internal DragDrop's too: CF_HTML of a fragment of markup, a header of byte offsets, the fragment in a document. */
     public static function htmlData(string $markup): string
     {
         $header = "Version:0.9\r\nStartHTML:%010d\r\nEndHTML:%010d\r\nStartFragment:%010d\r\nEndFragment:%010d\r\n";
@@ -249,7 +249,7 @@ final class Clipboard implements Platform\Clipboard
         return sprintf($header, $h, $end + strlen($suffix), $start, $end) . $prefix . $markup . $suffix . "\0";
     }
 
-    /** @internal DragDrop's too: the fragment of CF_HTML, by its header's offsets (mygo's ReadHTML); null for a header that does not hold. */
+    /** @internal DragDrop's too: the fragment of CF_HTML, by its header's offsets; null for a header that does not hold. */
     public static function fragment(string $data): ?string
     {
         $data = rtrim($data, "\0");
@@ -261,7 +261,7 @@ final class Clipboard implements Platform\Clipboard
     /**
      * A PNG of an uncompressed 24 or 32-bit device independent bitmap, its
      * alpha a 32-bit one's of a header past BITMAPINFOHEADER's, opaque
-     * otherwise; null for one that is not, or too large (mygo's dibToImage).
+     * otherwise; null for one that is not, or too large.
      */
     private static function png(string $dib): ?string
     {
@@ -297,7 +297,7 @@ final class Clipboard implements Platform\Clipboard
         return "\x89PNG\r\n\x1a\n" . $chunk('IHDR', pack('NNCCCCC', $w, $h, 8, 6, 0, 0, 0)) . $chunk('IDAT', Zlib::deflate($raw, 15, 6)) . $chunk('IEND', '');
     }
 
-    /** A top-down 32-bit BITMAPINFOHEADER bitmap of a PNG, its colors straight, null for no PNG (mygo's imageToDIB). */
+    /** A top-down 32-bit BITMAPINFOHEADER bitmap of a PNG, its colors straight, null for no PNG. */
     private static function dib(string $png): ?string
     {
         try {
@@ -316,7 +316,7 @@ final class Clipboard implements Platform\Clipboard
 
     public function flush(): void {}
 
-    /** The HTML on the clipboard: the app's own, else CF_HTML's fragment (mygo's ReadHTML); '' without any. */
+    /** The HTML on the clipboard: the app's own, else CF_HTML's fragment; '' without any. */
     public function readHTML(): string
     {
         return $this->open(function (FFI $u): string {
@@ -329,7 +329,7 @@ final class Clipboard implements Platform\Clipboard
         });
     }
 
-    /** The image on the clipboard as PNG: the registered "PNG" browsers and Office copy, else a bitmap's pixels encoded (mygo's ReadImage); '' without one. */
+    /** The image on the clipboard as PNG: the registered "PNG" browsers and Office copy, else a bitmap's pixels encoded; '' without one. */
     public function readImage(): string
     {
         return $this->open(function (FFI $u): string {
@@ -344,7 +344,7 @@ final class Clipboard implements Platform\Clipboard
         });
     }
 
-    /** Whether $bytes are a PNG image, which the clipboard takes (mygo's WriteImage decodes it). */
+    /** Whether $bytes are a PNG image, which the clipboard takes. */
     public function isImage(string $bytes): bool
     {
         try {

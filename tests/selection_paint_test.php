@@ -1,5 +1,5 @@
 <?php
-// The highlight of selected text and what paints with it (mygo's
+// The highlight of selected text and what paints with it (the reference implementation's
 // textselection_test.go TestSelectionColor, TestSelectionShowsOverSpanBackground,
 // TestInputSelectionShowsOverTextBackground, TestInputBackgroundPreservesCompositionAndCaret,
 // TestTransformedSelectionShowsOverSpanBackground, TestContentTransitionSelectionPaintOrder):

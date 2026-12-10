@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\RichText;
 
-/** Where a paragraph is in an editor, as Document::visibleParagraphs gives it (mygo's ParagraphBox). */
+/** Where a paragraph is in an editor, as Document::visibleParagraphs gives it. */
 final class ParagraphBox
 {
     public function __construct(

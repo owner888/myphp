@@ -6,7 +6,7 @@ namespace MyPHP\Native;
 use MyPHP\{App, Logger, PathName, Rectangle, WindowState, WindowStateStore};
 
 /**
- * The states windows' state keys remember (mygo's windowStates), loaded
+ * The states windows' state keys remember, loaded
  * from the WindowStateStore on first use: App::setWindowStateStore's, else
  * window-state.json in PathName::UserData. A save that fails keeps them
  * for the next one, at the latest as the app quits.
@@ -48,7 +48,7 @@ final class WindowStates
         }
     }
 
-    /** Whether enough of $r shows in a work area of $workAreas to reach it (mygo's onDisplay). @param list<Rectangle> $workAreas */
+    /** Whether enough of $r shows in a work area of $workAreas to reach it. @param list<Rectangle> $workAreas */
     public static function onDisplay(Rectangle $r, array $workAreas): bool
     {
         foreach ($workAreas as $a) {

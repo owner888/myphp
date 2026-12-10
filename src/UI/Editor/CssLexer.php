@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Editor;
 
 /**
- * CSS, SCSS and Less (mygo's cssLexer): selectors, at-rules, properties
+ * CSS, SCSS and Less: selectors, at-rules, properties
  * and their values. Its state packs the mode (bits 0-3: 1 a comment) and
  * how many blocks the line starts in (bits 8-15).
  */

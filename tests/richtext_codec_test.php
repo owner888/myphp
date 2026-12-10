@@ -1,5 +1,5 @@
 <?php
-// The codecs of rich text (mygo's ui/richtext codec_test.go and
+// The codecs of rich text (the reference implementation's ui/richtext codec_test.go and
 // markdown_parse_test.go): Markdown, HTML, RTF and JSON, both ways.
 declare(strict_types=1);
 

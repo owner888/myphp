@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** Which cookies Cookies::list() returns (mygo's CookieFilter): all by default, each field set narrowing the choice. */
+/** Which cookies Cookies::list() returns: all by default, each field set narrowing the choice. */
 final class CookieFilter
 {
     public function __construct(

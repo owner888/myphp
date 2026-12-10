@@ -7,7 +7,7 @@ use MyPHP\{Display, Point, Rectangle};
 use MyPHP\Platform;
 use MyPHP\Native\Mem;
 
-/** GDK's monitors (mygo's linux screen): on X11 in the screen's coordinates; on Wayland each its own. */
+/** GDK's monitors: on X11 in the screen's coordinates; on Wayland each its own. */
 final class Screen implements Platform\Screen
 {
     public function displays(): array

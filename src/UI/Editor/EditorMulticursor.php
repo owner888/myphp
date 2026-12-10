@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** Several carets and selections (mygo's multicursor.go). */
+/** Several carets and selections. */
 trait EditorMulticursor
 {
     /** Adds the next occurrence of the newest selection's text to the selections, as Zed's select next: a caret alone selects its word first, and looks for whole words then. */

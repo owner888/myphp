@@ -5,7 +5,7 @@ namespace MyPHP\UI\Shader;
 
 use MyPHP\UI\Image;
 
-/** What a shader draws with (mygo's ui/shader Options). */
+/** What a shader draws with. */
 final class Options
 {
     /**

@@ -1,6 +1,6 @@
 <?php
 // The cursor a node asks for goes to what is inside it, but stops at what
-// is clicked, which has its own (mygo's style_test.go TestCursorStopsAtClickable).
+// is clicked, which has its own.
 declare(strict_types=1);
 
 namespace MyPHP\Tests;

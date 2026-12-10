@@ -1,4 +1,4 @@
-// The page's theme color in the runtime (bridge.js; mygo's theme-color.test.ts): the first meta whose media matches and whose content is a
+// The page's theme color in the runtime (bridge.js; the reference implementation's theme-color.test.ts): the first meta whose media matches and whose content is a
 // color, as #rrggbbaa, told as it changes, and none only once the DOM is ready. bun test, here.
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";

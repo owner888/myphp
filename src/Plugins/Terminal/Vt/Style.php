@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal\Vt;
 
-/** How a cell's text shows (mygo's vt.Style). @internal */
+/** How a cell's text shows. @internal */
 final class Style
 {
     public const UNDERLINE_NONE = 0, UNDERLINE_SINGLE = 1, UNDERLINE_DOUBLE = 2, UNDERLINE_CURLY = 3, UNDERLINE_DOTTED = 4, UNDERLINE_DASHED = 5;

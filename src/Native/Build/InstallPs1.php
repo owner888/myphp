@@ -6,7 +6,7 @@ namespace MyPHP\Native\Build;
 use MyPHP\Native\Update\{Feed, Publish};
 
 /**
- * The install script of Windows apps with updates (mygo's installps1.go):
+ * The install script of Windows apps with updates:
  * install.ps1 downloads the installer of the latest version for the
  * machine's architecture, checks its SHA-256 against SHA256SUMS of the
  * same release (Checksums), quits the app if it runs, and runs the
@@ -27,7 +27,7 @@ final class InstallPs1
 {
     public const NAME = 'install.ps1';
 
-    /** $s quoted for PowerShell in ASCII (mygo's psQuote): Windows PowerShell 5.1 reads a script irm downloads without a charset as Latin-1, so other characters are [char] codes. */
+    /** $s quoted for PowerShell in ASCII: Windows PowerShell 5.1 reads a script irm downloads without a charset as Latin-1, so other characters are [char] codes. */
     public static function quote(string $s): string
     {
         $parts = [];

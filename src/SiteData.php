@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** Kinds of data pages store, which Session::clearData clears (mygo's SiteData), as bits: SiteData::COOKIES | SiteData::LOCAL_STORAGE. */
+/** Kinds of data pages store, which Session::clearData clears, as bits: SiteData::COOKIES | SiteData::LOCAL_STORAGE. */
 final class SiteData
 {
     public const COOKIES = 1;

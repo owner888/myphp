@@ -6,7 +6,7 @@ namespace MyPHP\Plugins\Terminal;
 use MyPHP\Text\Layout;
 
 /**
- * What a row of the screen draws, made when it changes (mygo's rowCache):
+ * What a row of the screen draws, made when it changes:
  * backgrounds, runs of glyphs, lines and drawn characters, in cells.
  *
  * @internal

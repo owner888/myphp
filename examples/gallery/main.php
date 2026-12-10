@@ -1,5 +1,5 @@
 <?php
-// Gallery tours MyPHP's own user interface toolkit (mygo's
+// Gallery tours MyPHP's own user interface toolkit (the reference implementation's
 // examples/gallery): a window drawn on the GPU from PHP, without a web page.
 // It shows layout, the widgets, text editing, a list of ten thousand rows
 // with context menus, a chat of messages of every height, charts, styling

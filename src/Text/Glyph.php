@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Text;
 
-/** A positioned glyph (mygo's text.Glyph). */
+/** A positioned glyph. */
 final class Glyph
 {
     public function __construct(

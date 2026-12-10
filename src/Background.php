@@ -6,7 +6,7 @@ namespace MyPHP;
 use InvalidArgumentException;
 
 /**
- * A window's background (WindowOptions::$backgroundColor, mygo's
+ * A window's background (WindowOptions::$backgroundColor, the reference implementation's
  * background): one color, or a light and a dark one that follow the app's
  * appearance; each [r, g, b, a], from 0 to 255.
  */

@@ -5,14 +5,14 @@ namespace MyPHP\UI\Editor;
 
 use Closure;
 
-/** The popover of what the text under the pointer is, and the diagnostics there (mygo's hover). */
+/** The popover of what the text under the pointer is, and the diagnostics there. */
 final class Hover
 {
     /** How long a hover stays once the pointer has left the text hovered, for the pointer to go into it, as VS Code's editor.hover.hidingDelay. */
     public const HIDE_DELAY = 0.3;
-    /** How long the pointer rests on text before its hover is asked for, in seconds, as VS Code's editor.hover.delay (the developer asked for it; mygo waits 600 ms). */
+    /** How long the pointer rests on text before its hover is asked for, in seconds, as VS Code's editor.hover.delay (the developer asked for it; the reference implementation waits 600 ms). */
     public const DELAY = 0.3;
-    /** How long the hover takes to fade in, in seconds, as VS Code's (the developer asked for it; mygo shows it at once). */
+    /** How long the hover takes to fade in, in seconds, as VS Code's (the developer asked for it; the reference implementation shows it at once). */
     public const FADE_IN = 0.1;
 
     public bool $shown = false;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * A linear gradient from $from at $fromAlpha to $to at $toAlpha (mygo's
+ * A linear gradient from $from at $fromAlpha to $to at $toAlpha (the reference implementation's
  * ui.LinearGradient), along a line through the middle of what it fills,
  * at $angle degrees clockwise from upwards: 180 goes from top to bottom,
  * 90 from left to right, as CSS's linear-gradient. $start and $end place

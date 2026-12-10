@@ -1,6 +1,6 @@
 <?php
 // PHP in the code editor (PhpLexer, which the developer asked for beyond
-// mygo's lexer): # comments and attributes' #[, heredocs and nowdocs to
+// the reference implementation's lexer): # comments and attributes' #[, heredocs and nowdocs to
 // their closing label with a heredoc's variables, tags, the names after
 // -> and ?-> as properties, enum and the scalar types.
 declare(strict_types=1);

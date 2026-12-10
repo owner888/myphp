@@ -6,9 +6,9 @@ namespace MyPHP\Platform\Linux;
 use FFI\CData;
 
 /**
- * The response to a WebKitURISchemeRequest (mygo's linux schemeTask): its
+ * The response to a WebKitURISchemeRequest: its
  * body goes through a pipe, whose read end WebKit reads on the main loop.
- * mygo's handler writes from a goroutine, blocking while the pipe is full;
+ * the reference implementation's handler writes from a goroutine, blocking while the pipe is full;
  * PHP writes from the main loop, which WebKit reads on, so the write end
  * does not block: what the pipe does not take waits here and goes as
  * GLib tells the pipe takes more. A write the page no longer reads fails
@@ -201,7 +201,7 @@ final class SchemeTask implements \MyPHP\Native\SchemeTask
         }
     }
 
-    /** The request of a WebKitURISchemeRequest: method, URL, headers and body (mygo's serveScheme). @return array{0: string, 1: string, 2: array<string, string>, 3: string} */
+    /** The request of a WebKitURISchemeRequest: method, URL, headers and body. @return array{0: string, 1: string, 2: array<string, string>, 3: string} */
     public static function request(CData $req): array
     {
         $f = WebKit::ffi();

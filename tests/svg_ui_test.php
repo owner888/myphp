@@ -1,5 +1,5 @@
 <?php
-// SVGs as icons and images (mygo's svg_test.go TestIconTakesTheTextColorAndSize,
+// SVGs as icons and images (the reference implementation's svg_test.go TestIconTakesTheTextColorAndSize,
 // TestImageOfAnSVG, TestIconsInAccessibility, TestParseSVGErrors): an
 // icon as high as the font size around it and in its color, fitting a
 // size of its own; an SVG image at its size; what assistive technology

@@ -1,5 +1,5 @@
 <?php
-// More widgets (mygo's widgets_more_test.go; TestTooltipHidesOnPress is in
+// More widgets (the reference implementation's widgets_more_test.go; TestTooltipHidesOnPress is in
 // tooltips_test): tabs, splits, a number input, a toast, tables with
 // sections and tall rows, a tree, a date input, a reversed progress bar.
 declare(strict_types=1);
@@ -81,7 +81,7 @@ $h->up();
 same(8.0, (float)$v, 'Up from 7.5');
 for ($k = 0; $k < 5; $k++) { $h->up(); }
 same(10.0, (float)$v, 'Up past the top');
-// As mygo's: at the top the button stepping up is disabled, at the bottom the one stepping down; the field tells its range.
+// As the reference implementation's: at the top the button stepping up is disabled, at the bottom the one stepping down; the field tells its range.
 $access = function (int $role, string $label) use ($h): AccessNode {
     foreach ($h->rt->accessTree->nodes as $n) { if ($n->role === $role && $n->label === $label) { return $n; } }
     throw new \RuntimeException("no $label");
@@ -96,7 +96,7 @@ same([[0.0, 10.0, 10.0], 0.5], [$field->accRange, $field->accStep], 'the field t
 for ($k = 0; $k < 25; $k++) { $h->down(); }
 check(($access(Role::BUTTON, 'Decrease')->states & AccessNode::DISABLED) !== 0, 'at the bottom, Decrease is disabled');
 
-// A button's padding, as mygo's: its size the label's and the padding's, whatever padding() sets; a size given to it stays.
+// A button's padding, as the reference implementation's: its size the label's and the padding's, whatever padding() sets; a size given to it stays.
 $btn = [];
 $h = new Headless(function (Context $c) use (&$btn): void {
     $c->column(10, 8)->alignItems(Node::START);
@@ -258,7 +258,7 @@ foreach ([false, true] as $reverse) {
 }
 
 // A select with more options than the window has room for, opening below or above, keeps its popup in the window, where they
-// scroll: the first and the last reached, a click choosing the one under it (mygo's TestSelectLongListScrolls).
+// scroll: the first and the last reached, a click choosing the one under it.
 $options = array_map(fn(int $i) => sprintf('Option %02d', $i), range(0, 59));
 foreach ([20.0, 200.0] as $top) {
     $value = 30;
@@ -278,7 +278,7 @@ foreach ([20.0, 200.0] as $top) {
     same(0, $value, "at $top: a click on Option 00 chose it");
 }
 
-// A split in a window smaller than its first pane keeps both panes: the first gives way, takes its size back when there is room again, and the divider moves from where it shows (mygo's TestSplitShrinks).
+// A split in a window smaller than its first pane keeps both panes: the first gives way, takes its size back when there is room again, and the divider moves from where it shows.
 $size = 450.0;
 $h = new Headless(function (Context $c) use (&$size) { $c->split($size, fn() => $c->text('top'), fn() => $c->text('bottom'), true)->fillHeight(); }, 300, 600);
 $h->frame();
@@ -292,7 +292,7 @@ same(219.0, $size, 'dragged 40 up from where the divider shows');
 $size = 450.0; $h->frame();
 $h->key(\MyPHP\UI\Key::UP, 'moveUp:');
 same(249.0, $size, 'Up from where it shows');
-// The first pane's percentage of the room: both panes follow the window (mygo's TestSplitPercent).
+// The first pane's percentage of the room: both panes follow the window.
 $p = 75.0;
 $h = new Headless(function (Context $c) use (&$p) { $c->splitPercent($p, fn() => $c->text('top'), fn() => $c->text('bottom'), true)->fillHeight(); }, 300, 401);
 $h->frame();
@@ -307,7 +307,7 @@ $p = 100.0; $h->frame();
 same(161.0, $h->rect($h->byText('bottom'))[1], '100%: the second pane keeps 40');
 $p = 0.0; $h->frame();
 same(41.0, $h->rect($h->byText('bottom'))[1], '0%: the first keeps 40');
-// Side by side too (mygo's TestSplitShrinksSideways, TestSplitPercentSideways).
+// Side by side too (the reference implementation's TestSplitShrinksSideways, TestSplitPercentSideways).
 $size = 350.0;
 $h = new Headless(function (Context $c) use (&$size) { $c->split($size, fn() => $c->text('first'), fn() => $c->text('second'))->fill(); }, 400, 200);
 $h->frame(); $h->w = 200; $h->frame();

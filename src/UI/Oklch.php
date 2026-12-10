@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * CSS's oklch() as a color myphp draws (mygo's Oklch and internal/gamut):
+ * CSS's oklch() as a color myphp draws:
  * mapped into Display P3, losing chroma, keeping lightness and hue, as CSS
  * Color 4 maps a color into a gamut; one outside sRGB keeps its wide color
  * (WideColor), which a window drawing a wide gamut shows, its nearest sRGB
@@ -22,7 +22,7 @@ final class Oklch
         return WideColor::of(self::encode($r), self::encode($g), self::encode($b));
     }
 
-    /** The oklch() of extended sRGB components (sRGB-encoded, past 0 to 1 outside the gamut): lightness, chroma and hue in degrees (mygo's gamut.Oklch). @return array{0: float, 1: float, 2: float} */
+    /** The oklch() of extended sRGB components (sRGB-encoded, past 0 to 1 outside the gamut): lightness, chroma and hue in degrees. @return array{0: float, 1: float, 2: float} */
     public static function of(float $r, float $g, float $b): array
     {
         $decode = static fn(float $v): float => ($v < 0 ? -1 : 1) * (abs($v) <= 0.04045 ? abs($v) / 12.92 : ((abs($v) + 0.055) / 1.055) ** 2.4);
@@ -81,7 +81,7 @@ final class Oklch
         return array_all([$r, $g, $b], static fn(float $v): bool => $v >= -self::IN_GAMUT && $v <= 1 + self::IN_GAMUT);
     }
 
-    /** The Oklch color as linear RGB inside the gamut, its chroma reduced until clipping what is left out changes it imperceptibly (CSS Color 4's gamut mapping, mygo's gamut.Map). @return array{0: float, 1: float, 2: float} */
+    /** The Oklch color as linear RGB inside the gamut, its chroma reduced until clipping what is left out changes it imperceptibly (CSS Color 4's gamut mapping, the reference implementation's gamut.Map). @return array{0: float, 1: float, 2: float} */
     private static function map(bool $p3, float $l, float $c, float $h): array
     {
         if ($l >= 1) { return [1.0, 1.0, 1.0]; }

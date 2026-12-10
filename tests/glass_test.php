@@ -1,5 +1,5 @@
 <?php
-// The glass plugin (mygo's plugins/glass tests): the quads Liquid Glass,
+// The glass plugin: the quads Liquid Glass,
 // the blur's levels along their mask and the scroll edges leave in the
 // display list, what the shader's weight of a level makes of them, and an
 // interactive glass growing while pressed. The pixels are the shader's,
@@ -187,7 +187,7 @@ $list = $h->paint(); $list->reset();
 $g = [$list->buf[28], $list->buf[29], $list->buf[30], $list->buf[31]];
 check(abs($g[0]) < 1e-5 && abs($g[1] - 10) < 1e-5 && abs($g[2] - 10) < 1e-5 && abs($g[3]) < 1e-5, 'a gradient at 45°: ' . json_encode($g));
 
-// Clarity (mygo's TestPaneMaterial, TestPaneClarity, TestClarityZero, TestClarityClear): panes up to 100 points keep the measured material whatever the clarity; from 200 theirs is the clarity's, eased between.
+// Clarity (the reference implementation's TestPaneMaterial, TestPaneClarity, TestClarityZero, TestClarityClear): panes up to 100 points keep the measured material whatever the clarity; from 200 theirs is the clarity's, eased between.
 (function () {
     $mat = fn(float $m, float $s, float $k, bool $clear, bool $dark): array => Glass::paneMaterial($m, $s, $k, $clear, $dark);
     $near = fn(float $a, float $b): bool => abs($a - $b) < 1e-9;

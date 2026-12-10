@@ -1,5 +1,5 @@
 <?php
-// A menu bar app whose icon opens a window of native UI (mygo's
+// A menu bar app whose icon opens a window of native UI (the reference implementation's
 // examples/menubar-native): Quick Notes, a frameless panel beside the icon,
 // kept within its display's work area, hidden on a click elsewhere, Escape,
 // Cmd+W or Hide; hiding keeps its text, selection and undo history. There is

@@ -10,7 +10,7 @@ use MyPHP\UI\Markdown\Parser\Inline;
 
 /**
  * Reads the blocks and inlines of a Markdown document into paragraphs
- * (mygo's richtext mdReader), for RichText::parseMarkdown().
+ *, for RichText::parseMarkdown().
  *
  * @internal
  */

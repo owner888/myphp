@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** What painting a frame of an editor works out once: the lines in view and what highlights them (mygo's frame). */
+/** What painting a frame of an editor works out once: the lines in view and what highlights them. */
 final class PaintFrame
 {
     public int $first = 0, $last = 0;

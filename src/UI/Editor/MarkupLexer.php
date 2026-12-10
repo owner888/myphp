@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Editor;
 
 /**
- * HTML and XML (mygo's markupLexer): tags, attributes, comments,
+ * HTML and XML: tags, attributes, comments,
  * entities, and, in HTML, the scripts and styles inside it with their
  * own tokenizers. Its state packs the mode (bits 0-3), what the tag being
  * lexed opens (bits 4-5: 1 a script, 2 a style), and the state of the

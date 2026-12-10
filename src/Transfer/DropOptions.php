@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Transfer;
 
-/** What a native drop target takes (mygo's transfer.DropOptions): one of $formats must be offered; none takes nothing; no operations permit copy. */
+/** What a native drop target takes: one of $formats must be offered; none takes nothing; no operations permit copy. */
 final class DropOptions
 {
     /** @param list<string> $formats */

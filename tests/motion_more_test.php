@@ -1,5 +1,5 @@
 <?php
-// More of mygo's motion_api_test.go and transition_test.go
+// More of the reference implementation's motion_api_test.go and transition_test.go
 // (TestScrollToGlides, TestListDividers, TestTransitionResizesAList): a
 // scroll to a place gliding as its animation says, by the frame's clock,
 // and stopped by the user; a list's dividers between its rows; a list in

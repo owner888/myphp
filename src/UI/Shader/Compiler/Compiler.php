@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Ported to PHP from MyGo's internal/shader (shader.go), MyGo's fork of
+// Ported to PHP from the reference implementation's internal/shader (shader.go), the reference implementation's fork of
 // Ebitengine's (see ../LICENSE), by the MyPHP contributors.
 declare(strict_types=1);
 
@@ -97,7 +97,7 @@ final class Compiler
     }
 
     /**
-     * Compiles a MyGo shader (bridge.go's CompileFragment): Go's syntax in
+     * Compiles a MyPHP shader (bridge.go's CompileFragment): Go's syntax in
      * package main, with uniform variables (exported, package level) that
      * the app sets and the entry point Fragment, which may call functions
      * of its own and read images through the functions the bridge
@@ -243,7 +243,7 @@ final class Compiler
                     // A name the internal region declares again is the user's
                     // mistake, at their declaration.
                     if ($this->inInternalRegion($n->pos) && !$this->inInternalRegion($first)) {
-                        $this->addError($first, "{$n->name} redeclared in this block: MyGo declares it for shaders");
+                        $this->addError($first, "{$n->name} redeclared in this block: MyPHP declares it for shaders");
                         return false;
                     }
                     $this->addError($n->pos, "{$n->name} redeclared in this block");

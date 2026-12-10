@@ -7,7 +7,7 @@ use MyPHP\UI\Editor\Theme as CodeTheme;
 use MyPHP\UI\Theme as UITheme;
 
 /**
- * How Markdown looks (mygo's markdown.Theme): fonts, colors and spacing for
+ * How Markdown looks: fonts, colors and spacing for
  * each kind of block and inline. What it leaves unset (0, '' or null)
  * takes the value of defaultTheme() for the window's theme, so that a theme
  * sets only what it changes:
@@ -42,7 +42,7 @@ final class Theme
         public ?array $strong = null,
         /** The weight of strong text: 600. */
         public int $strongWeight = 0,
-        /** The least weight of link text, so links stand out among prose without bringing strong text down to it: 0 for none (mygo's LinkWeight). */
+        /** The least weight of link text, so links stand out among prose without bringing strong text down to it: 0 for none. */
         public int $linkWeight = 0,
         /** Code spans' color, with $codeBackground behind them; $codeSize their size in ems: 0.875. */
         public ?array $code = null,
@@ -83,7 +83,7 @@ final class Theme
     /**
      * The Markdown theme of a window's theme: its colors, a code span tinted
      * with its text color, code colored as the code editor colors it, and
-     * the spacing of the chat apps (mygo's DefaultTheme).
+     * the spacing of the chat apps.
      */
     public static function defaultTheme(UITheme $t): self
     {
@@ -109,7 +109,7 @@ final class Theme
         return $th;
     }
 
-    /** $th with what it leaves unset taken from $def (mygo's resolve). */
+    /** $th with what it leaves unset taken from $def. */
     public static function resolve(?self $th, self $def): self
     {
         if ($th === null) {

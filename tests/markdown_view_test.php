@@ -1,5 +1,5 @@
 <?php
-// The Markdown view (mygo's ui/markdown view_test.go): what it shows, its
+// The Markdown view: what it shows, its
 // links, its code blocks' copy button, copying a selection as text and as
 // Markdown, streaming and revealing text, its theme, slugs, fading.
 declare(strict_types=1);
@@ -142,7 +142,7 @@ same($text, implode('', $h->texts()), 'done, it shows all');
 
 check(ViewState::linkAllowed('https://go.dev', false) && !ViewState::linkAllowed('/docs', false) && ViewState::linkAllowed('/docs', true) && !ViewState::linkAllowed('//evil', true), 'links allowed without onLink');
 
-// Copying as Markdown where its syntax cuts the selection (mygo's review_view_test.go).
+// Copying as Markdown where its syntax cuts the selection.
 $rv = function (string $src) {
     $root = null;
     $h = new Headless(function (Context $c) use ($src, &$root) { $root = Markdown::view($c, $src); }, 700, 3000);
@@ -232,7 +232,7 @@ for ($i = 1; $i < $st->doc->len(); $i++) { if ($st->doc->block($i)->kind === \My
 $len = mb_strlen($line);
 same('ba', $st->copyMarkdown([$part($elemOf($st, $code), $line, $len - 3, $len - 1)]), 'a code line with a tab partly taken by indentation');
 
-// An image loads in a fiber of its own (mygo's goroutine): its description shows while the loader waits, the window is asked to draw again once it is done, and the image shows.
+// An image loads in a fiber of its own: its description shows while the loader waits, the window is asked to draw again once it is done, and the image shows.
 $asked = [];
 $o = new Options(loadImage: function (string $url) use (&$asked) {
     $asked[] = $url;
@@ -248,7 +248,7 @@ same(1, $redrawn, 'the window is asked to draw again once it loaded');
 $h->frame();
 check(!$hasText($h, 'a red box'), 'the image shows in place of its description');
 
-// An image wider than the view: at most as wide, keeping its aspect (mygo's MaxWidthPercent(100) and AspectRatio), in the first frame it shows.
+// An image wider than the view: at most as wide, keeping its aspect (the reference implementation's MaxWidthPercent(100) and AspectRatio), in the first frame it shows.
 $o = new Options(loadImage: fn(string $url) => \MyPHP\UI\SVG::parse('<svg viewBox="0 0 2000 1000"><rect width="2000" height="1000" fill="red"/></svg>'));
 $h = $view('![wide](wide.svg)', $o, 400, 600); $h->frame(); \MyPHP\Native\Fibers::drain(); $h->frame();
 $imgOf = function (Node $n) use (&$imgOf): ?Node { if ($n->kind === Node::IMAGE) { return $n; } foreach ($n->kids as $k) { if (($r = $imgOf($k)) !== null) { return $r; } } return null; };
@@ -257,7 +257,7 @@ check($wide !== null, 'the wide image shows');
 [, , $iw, $ih] = $h->rect($wide);
 check($iw <= 400 && $iw > 300 && abs($ih - $iw / 2) < 0.5, "fitted to the view, its aspect kept: $iw × $ih");
 
-// Math within text drawn by the app (Options::$inlineMath, mygo's 610df69 math_test.go): objects in links and strong text too, as TeX where it makes none; copied as its source.
+// Math within text drawn by the app (Options::$inlineMath, the reference implementation's 610df69 math_test.go): objects in links and strong text too, as TeX where it makes none; copied as its source.
 $math = new class {
     public array $asked = [], $sizes = [], $drawn = [];
     public function options(): Options
@@ -304,7 +304,7 @@ check(in_array('Costs $5, so ￼', $h->texts(), true), 'shows ' . json_encode($h
 [, $st] = $mv("Let \$x_i\$ be.\n", new Options(extensions: \MyPHP\UI\Markdown\Parser\Extensions::DEFAULT | \MyPHP\UI\Markdown\Parser\Extensions::DOLLAR_MATH));
 same('Let x_i be.', $paraText($st, 1), 'without inlineMath, math as TeX');
 
-// Options::$anchor (mygo's Anchor): the view scrolls to the heading when the document first shows, again when $anchorVersion changes, and when another document replaces it; not every frame.
+// Options::$anchor: the view scrolls to the heading when the document first shows, again when $anchorVersion changes, and when another document replaces it; not every frame.
 $anchorView = function (string &$source, Options $o, ?\MyPHP\UI\ScrollState &$scroll): Headless {
     return new Headless(function (Context $c) use (&$source, $o, &$scroll): void {
         $c->disableAnimations();
@@ -339,7 +339,7 @@ $h->clickText('Jump'); $h->frame(3);
 same([['next.md', '#target'], []], [$clicked, $opened], 'onLink gets both, nothing opens');
 check($scroll->y > 0, 'the anchor onLink set shows its heading');
 
-// Theme::$linkWeight (mygo's LinkWeight): link text no lighter than it, code in a link too, which keeps the code face and wash; code outside links its own weight.
+// Theme::$linkWeight: link text no lighter than it, code in a link too, which keeps the code face and wash; code outside links its own weight.
 $o = new Options(theme: new Theme(linkWeight: 500));
 $root = null;
 $h = new Headless(function (Context $c) use ($o, &$root) { $root = Markdown::view($c, 'Read [the `x.go` docs](https://example.com) and `y.go`.', $o); }, 400, 100);

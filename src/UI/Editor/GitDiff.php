@@ -6,7 +6,7 @@ namespace MyPHP\UI\Editor;
 /**
  * Marks an editor's changes against its DiffBase in the gutter, as Zed
  * marks a file's changes against Git: a bar for lines added or
- * modified, a wedge where lines were deleted (mygo's gitDiff).
+ * modified, a wedge where lines were deleted.
  */
 final class GitDiff
 {

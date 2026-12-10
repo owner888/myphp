@@ -11,7 +11,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Ported to PHP from MyGo's internal/shader (unsigned.go, MyGo's own, under its
+// Ported to PHP from the reference implementation's internal/shader (unsigned.go, the reference implementation's own, under its
 // package's license, see ../LICENSE), by the MyPHP contributors.
 declare(strict_types=1);
 

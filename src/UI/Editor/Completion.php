@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** A completion the editor offers (mygo's Completion). */
+/** A completion the editor offers. */
 final class Completion
 {
     /**

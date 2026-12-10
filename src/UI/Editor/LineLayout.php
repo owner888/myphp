@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Editor;
 
 /**
- * A line laid out for display (mygo's lineLayout): its text, as
+ * A line laid out for display: its text, as
  * displayed (tabs expanded, inlays inserted) with the segments mapping
  * the displayed text to the line's, its rows, and its tokens.
  */

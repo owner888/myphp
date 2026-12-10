@@ -1,5 +1,5 @@
 <?php
-// Packaging an app, as `myphp build` does it (mygo's cmd/mygo dmg_test.go,
+// Packaging an app, as `myphp build` does it (the reference implementation's cmd/the reference implementation dmg_test.go,
 // cli_test.go, resources_test.go and s3_test.go): the .DS_Store of the
 // disk image's window, byte for byte what dmgbuild writes; binary property
 // lists as Python's plistlib lays them out; the arguments of codesign and
@@ -75,7 +75,7 @@ function bldMachO(bool $le, int ...$cmds): string
 }
 
 // The window of the disk image, as dmgbuild's ds_store writes it for the same records.
-same(file_get_contents(__DIR__ . '/testdata/dmg.DS_Store'), DsStore::encodeFile(DsStore::dmgRecords('Hello MyGo.app')), 'the .DS_Store of dmgbuild, byte for byte');
+same(file_get_contents(__DIR__ . '/testdata/dmg.DS_Store'), DsStore::encodeFile(DsStore::dmgRecords('Hello Demo.app')), 'the .DS_Store of dmgbuild, byte for byte');
 // A binary property list, as Python's plistlib.dumps(fmt=FMT_BINARY, sort_keys=True) writes it.
 same('62706c6973743030d70102030405060708090a0b0c0d0e55636f756e7454666c6167546c6f6e67546e616d65536f66665473697a6557756e69636f646511012c095f10147878787878787878787878787878787878787878546e6f6e650823406000000000000065006800e9006c006c006f08171d22272c30353d4041585d5e670000000000000101000000000000000f00000000000000000000000000000072',
     bin2hex(DsStore::binaryPlist(['flag' => true, 'off' => false, 'count' => 300, 'size' => 128.0, 'name' => 'none', 'unicode' => 'héllo', 'long' => str_repeat('x', 20)])), 'a binary plist, as plistlib');
@@ -298,7 +298,7 @@ same([['name' => 'libx.dylib', 'src' => "$q/natives/arm/libx.dylib", 'nested' =>
 // An app of MyPHP\Data models ships the SQLite plugin's library, which they are stored through (natives()).
 check(str_contains((string)file_get_contents(__DIR__ . '/../bin/myphp'), "\$plugin === 'Sqlite' && str_contains(\$sources, 'MyPHP\\\\Data\\\\')"), 'MyPHP\Data counts as using the SQLite plugin');
 
-// The icon: the sizes macOS expects, each a PNG of its size, scaled as mygo's resize scales them.
+// The icon: the sizes macOS expects, each a PNG of its size, scaled as the reference implementation's resize scales them.
 $px = '';
 for ($y = 0; $y < 64; $y++) {
     for ($x = 0; $x < 64; $x++) {
@@ -471,7 +471,7 @@ $ran = array_map(fn(string $l) => implode(' ', array_slice(explode(' ', $l), 0, 
 same(["$d/A 1.0 arm64.dmg", ['ditto --noclone', 'hdiutil create', 'hdiutil attach', 'hdiutil detach', 'hdiutil convert', 'codesign --force', 'xcrun notarytool', 'xcrun stapler', 'xcrun stapler']], [$dmg, $ran], 'a disk image: made, signed, notarized, the image and the app stapled');
 same(['Created A 1.0 arm64.dmg', 'Notarizing A 1.0 arm64.dmg (usually takes a few minutes)', 'Notarized A 1.0 arm64.dmg'], $said, 'its steps');
 same(['.', '..', 'A 1.0 arm64.dmg', 'A.app'], scandir($d), 'its work directory gone');
-// macOS 27's: diskutil converts the image, where hdiutil convert fails (mygo's convertDMG).
+// macOS 27's: diskutil converts the image, where hdiutil convert fails.
 file_put_contents("$stub/diskutil", "#!/bin/sh\necho \"diskutil \$*\" >> \"$stubLog\"\n[ \"\$4\" = -h ] && exit 0\nfor a; do last=\$a; done; : > \"\$last\"\n");
 chmod("$stub/diskutil", 0755);
 file_put_contents($stubLog, '');
@@ -503,7 +503,7 @@ foreach (['arm64' => 'arm', 'amd64' => 'amd'] as $arch => $tool) {
 $log = file_get_contents($stubLog);
 check(str_contains($log, 'cc -O2 -Wall -arch arm64 ') && str_contains($log, 'cc -O2 -Wall -arch x86_64 ') && substr_count($log, 'codesign --force --deep --sign - ') === 2, 'compiled for each architecture and signed ad hoc');
 same(['.', '..', 'darwin-amd64', 'darwin-arm64'], scandir("$root/b/build"), 'no staging left');
-// A provisioning profile (mygo's f691dd8): embedded before signing; with ad-hoc signing, refused before anything is built.
+// A provisioning profile: embedded before signing; with ad-hoc signing, refused before anything is built.
 $cfg = json_decode(file_get_contents("$root/b/myphp.json"), true);
 $cfg['macos']['provisioningProfile'] = 'app.provisionprofile';
 file_put_contents("$root/b/myphp.json", json_encode($cfg));
@@ -513,7 +513,7 @@ exec('rm -rf ' . escapeshellarg("$root/b/build"));
 check($code !== 0 && str_contains($out, 'macos.provisioningProfile needs a signing identity, not ad-hoc signing: set macos.signingIdentity or pass -sign') && !is_dir("$root/b/build"), 'a profile with ad-hoc signing: refused, nothing built: ' . $out);
 [$code, $out] = $myphp('build', '-launcher', 'exec', '-skip-dmg', '-platform', 'darwin/arm64', '-sign', 'Developer ID Application: X', "$root/b");
 same([0, 'profile'], [$code, @file_get_contents(glob("$root/b/build/darwin-*/b.app/Contents/embedded.provisionprofile")[0] ?? '')], 'signed with an identity: the profile in Contents/embedded.provisionprofile: ' . $out);
-// macos.icon an .icns (mygo's 8820ebb): the app's as it is, in place of the one rendered from icon, and no asset catalog; one that is no .icns refused.
+// macos.icon an .icns: the app's as it is, in place of the one rendered from icon, and no asset catalog; one that is no .icns refused.
 $cfg = json_decode(file_get_contents("$root/b/myphp.json"), true);
 unset($cfg['macos']['provisioningProfile']);
 $cfg['macos']['icon'] = 'App.icns';
@@ -528,7 +528,7 @@ file_put_contents("$root/b/App.icns", 'png');
 check($code !== 0 && str_contains($out, 'macos.icon App.icns: not an .icns file'), 'one that is no .icns: refused: ' . $out);
 unset($cfg['macos']['icon']);
 file_put_contents("$root/b/myphp.json", json_encode($cfg));
-// An app's own InfoPlist.strings among its resources, in a language it ships, is kept, with the name its catalog gives where it gives none (mygo's 2e50d4d).
+// An app's own InfoPlist.strings among its resources, in a language it ships, is kept, with the name its catalog gives where it gives none.
 $cfg = json_decode(file_get_contents("$root/b/myphp.json"), true);
 unset($cfg['macos']['provisioningProfile']);
 $cfg['i18n'] = ['dir' => 'locales', 'source' => 'en'];
@@ -548,7 +548,7 @@ file_put_contents("$root/b/resources/zh-Hans.lproj/InfoPlist.strings", '"a" = "b
 check($code !== 0 && str_contains($out, 'zh-Hans.lproj/InfoPlist.strings of the resources: line 1: want a ; after "a"'), 'one it cannot read stops the build, naming it: ' . $out);
 putenv("PATH=$path");
 
-// The .strings files apps ship: Xcode's text, in UTF-8 or UTF-16, or a property list in XML (mygo's TestParseStrings).
+// The .strings files apps ship: Xcode's text, in UTF-8 or UTF-16, or a property list in XML.
 $text = "/* The reasons of Info.plist, in German. */\n\"NSMicrophoneUsageDescription\" = \"Mikrofon für \\\"Notizen\\\"\\nund mehr \\U00e4 \\UD83C\\UDF99\";\n// A line comment.\nNSCameraUsageDescription = \"Kamera\";\n\"CFBundleName\";\n";
 $want = ['NSMicrophoneUsageDescription' => "Mikrofon für \"Notizen\"\nund mehr ä 🎙", 'NSCameraUsageDescription' => 'Kamera', 'CFBundleName' => 'CFBundleName'];
 $utf16 = fn(string $s): string => "\xFF\xFE" . mb_convert_encoding($s, 'UTF-16LE', 'UTF-8');
@@ -624,7 +624,7 @@ if (PHP_OS_FAMILY === 'Linux') {
     $devApp = glob("$root/d/.myphp/dev/darwin-*/Demo Dev.app")[0] ?? '';
     same(['com.example.demo.dev', 'Demo Dev', 'icns', 'data!'], [\MyPHP\Native\Plist::parse(file_get_contents("$devApp/Contents/Info.plist"))['CFBundleIdentifier'], \MyPHP\Native\Plist::parse(file_get_contents("$devApp/Contents/Info.plist"))['CFBundleName'], substr((string)file_get_contents("$devApp/Contents/Resources/AppIcon.icns"), 0, 4), file_get_contents("$devApp/Contents/Resources/data.txt")], 'the development app: its own identifier, name, icon and resources');
 }
-// Linux (mygo's build.go for linux, deb_test.go and pkgbuild_test.go): the desktop entry, the MIME package, the Debian package and the PKGBUILD.
+// Linux (the reference implementation's build.go for linux, deb_test.go and pkgbuild_test.go): the desktop entry, the MIME package, the Debian package and the PKGBUILD.
 /** The entries of a tar archive, by name: [type, mode, contents or link target]; PAX paths followed. @return array<string, array{string, int, string}> */
 function bldTar(string $tar): array
 {

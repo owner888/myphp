@@ -6,7 +6,7 @@ namespace MyPHP\Native;
 use FFI;
 
 /**
- * The default handlers of URL schemes, from Launch Services (mygo's
+ * The default handlers of URL schemes, from Launch Services (the reference implementation's
  * darwin deeplink.go): LSSetDefaultHandlerForURLScheme and
  * LSCopyDefaultHandlerForURLScheme, over CFStrings.
  *

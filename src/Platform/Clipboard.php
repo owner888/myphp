@@ -6,7 +6,7 @@ namespace MyPHP\Platform;
 use Closure;
 use MyPHP\Transfer\Data;
 
-/** The system clipboard (mygo's platform.Clipboard). */
+/** The system clipboard. */
 interface Clipboard
 {
     /** Copies the representations of $formats, all for none; the data outlives the clipboard's. @param list<string> $formats */

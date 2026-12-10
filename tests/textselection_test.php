@@ -1,5 +1,5 @@
 <?php
-// Selecting and copying text that is not edited (mygo's
+// Selecting and copying text that is not edited (the reference implementation's
 // textselection_test.go): the paragraphs of a Selectable container, drags,
 // double and triple clicks, Shift with the keys, Copy and Select All, scopes,
 // controls and Unselectable text, rebuilds and the highlight.

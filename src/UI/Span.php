@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * A run of a rich text with a style of its own, as mygo's Span: what it
+ * A run of a rich text with a style of its own, as the reference implementation's Span: what it
  * leaves null takes the style of the text around it, and $italic,
  * $underline, $wavyUnderline and $strikethrough only turn those on.
  *
@@ -33,7 +33,7 @@ final class Span
         /** Rounds the corners of the background, which then hugs the span's glyphs, a little wider than them, rather than filling the line, as code within text shows. */
         public float $radius = 0,
         public bool $wavyUnderline = false,
-        /** An underline of dots, as links mark hover (mygo's DottedUnderline). */
+        /** An underline of dots, as links mark hover. */
         public bool $dottedUnderline = false,
         /** Those of the span's underline and strikethrough, as Node::decorationColor(). */
         public ?int $decorationColor = null,
@@ -50,12 +50,12 @@ final class Span
          * draws nothing, where a rich text editor draws an image and a
          * text what Node::drawObjects draws. $objectDescent extends the box
          * that far below the baseline, as math's subscripts and fractions
-         * go: the line makes room for it (mygo's ObjectDescent).
+         * go: the line makes room for it.
          */
         public float $objectWidth = 0,
         public float $objectHeight = 0,
         public float $objectDescent = 0,
-        /** Raises the span's text, or its objects, that many points above the baseline, or lowers it when negative, as superscripts and subscripts with a smaller $size: footnote references, exponents, chemical formulas. The line makes room for it, and its underline, strikethrough and background go with it (mygo's BaselineShift). */
+        /** Raises the span's text, or its objects, that many points above the baseline, or lowers it when negative, as superscripts and subscripts with a smaller $size: footnote references, exponents, chemical formulas. The line makes room for it, and its underline, strikethrough and background go with it. */
         public float $baselineShift = 0,
         /** The opacity of $background, as a code span's tint. */
         public ?float $backgroundAlpha = null,
@@ -63,7 +63,7 @@ final class Span
         public bool $ghost = false,
     ) {}
 
-    /** The span over $base: what it leaves unset, $base's (mygo's over). */
+    /** The span over $base: what it leaves unset, $base's. */
     public function over(self $base): self
     {
         $s = clone $this;

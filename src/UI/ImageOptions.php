@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * How Painter::imageRegion draws a part of a bitmap (mygo's ImageOptions):
+ * How Painter::imageRegion draws a part of a bitmap:
  * $flipX mirrors it left to right, $flipY top to bottom; $tint (0xRRGGBB)
  * at $tintAlpha multiplies its colors and alpha, as a colored filter
  * would, null for none.

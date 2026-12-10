@@ -5,7 +5,7 @@ namespace MyPHP\Audio;
 
 /**
  * Plays a sound or a stream: its position, volume, pan, speed and looping
- * are its own (mygo's audio.Player). Times are in seconds. The setters
+ * are its own. Times are in seconds. The setters
  * return the player, to chain them. A stream's player dropped while
  * paused closes; one dropped while playing plays to its end.
  */
@@ -48,7 +48,7 @@ final class Player implements \MyPHP\MediaPlayer
     /**
      * Calls $fn each time it plays to its end, which a looping player never
      * does, as a playlist plays the next track then: on the main thread,
-     * once the output mixed its last frames (mygo's OnEnd, on a goroutine).
+     * once the output mixed its last frames (the reference implementation's OnEnd, on a goroutine).
      * Returns a function that removes it.
      */
     public function onEnd(\Closure $fn): \Closure

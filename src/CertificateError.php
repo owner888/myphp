@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** A server's certificate that does not verify, given to Page::setCertificateErrorHandler's handler (mygo's CertificateError). */
+/** A server's certificate that does not verify, given to Page::setCertificateErrorHandler's handler. */
 final class CertificateError
 {
     public function __construct(

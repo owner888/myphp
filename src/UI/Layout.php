@@ -12,7 +12,7 @@ final class Layout
      * Gives the nodes inside $e, whose text starts at rune $offset of
      * paragraph $para's, and those inside them, the boxes of their words in
      * the paragraph's layout as their frags, and the box around those as
-     * theirs (mygo's placeInline).
+     * theirs.
      */
     private static function placeInline(Node $para, Node $e, int $offset): void
     {
@@ -38,7 +38,7 @@ final class Layout
 
     /**
      * Lays the frame of context $c out in a window of $w × $h points:
-     * measures, arranges, and scrolls the nodes asked for into view (mygo's
+     * measures, arranges, and scrolls the nodes asked for into view (the reference implementation's
      * layoutTree).
      */
     public static function layout(Context $c, float $w, float $h): void
@@ -48,7 +48,7 @@ final class Layout
         self::$aligned = []; self::$scrolled = [];
         self::measure($c->root, false);
         self::arrange($c->root, 0, 0, $w, $h);
-        // Texts arranged narrower than their lines wrap at the width they got, as high as their lines then (mygo's text wrapping at its width), and wrapping rows at theirs.
+        // Texts arranged narrower than their lines wrap at the width they got, as high as their lines then (the reference implementation's text wrapping at its width), and wrapping rows at theirs.
         // An adaptive grid arranged at a width that fits another count of columns takes them first, and what is in its cells wraps in a round of its own, at the width they have then.
         for ($round = 0; $round < 2 && self::wrapTexts($c->root); $round++) {
             // A list's row aligned again, from where it showed, as high as its lines wrap: a list following its end keeps it in view as a reply grows past the list.
@@ -93,7 +93,7 @@ final class Layout
     {
         if ($n->memo === 2) { return false; }
         if ($n->w > 0 && $n->w + 0.5 < max($n->mw, $n->natW) && $n->wrapsAtWidth()) { // narrower than its lines, also by its maxWidth()
-            // Its width stays the one it asked unwrapped (its max-content width, its flex base size in a row, as mygo's
+            // Its width stays the one it asked unwrapped (its max-content width, its flex base size in a row, as the reference implementation's
             // leafWidths), so the second pass shares the room as the first did and gives it the width it wraps at; only
             // its height follows its lines.
             if ($n->kind === Node::TEXT) {
@@ -110,7 +110,7 @@ final class Layout
             $cols = $n->adaptiveTracks($n->w - $n->padL() - $n->padR());
             if (count($cols) !== count($n->gridCols)) { $n->gridCols = $cols; self::$refitted = true; return true; }
         }
-        // A wrapping row arranged at another width than it was measured at, as one given none (wrap(0)) or last frame's: its lines at this width, and so its height, in this frame (mygo's Wrap).
+        // A wrapping row arranged at another width than it was measured at, as one given none (wrap(0)) or last frame's: its lines at this width, and so its height, in this frame.
         $wrapped = $n->wraps && $n->w > 0 && abs($n->w - $n->wrapWidth) > 0.5;
         if ($wrapped) { $n->wrapWidth = $n->w; }
         if ($n->kids !== []) {
@@ -119,7 +119,7 @@ final class Layout
         return $wrapped;
     }
 
-        /** Scrolls the nodes of $root with ids $ids into view, in that order (mygo's revealAll). @param list<int> $ids */
+        /** Scrolls the nodes of $root with ids $ids into view, in that order. @param list<int> $ids */
     private static function revealAll(Node $root, array $ids): void
     {
         $found = [];
@@ -144,11 +144,11 @@ final class Layout
     /**
      * Scrolls the containers around the last node of $chain (its ancestors
      * from the root, then it), innermost first, as little as shows its box,
-     * arranging each one scrolled again (mygo's reveal). The text inside a
+     * arranging each one scrolled again. The text inside a
      * paragraph shows by its paragraph; a node with an app's text input
      * client (a code editor), by its caret's box, as the client gives it:
      * the text it edits may be taller than the view, as an editor as high
-     * as its lines in a scroll view (mygo's clientCaret). Fields reveal
+     * as its lines in a scroll view. Fields reveal
      * their whole box, and scroll their caret into view themselves.
      * @param non-empty-list<Node> $chain
      */
@@ -206,7 +206,7 @@ final class Layout
         return [$x, $y, max($w, 1.0), $h];
     }
 
-    /** The offset that shows what spans [pos, pos + size) of a container's content in its viewport [0, view), scrolled by off, moving as little as it can: what is larger than the viewport shows from its start (mygo's nearest). */
+    /** The offset that shows what spans [pos, pos + size) of a container's content in its viewport [0, view), scrolled by off, moving as little as it can: what is larger than the viewport shows from its start. */
     private static function nearest(float $off, float $pos, float $size, float $view): float
     {
         $start = $pos - $off; $end = $pos + $size - $off;
@@ -260,7 +260,7 @@ final class Layout
     {
         if ($n->kind === Node::RICH) { // laid out at the width it wraps at, unless given a size
             $l = $n->textLayout();
-            if ($n->fw <= 0) { $n->fw = $n->autoWrap && $n->wrapWidth !== null ? max($l->width, $n->wrapWidth) : $l->width; } // wrapped at the width it was given: as wide as that, not its widest line, as a box of text in CSS (mygo's)
+            if ($n->fw <= 0) { $n->fw = $n->autoWrap && $n->wrapWidth !== null ? max($l->width, $n->wrapWidth) : $l->width; } // wrapped at the width it was given: as wide as that, not its widest line, as a box of text in CSS
             if ($n->fh <= 0) { $n->fh = $l->height; }
         } elseif ($n->kind === Node::TEXT && $n->metrics !== null && ($n->ts !== null || $n->maxLines > 0 || $n->noWrap || ($selects = ($n->scope !== 0 || $n->selectable) && !$n->unselectable && !$n->focusable && $n->url === null))) {
             if ($n->maxLines > 0 || $n->noWrap || ($selects ?? false) || $n->textStyle()->needsLayout()) { // selected text is laid out to find its runes
@@ -274,11 +274,11 @@ final class Layout
             }
         } elseif ($n->kind === Node::BUTTON && $n->metrics !== null) {
             if ($n->madePad !== null && $n->pads !== null) { self::repad($n); }
-            if ($n->ts !== null) { self::restyle($n); } // a label in a style of its own, as mygo's B, I, U and S buttons
+            if ($n->ts !== null) { self::restyle($n); } // a label in a style of its own, as the reference implementation's B, I, U and S buttons
             $n->metrics = null;
         } elseif (($n->kind === Node::INPUT || $n->kind === Node::TEXTAREA) && $n->metrics !== null) {
-            if ($n->ts !== null) { self::restyleField($n); } // a field in a style of its own: a launcher's query in 22 points (mygo's FontSize on a TextInput)
-            if ($n->kind === Node::INPUT && $n->pads !== null && $n->bordered) { // its own padding (mygo's on a TextInput): as high as its line and that
+            if ($n->ts !== null) { self::restyleField($n); } // a field in a style of its own: a launcher's query in 22 points
+            if ($n->kind === Node::INPUT && $n->pads !== null && $n->bordered) { // its own padding: as high as its line and that
                 $n->fh = $n->metrics->measure('X', $n->fontSize, $n->edit?->style ?? $n->style)[1] + $n->padT() + $n->padB();
             }
             $n->metrics = null;
@@ -287,12 +287,12 @@ final class Layout
             $n->mw = $n->fw;
             $n->mh = $n->fh;
             $n->minMw = $n->single ? $n->minW : ($needsMinW && $n->wrapsAtWidth() ? min($n->fw, $n->minContentWidth()) : $n->fw); // a single-line text shrinks to its min width (and shows an ellipsis), one that wraps to its widest word; other leaves keep their size
-            if (($n->kind === Node::TEXT || $n->kind === Node::RICH) && !$n->inline) { // a text's padding and border around its lines (mygo's)
+            if (($n->kind === Node::TEXT || $n->kind === Node::RICH) && !$n->inline) { // a text's padding and border around its lines
                 $px = $n->padW; $py = $n->padH;
                 $n->mw += $px; $n->mh += $py; $n->minMw += $px;
             }
             $n->natW = $n->mw; $n->natH = $n->mh;
-            $n->mw = max($n->mw, $n->minW); $n->mh = max($n->mh, $n->minH); // a leaf's least size too, as a slider's (mygo's MinWidth)
+            $n->mw = max($n->mw, $n->minW); $n->mh = max($n->mh, $n->minH); // a leaf's least size too, as a slider's
             if ($n->minSet) { $n->minMw = max($n->minMw, $n->minW); }
             return;
         }
@@ -317,7 +317,7 @@ final class Layout
             $cnt++;
             if ($n->dir === Node::ROW) {
                 $kw = $k->mw;
-                if ($k->basis !== null) { // an item that cannot grow takes no more than its flex base size, one that cannot shrink no less, neither below its least (CSS flexbox §9.9.1, mygo's 269e2f9)
+                if ($k->basis !== null) { // an item that cannot grow takes no more than its flex base size, one that cannot shrink no less, neither below its least (CSS flexbox §9.9.1, the reference implementation's 269e2f9)
                     $kmx = $k->marW;
                     $b = max(min($k->basis, $k->maxW), $k->minSet ? $k->minW : 0.0, $k->padW) + $kmx; // the basis, as arrangeFlex's, is the box's, without its margins
                     if ($k->grow == 0) { $kw = max(min($kw, $b), $k->minMw); }
@@ -338,7 +338,7 @@ final class Layout
         [$padMain, $padCross] = $n->dir === Node::ROW ? [$n->padW, $n->padH] : [$n->padH, $n->padW];
         $main += $gap * max(0, $cnt - 1) + $padMain;
         $cross += $padCross;
-        if ($n->wraps && $n->wrapWidth > 0) { // a wrapping row: as high as its lines; as wide as its children in one line (its max-content width, mygo's measureIntrinsic), so its width never follows where it wrapped
+        if ($n->wraps && $n->wrapWidth > 0) { // a wrapping row: as high as its lines; as wide as its children in one line (its max-content width, the reference implementation's measureIntrinsic), so its width never follows where it wrapped
             $cross = $padCross;
             foreach (self::lines($n, $n->wrapWidth - $padMain) as $i => $line) {
                 $lh = 0.0;
@@ -348,7 +348,7 @@ final class Layout
             }
         }
         if ($n->scroll instanceof ListState && $n->dir === Node::COLUMN && ($n->maxH < INF || $n->sizedByRows)) {
-            // A list in a scrolling container, or bounded by a largest height, is as high as its rows, the rest as estimated (mygo's list sized by its rows); elsewhere it takes the room it is given, as columns here shrink nothing.
+            // A list in a scrolling container, or bounded by a largest height, is as high as its rows, the rest as estimated (the reference implementation's list sized by its rows); elsewhere it takes the room it is given, as columns here shrink nothing.
             $l = $n->scroll;
             $main += max(0, $l->count - $l->first - $cnt) * ($l->estimate + $l->rowGap);
         } elseif ($n->scroll !== null && !($n->absolute && $n->attachTarget !== null)) { // a scrolling container takes the room it is given on the axes it scrolls; a popover's is as large as its content, then cut to the window's room (roomAlong)
@@ -364,7 +364,7 @@ final class Layout
         $n->minMw = $n->minSet ? $n->minW : max(min($n->minMw, $n->mw), $n->minW); // a least width set replaces its content's
     }
 
-    /** A button given a padding of its own (padding()): as much bigger or smaller as it is than the one it was made with, on each side not given a size, as mygo's Padding on a button. */
+    /** A button given a padding of its own (padding()): as much bigger or smaller as it is than the one it was made with, on each side not given a size, as the reference implementation's Padding on a button. */
     private static function repad(Node $n): void
     {
         [[$t, $r, $b, $l], [$w, $h]] = $n->madePad;
@@ -415,7 +415,7 @@ final class Layout
     /**
      * Places $n in the box ($x, $y, $w, $h) its parent gives it, its margins
      * included: inside them, an automatic margin taking the room the node
-     * does not need on its side (mygo's margins); then what is inside it.
+     * does not need on its side; then what is inside it.
      */
     public static function arrange(Node $n, float $x, float $y, float $w, float $h): void
     {
@@ -440,7 +440,7 @@ final class Layout
         $n->laid = true;
         if ($n->bleed !== null) { $n->bleedBy = self::intoSafeArea($n->bleed, $x, $y, $w, $h); }
         if ($n->kind === Node::RICH && $n->wrapWidth === null && ($n->rtl || ($n->textStyle()->align ?? Node::START) !== Node::START) && $w - $n->padL() - $n->padR() > $n->textLayout()->width + 0.5) {
-            $n->alignWidth = $w - $n->padL() - $n->padR(); // stretched wider than its lines: laid out across the box, so that they go where the alignment and the direction put them (mygo lays a text out at its width)
+            $n->alignWidth = $w - $n->padL() - $n->padR(); // stretched wider than its lines: laid out across the box, so that they go where the alignment and the direction put them (the reference implementation lays a text out at its width)
             $n->layout = null;
         }
         if ($n->kind === Node::RICH && $n->kids !== []) {
@@ -468,7 +468,7 @@ final class Layout
         $pw = $n->padW; $ph = $n->padH; // the content's left and top, and the room the edges take
         $cw = $w - $pw; $ch = $h - $ph;
         if ($cnt === 0) {
-            if ($n->scroll instanceof ScrollState) { // nothing to scroll: at the start (mygo's TrackScroll keeps the offset within the content)
+            if ($n->scroll instanceof ScrollState) { // nothing to scroll: at the start (the reference implementation's TrackScroll keeps the offset within the content)
                 $s = $n->scroll;
                 $s->x = $s->y = $s->maxX = $s->maxY = 0.0;
                 $s->viewport = $ch; $s->viewportW = $cw;
@@ -479,17 +479,17 @@ final class Layout
             $colAt = []; $rowAt = []; // where each track starts
             for ($c = 0, $p = $x + $px; $c < count($cols); $c++) { $colAt[$c] = $p; $p += $cols[$c] + $gx; }
             for ($r = 0, $p = $y + $py; $r < count($rows); $r++) { $rowAt[$r] = $p; $p += $rows[$r] + $gy; }
-            $size = function (array $it) use ($n, $cols, $rows, $gx, $gy): array { // an item's area, and its size there: its percentages of the area, as in CSS (mygo's 813ee46)
+            $size = function (array $it) use ($n, $cols, $rows, $gx, $gy): array { // an item's area, and its size there: its percentages of the area, as in CSS
                 [$k, $c, $r, $cs, $rs] = $it;
                 $aw = $gx * ($cs - 1); for ($j = $c; $j < $c + $cs; $j++) { $aw += $cols[$j]; }
                 $ah = $gy * ($rs - 1); for ($j = $r; $j < $r + $rs; $j++) { $ah += $rows[$j]; }
-                $a = $k->self !== Node::AUTO ? $k->self : ($n->align !== Node::AUTO ? $n->align : Node::STRETCH); // alignSelf, else the grid's align (mygo's AlignItems), else stretched
-                $j = $k->justifySelf !== Node::AUTO ? $k->justifySelf : ($n->justifyItems !== Node::AUTO ? $n->justifyItems : Node::STRETCH); // mygo's gridJustify
-                // Automatic margins take the room the child leaves in its area, which it is not stretched over, before alignment does (mygo's gridPlaceIn); right to left, the columns mirror the area, so its sides swap.
+                $a = $k->self !== Node::AUTO ? $k->self : ($n->align !== Node::AUTO ? $n->align : Node::STRETCH); // alignSelf, else the grid's align, else stretched
+                $j = $k->justifySelf !== Node::AUTO ? $k->justifySelf : ($n->justifyItems !== Node::AUTO ? $n->justifyItems : Node::STRETCH); // the reference implementation's gridJustify
+                // Automatic margins take the room the child leaves in its area, which it is not stretched over, before alignment does; right to left, the columns mirror the area, so its sides swap.
                 [$ml, $mr] = $n->rtl ? [$k->margins[1], $k->margins[3]] : [$k->margins[3], $k->margins[1]];
                 if (is_infinite($ml) || is_infinite($mr)) { $j = self::autoPlace($ml, $mr); }
                 if (is_infinite($k->margins[0]) || is_infinite($k->margins[2])) { $a = self::autoPlace($k->margins[0], $k->margins[2]); }
-                $kh = $k->hPct !== null ? $k->hPct * $ah : ($a === Node::STRETCH && $k->fh <= 0 ? $ah : $k->mh); // a size of its own is kept (mygo: an explicit size is not stretched)
+                $kh = $k->hPct !== null ? $k->hPct * $ah : ($a === Node::STRETCH && $k->fh <= 0 ? $ah : $k->mh); // a size of its own is kept (the reference implementation: an explicit size is not stretched)
                 $kw = $k->wPct !== null ? $k->wPct * $aw : ($j === Node::STRETCH && ($k->fw <= 0 || $k->kind === Node::TEXT) ? $aw : $k->mw); // a text's fw is what it measured, not a size given
                 return [$aw, $ah, $a, $j, self::clampW($k, $kw, $aw), self::clampH($k, $kh, $ah)];
             };
@@ -558,7 +558,7 @@ final class Layout
         foreach ($n->kids as $k) { self::move($k, $dx, $dy); }
     }
 
-    /** Arranges the children of a row or column that does not wrap, $kids those in the flow: CSS flexbox's (mygo's flexLayout) within myphp's measures. @param list<Node> $kids */
+    /** Arranges the children of a row or column that does not wrap, $kids those in the flow: CSS flexbox's within myphp's measures. @param list<Node> $kids */
     private static function arrangeFlex(Node $n, array $kids, float $x, float $y, float $w, float $h): void
     {
         $cnt = count($kids);
@@ -570,7 +570,7 @@ final class Layout
         $cw = $w - $pw; $ch = $h - $ph;
         $viewW = $cw; // the box a right-to-left node mirrors its children in
         $wide = $n->scroll instanceof ListState && $n->rowMinW > 0;
-        if ($wide) { $cw = max($cw, $n->rowMinW); } // rows wider than the list scroll sideways (mygo's RowWidth)
+        if ($wide) { $cw = max($cw, $n->rowMinW); } // rows wider than the list scroll sideways
         $avail = ($row ? $cw : $ch) - $gap * ($cnt - 1);
         $align = $n->align === Node::AUTO ? ($row ? Node::CENTER : Node::STRETCH) : $n->align;
         // Each child's size along the axis to start from, its margins included, and the least and largest it may take.
@@ -578,12 +578,12 @@ final class Layout
         foreach ($kids as $i => $k) {
             [$mx, $my] = [$k->marW, $k->marH];
             $a = $k->self === Node::AUTO ? $align : $k->self;
-            // The flex base size, before the least and largest, which only its hypothetical size is clamped by (CSS flexbox §9.2, mygo's 269e2f9); its margins included.
+            // The flex base size, before the least and largest, which only its hypothetical size is clamped by (CSS flexbox §9.2, the reference implementation's 269e2f9); its margins included.
             if ($row) {
                 $b = ($k->basisPct !== null ? $k->basisPct * $cw : ($k->basis ?? ($k->wPct !== null ? $k->wPct * $cw : $k->natW))) + $mx;
                 $lo[$i] = $k->minWPct !== null ? $k->minWPct * $cw + $mx : $k->minMw;
                 $hi[$i] = ($k->maxWPct !== null ? min($k->maxWPct * $cw, $k->maxW) : $k->maxW) + $mx;
-                // The content's least width was measured where a maximum that is a percentage of this row does not resolve: it binds here, as CSS clamps the content-based minimum by the max size; a least width the node asked for itself still wins (mygo's bbcc7b7).
+                // The content's least width was measured where a maximum that is a percentage of this row does not resolve: it binds here, as CSS clamps the content-based minimum by the max size; a least width the node asked for itself still wins.
                 if ($k->minWPct === null && !$k->minSet) { $lo[$i] = min($lo[$i], $hi[$i]); }
                 $pads[$i] = $k->padW + $mx;
             } else {
@@ -667,7 +667,7 @@ final class Layout
                     $n->context?->runtime?->changed(); // moved past the rows built: another pass builds them
                 }
             }
-            if ($s->aligning !== null && isset($kids[$k = $s->aligning[0] - $s->first])) { // a row to show in the middle or at the bottom, measured now (mygo's ScrollTo)
+            if ($s->aligning !== null && isset($kids[$k = $s->aligning[0] - $s->first])) { // a row to show in the middle or at the bottom, measured now
                 self::$aligned[] = [$s, $s->aligning, $s->shownRow, $s->shownTop, $s->lag, $s->grew];
                 $top = 0.0; $all = 0.0;
                 foreach ($kids as $i => $kid) { if ($i < $k) { $top += $kid->mh + $gap; } $all += $kid->mh + ($i > 0 ? $gap : 0); }
@@ -682,7 +682,7 @@ final class Layout
                 if ($s->glides && isset($kids[$j = $s->shownRow - $s->first])) { // the end moved: the rows stay where they showed, and glide up from there
                     $top2 = 0.0;
                     for ($i = 0; $i < $j; $i++) { $top2 += $kids[$i]->mh + $gap; }
-                    $d = $s->shownTop - ($top2 - $off) + ($wasViewport > 0 ? $ch - $wasViewport : 0.0); // the end moving in the list, not the list's bottom moving (mygo's GlideOnShrink, GlideOnWindowResize)
+                    $d = $s->shownTop - ($top2 - $off) + ($wasViewport > 0 ? $ch - $wasViewport : 0.0); // the end moving in the list, not the list's bottom moving (the reference implementation's GlideOnShrink, GlideOnWindowResize)
                     if (abs($d) > 0.01 && !$s->went) { $s->lag += $d; $s->grew = true; }
                 }
                 [$s->offset, $s->row, $s->aligning] = [$off, $s->first, null];
@@ -694,30 +694,30 @@ final class Layout
             $cy -= $s->offset - $s->lag; // a glide to the end on its way: below its place
             $s->gap = max(0.0, $ch - ($used + $gap * ($cnt - 1) - $s->offset));
             $s->atEnd = $s->first + $cnt >= $s->count && $used + $gap * ($cnt - 1) - $s->offset <= $ch + 0.5;
-            $top = -$s->offset; [$vf, $vl] = [0, -1]; // the rows some of which show (mygo's Visible)
+            $top = -$s->offset; [$vf, $vl] = [0, -1]; // the rows some of which show
             foreach ($s->count > 0 ? $kids : [] as $i => $k) {
                 if ($top + $k->mh > 0 && $top < $ch) { if ($vl < $vf) { $vf = $s->first + $i; } $vl = $s->first + $i; }
                 $top += $k->mh + $gap;
             }
             if ($s->showed($vf, $vl)) { $n->context?->runtime?->changed(); } // what read them builds again with these
             if ($s->gap > 0 && $s->first + $cnt < $s->count) {
-                $n->context?->runtime?->changed(); // rows far shorter than estimated fell short of the view: another pass builds more, so the frame shows no gap (mygo's buildLate)
+                $n->context?->runtime?->changed(); // rows far shorter than estimated fell short of the view: another pass builds more, so the frame shows no gap
             }
             if ($s->first + $cnt >= $s->count && $s->first === 0) {
                 $s->gap = 0.0; // every row is built and they are short of the view: nothing can fill it
                 $short = $ch - ($used + $gap * ($cnt - 1));
-                if ($short > 0 && $s->count > 0 && ($n->justify === Node::END || $n->justify === Node::CENTER)) { // what shows without rows stays at the top, as mygo's
-                    $cy += $n->justify === Node::END ? $short : $short / 2; // rows short of the view at its end, as a chat's (mygo's Justify)
+                if ($short > 0 && $s->count > 0 && ($n->justify === Node::END || $n->justify === Node::CENTER)) { // what shows without rows stays at the top, as the reference implementation's
+                    $cy += $n->justify === Node::END ? $short : $short / 2; // rows short of the view at its end, as a chat's
                 }
             }
             $flexible = false;
         }
         [$rowX, $rowW] = [$cx, $cw]; // where a list's rows start across, and their width
         $f = $n->followX !== null ? $n->followX->scroll : null; // not `?->`: the tracing JIT once read `scroll` of a null `followX` here (docs/architecture.md, v1.56)
-        if ($f instanceof ScrollState || $f instanceof ListState) { // the content goes sideways with another's (mygo's ScrollWith)
+        if ($f instanceof ScrollState || $f instanceof ListState) { // the content goes sideways with another's
             if ($n->rtl) { $scrollRtl = ($scrollRtl ?? 0.0) + $f->x; } else { $cx -= $f->x; }
         }
-        // The sizes along the axis: grown into the room left, or, in a row, shrunk where they overflow it, none past its least or largest (mygo's resolveFlexible).
+        // The sizes along the axis: grown into the room left, or, in a row, shrunk where they overflow it, none past its least or largest.
         $main = [];
         foreach ($kids as $i => $k) { $main[$i] = max($lo[$i], min($base[$i], $hi[$i])); }
         $growing = $used < $avail;
@@ -741,7 +741,7 @@ final class Layout
             [$start, $between] = self::justifyOffsets($n->justify, $free, $cnt);
             if ($row) { $cx += $start; } else { $cy += $start; }
         }
-        // The children lined up by their baselines, laid out first to find them (mygo's 4dc371f): how far below the line's top each goes; a row's child's size, along it as resolved, across as its alignment and its own say.
+        // The children lined up by their baselines, laid out first to find them: how far below the line's top each goes; a row's child's size, along it as resolved, across as its alignment and its own say.
         $lift = $row && self::asksBaseline($align, $kids) ? self::lineUp($n, $kids, $align, function (int $i, Node $k) use ($main, $autos, $align, $ch): array {
             $a = $k->self === Node::AUTO ? $align : $k->self;
             if ($k->mh <= 0) { $a = Node::STRETCH; }
@@ -753,7 +753,7 @@ final class Layout
             } elseif ($k->aspect > 0 && $k->fh <= 0) {
                 $kh = ($main[$i] - $mx) / $k->aspect + $my;
             } else {
-                $kh = $autoCross || ($a === Node::STRETCH && ($k->fh <= 0 || ($k->kind === Node::BUTTON && !$k->sizedH))) ? $ch : $k->mh; // a size of its own is kept (mygo: an explicit size is not stretched); a button's measured one is not its own
+                $kh = $autoCross || ($a === Node::STRETCH && ($k->fh <= 0 || ($k->kind === Node::BUTTON && !$k->sizedH))) ? $ch : $k->mh; // a size of its own is kept (the reference implementation: an explicit size is not stretched); a button's measured one is not its own
             }
             return [$kw, self::clampH($k, $kh, $ch)];
         }) : [];
@@ -782,7 +782,7 @@ final class Layout
                 } elseif ($k->aspect > 0 && $k->fh <= 0) {
                     $kh = ($main[$i] - $mx) / $k->aspect + $my;
                 } else {
-                    $kh = $autoCross || ($a === Node::STRETCH && ($k->fh <= 0 || ($k->kind === Node::BUTTON && !$k->sizedH))) ? $ch : $k->mh; // a size of its own is kept (mygo: an explicit size is not stretched); a button's measured one is not its own
+                    $kh = $autoCross || ($a === Node::STRETCH && ($k->fh <= 0 || ($k->kind === Node::BUTTON && !$k->sizedH))) ? $ch : $k->mh; // a size of its own is kept (the reference implementation: an explicit size is not stretched); a button's measured one is not its own
                 }
                 $kh = self::clampH($k, $kh, $ch); // as $rowSize, inline: a closure call a child was a hot spot
                 // Reversed, or right to left (not both), the same place counted from the right.
@@ -806,7 +806,7 @@ final class Layout
             }
         }
         if ($n->pinned !== null && $n->scroll instanceof ListState) {
-            // The header of the section at the top stays there while its rows scroll under it, until the next header pushes it away (mygo's pinHeader).
+            // The header of the section at the top stays there while its rows scroll under it, until the next header pushes it away.
             $p = $n->pinned;
             [$px0, $pw0, $ph0, $flowY] = $p->absolute ? [$rowX, $rowW, $p->mh, -INF] : [$p->x, $p->w, $p->h, $p->y];
             $stop = $n->pinStop !== null ? $n->pinStop->y - $ph0 : INF;
@@ -854,7 +854,7 @@ final class Layout
     /**
      * Grows the children into $space, or shrinks them where they overflow
      * it, none past its least ($lo) or largest ($hi) size (CSS flexbox
-     * §9.7, mygo's resolveFlexible): growing by their grow factors,
+     * §9.7, the reference implementation's resolveFlexible): growing by their grow factors,
      * shrinking by their shrink factors times their sizes less their
      * padding, border and margins ($pads); those clamped the way the total
      * moved are frozen (by their least or by their largest, the least
@@ -896,7 +896,7 @@ final class Layout
         return $main;
     }
 
-    /** Where the first of $n children goes, and the room added between them, for $free room along the axis (mygo's justifyOffsets). @return array{0: float, 1: float} */
+    /** Where the first of $n children goes, and the room added between them, for $free room along the axis. @return array{0: float, 1: float} */
     private static function justifyOffsets(int $j, float $free, int $n): array
     {
         return match ($j) {
@@ -909,7 +909,7 @@ final class Layout
         };
     }
 
-    /** How far the insets of a node in the flow move it from where the layout put it, in a content box $cw × $ch: left over right, unless right to left (mygo's relative). @return array{0: float, 1: float} */
+    /** How far the insets of a node in the flow move it from where the layout put it, in a content box $cw × $ch: left over right, unless right to left. @return array{0: float, 1: float} */
     private static function relative(Node $k, float $cw, float $ch): array
     {
         if ($k->insets === [null, null, null, null]) { return [0.0, 0.0]; }
@@ -921,7 +921,7 @@ final class Layout
     }
 
     /**
-     * Places an absolute child $k of $n in $n's padding box (mygo's
+     * Places an absolute child $k of $n in $n's padding box (the reference implementation's
      * layoutAbsolute): its insets, both of a pair setting its size between
      * them, else its own size; right to left, one with neither left nor
      * right goes to the right. One attached goes on a point of the box, or
@@ -934,7 +934,7 @@ final class Layout
             $k->invisible = true;
             return;
         }
-        [$bt, $br, $bb, $bl] = [$n->borderSide(0), $n->borderSide(1), $n->borderSide(2), $n->borderSide(3)]; // the padding box, inside the border all round as border() makes it too (mygo's)
+        [$bt, $br, $bb, $bl] = [$n->borderSide(0), $n->borderSide(1), $n->borderSide(2), $n->borderSide(3)]; // the padding box, inside the border all round as border() makes it too
         $bx = $n->x + $bl; $by = $n->y + $bt;
         $pw = $n->w - $br - $bl; $ph = $n->h - $bt - $bb;
         if (($on = $k->placeOn) !== null) { [$bx, $by, $pw, $ph] = [$on->x, $on->y, $on->w, $on->h]; } // on a sibling, where this frame lays it out
@@ -983,7 +983,7 @@ final class Layout
         self::arrange($k, $bx + $kx, $by + $ky, $iw + $mx, $ih + $my);
     }
 
-    /** The box target $tg, laid out under $from, shows over in the window, through its transforms and those around it (mygo's visual bounds). @return array{0: float, 1: float, 2: float, 3: float} */
+    /** The box target $tg, laid out under $from, shows over in the window, through its transforms and those around it. @return array{0: float, 1: float, 2: float, 3: float} */
     private static function shownIn(Node $from, Node $tg): array
     {
         $world = self::worldTo($from, $tg, Affine::identity());
@@ -1048,7 +1048,7 @@ final class Layout
      * The most a box attached to a target (from $t0, $tsize long) can be
      * along an axis of the window, $limit long, and stay in it, 4 points
      * from its edges: the target's larger side for one placed $beside it,
-     * else the window (mygo's roomAlong).
+     * else the window.
      */
     private static function roomAlong(float $t0, float $tsize, bool $beside, float $margins, float $limit): float
     {
@@ -1061,7 +1061,7 @@ final class Layout
      * its point at fraction $self on the target's (from $t0, $tsize long)
      * at fraction $at, moved by $off: on the other side of the target, or
      * the other way along it, where that overflows the window less, then
-     * moved into it, 4 points from its edges (mygo's alongTarget).
+     * moved into it, 4 points from its edges.
      */
     private static function alongTarget(float $t0, float $tsize, float $at, float $self, float $size, float $off, float $limit): float
     {
@@ -1079,7 +1079,7 @@ final class Layout
     }
 
     /**
-     * The sizes of a grid's columns and rows, mygo's sizeTracks for children
+     * The sizes of a grid's columns and rows, the reference implementation's sizeTracks for children
      * placed row by row, each in one cell: fixed tracks their points, fit
      * tracks the largest content in them, fr tracks sharing what is left of
      * $availW (or $availH) — or, with no room known (INF), the largest share
@@ -1090,7 +1090,7 @@ final class Layout
     {
         [$items, $nc, $nr] = self::gridPlace($n);
         $cols = self::sizeTracks($n->gridCols, $nc, $availW, $n->gapX ?? $n->gap, array_map(fn($it) => [$it[1], $it[3], max($it[0]->mw, $it[0]->minW)], $items)); // at least its least width
-        // An item lined up by its baseline asks for the room above it that lines it up with its row's (mygo's 4dc371f).
+        // An item lined up by its baseline asks for the room above it that lines it up with its row's.
         $align = $n->align !== Node::AUTO ? $n->align : Node::STRETCH;
         $lifts = []; $rowBase = [];
         foreach (self::asksBaseline($align, $n->kids) ? $items : [] as $j => [$k, , $r, , $rs]) {
@@ -1103,7 +1103,7 @@ final class Layout
     }
 
     /**
-     * Places the in-flow children of a grid in its cells, mygo's gridPlace
+     * Places the in-flow children of a grid in its cells, the reference implementation's gridPlace
      * as CSS does: those placed in both directions first, then those given
      * a row, then the others in order, a cursor going row by row and
      * skipping cells taken (a span wider than the grid's columns widens it).
@@ -1163,7 +1163,7 @@ final class Layout
     /**
      * Sizes $count tracks along an axis, of which $tracks are set, with the
      * room $avail (INF when unknown) and $gap between them, from what the
-     * items ask: [start, span, size] each — mygo's sizeTracks, with an
+     * items ask: [start, span, size] each — the reference implementation's sizeTracks, with an
      * item's min and max content the same size. Fit tracks take what the
      * items spanning one alone ask, then items spanning several fit
      * tracks (none fr) spread what they lack over them; fr tracks share
@@ -1205,14 +1205,14 @@ final class Layout
         return $sizes;
     }
 
-    /** The children of a wrapping row by line: a child overflowing $avail starts the next (mygo's flex wrap). */
+    /** The children of a wrapping row by line: a child overflowing $avail starts the next. */
     private static function lines(Node $n, float $avail): array
     {
         $lines = []; $line = []; $used = 0.0; $gap = $n->mainGap();
         foreach ($n->kids as $k) {
             if ($k->absolute || $k->hidden) { continue; }
             [$base, $lo, $hi] = self::lineSizes($k, $avail);
-            $hyp = max($lo, min($base, $hi)); // its flex base size, its basis's or its content's, within its least and largest (mygo's hypothetical size)
+            $hyp = max($lo, min($base, $hi)); // its flex base size, its basis's or its content's, within its least and largest
             if ($line !== [] && $used + $gap + $hyp > $avail) { $lines[] = $line; $line = []; $used = 0.0; }
             $used += ($line === [] ? 0 : $gap) + $hyp; $line[] = $k;
         }
@@ -1240,7 +1240,7 @@ final class Layout
             if ($k->mh <= 0) { $a = Node::STRETCH; }
             [$kw, $kh] = $size($i, $k);
             [$dx, $dy] = self::relative($k, $w, $h);
-            $kx = ($n->rtl !== $n->reverse ? 2 * $x + $w - $cx - $kw : $cx) + $dx; // right to left, or reversed, from the right (mygo's flipMain)
+            $kx = ($n->rtl !== $n->reverse ? 2 * $x + $w - $cx - $kw : $cx) + $dx; // right to left, or reversed, from the right
             if (isset($lift[$i])) { self::move($k, $kx, $y + $lift[$i] + $dy); } else { self::arrange($k, $kx, $y + self::across($a, $h, $kh) + $dy, $kw, $kh); }
             $cx += $kw + $gap + $between;
         }
@@ -1268,7 +1268,7 @@ final class Layout
         $base = $k->basisPct !== null ? $k->basisPct * $w : ($k->basis !== null ? $k->basis + $mx : ($k->wPct !== null ? $k->wPct * $w + $mx : $k->mw));
         $lo = $k->minWPct !== null ? $k->minWPct * $w + $mx : $k->minMw;
         $hi = ($k->maxWPct !== null ? min($k->maxWPct * $w, $k->maxW) : $k->maxW) + $mx;
-        if ($k->minWPct === null && !$k->minSet) { $lo = min($lo, $hi); } // the content's least width bound by the largest, as arrangeFlex's (mygo's bbcc7b7)
+        if ($k->minWPct === null && !$k->minSet) { $lo = min($lo, $hi); } // the content's least width bound by the largest, as arrangeFlex's
         return [$base, $lo, $hi];
     }
 
@@ -1282,7 +1282,7 @@ final class Layout
      * The start and size of a node along an axis, in the room [$at, $at +
      * $room) its parent gives it with its margins: inside fixed margins, and
      * automatic ones (INF) sharing what the node, as large as it measured
-     * ($measured, its fixed margins included), leaves (mygo's margins).
+     * ($measured, its fixed margins included), leaves.
      * @return array{0: float, 1: float}
      */
     private static function inMargins(float $at, float $room, float $a, float $b, float $measured): array
@@ -1307,7 +1307,7 @@ final class Layout
 
     /**
      * Whether $k, a child of the row or grid $n, lines its baseline up with its siblings' as aligning by $align asks:
-     * not where automatic margins place it across, nor in a row wrapping in reverse, where BASELINE is START (mygo's
+     * not where automatic margins place it across, nor in a row wrapping in reverse, where BASELINE is START (the reference implementation's
      * byBaseline).
      */
     private static function byBaseline(Node $k, int $align, Node $n): bool
@@ -1317,7 +1317,7 @@ final class Layout
 
     /**
      * Lays out the children of a line of $n lined up by their baselines at the origin, at their sizes ($size gives them),
-     * and says how far below the line's top each goes so that their baselines meet (mygo's flexLayout): a child without
+     * and says how far below the line's top each goes so that their baselines meet: a child without
      * one puts its bottom there. @param array<int, Node> $kids @param Closure(int, Node): array{0: float, 1: float} $size
      * @return array<int, float>
      */
@@ -1350,7 +1350,7 @@ final class Layout
     }
 
     /**
-     * How far below the top of $n, laid out, its first baseline is, as CSS's (mygo's boxBaseline): its first line of
+     * How far below the top of $n, laid out, its first baseline is, as CSS's: its first line of
      * text's, or its first child's (in a row, its first child's aligned by its baseline), which a child without one takes
      * from its bottom; null for a node with neither text nor children.
      */
@@ -1412,7 +1412,7 @@ final class Layout
     /**
      * Lines up the first lines of text of a row's children, as a field in a form does its label's and its control's,
      * moving down those whose first line is higher; a child without text, as a switch, takes the baseline a line of
-     * the others' text centered on it would have (mygo's alignBaselines).
+     * the others' text centered on it would have.
      */
     private static function alignBaselines(Node $n): void
     {
@@ -1438,7 +1438,7 @@ final class Layout
      * How far below $e's top the baseline its row lines up on is, and whether it is a text's: its first line of text's,
      * or, where a control comes first, a line of the row's text centered on it, so that a control without text lines
      * up with its label rather than with a description under it; in a row, text comes before what is drawn beside it
-     * (mygo's anchor). @return ?array{0: float, 1: bool}
+     *. @return ?array{0: float, 1: bool}
      */
     private static function anchor(Node $e, float $ascent, float $descent): ?array
     {
@@ -1462,7 +1462,7 @@ final class Layout
         return $first;
     }
 
-    /** The ascent and descent of the first line of text in $e, as laid out, or null (mygo's firstLine). @return ?array{0: float, 1: float} */
+    /** The ascent and descent of the first line of text in $e, as laid out, or null. @return ?array{0: float, 1: float} */
     private static function firstLine(Node $e): ?array
     {
         if ($e->invisible || $e->hidden) { return null; }
@@ -1483,7 +1483,7 @@ final class Layout
         return null;
     }
 
-    /** How far below $e's top the baseline of its first line of text is, as laid out, or null for one without text (mygo's firstBaseline). */
+    /** How far below $e's top the baseline of its first line of text is, as laid out, or null for one without text. */
     private static function firstBaseline(Node $e): ?float
     {
         if ($e->invisible || $e->hidden) { return null; }

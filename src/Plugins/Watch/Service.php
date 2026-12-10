@@ -11,7 +11,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * The watch plugin's service (mygo's watch service), bound as
+ * The watch plugin's service, bound as
  * "plugin:watch": watch() watches what a page asks for and streams
  * "ready" once everything is watched, then a part per batch of events.
  *
@@ -28,7 +28,7 @@ final class Service
     /** @var array<int, CallContext> the running watches, by key, with their page: one counts against its page's quota while the page is there */
     private array $active = [];
     private int $nextActive = 0;
-    /** Starts a watch; tests replace it (mygo's factory). @var Closure(string, FileWatchOptions): FileWatcher */
+    /** Starts a watch; tests replace it. @var Closure(string, FileWatchOptions): FileWatcher */
     private Closure $factory;
 
     private Options $opts;

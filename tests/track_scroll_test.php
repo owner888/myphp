@@ -1,5 +1,5 @@
 <?php
-// A scroll container on the app's ScrollState (mygo's scroll_test.go
+// A scroll container on the app's ScrollState (the reference implementation's scroll_test.go
 // TestTrackScroll, TestTrackScrollSettles, TestTrackScrollFollowsTheEnd,
 // TestTrackScrollPerPage; myphp's TrackScroll is Node::scroll($state)):
 // the state following the wheel before the build, the app setting it,

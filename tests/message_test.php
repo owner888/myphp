@@ -1,6 +1,6 @@
 <?php
-// Messages of ICU MessageFormat (mygo's message_test.go): the fixtures
-// mygo's Go and TypeScript formatters both check (tests/i18n/messages.json),
+// Messages of ICU MessageFormat: the fixtures
+// the reference implementation's Go and TypeScript formatters both check (tests/i18n/messages.json),
 // arguments and cases, values, nesting.
 declare(strict_types=1);
 
@@ -22,7 +22,7 @@ foreach ([...$f['format'], ...$f['pseudo']] as $c) {
     if ($got !== $c['want']) { $wrong[] = json_encode($c['message'], JSON_UNESCAPED_UNICODE) . ' in ' . ($c['locale'] ?? 'en') . ' = ' . json_encode($got, JSON_UNESCAPED_UNICODE) . ', want ' . json_encode($c['want'], JSON_UNESCAPED_UNICODE); }
     if ((string)$m !== $c['message']) { $wrong[] = 'the source of ' . $c['message']; }
 }
-same([], $wrong, 'the fixtures format as mygo formats them');
+same([], $wrong, 'the fixtures format as the reference implementation formats them');
 $parsed = [];
 foreach ($f['errors'] as $s) {
     try { Message::parse($s); $parsed[] = $s; } catch (SyntaxError) {}

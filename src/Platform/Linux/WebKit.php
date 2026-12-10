@@ -9,7 +9,7 @@ use MyPHP\Platform\Unsupported;
 
 /**
  * WebKitGTK 4.1, with JavaScriptCore and libsoup 3, over an FFI instance
- * of its own (mygo's loadWebKit): GTK's (Linux\Gtk) cannot resolve them,
+ * of its own: GTK's (Linux\Gtk) cannot resolve them,
  * as dlsym searches a library and its dependencies only. GLib's, GIO's
  * and libc's functions a page needs come through it too, being its
  * dependencies. Pointers pass between the two instances as void*.
@@ -42,7 +42,7 @@ final class WebKit
         return self::$f;
     }
 
-    /** Whether WebKitGTK loads (mygo's WebViewAvailable). */
+    /** Whether WebKitGTK loads. */
     public static function available(): bool
     {
         try {

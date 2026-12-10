@@ -1,5 +1,5 @@
 <?php
-// The system's proxy for myphp's requests (mygo's netproxy_test.go): the
+// The system's proxy for myphp's requests: the
 // first proxy curl can use of the system's list, loopback hosts direct,
 // the environment deciding when it names a proxy, the system's answer
 // kept 5 seconds a scheme and host. On macOS, CFNetwork answers.

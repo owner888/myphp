@@ -1,5 +1,5 @@
 <?php
-// What a timeline of keyframes is for (mygo's examples/timeline): several
+// What a timeline of keyframes is for: several
 // values on one playhead, arranged and controlled together, as SwiftUI's
 // KeyframeTimeline sampled by a TimelineView. The card slides in as it
 // grows, its title follows it, the rows come one after another, and the

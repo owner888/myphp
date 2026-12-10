@@ -30,7 +30,7 @@ final class Image
      * What decodes its pixels again, an image fromBytes() made's (and a
      * level of one's), and whether releasePixels() let them go: they are
      * decoded again when something needs them, and go again once uploaded
-     * (mygo's decode, released).
+     * (the reference implementation's decode, released).
      * @var ?Closure(): array{w: int, h: int, pix: CData, addr: int}
      */
     private ?Closure $decode = null;
@@ -39,11 +39,11 @@ final class Image
     public bool $updated = false;
     /** @internal how many times update() gave it new pixels, which a texture a shader reads it from was made of */
     public int $version = 0;
-    /** Shows its pixels as squares when scaled up, sampled at the nearest rather than blended, as pixel art wants (mygo's Bitmap.Pixelated); its levels, smaller, stay smooth. */
+    /** Shows its pixels as squares when scaled up, sampled at the nearest rather than blended, as pixel art wants; its levels, smaller, stay smooth. */
     public bool $pixelated = false;
     /** @internal the canvas whose bitmap this is: its pixels are on the GPU (Canvas::bitmap) */
     public ?Canvas $canvas = null;
-    /** @var list<Image> the image halved once, twice…, made as a smaller showing asks (mygo's levels) */
+    /** @var list<Image> the image halved once, twice…, made as a smaller showing asks */
     private array $levels = [];
 
     private function __construct(array $decoded)
@@ -56,7 +56,7 @@ final class Image
     /**
      * Decodes a PNG, JPEG, HEIC or whatever else the system reads (Core
      * Image on macOS and iOS, AImageDecoder on Android), upright as its
-     * orientation says, at most $max pixels on a side (mygo's
+     * orientation says, at most $max pixels on a side (the reference implementation's
      * DecodeBitmap), off the main thread: in a fiber (App::go) it waits
      * while the app draws and takes events; outside one, it blocks until
      * the image is there.
@@ -259,7 +259,7 @@ final class Image
 
     /**
      * Shows $w × $h premultiplied RGBA pixels in place of the image's, for
-     * one that changes as video does (mygo's Bitmap.Update): of the same
+     * one that changes as video does: of the same
      * size, they go into the image's slot of the atlas, which the GPU
      * uploads, where a new image a frame would take a slot each; of
      * another, the image is drawn anew. Its smaller levels are made again.
@@ -288,7 +288,7 @@ final class Image
         $this->levels = [];
     }
 
-    /** The size of the image in pixels, which Context::image shows as points (mygo's Size). @return array{0: int, 1: int} */
+    /** The size of the image in pixels, which Context::image shows as points. @return array{0: int, 1: int} */
     public function size(): array
     {
         return [$this->w, $this->h];
@@ -316,7 +316,7 @@ final class Image
     /**
      * Lets go of the pixels of an image fromBytes() made, and of its
      * smaller levels, keeping the copies the GPU took: it draws as before
-     * (mygo's ReleasePixels). They are decoded again from the bytes it
+     *. They are decoded again from the bytes it
      * keeps when something needs them, as the image atlas starting over or
      * a level for drawing it smaller, and go again once uploaded; the bytes
      * cost a fraction of the pixels. An image fromPixels() made, a
@@ -380,7 +380,7 @@ final class Image
 
     /**
      * The image, or a halving of it, for showing $shrink times smaller
-     * than its pixels, as mygo's smaller: far smaller than its pixels, a
+     * than its pixels, as the reference implementation's smaller: far smaller than its pixels, a
      * level of it, so it is sampled smooth rather than aliased. Levels are
      * made once and kept.
      */

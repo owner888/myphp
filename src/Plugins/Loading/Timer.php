@@ -6,7 +6,7 @@ namespace MyPHP\Plugins\Loading;
 /**
  * How long an indicator has run, in nanoseconds of the frames' clock:
  * since $start, or $held while paused; and the shape it draws with, kept
- * from frame to frame (mygo's loading timer).
+ * from frame to frame.
  *
  * @internal Loading
  */

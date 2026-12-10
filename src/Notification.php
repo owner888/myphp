@@ -6,7 +6,7 @@ namespace MyPHP;
 use RuntimeException;
 
 /**
- * A desktop notification, as mygo's Notification. On macOS the center only
+ * A desktop notification, as the reference implementation's Notification. On macOS the center only
  * serves apps running from a bundle with an identifier (`myphp build`, not
  * `myphp dev` nor the exec launcher): ask supported() first. The first
  * show() asks the user for permission; what is shown before they answer is
@@ -23,7 +23,7 @@ final class Notification
 
     public readonly NotificationOptions $options;
 
-    /** A notification of $options, which it copies, a sender with them, its name the title when it has none (mygo's NewNotification). */
+    /** A notification of $options, which it copies, a sender with them, its name the title when it has none. */
     public function __construct(NotificationOptions $options)
     {
         $this->options = clone $options;
@@ -46,7 +46,7 @@ final class Notification
         self::$byId[$this->id] = $this;
     }
 
-    /** Calls $fn when the user clicks the notification, before App::onNotificationClick's listeners (mygo's OnClick). Returns a function that removes it. */
+    /** Calls $fn when the user clicks the notification, before App::onNotificationClick's listeners. Returns a function that removes it. */
     public function onClick(\Closure $fn): \Closure
     {
         $k = $this->next++;
@@ -72,7 +72,7 @@ final class Notification
 
     /**
      * Takes every notification of the app out of the system's notifications,
-     * on macOS those of earlier runs too (mygo's ClearNotifications): an app
+     * on macOS those of earlier runs too: an app
      * calls it as it comes to the front, so that what the user has seen in
      * the app does not wait there:
      *

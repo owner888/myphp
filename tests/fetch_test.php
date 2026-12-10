@@ -1,5 +1,5 @@
 <?php
-// The fetch plugin (mygo's plugins/fetch fetch_test.go): requests against
+// The fetch plugin: requests against
 // a local server (testdata/fetch_server.php under php -S): headers any
 // page may not set, bodies, repeated headers, big bodies in chunks,
 // redirects followed, returned or refused, schemes and the app's veto,

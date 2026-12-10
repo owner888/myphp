@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** The state of the computer's network connection (mygo's NetworkStatus). Pages get it as {"online": …, "metered": …, "type": …}. */
+/** The state of the computer's network connection. Pages get it as {"online": …, "metered": …, "type": …}. */
 final class NetworkStatus implements \JsonSerializable
 {
     public function __construct(

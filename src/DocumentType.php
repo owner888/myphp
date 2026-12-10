@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** A kind of file that Documents reads and writes (mygo's DocumentType). */
+/** A kind of file that Documents reads and writes. */
 final class DocumentType
 {
     /** @param list<string> $extensions */

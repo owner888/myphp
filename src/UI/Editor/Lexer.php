@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Editor;
 
 /**
- * A tokenizer of the languages most code is in (mygo's lexer):
+ * A tokenizer of the languages most code is in:
  * identifiers and keywords, numbers, strings with escapes and
  * interpolations, line and block comments, operators and punctuation,
  * configured per language. Its state, which fits in 40 bits so that
@@ -117,7 +117,7 @@ class Lexer implements Tokenizer
                 Token::add($st->toks, $j, $s->kind);
                 $e = $j + strlen($s->interpOpen);
                 Token::add($st->toks, $e, Token::ESCAPE);
-                if ($st->stack >> 16 === 0 && $k + 1 < 1 << 5) { // an entry holds the string's index plus one in five bits: a string past that lexes its interpolations as text (mygo's 76ccea0)
+                if ($st->stack >> 16 === 0 && $k + 1 < 1 << 5) { // an entry holds the string's index plus one in five bits: a string past that lexes its interpolations as text
                     $st->stack = ($st->stack << 8) | (($k + 1) << 3);
                     $st->mode = 0; $st->regexOK = true;
                     return $e;

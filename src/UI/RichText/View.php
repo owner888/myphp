@@ -8,7 +8,7 @@ use MyPHP\UI\{AccessNode, Context, Node, Painter, Role, Runtime, TextInputClient
 use MyPHP\UI\Editor\{Rope, RopeText};
 
 /**
- * The state of an editor (mygo's richtext view): the text it shows, which
+ * The state of an editor: the text it shows, which
  * follows its document, the layouts of its paragraphs, where it is scrolled
  * to, the selection and an input method's composition. The runtime keeps
  * it as the editor's node's local state.
@@ -19,7 +19,7 @@ final class View implements TextInputClient
 {
     use ViewEdit, ViewInput, ViewPaint, ViewIme, ViewClipboard;
 
-    /** How the next edit joins the steps of undo (mygo's editMode). */
+    /** How the next edit joins the steps of undo. */
     public const NEW_STEP = 0, TYPING_STEP = 1, SAME_STEP = 2;
     /** How many paragraphs keep their layouts out of view. */
     private const MAX_LAID = 512;
@@ -283,14 +283,14 @@ final class View implements TextInputClient
         return [$left, $right];
     }
 
-    /** Whether a paragraph of style $st is of the body's text, which Theme::$firstLineIndent and $paragraphSpacing set apart: not a heading, an item of a list or code (mygo's body). */
+    /** Whether a paragraph of style $st is of the body's text, which Theme::$firstLineIndent and $paragraphSpacing set apart: not a heading, an item of a list or code. */
     public static function body(ParagraphStyle $st): bool
     {
         return $st->heading === 0 && $st->list === ListKind::NoList && !$st->codeBlock;
     }
 
     /**
-     * How far the first line of paragraph $p goes in (mygo's firstLine): a
+     * How far the first line of paragraph $p goes in: a
      * body paragraph aligned at the start after another of the same
      * quotation and level takes Theme::$firstLineIndent, as printed prose
      * indents all but the first paragraph after a heading, a list, a
@@ -558,7 +558,7 @@ final class View implements TextInputClient
         return $this->boxes();
     }
 
-    /** The boxes of the paragraphs in view (mygo's boxes). @return list<ParagraphBox> */
+    /** The boxes of the paragraphs in view. @return list<ParagraphBox> */
     private function boxes(): array
     {
         $out = [];
@@ -570,7 +570,7 @@ final class View implements TextInputClient
         return $out;
     }
 
-    /** Asks for another frame when the app read the paragraphs in view and they are no longer where it read them, as painting placed them otherwise: the frame after builds the app's view with them again (mygo's moved). */
+    /** Asks for another frame when the app read the paragraphs in view and they are no longer where it read them, as painting placed them otherwise: the frame after builds the app's view with them again. */
     public function moved(): void
     {
         $d = $this->doc;

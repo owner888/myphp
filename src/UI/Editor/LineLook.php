@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** How a Decor shows a line (mygo's lineLook): colors are [rgb, alpha], alpha 0 for none. */
+/** How a Decor shows a line: colors are [rgb, alpha], alpha 0 for none. */
 final class LineLook
 {
     public function __construct(

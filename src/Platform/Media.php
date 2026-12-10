@@ -7,7 +7,7 @@ use Closure;
 use MyPHP\Media\{Player, Track};
 
 /**
- * What Media\Player asks of the system (myphp's: mygo has no player).
+ * What Media\Player asks of the system (myphp's: the reference implementation has no player).
  * The core reads Matroska, WebM, MPEG-TS, HLS and MP4 over the network in
  * PHP and keeps its packets ahead of the clock; what reads the other
  * files, what decodes and plays the packets, and what keeps the display

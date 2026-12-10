@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Editor;
 
 /**
- * The highlighter a Language uses by default (mygo's tokenHighlighter):
+ * The highlighter a Language uses by default:
  * a Tokenizer tokenizes each line from the state the line before ends
  * in, and an edit tokenizes the lines after it again until one starts in
  * the state it started in before, as TextMate grammars and Monaco do, a

@@ -6,7 +6,7 @@ namespace MyPHP\UI\RichText;
 use MyPHP\Text\Params;
 
 /**
- * Writes a Text as HTML (mygo's richtext html.go), for Text::html(), and
+ * Writes a Text as HTML, for Text::html(), and
  * the CSS and URL helpers the codecs share.
  *
  * @internal
@@ -136,7 +136,7 @@ final class HtmlWriter
     /**
      * A link's URL, or '' for one that runs a script where a browser opens
      * it: javascript:, vbscript: and data:, written as browsers read them,
-     * with spaces before and tabs or newlines within (mygo's safeLink).
+     * with spaces before and tabs or newlines within.
      */
     public static function safeLink(string $s): string
     {

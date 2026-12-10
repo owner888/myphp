@@ -9,9 +9,9 @@ use MyPHP\Audio\{Device, Mixer, Output};
 use MyPHP\Logger;
 
 /**
- * The system's audio output (mygo's output_darwin.go): an Audio Queue on
+ * The system's audio output: an Audio Queue on
  * the default output, which follows it as it changes, of 48 kHz stereo
- * 32-bit floats. mygo's queue calls back on a thread of its own; this one
+ * 32-bit floats. the reference implementation's queue calls back on a thread of its own; this one
  * calls back on the main thread's run loop, in its common modes, so that
  * PHP mixes there, Output::FRAMES at a time, as many buffers ahead as the latency keeps (Latency::buffers).
  * @internal

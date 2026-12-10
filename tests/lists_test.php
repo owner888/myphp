@@ -1,5 +1,5 @@
 <?php
-// Lists whose rows have keys (mygo's list_test.go TestListKeys,
+// Lists whose rows have keys (the reference implementation's list_test.go TestListKeys,
 // TestListKeysKeepTheChoice, TestListScrollAndRowsAboveInOneFrame,
 // TestListChoiceAtTheEnds): rows coming or going above keep the place,
 // the choice and the rows' own state with their items; a chosen item that
@@ -65,7 +65,7 @@ $h->frame();
 same(-1, $s->selected, 'the chosen item went away: no choice');
 
 // The app choosing a row of rows it changed, at the index the choice had, is not rows moving: with a selection, the
-// choice follows its item only while the selection still holds it (mygo's TestListKeysAppChoiceAtTheSameIndex).
+// choice follows its item only while the selection still holds it.
 $ids = ['notes', 'plan'];
 $s = new ListState(); $s->selected = 0; $s->selection = new Selection(); $s->selection->add('notes');
 $s->key = function (int $i) use (&$ids) { return $ids[$i]; };
@@ -89,7 +89,7 @@ $ids = ['a', 'b', 'icon', 'minutes', 'plan'];
 $h->frame();
 same(3, $s->selected, 'rows coming above a choice the app keeps still move the cursor with it');
 
-// A keyed list with keepOffset sorted again stays where it is scrolled, as the choice and the row Shift chooses from follow their items; without it, it goes along with the item at its top (mygo's TestListKeepOffset).
+// A keyed list with keepOffset sorted again stays where it is scrolled, as the choice and the row Shift chooses from follow their items; without it, it goes along with the item at its top.
 $ids = range(1000, 1199);
 $s = new ListState(); $s->selected = -1; $s->selection = new Selection(); $s->keepOffset = true;
 $s->key = function (int $i) use (&$ids) { return $ids[$i]; };
@@ -136,7 +136,7 @@ $h->input->push(['scroll', 100, 100, 0, -10]);
 $h->frame();
 same($was[1] - 10, $h->rect($h->byText('Item 1101'))[1], '50 rows above and the wheel 10 points down: item 1101 went up 10');
 
-// The focus and the shortcuts of a list's state follow the list built in the current pass (mygo's lifetime_test.go TestListStateFocusAndShortcutsFollowCurrentBuild).
+// The focus and the shortcuts of a list's state follow the list built in the current pass.
 $s = new ListState();
 $show = true; $asked = true; $listKeys = 0; $windowKeys = 0; $rowFocused = false; $early = false; $hiddenActs = false; $list = null;
 $h = new Headless(function (Context $c) use ($s, &$show, &$asked, &$listKeys, &$windowKeys, &$rowFocused, &$early, &$hiddenActs, &$list) {
@@ -169,7 +169,7 @@ $show = true; $h->frame(); $h->frame();
 $h->shortcut('k', Key::COMMAND);
 check(!$asked && $rowFocused && $listKeys === 2 && $windowKeys === 1, 'the list back takes the focus and its shortcut');
 
-// Without rows, what the list shows instead (mygo's TestListEmpty); one state shows one list.
+// Without rows, what the list shows instead; one state shows one list.
 $n = 0; $s = new ListState();
 $h = new Headless(function (Context $c) use (&$n, $s) {
     $c->column(0, 0, 1);
@@ -189,7 +189,7 @@ $h = new Headless(function (Context $c) use ($s, &$twice) {
 $h->frame(1);
 same('a ListState shown by two lists', $twice, 'two lists of one state in a pass');
 
-// A chat read upward from its end, the rows above never measured, every fifth ten times as tall: each step of the wheel moves the rows by the step (mygo's TestListScrollsByTheStepIntoRowsNotMeasured).
+// A chat read upward from its end, the rows above never measured, every fifth ten times as tall: each step of the wheel moves the rows by the step.
 $s = new ListState();
 $h = new Headless(function (Context $c) use ($s) {
     $c->column(0, 0, 1);
@@ -222,7 +222,7 @@ for ($f = 0; $f < 60; $f++) { $ls->scrollBy(37); $h->frame(1); }
 gc_collect_cycles();
 same(0, gc_status()["collected"] - $gcBefore, 'nothing left for the collector');
 
-// The rows a list showed, and whether it showed its end (mygo's Visible and AtEnd): a view reading them, as one loading more near the end does, builds again when they change.
+// The rows a list showed, and whether it showed its end: a view reading them, as one loading more near the end does, builds again when they change.
 $s = new ListState();
 $seen = [];
 $h = new Headless(function (Context $c) use ($s, &$seen) {
@@ -239,8 +239,8 @@ $s->scrollToEnd(); $h->frame(3);
 same([90, 99], $s->visible(), 'scrolled to its end: the last rows');
 check($s->atEnd(), 'at its end');
 
-// The chosen row as mygo's Selected shows it: filled with the accent, focused or not, its text in the accent's text color;
-// a color the row's content gives itself stays (mygo's TextColor over the inherited).
+// The chosen row as the reference implementation's Selected shows it: filled with the accent, focused or not, its text in the accent's text color;
+// a color the row's content gives itself stays.
 $s = new ListState(); $s->selected = 1;
 $h = new Headless(function (Context $c) use ($s) {
     $c->list($s, 3, function (int $i) use ($c) {

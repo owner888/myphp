@@ -6,7 +6,7 @@ namespace MyPHP\UI\RichText;
 use Closure;
 
 /**
- * What an Editor edits (mygo's richtext.Document): a Text, its selection
+ * What an Editor edits: a Text, its selection
  * with the attributes typing gets there, and the history of undo, which
  * the app keeps from frame to frame, as it keeps a text buffer. A toolbar,
  * a menu or a timer formats and edits it while the editor shows it, and
@@ -53,7 +53,7 @@ final class Document
     /** @internal @var list<ParagraphBox> */
     public array $boxes = [];
 
-    /** A document of $text, its caret at the end (mygo's NewDocument). */
+    /** A document of $text, its caret at the end. */
     public function __construct(Text $text = new Text)
     {
         $this->text = $text;
@@ -142,7 +142,7 @@ final class Document
 
     /**
      * Has $newID give an ID (ParagraphStyle::$id) to each paragraph
-     * without one (mygo's IdentifyParagraphs): those of the text now and
+     * without one: those of the text now and
      * of setText, and those edits make, as a paragraph split or text
      * pasted, in the step of undo that makes them, so that undo and redo
      * bring them back with their IDs, and the app finds every paragraph by
@@ -180,7 +180,7 @@ final class Document
     /**
      * The paragraphs in view in the editor showing the document, from the
      * first to the last, those partly in view included, where the editor
-     * places them in this frame (mygo's VisibleParagraphs): an app lines a
+     * places them in this frame: an app lines a
      * gutter up beside it with them, as a timeline or the numbers of
      * paragraphs. A frame in which they move from where this said, as the
      * editor scrolls, its width changes or it reveals the caret, builds
@@ -278,7 +278,7 @@ final class Document
 
     /**
      * @internal runs $fn as a step of undo, joined to the last one when
-     * $join is set and the last edit was typing a moment ago (mygo's
+     * $join is set and the last edit was typing a moment ago (the reference implementation's
      * Document.edit)
      *
      * @param Closure(Edit): void $fn

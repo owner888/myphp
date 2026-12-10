@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Native\FileWatch;
 
 /**
- * The watched directory, or one being looked at, was replaced (mygo's errWatchRootChanged).
+ * The watched directory, or one being looked at, was replaced.
  *
  * @internal
  */

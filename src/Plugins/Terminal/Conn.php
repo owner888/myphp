@@ -5,7 +5,7 @@ namespace MyPHP\Plugins\Terminal;
 
 /**
  * Something other than a program a terminal connects to (Options::$conn,
- * mygo's io.ReadWriteCloser), as a remote shell: what the terminal reads
+ * the reference implementation's io.ReadWriteCloser), as a remote shell: what the terminal reads
  * from it shows, and what is typed is written to it. Neither blocks: the
  * terminal polls it on the run loop. A Conn with a method resize(int $cols,
  * int $rows) is told the size.

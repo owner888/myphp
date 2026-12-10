@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** The editor's changes against its DiffBase (mygo's gitdiff.go). */
+/** The editor's changes against its DiffBase. */
 trait EditorGitDiff
 {
     /** Follows the DiffBase. */

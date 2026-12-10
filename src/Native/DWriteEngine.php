@@ -9,7 +9,7 @@ use MyPHP\Text\{Font, Glyph, Span, Style};
 use RuntimeException;
 
 /**
- * The text engine on Windows (mygo's dwrite engine): a paragraph is an
+ * The text engine on Windows: a paragraph is an
  * IDWriteTextLayout of a text format of its style, the families of its
  * list the first of which the system has, its spans' families, weights,
  * styles, sizes, letter spacing and languages over their ranges; its lines
@@ -20,7 +20,7 @@ use RuntimeException;
  */
 final class DWriteEngine implements \MyPHP\Text\Engine
 {
-    /** The families the generic families stand for, best first (mygo's dwGeneric). */
+    /** The families the generic families stand for, best first. */
     private const GENERIC = [
         'system-ui' => ['Segoe UI', 'Tahoma', 'Arial'],
         'sans-serif' => ['Segoe UI', 'Arial'],
@@ -63,7 +63,7 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         return $this->exists[$key];
     }
 
-    /** The first family of a list the system has, a generic one's best (mygo's family); Segoe UI, Windows's, for none. */
+    /** The first family of a list the system has, a generic one's best; Segoe UI, Windows's, for none. */
     private function family(string $list): string
     {
         foreach (Style::familyList($list) as $f) {
@@ -81,13 +81,13 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         return 'Segoe UI';
     }
 
-    /** The locale DirectWrite shapes a language in: its tag, or for '' the user's (mygo's localeName). */
+    /** The locale DirectWrite shapes a language in: its tag, or for '' the user's. */
     private function locale(string $lang): CData
     {
         return $lang === '' ? $this->d->locale : $this->d->wide($lang);
     }
 
-    /** The text format of a style (mygo's format), or null. */
+    /** The text format of a style, or null. */
     private function format(Style $style): ?CData
     {
         $family = $this->family($style->family);
@@ -119,7 +119,7 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         return $face === null ? null : $this->fontOf($face, $style->fontSize());
     }
 
-    /** The face of a family of the system's best matching a weight and style (mygo's matchFace), held, or null. */
+    /** The face of a family of the system's best matching a weight and style, held, or null. */
     private function matchFace(string $family, int $weight, bool $italic): ?CData
     {
         $f = $this->f;
@@ -146,7 +146,7 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         }
     }
 
-    /** The Font of a face at a size, its id the face's (mygo's fontOf): its metrics its design units scaled to the size. */
+    /** The Font of a face at a size, its id the face's: its metrics its design units scaled to the size. */
     private function fontOf(CData $face, float $size): Font
     {
         $id = $this->d->adopt($face);
@@ -217,7 +217,7 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         return [[], $this->systemFamilies];
     }
 
-    /** A localized string's English one, else its first (mygo's englishName). */
+    /** A localized string's English one, else its first. */
     private function localized(CData $strs, CData $english): string
     {
         $f = $this->f;
@@ -234,7 +234,7 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         return (string)iconv('UTF-16LE', 'UTF-8', FFI::string($buf, $len->cdata * 2));
     }
 
-    /** The renderer of PHP's the layouts draw to: each glyph run copied as it comes (mygo's textRenderer, collect). */
+    /** The renderer of PHP's the layouts draw to: each glyph run copied as it comes (the reference implementation's textRenderer, collect). */
     private function renderer(): CData
     {
         if ($this->renderer !== null) {
@@ -243,7 +243,7 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         $f = $this->f;
         $vt = $f->new('IDWriteTextRendererVtbl', false);
         // IUnknown, IDWritePixelSnapping and IDWriteTextRenderer are itself; no other, as IDWriteTextRenderer1, whose
-        // methods past these DirectWrite would call (mygo's rendererQueryInterface).
+        // methods past these DirectWrite would call.
         $vt->QueryInterface = function ($self, $iid, $out) {
             if (in_array(Com::iid($iid), ['00000000-0000-0000-c000-000000000046', 'eaf3a2da-ecf4-4d24-b644-b34f6842024b', 'ef8a8135-5cc6-45fe-8825-c5a0724eb819'], true)) {
                 $out[0] = $self;
@@ -299,7 +299,7 @@ final class DWriteEngine implements \MyPHP\Text\Engine
         $index[] = count($runes);
         $text = $f->new("uint16_t[$n]");
         FFI::memcpy($text, $utf16, strlen($utf16));
-        // A line as wide as the width fits it: the layout that gave the width may come out a rounding under it (mygo's).
+        // A line as wide as the width fits it: the layout that gave the width may come out a rounding under it.
         $out = $f->new('void *');
         $fac = $this->d->factory;
         if (($fac->v->CreateTextLayout)($fac, $text, $n, $format, $width > 0 ? $width + 1e-3 : 0.0, (float)(1 << 24), FFI::addr($out)) < 0 || FFI::isNull($out)) {
@@ -348,7 +348,7 @@ final class DWriteEngine implements \MyPHP\Text\Engine
     /**
      * A layout's spans: their families, weights, styles, sizes, letter
      * spacing and languages over their ranges, the style's letter spacing
-     * over all (mygo's typeset). @param list<Span> $spans @param list<int> $units
+     * over all. @param list<Span> $spans @param list<int> $units
      */
     private function typeset(CData $layout, Style $style, array $spans, array $units, int $count): void
     {
@@ -391,7 +391,7 @@ final class DWriteEngine implements \MyPHP\Text\Engine
 
     /**
      * A run's glyphs, from its origin on its line, on the right for a
-     * right-to-left run (mygo's run): each its cluster's first rune.
+     * right-to-left run: each its cluster's first rune.
      * @param array{x: float, face: CData, size: float, rtl: bool, pos: int, n: int, glyphs: list<int>, advances: list<float>, offsets: list<array{0: float, 1: float}>, clusters: list<int>} $r
      * @param list<int> $index
      * @return array{font: Font, start: int, end: int, glyphs: list<Glyph>}

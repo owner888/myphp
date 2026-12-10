@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP;
 
 /**
- * Where a flyout goes (mygo's platform.Flyout placement): next to its
+ * Where a flyout goes: next to its
  * anchor, on a side and lined up with it along that side, in the work area
  * of a display, as GTK places popups on X11 and Wayland compositors do.
  */

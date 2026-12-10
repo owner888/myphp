@@ -6,7 +6,7 @@ namespace MyPHP\Native\Build;
 use RuntimeException;
 
 /**
- * Mach-O files as packaging reads and writes them (mygo's resources.go and
+ * Mach-O files as packaging reads and writes them (the reference implementation's resources.go and
  * bundle.go): which files are code, for which architecture, whether they
  * are signed, and universal (fat) binaries made like lipo, so no Xcode
  * tools are needed.

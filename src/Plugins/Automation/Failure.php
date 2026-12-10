@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Automation;
 
 /**
- * A request the app could not answer (mygo's automation.Error): its
+ * A request the app could not answer: its
  * code, one of the constants, for the client to test, and its message to
  * read.
  *

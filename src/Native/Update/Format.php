@@ -6,7 +6,7 @@ namespace MyPHP\Native\Update;
 use RuntimeException;
 
 /**
- * What the updater and `myphp build` share (mygo's internal/update): the
+ * What the updater and `myphp build` share: the
  * manifest, keys and signatures, versions and release notes.
  *
  * A manifest describes the latest version of an app for one target (such

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** TOML: tables are types and keys properties (mygo's tomlLexer). */
+/** TOML: tables are types and keys properties. */
 final class TomlLexer extends Lexer
 {
     public function tokenize(string $line, int $state, array $tokens): array

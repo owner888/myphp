@@ -7,7 +7,7 @@ use MyPHP\Logger;
 
 /**
  * Decodes ahead of a voice, about a second, into a ring the voice reads
- * without waiting (mygo's stream). mygo decodes on a goroutine of its own;
+ * without waiting. the reference implementation decodes on a goroutine of its own;
  * here the output decodes a little of every stream each time it mixes
  * (fill), on the main thread, and a stream fills itself as it is created,
  * moved and started.
@@ -55,7 +55,7 @@ final class Stream implements Source
         return intdiv(strlen($this->ring) - $this->r, 4 * $this->keep);
     }
 
-    /** Decodes up to $budget frames ahead, as far as the ring has room; what mygo's decoding goroutine does between its waits. */
+    /** Decodes up to $budget frames ahead, as far as the ring has room; what the reference implementation's decoding goroutine does between its waits. */
     public function fill(int $budget): void
     {
         while (!$this->closed && $budget > 0) {

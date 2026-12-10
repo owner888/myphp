@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown;
 
-/** What Markdown::stream shows at a time (mygo's markdown.RevealUnit). */
+/** What Markdown::stream shows at a time. */
 enum RevealUnit: int
 {
     /** A word and the spaces after it. */

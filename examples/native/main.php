@@ -1,5 +1,5 @@
 <?php
-// Native tours the desktop integration from a web page (mygo's
+// Native tours the desktop integration from a web page (the reference implementation's
 // examples/native): application and context menus, a tray icon, dialogs,
 // notifications, a global shortcut, the clipboard and dark mode. The page
 // calls PHP's Native service; PHP tells it what happened by the "log"

@@ -1,5 +1,5 @@
 <?php
-// A press that chooses shows in the frame it lands in (mygo's
+// A press that chooses shows in the frame it lands in (the reference implementation's
 // selection_press_test.go): the pass that saw the press builds again
 // before the frame is painted, in rows of the view's own and in a list's;
 // a button still clicks on its release, over it.

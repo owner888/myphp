@@ -7,7 +7,7 @@ use MyPHP\{Display, Point};
 use MyPHP\Native\{ObjC, Screens};
 use MyPHP\Platform;
 
-/** NSScreen's displays (mygo's darwin screen). */
+/** NSScreen's displays. */
 final class Screen implements Platform\Screen
 {
     public function displays(): array

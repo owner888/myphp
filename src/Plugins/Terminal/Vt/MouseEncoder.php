@@ -6,10 +6,10 @@ namespace MyPHP\Plugins\Terminal\Vt;
 use FFI;
 use FFI\CData;
 
-/** Encodes pointer events in the format and for the events the program asked for (mygo's vt.MouseEncoder). @internal */
+/** Encodes pointer events in the format and for the events the program asked for. @internal */
 final class MouseEncoder
 {
-    /** What the pointer did (mygo's MouseAction). */
+    /** What the pointer did. */
     public const PRESS = 0, RELEASE = 1, MOTION = 2;
     /** Mouse buttons: 1 left, 2 right, 3 middle, 4 and 5 the wheel up and down, 6 and 7 left and right. */
     public const BUTTON_NONE = 0, BUTTON_LEFT = 1, BUTTON_RIGHT = 2, BUTTON_MIDDLE = 3, WHEEL_UP = 4, WHEEL_DOWN = 5, WHEEL_LEFT = 6, WHEEL_RIGHT = 7;

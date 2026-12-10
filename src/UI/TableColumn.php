@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** A column of Context::table, as mygo's TableColumn. */
+/** A column of Context::table, as the reference implementation's TableColumn. */
 final class TableColumn
 {
     /**
@@ -29,7 +29,7 @@ final class TableColumn
         public bool $rowHeader = false,
     ) {}
 
-    /** Whether a click on its header sorts by it: a row header's does not (mygo's sortable). */
+    /** Whether a click on its header sorts by it: a row header's does not. */
     public function sorts(): bool
     {
         return $this->sortable && !$this->rowHeader;
@@ -40,7 +40,7 @@ final class TableColumn
         return $this->id ?? $this->title;
     }
 
-    /** $w between the column's least and largest widths, and at least 16 (mygo's clampWidth). */
+    /** $w between the column's least and largest widths, and at least 16. */
     public function clampWidth(float $w): float
     {
         if ($this->maxWidth > 0) { $w = min($w, $this->maxWidth); }

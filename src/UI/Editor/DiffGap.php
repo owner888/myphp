@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** A run of unchanged lines between hunks, from the old line $a and the new line $b, $n lines, and which of them collapse (mygo's diffGap). */
+/** A run of unchanged lines between hunks, from the old line $a and the new line $b, $n lines, and which of them collapse. */
 final class DiffGap
 {
     /** Where the hidden lines start in the old and new text, and how many. */

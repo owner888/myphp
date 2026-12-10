@@ -7,17 +7,17 @@ use Closure;
 
 /**
  * What ListState does for choosing by dragging over rows and for a table
- * choosing blocks of cells (mygo's dragselect.go and cellselect.go): the
+ * choosing blocks of cells: the
  * state the app sets, what it reads, and what Context::list,
  * Context::table and the runtime ask of it.
  */
 trait ListStateCells
 {
-    /** Leaves the rows chosen as they are when a right-click opens a row's context menu (mygo's MenuKeepsSelection): without it, a list with a $selection chooses the row clicked unless it is chosen, and in a table choosing cells the cell too, unless it is in the block. A list with $selected alone never chooses on a right-click. */
+    /** Leaves the rows chosen as they are when a right-click opens a row's context menu: without it, a list with a $selection chooses the row clicked unless it is chosen, and in a table choosing cells the cell too, unless it is in the block. A list with $selected alone never chooses on a right-click. */
     public bool $menuKeepsSelection = false;
     /**
      * With a $selection, chooses rows as the pointer drags over them from
-     * the row it pressed (mygo's DragSelect): those from that row to the
+     * the row it pressed: those from that row to the
      * one under the pointer, as a Shift-click on it would, and with Cmd
      * held as the press began, those besides the rows chosen. Held near
      * the list's top or bottom, or past them, the drag scrolls the list. A
@@ -28,7 +28,7 @@ trait ListStateCells
      */
     public bool $dragSelect = false;
     /**
-     * With a $selection, has a table choose a block of cells (mygo's
+     * With a $selection, has a table choose a block of cells (the reference implementation's
      * CellSelect): the rows chosen, times the columns from $cells->anchor
      * to $cells->cursor in the order shown. A click on a cell chooses its
      * row as a click on the row does, and its column; a Shift-click
@@ -46,14 +46,14 @@ trait ListStateCells
     public bool $cellSelect = false;
     /** The columns of the block $cellSelect chooses. */
     public ColumnRange $cells;
-    /** Gives a table's cells a context menu, built as Node::contextMenu's, over the whole cell with its padding: fn(Menu $m, int $row, int $col), as the cell builder receives them (mygo's CellMenu). A menu built without items does not open; a context menu of what a cell holds takes the right-click over it instead. */
+    /** Gives a table's cells a context menu, built as Node::contextMenu's, over the whole cell with its padding: fn(Menu $m, int $row, int $col), as the cell builder receives them. A menu built without items does not open; a context menu of what a cell holds takes the right-click over it instead. */
     public ?Closure $cellMenu = null;
 
     /** @internal Context::table: the columns of the table choosing cells, in the order shown this frame: their ids, their places among the columns given, whether they hold row headers, and the ids of their headers' cells. @var list<array{id: string, col: int, rowHeader: bool, head: int}> */
     public array $tableCols = [];
     /** @internal Context::list: the drag choosing rows: the row it began on, whether it adds to the rows chosen, and the column of the cell pressed (a row header's ''). @var ?array{from: int, add: bool, fromCol: string} */
     public ?array $dragSel = null;
-    /** @internal Context::list: the rows the left button went down on while it is held, and in the frame it is let go, by row: where, in the window, and whether the press chose the row, which its click then does not (mygo's rowPressed and pressChose). @var array<int, array{0: float, 1: float, 2: bool}> */
+    /** @internal Context::list: the rows the left button went down on while it is held, and in the frame it is let go, by row: where, in the window, and whether the press chose the row, which its click then does not. @var array<int, array{0: float, 1: float, 2: bool}> */
     public array $rowPresses = [];
     /** @internal Context::list: the row the press held now began on, and how far the pointer went since. */
     public ?int $pressOn = null;
@@ -74,7 +74,7 @@ trait ListStateCells
 
     /**
      * Whether the cell of $row and $col, as a table's cell builder receives
-     * them, is chosen (mygo's CellSelected): its row is chosen and, in a
+     * them, is chosen: its row is chosen and, in a
      * table choosing cells, its column is in the block, or it is a row
      * header's cell of a row chosen with every column. In a table that does
      * not choose cells, every cell of a chosen row is.
@@ -95,7 +95,7 @@ trait ListStateCells
         return false;
     }
 
-    /** The ids of the columns of the block of cells a table chooses, in the order shown in the last frame, without row headers (mygo's SelectedColumns). @return list<string> */
+    /** The ids of the columns of the block of cells a table chooses, in the order shown in the last frame, without row headers. @return list<string> */
     public function selectedColumns(): array
     {
         [$lo, $hi] = $this->block();
@@ -106,7 +106,7 @@ trait ListStateCells
         return $ids;
     }
 
-    /** Chooses every row of a table choosing cells and the columns from the one whose id is $from to the one whose id is $to, the cursor's (mygo's SelectColumns). Call it after the table is built. */
+    /** Chooses every row of a table choosing cells and the columns from the one whose id is $from to the one whose id is $to, the cursor's. Call it after the table is built. */
     public function selectColumns(string $from, string $to): void
     {
         if (!$this->choosesCells()) {
@@ -116,19 +116,19 @@ trait ListStateCells
         $this->setCells(new ColumnRange($to, $from));
     }
 
-    /** Whether a drag choosing rows ($dragSelect), or the cells of a table, goes on: the pointer holds it (mygo's DragSelecting). An app can put off work that follows the choice until it ends. */
+    /** Whether a drag choosing rows ($dragSelect), or the cells of a table, goes on: the pointer holds it. An app can put off work that follows the choice until it ends. */
     public function dragSelecting(): bool
     {
         return $this->dragSel !== null && ($this->ownerContext?->runtime?->held() ?? false);
     }
 
-    /** Whether row $i is chosen and, in a table choosing cells, the cell at the window's point ($x, $y) is in the block (mygo's chosenAt). @internal */
+    /** Whether row $i is chosen and, in a table choosing cells, the cell at the window's point ($x, $y) is in the block. @internal */
     public function chosenAt(int $i, float $x, float $y, Runtime $rt): bool
     {
         return $this->chosen($i) && (!$this->choosesCells() || $this->cellInBlockAt($x, $y, $rt));
     }
 
-    /** Chooses row $i as a click with $mods on it does, and in a table choosing cells the cell at the window's point ($x, $y) (mygo's clickAt). @internal */
+    /** Chooses row $i as a click with $mods on it does, and in a table choosing cells the cell at the window's point ($x, $y). @internal */
     public function clickAt(int $i, float $x, float $y, int $mods, Runtime $rt): void
     {
         $this->click($i, $mods);
@@ -161,7 +161,7 @@ trait ListStateCells
         return -1;
     }
 
-    /** Moves the cursor to the first column shown that holds no row headers when it names none, and the anchor to the cursor when it names none (mygo's fixCells). @internal */
+    /** Moves the cursor to the first column shown that holds no row headers when it names none, and the anchor to the cursor when it names none. @internal */
     public function fixCells(): void
     {
         $c = $this->cells;
@@ -200,7 +200,7 @@ trait ListStateCells
         return $k >= $lo && $k <= $hi && !$this->tableCols[$k]['rowHeader'];
     }
 
-    /** The place of the column at the window's point ($x, $y) in the last frame, as its header showed, the nearest past them, or -1 (mygo's columnAt). */
+    /** The place of the column at the window's point ($x, $y) in the last frame, as its header showed, the nearest past them, or -1. */
     private function columnAt(float $x, float $y, Runtime $rt): int
     {
         $at = -1; $best = 0.0;
@@ -213,7 +213,7 @@ trait ListStateCells
         return $at;
     }
 
-    /** Sets the columns of the block for a click with $mods at the window's point ($x, $y): those of a row header's cell, every one (mygo's clickCell). */
+    /** Sets the columns of the block for a click with $mods at the window's point ($x, $y): those of a row header's cell, every one. */
     private function clickCell(float $x, float $y, int $mods, Runtime $rt): void
     {
         if (($k = $this->columnAt($x, $y, $rt)) < 0) {
@@ -244,7 +244,7 @@ trait ListStateCells
      * Right, -1 and 1, 0 for neither), extending the columns with
      * $extend, without which the row of the keys is chosen alone; $collapse
      * leaves one column, as the keys moving the rows without Shift do,
-     * and $all chooses every column, as Cmd+A does (mygo's cellKeys).
+     * and $all chooses every column, as Cmd+A does.
      * $list is the list's node, which scrolls sideways to show the cursor.
      * @internal
      */
@@ -266,7 +266,7 @@ trait ListStateCells
         $this->setCells($c);
     }
 
-    /** Scrolls the table sideways as little as shows the column at place $k, as its header showed in the last frame (mygo's revealColumn). */
+    /** Scrolls the table sideways as little as shows the column at place $k, as its header showed in the last frame. */
     private function revealColumn(int $k, Runtime $rt, int $list): void
     {
         $h = $rt->rectOf($this->tableCols[$k]['head']); $l = $rt->rectOf($list); // in the layout's points, the table's own
@@ -282,7 +282,7 @@ trait ListStateCells
         if ($dx != 0) { $this->scrollByX($dx); }
     }
 
-    /** Notes the column a drag over the cells extends from: that of the cell pressed at the window's point ($x, $y), or with $extend, a Shift-press, the anchor; a row header's cell chooses every column (mygo's startDragCells). @internal */
+    /** Notes the column a drag over the cells extends from: that of the cell pressed at the window's point ($x, $y), or with $extend, a Shift-press, the anchor; a row header's cell chooses every column. @internal */
     public function startDragCells(float $x, float $y, bool $extend, Runtime $rt): void
     {
         if ($extend && $this->colIndex($this->cells->anchor) >= 0) {
@@ -300,7 +300,7 @@ trait ListStateCells
         $this->dragSel['fromCol'] = $this->tableCols[$k]['id'];
     }
 
-    /** Sets the columns of the block a drag over the cells chooses: from the column of the cell pressed to the one under the pointer at the window's point ($x, $y), over a row header column the nearest of the others toward the cell pressed (mygo's dragCells). @internal */
+    /** Sets the columns of the block a drag over the cells chooses: from the column of the cell pressed to the one under the pointer at the window's point ($x, $y), over a row header column the nearest of the others toward the cell pressed. @internal */
     public function dragCells(float $x, float $y, Runtime $rt): void
     {
         $from = $this->colIndex($this->dragSel['fromCol'] ?? '');

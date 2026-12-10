@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** Commands on the lines of the selections (mygo's lines.go). */
+/** Commands on the lines of the selections. */
 trait EditorLines
 {
     /** The lines a selection covers: a selection ending at the start of a line leaves that line out, as Zed's. @return array{0: int, 1: int} */

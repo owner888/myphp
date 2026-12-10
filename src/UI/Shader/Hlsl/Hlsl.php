@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Ported to PHP from MyGo's internal/shaderir/hlsl, MyGo's fork of
+// Ported to PHP from the reference implementation's internal/shaderir/hlsl, the reference implementation's fork of
 // Ebitengine's (see ../LICENSE), by the MyPHP contributors.
 declare(strict_types=1);
 
@@ -30,7 +30,7 @@ use MyPHP\UI\Shader\Ir\{BasicType, Block, BuiltinFunc, Constant, Expr, ExprType,
  * compilation's state (Go's compileContext). hlsl.go, type.go, uniform.go
  * and fragment.go, in that order.
  *
- * mygo's hlsl.Compile (a whole program with its entry points and their
+ * the reference implementation's hlsl.Compile (a whole program with its entry points and their
  * preludes) is left out, as the Glsl port leaves glsl.Compile: a library
  * has no entry points of its own, so its variables are all functions'
  * (l0, l1, ...).
@@ -532,7 +532,7 @@ final class Hlsl
 
     /**
      * The offsets of $p's uniform variables in dwords in the HLSL layout
-     * (mygo's UniformVariableOffsetsInDwords): a vector does not straddle a
+     *: a vector does not straddle a
      * register, a matrix and an array start one, an array's elements but
      * its last take whole registers.
      * @see https://docs.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-packing-rules
@@ -613,7 +613,7 @@ final class Hlsl
      * in the cbuffer of fragment(), and the cbuffer's size, a multiple of
      * 16: an array's elements and a matrix's rows start at a register each,
      * and the backend keeps matrices transposed (rows of HLSL are columns of
-     * GLSL) (mygo's hlsl.UniformLanes).
+     * GLSL).
      * @return array{0: list<int>, 1: int}
      */
     public static function uniformLanes(Program $p): array
@@ -663,7 +663,7 @@ final class Hlsl
      * uniforms (a cbuffer in register b$cbuffer, laid out as
      * uniformVariableOffsetsInDwords() says), the textures (Texture2D T0,
      * T1, ... in registers t$texture on) and the functions it reaches
-     * (mygo's hlsl.Fragment):
+     *:
      *
      *     float4 name(float4 position, ...varyings)
      *

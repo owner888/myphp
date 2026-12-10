@@ -11,14 +11,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Ported to PHP from MyGo's internal/shader (bridge.go, MyGo's own, under its
+// Ported to PHP from the reference implementation's internal/shader (bridge.go, the reference implementation's own, under its
 // package's license, see ../LICENSE), by the MyPHP contributors.
 declare(strict_types=1);
 
 namespace MyPHP\UI\Shader\Compiler;
 
 /**
- * The source compileFragment appends to a MyGo shader (bridge.go): the
+ * The source compileFragment appends to a the reference implementation shader (bridge.go): the
  * uniform variables that only renderers set, the functions that read them
  * and the images, and the vertex entry point, which only gives the
  * fragment entry point its arguments: renderers draw with vertex stages

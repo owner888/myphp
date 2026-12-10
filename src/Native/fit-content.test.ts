@@ -1,4 +1,4 @@
-// A window that takes its page's content's size, in the runtime (bridge.js; mygo's fit-content.test.ts): the rule that lays the root out
+// A window that takes its page's content's size, in the runtime (bridge.js; the reference implementation's fit-content.test.ts): the rule that lays the root out
 // at its content's width within the limits, and the sizes told as they change, once the DOM is ready. bun test, here.
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";

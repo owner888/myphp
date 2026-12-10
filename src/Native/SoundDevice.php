@@ -8,11 +8,11 @@ use MyPHP\Audio\{Device, Mixer, Output};
 use MyPHP\Logger;
 
 /**
- * The app's sound output on Linux and Windows (mygo's output_linux.go,
+ * The app's sound output on Linux and Windows (the reference implementation's output_linux.go,
  * Media::audioDevice): the system's (MediaHost::sound: PulseAudio, else
  * ALSA; WASAPI), of 48 kHz stereo
  * floats, holding as much ahead as the latency keeps (Latency::buffers of
- * Output::FRAMES), as Native\AudioQueue does on macOS. mygo mixes on a
+ * Output::FRAMES), as Native\AudioQueue does on macOS. the reference implementation mixes on a
  * goroutine that waits in the device's write; here a timer on the main
  * loop mixes every TICK seconds what the device takes then (Output::render),
  * so that PHP never waits on it.
@@ -20,7 +20,7 @@ use MyPHP\Logger;
  */
 final class SoundDevice implements Device
 {
-    /** Seconds between the mixes, as mygo writes 10 ms at a time. */
+    /** Seconds between the mixes, as the reference implementation writes 10 ms at a time. */
     private const TICK = 0.01;
     private Sound $pcm;
     private int $timer = 0;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Terminal;
 
 /**
- * Generated from mygo's ghostty_themes.go (internal/libbuild); do not edit.
+ * Generated from the reference implementation's ghostty_themes.go (internal/libbuild); do not edit.
  *
  * ghosttyThemes are the themes the Ghostty this package binds ships, from
  * iTerm2-Color-Schemes (https://github.com/mbadolato/iTerm2-Color-Schemes),

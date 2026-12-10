@@ -1,5 +1,5 @@
 <?php
-// More of mygo's access_test.go and router_test.go
+// More of the reference implementation's access_test.go and router_test.go
 // (TestAccessibilityScrollsToARowNoLongerBuilt, TestAnnounce): assistive
 // technology asking to see a row the frame before built but the next does
 // not; a toast and an announcement read out with the tree, once.

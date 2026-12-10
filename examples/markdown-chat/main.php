@@ -1,6 +1,6 @@
 <?php
 // A chat with a pretend language model whose replies stream in token by
-// token as Markdown (mygo's examples/markdown-chat): Markdown::stream shows
+// token as Markdown: Markdown::stream shows
 // a reply while it comes, Markdown::view once it is done, and the list
 // follows the end until the user scrolls up.
 // Run: myphp run -d macos examples/markdown-chat

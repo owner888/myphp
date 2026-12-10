@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * One selection across the paragraphs of a Selectable container (mygo's
+ * One selection across the paragraphs of a Selectable container (the reference implementation's
  * textSelection): its endpoints, each a paragraph's node id and a rune of
  * its text; the endpoints a double or triple click started with, its unit
  * (1 runes, 2 words, 3 lines), whether the pointer drags it, and the x the

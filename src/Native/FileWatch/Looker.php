@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Native\FileWatch;
 
 /**
- * What a watch looks with (mygo's fileWatchLooker): the snapshot (Scan), or
+ * What a watch looks with: the snapshot (Scan), or
  * with FileWatchOptions::$hintsOnly the directories alone (Hints).
  *
  * @internal

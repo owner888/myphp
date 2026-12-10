@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** The parts of a collapsible without a look (mygo's CollapsibleParts): $trigger, built in until end(), and the panel panel() builds below it. */
+/** The parts of a collapsible without a look: $trigger, built in until end(), and the panel panel() builds below it. */
 final class CollapsibleParts
 {
     public function __construct(public readonly Node $trigger, private readonly Context $c, private bool &$open, private readonly float $progress) {}

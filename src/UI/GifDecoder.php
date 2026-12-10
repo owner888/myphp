@@ -7,7 +7,7 @@ use MyPHP\Native\ImageIO;
 use RuntimeException;
 
 /**
- * Decodes an animated GIF for a VideoPlayer (mygo's NewGIFDecoder), as
+ * Decodes an animated GIF for a VideoPlayer, as
  * browsers show it: each frame composed over what the ones before it
  * left, as its disposal says, by ImageIO, which decodes a frame as it
  * plays; a frame of 10 ms or less shows for 100 ms. It plays once or loops

@@ -1,5 +1,5 @@
 <?php
-// Message dialogs (mygo's dialog.go, darwin/dialog.go): the cancel button
+// Message dialogs (the reference implementation's dialog.go, darwin/dialog.go): the cancel button
 // found by its label; Escape and Cmd+. cancel, Shift allowed for the
 // period; on macOS, Return only the default's key, none for -1, and the
 // destructive buttons set apart.
@@ -12,7 +12,7 @@ use MyPHP\Native\ObjC;
 
 same([1, 0, -1, 2], [Dialog::cancelOf(['Delete', 'Cancel']), Dialog::cancelOf(['No', 'Yes']), Dialog::cancelOf(['OK']), Dialog::cancelOf(['Save', 'Don\'t Save', 'cancel'])], 'the cancel button: the first labeled Cancel or No');
 same([1, 0, 1, -1], [Dialog::cancelFor(0, ['Delete', 'Cancel']), Dialog::cancelFor(0, ['Delete', 'Keep']), Dialog::cancelFor(1, ['Delete', 'Keep']), Dialog::cancelFor(-1, ['Delete', 'Keep'])],
-    'Escape: for 0 the first labeled Cancel or No, else the first, even a destructive one; the one named; none for -1 (mygo\'s CancelButton)');
+    'Escape: for 0 the first labeled Cancel or No, else the first, even a destructive one; the one named; none for -1');
 $cmd = 1 << 20; $shift = 1 << 17;
 same([true, true, true, false, false, false], [\MyPHP\Platform\Darwin\Dialogs::cancels(0, "\e"), \MyPHP\Platform\Darwin\Dialogs::cancels($cmd, '.'), \MyPHP\Platform\Darwin\Dialogs::cancels($cmd | $shift, '.'), \MyPHP\Platform\Darwin\Dialogs::cancels($shift, "\e"), \MyPHP\Platform\Darwin\Dialogs::cancels($cmd | 1 << 19, '.'), \MyPHP\Platform\Darwin\Dialogs::cancels(0, '.')],
     'Escape alone and Cmd+. cancel, Shift allowed for the period');

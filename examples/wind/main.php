@@ -1,6 +1,6 @@
 <?php
 // Wind is the texture behind the composer of the Claude desktop app's
-// Code tab, redrawn in native UI (mygo's examples/wind): a field of
+// Code tab, redrawn in native UI: a field of
 // monospaced characters that a wind lights in passing gusts, curling,
 // streaked and thinning around the content, while each character steps
 // through a set of its own. Moving the pointer warms the air along its

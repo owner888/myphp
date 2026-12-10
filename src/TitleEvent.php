@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** Given to a page's 'pageTitleUpdated' listeners as its <title> changes (mygo's TitleEvent); preventDefault() keeps the window's title. */
+/** Given to a page's 'pageTitleUpdated' listeners as its <title> changes; preventDefault() keeps the window's title. */
 final class TitleEvent
 {
     public bool $prevented = false;

@@ -8,7 +8,7 @@ use MyPHP\Transfer\{Data, Format, Operation, Result};
 use MyPHP\UI\DataDragEvent;
 
 /**
- * The one native drag this process has on (mygo's dataSource): its window,
+ * The one native drag this process has on: its window,
  * the random key of its session, which finds its data and value inside
  * this process alone while it lives (the system's data never holds a PHP
  * value), and what it is told when it ends, once. Main thread only.
@@ -30,7 +30,7 @@ final class DataDrag
     ) {}
 
     /**
-     * Starts a drag of $data from $window (mygo's startDataDragPrepared),
+     * Starts a drag of $data from $window,
      * $begin(DataDrag) handing it to the system after the input being
      * handled: what is wrong with it throws, and starts nothing.
      */
@@ -64,7 +64,7 @@ final class DataDrag
     }
 
     /**
-     * Ends the drag, telling its source $r once (mygo's finish): an effect
+     * Ends the drag, telling its source $r once: an effect
      * it did not allow is an error; an error or a cancel has no effect, and
      * no effect is a cancel; a cancel given up, by the user or the core, is
      * escaped; where it ended is kept.
@@ -93,7 +93,7 @@ final class DataDrag
         }
     }
 
-    /** Cancels the drag $window sources, if any (mygo's cancelDataDrag): $native tells the system; its source is told at once. */
+    /** Cancels the drag $window sources, if any: $native tells the system; its source is told at once. */
     public static function cancel(Window $window, Closure $native): void
     {
         $s = self::$active;
@@ -105,7 +105,7 @@ final class DataDrag
         }
     }
 
-    /** Gives $d the value and data of this process's drag it carries the key of (mygo's resolveDataDrag). */
+    /** Gives $d the value and data of this process's drag it carries the key of. */
     public static function resolve(?DataDragEvent $d): void
     {
         if ($d === null) {

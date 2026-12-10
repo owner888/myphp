@@ -1,5 +1,5 @@
 <?php
-// What the terminal's tests share (mygo's terminal_test.go helpers): a
+// What the terminal's tests share: a
 // clock for the terminal's polls and timers, a Conn that keeps what the
 // terminal sends, and a harness showing a terminal.
 declare(strict_types=1);
@@ -35,7 +35,7 @@ final class TermClock
     }
 }
 
-/** A Conn whose output the test writes with feed(), and which keeps what the terminal sends (mygo's pipe). */
+/** A Conn whose output the test writes with feed(), and which keeps what the terminal sends. */
 final class TermPipe implements Conn
 {
     public string $sent = '';
@@ -60,7 +60,7 @@ final class TermPipe implements Conn
     }
 }
 
-/** A harness showing a terminal (mygo's ui.NewTester with View(c, term).Fill().AutoFocus()); $node is the view's node of the last frame. */
+/** A harness showing a terminal (the reference implementation's ui.NewTester with View(c, term).Fill().AutoFocus()); $node is the view's node of the last frame. */
 final class TermTester
 {
     public Headless $h;
@@ -86,14 +86,14 @@ final class TermTester
 
     public function frame(int $n = 2): void { TermClock::pump(); $this->h->frame($n); }
 
-    /** The middle of a cell of the view, in points (mygo's cellCenter). @return array{0: float, 1: float} */
+    /** The middle of a cell of the view, in points. @return array{0: float, 1: float} */
     public function cell(int $col, int $row): array
     {
         $v = $this->term->v;
         return [($v->ox + ($col + 0.5) * $v->cellW) / $v->scale, ($v->oy + ($row + 0.5) * $v->cellH) / $v->scale];
     }
 
-    /** A key pressed and released, the text it types between, as the view sends them: the text goes to the input methods when the view leaves the key (mygo's Key and TypeKey). */
+    /** A key pressed and released, the text it types between, as the view sends them: the text goes to the input methods when the view leaves the key. */
     public function key(int $mods, int $key, string $text = ''): void
     {
         $in = $this->h->input;
@@ -107,14 +107,14 @@ final class TermTester
         $this->frame();
     }
 
-    /** Text without its key, as input methods commit it (mygo's Type). */
+    /** Text without its key, as input methods commit it. */
     public function type(string $s): void
     {
         $this->h->input->client?->replaceText(null, $s);
         $this->frame();
     }
 
-    /** An edit command of the menus (mygo's Command). */
+    /** An edit command of the menus. */
     public function command(string $name): void
     {
         $this->h->input->push(['edit', $name]);
@@ -166,7 +166,7 @@ function termWait(TermTester $tt, string $what, Closure $cond): void
     }
 }
 
-/** A terminal running $opts's command, /bin/sh by default, with a prompt of "$ " (mygo's shell). */
+/** A terminal running $opts's command, /bin/sh by default, with a prompt of "$ ". */
 function termShell(Options $opts): Terminal
 {
     if ($opts->command === []) { $opts->command = ['/bin/sh']; }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * A radial gradient (mygo's ui.RadialGradient, CSS's radial-gradient(),
+ * A radial gradient (the reference implementation's ui.RadialGradient, CSS's radial-gradient(),
  * SwiftUI's and Flutter's RadialGradient): from $from at $fromAlpha at
  * its center out in circles to $to at $toAlpha $radius points away, or,
  * with no radius, at the corner of what it fills farthest from the

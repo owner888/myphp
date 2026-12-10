@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * A line of a TextLayout (mygo's TextLine), in points from the layout's
+ * A line of a TextLayout, in points from the layout's
  * top-left corner and in UTF-16 offsets, as its other methods take them.
  */
 final class TextLine

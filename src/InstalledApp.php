@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** An application installed on the Mac, as Shell::installedApps lists it (mygo's InstalledApp). */
+/** An application installed on the Mac, as Shell::installedApps lists it. */
 final class InstalledApp
 {
     public function __construct(

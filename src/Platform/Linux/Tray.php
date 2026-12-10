@@ -11,7 +11,7 @@ use MyPHP\Rectangle;
 use MyPHP\Native\Mem;
 
 /**
- * A tray icon through AppIndicator (StatusNotifierItem, mygo's linux
+ * A tray icon through AppIndicator (StatusNotifierItem, the reference implementation's linux
  * menu.go): the panel shows its menu on a click; a panel can activate the
  * icon (GNOME's indicators on a double click), which the library reports
  * as its "activate" signal while a handler is connected.
@@ -125,7 +125,7 @@ final class Tray implements Platform\Tray
      * Connects or drops the indicator's activate handler, which is also
      * the answer a panel gets asking the icon whether it can be activated
      * at all: without one GNOME's extension opens the menu on every click;
-     * with one, a double click arrives as TrayHandler::clicked (mygo's
+     * with one, a double click arrives as TrayHandler::clicked (the reference implementation's
      * SetActivatable).
      */
     public function setActivatable(bool $on): void

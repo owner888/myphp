@@ -6,7 +6,7 @@ namespace MyPHP\Native\Build;
 use RuntimeException;
 
 /**
- * The Windows installer, made with NSIS (mygo's nsis.go): a per-user
+ * The Windows installer, made with NSIS: a per-user
  * install in %LOCALAPPDATA%\Programs, where the app can update itself,
  * with a Start menu shortcut, a desktop shortcut the finish page offers,
  * the app's file associations and URL schemes, and an uninstaller that
@@ -138,7 +138,7 @@ final class Nsis
 
     /**
      * The NSIS languages, by language and region, language and script, or
-     * language alone (mygo's nsisLanguages): the language files every NSIS 3
+     * language alone: the language files every NSIS 3
      * has, which MUI_LANGUAGE takes without .nlf.
      */
     private const LANGUAGES = [
@@ -170,7 +170,7 @@ final class Nsis
     }
 
     /**
-     * The installer's languages (mygo's nsisLanguageMacros): a MUI_LANGUAGE
+     * The installer's languages: a MUI_LANGUAGE
      * each, the app's own first, which the installer falls back to, and the
      * finish page's label in each ($langs: [tag, the label of the desktop
      * shortcut]); English alone for an app of no languages. A language NSIS
@@ -197,7 +197,7 @@ final class Nsis
 
     /**
      * The PowerShell that quits the processes of the app, those whose
-     * executables are in the folder $env:MYPHP_APP_DIR (mygo's closeAppPS1):
+     * executables are in the folder $env:MYPHP_APP_DIR:
      * it asks their windows to close and, after 10 s, stops those still
      * running, as an app in the tray keeps running without windows. With
      * $env:MYPHP_APP_CHECK=1 it only tells whether any runs: exit code 2
@@ -301,7 +301,7 @@ final class Nsis
         return $out;
     }
 
-    /** The commands that register, and unregister, the app's file associations and URL schemes for the user, opening them with $exe (mygo's nsisAssociations). @return array{0: string, 1: string} */
+    /** The commands that register, and unregister, the app's file associations and URL schemes for the user, opening them with $exe. @return array{0: string, 1: string} */
     private static function associations(array $c, string $name, string $exe): array
     {
         $r = $u = '';
@@ -335,7 +335,7 @@ final class Nsis
     }
 
     /**
-     * windows.installerInclude, a script of the app's own (mygo's
+     * windows.installerInclude, a script of the app's own (the reference implementation's
      * nsisHooks): included after MUI2.nsh and the languages, its customInit
      * macro run in .onInit, customInstall at the end of the install and
      * customUnInstall before the uninstaller removes $INSTDIR, each when it
@@ -357,7 +357,7 @@ final class Nsis
     }
 
     /**
-     * The installer's script (mygo's installerScript): $out made of the
+     * The installer's script: $out made of the
      * files in $stage named $installed, the launcher $exe among them, with
      * the icon (an .ico, '' for none), the languages (languageMacros), the
      * uninstaller signed by $signing (an !uninstfinalize, '' for none).

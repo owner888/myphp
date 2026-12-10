@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** A server, or a proxy, asking for a user name and a password before it serves the page or something it loads, given to Page::setAuthHandler's handler (mygo's AuthRequest). */
+/** A server, or a proxy, asking for a user name and a password before it serves the page or something it loads, given to Page::setAuthHandler's handler. */
 final class AuthRequest
 {
     public function __construct(

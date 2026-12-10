@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Sqlite;
 
-/** Configure a connection (mygo's sqlite.OpenOptions). Foreign keys are enabled by default. */
+/** Configure a connection. Foreign keys are enabled by default. */
 final class OpenOptions
 {
     public function __construct(

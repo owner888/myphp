@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * A sequence of Keyframes playing for a node and a key (mygo's
+ * A sequence of Keyframes playing for a node and a key (the reference implementation's
  * sequence): from $start, in nanoseconds, the frames at their times in
  * nanoseconds.
  */

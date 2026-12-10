@@ -9,7 +9,7 @@ use Closure;
  * The answer to a request of the app's schemes in a page of WebView2
  * (WebView::resourceRequested): WebView2 takes a response whole, of an
  * IStream, so its body is gathered as it is written and the response made
- * as it finishes (mygo's schemeResponse); a failure is a 500 whose body
+ * as it finishes; a failure is a 500 whose body
  * says why.
  */
 final class SchemeTask implements \MyPHP\Native\SchemeTask

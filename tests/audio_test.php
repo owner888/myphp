@@ -1,6 +1,6 @@
 <?php
-// Audio (mygo's audio_test.go, loop_test.go, vorbis_test.go and
-// mp3_test.go): the mixer mixed by hand, as mygo's tests do; sounds and
+// Audio (the reference implementation's audio_test.go, loop_test.go, vorbis_test.go and
+// mp3_test.go): the mixer mixed by hand, as the reference implementation's tests do; sounds and
 // streams, overlapping, clipped, looped and loop ranges, pauses and volume
 // that ramp, pan, speed, resampling, seeking, closing, orphaned streams;
 // WAV, Ogg Vorbis and, on macOS, MP3; the null output's timing.
@@ -388,13 +388,13 @@ foreach ($ref as $at => $want) {
 }
 fclose($r);
 
-// How far ahead the output mixes (mygo's SetLatency): the interactive default, four buffers; playback, twelve; an output open opens again.
+// How far ahead the output mixes: the interactive default, four buffers; playback, twelve; an output open opens again.
 same([\MyPHP\Audio\Latency::Interactive, 4, 12], [Audio::latency(), \MyPHP\Audio\Latency::Interactive->buffers(), \MyPHP\Audio\Latency::Playback->buffers()], 'latencies: about 85 ms and 256 ms ahead');
 Audio::setLatency(\MyPHP\Audio\Latency::Playback);
 same(\MyPHP\Audio\Latency::Playback, Audio::latency(), 'set');
 Audio::setLatency(\MyPHP\Audio\Latency::Interactive);
 
-// Player::position is where it is heard (mygo's position_test.go): the output holds 100 ms ahead here.
+// Player::position is where it is heard: the output holds 100 ms ahead here.
 const HELD = RATE / 10;
 $atFrame = function (Player $p, int $f, string $when): void {
     check(abs($p->position() - $f / RATE) < 1e-6, "position: $when: " . $p->position() * RATE . " frames, want $f");

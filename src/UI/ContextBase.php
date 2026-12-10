@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 use Closure;
 
 /**
- * Widgets without a look (mygo's bases, base.go): each handles the
+ * Widgets without a look (the reference implementation's bases, base.go): each handles the
  * pointer, the keys and the focus, and tells assistive technology what it
  * is, and leaves every color, size and shape to the nodes it returns. A
  * base that opens a container (checkboxBase, tabsBase's tab…) is built
@@ -19,19 +19,19 @@ use Closure;
  */
 trait ContextBase
 {
-    /** A check box without a look: a row that turns $checked over when clicked, or with Space while it has the focus, which changed() reports, and that assistive technology sees as a check box (mygo's CheckboxBase). */
+    /** A check box without a look: a row that turns $checked over when clicked, or with Space while it has the focus, which changed() reports, and that assistive technology sees as a check box. */
     public function checkboxBase(bool &$checked): Node
     {
         return $this->toggleOf($checked, Role::CHECK_BOX);
     }
 
-    /** A switch without a look: checkboxBase, which assistive technology sees as a switch (mygo's SwitchBase). */
+    /** A switch without a look: checkboxBase, which assistive technology sees as a switch. */
     public function switchBase(bool &$on): Node
     {
         return $this->toggleOf($on, Role::SWITCH);
     }
 
-    /** A toggle button without a look: a row centering what is in it that turns $on over when clicked, seen as a toggle button, pressed while on (mygo's ToggleBase). */
+    /** A toggle button without a look: a row centering what is in it that turns $on over when clicked, seen as a toggle button, pressed while on. */
     public function toggleBase(bool &$on): Node
     {
         return $this->toggleOf($on, Role::TOGGLE_BUTTON)->center();
@@ -47,7 +47,7 @@ trait ContextBase
         return $n->checked($on);
     }
 
-    /** A radio button without a look: a row that puts $value in $selected when clicked, or with Space while it has the focus, which changed() reports, seen as a radio button, on while $selected is $value (mygo's RadioBase). */
+    /** A radio button without a look: a row that puts $value in $selected when clicked, or with Space while it has the focus, which changed() reports, seen as a radio button, on while $selected is $value. */
     public function radioBase(mixed &$selected, mixed $value): Node
     {
         $n = $this->row()->focusable()->shrink(0)->role(Role::RADIO);
@@ -59,7 +59,7 @@ trait ContextBase
         return $n->checked($n->on);
     }
 
-    /** A list of $n tabs without a look, of which $selected is the one chosen: a click chooses a tab, as do the arrows, Home and End while one has the focus, which follows the choice; the list's changed() reports a new choice. Build the tabs in $parts->list with tab($i), then end() the list (mygo's TabsBase). */
+    /** A list of $n tabs without a look, of which $selected is the one chosen: a click chooses a tab, as do the arrows, Home and End while one has the focus, which follows the choice; the list's changed() reports a new choice. Build the tabs in $parts->list with tab($i), then end() the list. */
     public function tabsBase(int &$selected, int $n): TabsParts
     {
         if ($n > 0) { $selected = max(0, min($selected, $n - 1)); }
@@ -67,7 +67,7 @@ trait ContextBase
         return new TabsParts($list, $this, $selected, $n);
     }
 
-    /** A segmented control of $n segments without a look, of which $selected is the one chosen: a radio group whose segments segment($i) builds in $parts->track, then end() the track; its changed() reports a new choice (mygo's SegmentedBase). */
+    /** A segmented control of $n segments without a look, of which $selected is the one chosen: a radio group whose segments segment($i) builds in $parts->track, then end() the track; its changed() reports a new choice. */
     public function segmentedBase(int &$selected, int $n): SegmentedParts
     {
         if ($n > 0) { $selected = max(0, min($selected, $n - 1)); }
@@ -75,7 +75,7 @@ trait ContextBase
         return new SegmentedParts($track, $this, $selected);
     }
 
-    /** A collapsible without a look, open while $open: its trigger, a row opening and closing it when clicked, or with Enter or Space, which its changed() reports, seen as a disclosure; and below it the panel panel() builds. Build in the trigger, then end() it (mygo's CollapsibleBase). */
+    /** A collapsible without a look, open while $open: its trigger, a row opening and closing it when clicked, or with Enter or Space, which its changed() reports, seen as a disclosure; and below it the panel panel() builds. Build in the trigger, then end() it. */
     public function collapsibleBase(bool &$open): CollapsibleParts
     {
         $trigger = $this->row()->focusable()->shrink(0)->role(Role::DISCLOSURE);
@@ -106,7 +106,7 @@ trait ContextBase
      * anchor, or Escape, sets $open false, which dismissed() reports; the
      * press goes on to what is under it. It starts at the anchor's start,
      * or above it where there is no room below; $fn may attachTo()
-     * elsewhere. The panel, or null while closed (mygo's PopoverBase).
+     * elsewhere. The panel, or null while closed.
      */
     public function popoverBase(Node $anchor, bool &$open, Closure $fn): ?Node
     {
@@ -126,7 +126,7 @@ trait ContextBase
         return $panel;
     }
 
-    /** A dialog without a look over the window while $open: $fn($backdrop, $panel) styles the backdrop covering the window, which centers the panel and makes what is behind it inert, and the panel, and builds what is in it. A click on the backdrop or Escape sets $open false, which dismissed() reports. The panel, or null while closed (mygo's DialogBase). */
+    /** A dialog without a look over the window while $open: $fn($backdrop, $panel) styles the backdrop covering the window, which centers the panel and makes what is behind it inert, and the panel, and builds what is in it. A click on the backdrop or Escape sets $open false, which dismissed() reports. The panel, or null while closed. */
     public function dialogBase(bool &$open, Closure $fn): ?Node
     {
         if (!$open) {
@@ -153,7 +153,7 @@ trait ContextBase
      * anchor, centered, or below where there is no room; $fn may
      * attachTo() elsewhere. The pointer goes through it, Escape hides it,
      * and a press on the anchor. The tip, or null while it does not show
-     * (mygo's TooltipBase).
+     *.
      */
     public function tooltipBase(Node $anchor, Closure $fn): ?Node
     {
@@ -173,7 +173,7 @@ trait ContextBase
         return $tip;
     }
 
-    /** A select without a look: a trigger opening a popup of options, which choose $selected; with the focus on the trigger, the arrows open it and move among its options, Enter and Space choose one, Escape closes it; the trigger's changed() reports a new choice. Build in $parts->trigger, end() it, then $parts->popup() with item() (mygo's SelectBase). */
+    /** A select without a look: a trigger opening a popup of options, which choose $selected; with the focus on the trigger, the arrows open it and move among its options, Enter and Space choose one, Escape closes it; the trigger's changed() reports a new choice. Build in $parts->trigger, end() it, then $parts->popup() with item(). */
     public function selectBase(mixed &$selected): SelectParts
     {
         $rt = $this->runtime;
@@ -209,7 +209,7 @@ trait ContextBase
         return $parts;
     }
 
-    /** A combobox without a look: a text input editing $text, whose popup of options, built with popup() and item(), opens below it as the user types, clicks it or presses Down; Up and Down move among the options, Enter or a click chooses one, which chosen() reports, and Escape, or the input losing the focus, closes it (mygo's ComboboxBase). */
+    /** A combobox without a look: a text input editing $text, whose popup of options, built with popup() and item(), opens below it as the user types, clicks it or presses Down; Up and Down move among the options, Enter or a click chooses one, which chosen() reports, and Escape, or the input losing the focus, closes it. */
     public function comboboxBase(TextState $text): ComboboxParts
     {
         $rt = $this->runtime;
@@ -246,7 +246,7 @@ trait ContextBase
         return $parts;
     }
 
-    /** A single-line text input without a look, editing $state: input() without its padding, face, border and corners (mygo's TextInputBase). */
+    /** A single-line text input without a look, editing $state: input() without its padding, face, border and corners. */
     public function textInputBase(TextState $state): Node
     {
         $t = $this->theme;
@@ -260,7 +260,7 @@ trait ContextBase
         return $n;
     }
 
-    /** A multi-line text input without a look, editing $state: textarea() without its padding, face, border and corners (mygo's TextAreaBase). */
+    /** A multi-line text input without a look, editing $state: textarea() without its padding, face, border and corners. */
     public function textAreaBase(TextState $state): Node
     {
         $t = $this->theme;
@@ -272,13 +272,13 @@ trait ContextBase
         return $n;
     }
 
-    /** textInputBase() editing a TextBuffer: what the user types replaces what changed in it, a change of the program's shows (mygo's TextInputBufferBase). */
+    /** textInputBase() editing a TextBuffer: what the user types replaces what changed in it, a change of the program's shows. */
     public function textInputBufferBase(TextBuffer $buffer): Node
     {
         return $this->bufferControl($buffer, $this->textInputBase(...), Node::INPUT);
     }
 
-    /** textAreaBase() editing a TextBuffer (mygo's TextAreaBufferBase). */
+    /** textAreaBase() editing a TextBuffer. */
     public function textAreaBufferBase(TextBuffer $buffer): Node
     {
         return $this->bufferControl($buffer, $this->textAreaBase(...), Node::TEXTAREA);

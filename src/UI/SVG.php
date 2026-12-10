@@ -7,7 +7,7 @@ use MyPHP\UI\Svg\Doc;
 use RuntimeException;
 
 /**
- * A vector image parsed once, as mygo's SVG: Context::icon shows its
+ * A vector image parsed once, as the reference implementation's SVG: Context::icon shows its
  * shapes in the color of the text, from a mask the text system caches
  * in its atlas; Context::image shows it in its own colors, as a picture
  * drawn at the size it shows. Svg\Doc draws paths and the basic shapes,

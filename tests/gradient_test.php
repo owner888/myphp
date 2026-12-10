@@ -1,6 +1,6 @@
 <?php
 // Gradient stops, conic gradients, border gradients and element blur
-// (mygo's gradient_test.go), as far as the display lists tell: the color a
+//, as far as the display lists tell: the color a
 // box's paint has at a point is worked out here as the shader works it out,
 // from the box's slots and the stops after them; a blur, from the canvas it
 // draws into.

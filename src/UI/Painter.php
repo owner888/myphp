@@ -7,7 +7,7 @@ use Closure;
 
 /**
  * Turns a laid-out tree into display-list quads: fills, labels, clips
- * (the static methods). An instance draws into a display list as mygo's
+ * (the static methods). An instance draws into a display list as the reference implementation's
  * Painter does, for what draws itself, as a game's frame (Plugins\Game):
  * rects are [x, y, w, h] in points, colors 0xRRGGBB with their opacity.
  */
@@ -25,7 +25,7 @@ final class Painter
      * Asks for the next frame as soon as the display can show it, for a
      * drawing that moves with now(): call it in every frame while it moves.
      * While nothing but drawings move, the frame only paints the last
-     * frame's nodes again, the view neither built nor laid out (mygo's
+     * frame's nodes again, the view neither built nor laid out (the reference implementation's
      * Painter.AnimationFrame): what a drawing shows comes from the time and
      * what it captured, not from state the view's build changes.
      */
@@ -48,7 +48,7 @@ final class Painter
     /**
      * animationFrame() for a drawing that looks as smooth at $fps frames a
      * second as at the display's rate, as a record turning, a slow wave or
-     * a level meter (mygo's AnimationFrameRate): the window paints it
+     * a level meter: the window paints it
      * again as often, rather than at each of the display's refreshes, 120
      * a second on ProMotion, and has the display refresh as often where it
      * can, for less power. The rate rounds up to one the display shows
@@ -62,13 +62,13 @@ final class Painter
         $this->rt?->animationFrameRate($fps);
     }
 
-    /** Asks for a frame $seconds from now, for a drawing that changes then: one that only paints again, as animationFrame()'s, unless something else changed meanwhile (mygo's Painter.After). */
+    /** Asks for a frame $seconds from now, for a drawing that changes then: one that only paints again, as animationFrame()'s, unless something else changed meanwhile. */
     public function after(float $seconds): void
     {
         $this->rt?->after($seconds);
     }
 
-    /** Calls $fn, a draw callback of $n's, with a painter into $list and the node's box (mygo's Draw: func(p *Painter, r Rect)). */
+    /** Calls $fn, a draw callback of $n's, with a painter into $list and the node's box (the reference implementation's Draw: func(p *Painter, r Rect)). */
     private static function draws(Node $n, \Closure $fn, DisplayList $list, Theme $t, TextPainter $text, ?Runtime $rt): void
     {
         $fn(new self($list, $text, $t, $rt), [$n->x, $n->y, $n->w, $n->h], $n); // the node a third argument: a callback that captured it would hold itself, a cycle with the frame's tree
@@ -76,7 +76,7 @@ final class Painter
 
     /**
      * Calls $n's draw callback (drawOver's when $over), noting what it
-     * painted when it asks to be painted again (mygo's Painter.draw,
+     * painted when it asks to be painted again (the reference implementation's Painter.draw,
      * paintPart): its quads and the list's state as it began. Into another
      * list than the window's (a layer's, a canvas's), or inside another
      * callback, it is called as it is.
@@ -117,7 +117,7 @@ final class Painter
      * Paints again, into $list, the last frame as it was painted with only
      * the draw callbacks that asked to be painted again called again, each
      * from the list's state as it began, their quads in the place of those
-     * they painted (mygo's repaintParts), and tells whether it could: not
+     * they painted, and tells whether it could: not
      * when something else asked (untracked), nothing was noted, a drag
      * goes on or the last frame had what the renderer reads apart. A part
      * that no longer asks stays, as what it painted last.
@@ -277,7 +277,7 @@ final class Painter
         $this->list->ring($r[0], $r[1], $r[2], $r[3], $rgb, $alpha, $radius, $width);
     }
 
-    /** Paints the thumb of a scroll bar, as a scroll container's, on no track, if it has anywhere to scroll (mygo's Painter.Scrollbar). */
+    /** Paints the thumb of a scroll bar, as a scroll container's, on no track, if it has anywhere to scroll. */
     public function scrollbar(Scrollbar $s, ?ScrollbarState $st = null): void
     {
         self::paintScrollbar($this->list, $this->theme, $s, $st);
@@ -290,9 +290,9 @@ final class Painter
         self::thumbFill($list, $s->thumbBox($t->scrollbarWidth), $s->horizontal, $st?->dragging ?? false, $st?->color ?? $t->scrollbar, $t->scrollbarAlpha);
     }
 
-    /** A scroll bar's thumb at $bar, widened toward the view while $dragging (mygo's scrollThumbFill). @param array{0: float, 1: float, 2: float, 3: float} $bar */
+    /** A scroll bar's thumb at $bar, widened toward the view while $dragging. @param array{0: float, 1: float, 2: float, 3: float} $bar */
     /**
-     * Cuts what $n holds by its rounded corners, as mygo's clipRect: the
+     * Cuts what $n holds by its rounded corners, as the reference implementation's clipRect: the
      * box inside its border, each corner's radius less the wider border
      * beside it, its corners continuous, through the list's mask; only
      * upright. Inside another rounded clip it takes that one's place when
@@ -367,13 +367,13 @@ final class Painter
         $list->rect($x, $y, $w, $h, $rgb, $alpha, $r);
     }
 
-    /** Paints the outline of a rounded rectangle in dashes, as a dashed border (mygo's StrokeDashed). @param array{0: float, 1: float, 2: float, 3: float} $r */
+    /** Paints the outline of a rounded rectangle in dashes, as a dashed border. @param array{0: float, 1: float, 2: float, 3: float} $r */
     public function strokeDashed(array $r, int $rgb, float $radius, float $width, float $alpha = 1.0): void
     {
         $this->list->box($r[0], $r[1], $r[2], $r[3], [$radius, $radius, $radius, $radius], 0, 0.0, [$width, $width, $width, $width], $rgb, $alpha, true);
     }
 
-    /** Paints the box shadow of a rounded rectangle as Node::shadow does: offset by $x and $y, blurred by $blur and grown by $spread points, only outside the rectangle, so that it does not show through what is drawn there (mygo's Shadow). @param array{0: float, 1: float, 2: float, 3: float} $r */
+    /** Paints the box shadow of a rounded rectangle as Node::shadow does: offset by $x and $y, blurred by $blur and grown by $spread points, only outside the rectangle, so that it does not show through what is drawn there. @param array{0: float, 1: float, 2: float, 3: float} $r */
     public function shadow(array $r, float $radius, float $x, float $y, float $blur, float $spread, int $rgb, float $alpha = 1.0): void
     {
         self::boxShadow($this->list, $r, [$radius, $radius, $radius, $radius], [$x, $y, $blur, $spread, $rgb, $alpha, false]);
@@ -393,13 +393,13 @@ final class Painter
         $this->fill($r, $rgb, 0, $alpha);
     }
 
-    /** Paints $layout with its top left at ($x, $y), $rgb at $alpha the color of what its spans leave uncolored, as rich text paints (mygo's Painter.TextLayout). */
+    /** Paints $layout with its top left at ($x, $y), $rgb at $alpha the color of what its spans leave uncolored, as rich text paints. */
     public function textLayout(TextLayout $layout, float $x, float $y, int $rgb, float $alpha = 1.0): void
     {
         self::paintSpans($this->list, $this->text, $layout->layout, $layout->spans, $x, $y, $rgb, $alpha);
     }
 
-    /** Draws $glyphs (Context::shape) with the pen at ($x, $y) on the baseline, in $rgb at $alpha (mygo's Painter.Glyphs). @param list<\MyPHP\Text\Glyph> $glyphs */
+    /** Draws $glyphs (Context::shape) with the pen at ($x, $y) on the baseline, in $rgb at $alpha. @param list<\MyPHP\Text\Glyph> $glyphs */
     public function glyphs(array $glyphs, float $x, float $y, int $rgb, float $alpha = 1.0): void
     {
         $l = new \MyPHP\Text\Layout(new \MyPHP\Text\Params(''), []);
@@ -416,13 +416,13 @@ final class Painter
         $this->text->paint($this->list, $s, $size, $x, $y, $rgb, $alpha);
     }
 
-    /** The width and height richText() draws $spans in, wrapped at $width points, unwrapped for 0 (mygo's MeasureText). @return array{0: float, 1: float} */
+    /** The width and height richText() draws $spans in, wrapped at $width points, unwrapped for 0. @return array{0: float, 1: float} */
     public function measureText(float $width, Span ...$spans): array
     {
         return $this->spans($width, $spans)->size();
     }
 
-    /** Draws $spans with their top left at ($x, $y), wrapped at $width points, unwrapped for 0, in the theme's text and size where they set none (mygo's Painter.RichText). */
+    /** Draws $spans with their top left at ($x, $y), wrapped at $width points, unwrapped for 0, in the theme's text and size where they set none. */
     public function richText(float $x, float $y, float $width, Span ...$spans): void
     {
         $this->textLayout($this->spans($width, $spans), $x, $y, $this->theme->text);
@@ -497,7 +497,7 @@ final class Painter
         self::paintFocusRing($this->list, $r[0], $r[1], $r[2], $r[3], $radius, $this->theme);
     }
 
-    /** Restricts what $fn draws to $r, its corners rounded by $radius, continuous (mygo's Clip; rounded only upright, and inside another rounded clip only lying wholly inside it, as roundClip). @param array{0: float, 1: float, 2: float, 3: float} $r */
+    /** Restricts what $fn draws to $r, its corners rounded by $radius, continuous (the reference implementation's Clip; rounded only upright, and inside another rounded clip only lying wholly inside it, as roundClip). @param array{0: float, 1: float, 2: float, 3: float} $r */
     public function clip(array $r, \Closure $fn, float $radius = 0.0): void
     {
         $this->list->pushClip(...$r);
@@ -520,19 +520,19 @@ final class Painter
         $this->list->transform($t, $ox, $oy, $fn);
     }
 
-    /** Paints a box with a gradient, at any angle, from its start to its end, or of its stops, in sRGB or Oklab (mygo's FillGradient). @param array{0: float, 1: float, 2: float, 3: float} $box */
+    /** Paints a box with a gradient, at any angle, from its start to its end, or of its stops, in sRGB or Oklab. @param array{0: float, 1: float, 2: float, 3: float} $box */
     public function fillGradient(array $box, LinearGradient $g, float $radius = 0): void
     {
         $this->fillPaint($box, $g, $radius);
     }
 
-    /** Paints a box with a radial gradient, its colors spreading out from a point of it (mygo's FillRadialGradient). @param array{0: float, 1: float, 2: float, 3: float} $box */
+    /** Paints a box with a radial gradient, its colors spreading out from a point of it. @param array{0: float, 1: float, 2: float, 3: float} $box */
     public function fillRadialGradient(array $box, RadialGradient $g, float $radius = 0): void
     {
         $this->fillPaint($box, $g, $radius);
     }
 
-    /** Paints a box with a conic gradient, its colors turning around a point of it (mygo's FillConicGradient). @param array{0: float, 1: float, 2: float, 3: float} $box */
+    /** Paints a box with a conic gradient, its colors turning around a point of it. @param array{0: float, 1: float, 2: float, 3: float} $box */
     public function fillConicGradient(array $box, ConicGradient $g, float $radius = 0): void
     {
         $this->fillPaint($box, $g, $radius);
@@ -589,25 +589,25 @@ final class Painter
         $this->list->path($path, $rgb, $alpha);
     }
 
-    /** Fills $path with $g across its bounds, as the area under a chart's line (mygo's FillPathGradient). */
+    /** Fills $path with $g across its bounds, as the area under a chart's line. */
     public function fillPathGradient(Path $path, LinearGradient $g): void
     {
         $this->pathPaint($path, 0.0, $g);
     }
 
-    /** Strokes $path as strokePath does, $width points wide, in $g across its bounds (mygo's StrokePathGradient). */
+    /** Strokes $path as strokePath does, $width points wide, in $g across its bounds. */
     public function strokePathGradient(Path $path, float $width, LinearGradient $g): void
     {
         $this->pathPaint($path, $width, $g);
     }
 
-    /** Fills $path with $g around its bounds (mygo's FillPathConicGradient). */
+    /** Fills $path with $g around its bounds. */
     public function fillPathConicGradient(Path $path, ConicGradient $g): void
     {
         $this->pathPaint($path, 0.0, $g);
     }
 
-    /** Strokes $path as strokePath does, $width points wide, in $g around its bounds (mygo's StrokePathConicGradient). */
+    /** Strokes $path as strokePath does, $width points wide, in $g around its bounds. */
     public function strokePathConicGradient(Path $path, float $width, ConicGradient $g): void
     {
         $this->pathPaint($path, $width, $g);
@@ -632,7 +632,7 @@ final class Painter
     /**
      * Draws a line through $points ([x, y] each) $width points wide, with
      * round joins and caps, as strokePath() draws a path of straight lines
-     * (mygo's StrokePolyline): a NaN or infinite point breaks the line
+     *: a NaN or infinite point breaks the line
      * there, and a point alone draws nothing. It suits lines that change
      * every frame, as live charts: an opaque line draws each segment as a
      * capsule of its own instead of a mask of the whole line, so that its
@@ -688,7 +688,7 @@ final class Painter
     /**
      * @internal Shader: paints what $fn paints with the shader of $code in
      * place of the colors of its glyphs' and paths' masks, filling $box
-     * (mygo's ShaderFill).
+     *.
      * @param array{0: float, 1: float, 2: float, 3: float} $box
      * @param list<?Image> $images
      */
@@ -725,7 +725,7 @@ final class Painter
     /**
      * Paints $n and its children through the node's world (its transform
      * after its ancestors', as Runtime::record worked it out) at its
-     * opacity times its ancestors', as mygo's Painter.element: a node turned
+     * opacity times its ancestors', as the reference implementation's Painter.element: a node turned
      * away with backfaceHidden, or transparent, paints nothing.
      */
     public static function paint(Node $n, DisplayList $list, TextPainter $text, Theme $t, ?Runtime $rt = null): void
@@ -745,7 +745,7 @@ final class Painter
         if ($n->invisible || $n->backface && $n->transform->facesAway()) {
             return;
         }
-        if ($list->cull && !$n->noCull && $list->outOfClip($n->ink)) { // what it and the nodes inside it paint shows nowhere: skipped whole (mygo's paintable)
+        if ($list->cull && !$n->noCull && $list->outOfClip($n->ink)) { // what it and the nodes inside it paint shows nowhere: skipped whole
             if ($rt !== null) { $rt->culled++; }
             return;
         }
@@ -767,7 +767,7 @@ final class Painter
             return;
         }
         $world = $list->world(); $opacity = $list->opacity();
-        $dim = $n->disabled; // disabled, at half its opacity, and what is inside it with it (mygo's paint)
+        $dim = $n->disabled; // disabled, at half its opacity, and what is inside it with it
         if ($n->opacity < 1 || $n->poseFade > 0 || $dim) {
             $o = $opacity * $n->opacity * (1 - $n->poseFade) * ($dim ? 0.5 : 1.0);
             if ($o <= 0.001) {
@@ -790,10 +790,10 @@ final class Painter
     }
 
     /**
-     * Paints $n blurred (Node::blur, mygo's paintEffect), and tells whether
+     * Paints $n blurred (Node::blur, the reference implementation's paintEffect), and tells whether
      * it did: its subtree drawn into a canvas of its box and 3 sigma more
      * each way, in the window's pixels, or in fewer for a wide blur (as
-     * mygo blurs a large one at a fraction of the size, a power of two up
+     * the reference implementation blurs a large one at a fraction of the size, a power of two up
      * to 8 that leaves it 2 pixels at least), which the renderer blurs,
      * transparent beyond it; the canvas shown where it was drawn from,
      * through $n's map. A canvas too large paints it as it is; out of the
@@ -855,7 +855,7 @@ final class Painter
 
     /**
      * Draws kept canvas $cv as Canvas::draw does, into the other of its two
-     * lists, unless what $fn paints is what it painted last (mygo's
+     * lists, unless what $fn paints is what it painted last (the reference implementation's
      * layerCache): the same quads and transforms, the same versions of the
      * same images, no shader, no glass, and no canvas drawn inside it; then
      * it is not rendered again, and the window's frame finds its image the
@@ -891,7 +891,7 @@ final class Painter
     }
 
     /**
-     * Paints $n kept in a bitmap (Node::cache, mygo's Cache), and tells
+     * Paints $n kept in a bitmap (Node::cache, the reference implementation's Cache), and tells
      * whether it did: its subtree drawn into a canvas of its layer's area
      * on the window's pixel grid, again only when what it paints differs
      * (keep), shown where it was drawn from through $n's map. A node too
@@ -925,7 +925,7 @@ final class Painter
     }
 
     /**
-     * The area of a kept node's layer, in its layout (mygo's keptLayer.area):
+     * The area of a kept node's layer, in its layout:
      * its box grown by its ink's margin (Node::inkMargin), and, unless it
      * clips, those of the nodes inside it, through their maps, clipped by
      * those that clip. @return array{0: float, 1: float, 2: float, 3: float} [x0, y0, x1, y1]
@@ -969,7 +969,7 @@ final class Painter
     }
 
     /**
-     * Paints $n through its effect (mygo's paintEffect): its subtree
+     * Paints $n through its effect: its subtree
      * rendered into its layer, a canvas of its box and the effect's margin
      * on the pixel grid, then the effect over the box and the margin,
      * through $n's map. Whether it did: a node too large to render apart
@@ -1005,7 +1005,7 @@ final class Painter
 
     /**
      * The hole a web view's or a video's node paints through the content
-     * (mygo's noteWebView): its content box on whole pixels, rounded by
+     *: its content box on whole pixels, rounded by
      * its radii less its borders, within the clip; the runtime notes where
      * it shows, for the window to place the web view or the video's layer
      * there. A system material's node opens its box inside its border,
@@ -1120,7 +1120,7 @@ final class Painter
             if ($n->fraction >= 0) {
                 $fill = $n->w * min(1.0, $n->fraction);
                 $list->rect($n->reverse !== $n->rtl ? $n->x + $n->w - $fill : $n->x, $y, $fill, $h, $n->color ?? $t->accent, 1.0, $r); // reversed, or right to left: from the right
-            } else { // indeterminate: a third of the bar sweeping across, once every 1.5 s, painted again every frame (mygo's indicators)
+            } else { // indeterminate: a third of the bar sweeping across, once every 1.5 s, painted again every frame
                 $rt?->animationFrame();
                 $phase = fmod(($rt?->now ?? hrtime(true)) / 1.5e9, 1.0);
                 $bar = $n->w / 3;
@@ -1149,14 +1149,14 @@ final class Painter
         if ($n->shadows !== []) {
             $box = [$n->x, $n->y, $n->w, $n->h];
             $radii = $n->radii ?? [$radius, $radius, $radius, $radius];
-            foreach ($n->shadows as $sh) { // outside the box, under it (mygo's Shadow)
+            foreach ($n->shadows as $sh) { // outside the box, under it
                 if (!$sh[6]) { self::boxShadow($list, $box, $radii, $sh); }
             }
         }
         if ($n->material !== null) {
             $n->material->paintMaterial(new self($list, $text, $t, $rt), [$n->x, $n->y, $n->w, $n->h], $n->radius);
-        } elseif ($n->bordered && $n->color !== null) { // a bordered face: a plain button, a select, a field's box; its ring over the face, which shows through neither when it is dimmed (a disabled button's border stays a ring, as mygo's)
-            if ($n->borderGradient === null && $n->borderAlpha >= 1.0) { // the face inside its border, as one fill (mygo's): a face of its own alpha (background()) under none of it
+        } elseif ($n->bordered && $n->color !== null) { // a bordered face: a plain button, a select, a field's box; its ring over the face, which shows through neither when it is dimmed (a disabled button's border stays a ring, as the reference implementation's)
+            if ($n->borderGradient === null && $n->borderAlpha >= 1.0) { // the face inside its border, as one fill: a face of its own alpha (background()) under none of it
                 $bw = $n->borderWidth;
                 $list->box($n->x, $n->y, $n->w, $n->h, [$radius, $radius, $radius, $radius], $n->color, $n->bgAlpha, [$bw, $bw, $bw, $bw], $n->borderColor ?? $t->border, 1.0);
             } else { // under a gradient's border, or one the face shows through (border()'s alpha): the whole face, the border over it below
@@ -1180,7 +1180,7 @@ final class Painter
                 $list->rect($fx, $fy, $fw, $fh, $n->color, $n->alpha * $n->bgAlpha, $radius);
             }
         }
-        if ($n->bordered && ($n->color === null || $n->borderAlpha < 1.0) && $n->material === null && $n->borderGradient === null) { // a border without a face (mygo's Border on a box with no background), or over a face that shows through it: its ring, or dashed
+        if ($n->bordered && ($n->color === null || $n->borderAlpha < 1.0) && $n->material === null && $n->borderGradient === null) { // a border without a face (the reference implementation's Border on a box with no background), or over a face that shows through it: its ring, or dashed
             if ($n->borderStyle === BorderStyle::Dashed) {
                 $radii ??= $n->radii ?? [$radius, $radius, $radius, $radius];
                 $bw = $n->borderWidth;
@@ -1190,11 +1190,11 @@ final class Painter
             }
         }
         if ($n->shadows !== []) {
-            foreach ($n->shadows as $sh) { // inside the padding edge, over the background (mygo's InsetShadow)
+            foreach ($n->shadows as $sh) { // inside the padding edge, over the background
                 if ($sh[6]) { self::insetShadow($list, $box, $radii, $n->borders, $sh); }
             }
         }
-        if ($n->borderGradient !== null) { // a gradient paints it, over the background (mygo's border): border()'s, else borderWidth()'s
+        if ($n->borderGradient !== null) { // a gradient paints it, over the background: border()'s, else borderWidth()'s
             $bw = $n->bordered ? [$n->borderWidth, $n->borderWidth, $n->borderWidth, $n->borderWidth] : $n->borders;
             if (max($bw) > 0 && $n->material === null) {
                 $radii ??= $n->radii ?? [$radius, $radius, $radius, $radius];
@@ -1206,7 +1206,7 @@ final class Painter
             if ($n->borderStyle === BorderStyle::Dashed || $n->radii !== null) { // dashed, or around corners each its own
                 $radii ??= $n->radii ?? [$radius, $radius, $radius, $radius];
                 $list->box($n->x, $n->y, $n->w, $n->h, $radii, 0, 0.0, $n->borders, $n->borderColor ?? $t->border, $n->alpha, $n->borderStyle === BorderStyle::Dashed);
-            } else { // borders inside the edges (mygo's BorderWidth): around the corners where they are one width, else a side each
+            } else { // borders inside the edges: around the corners where they are one width, else a side each
                 $bc = $n->borderColor ?? $t->border;
                 if ($bt === $br && $br === $bb && $bb === $bl) {
                     $list->ring($n->x, $n->y, $n->w, $n->h, $bc, $n->alpha, $n->radius, $bt);
@@ -1224,7 +1224,7 @@ final class Painter
             $radii ??= $n->radii ?? [$radius, $radius, $radius, $radius];
             self::nativeHole($n, $list, $text, $radii, $rt);
         }
-        if ($n->selected) { // filled with the accent, as mygo's Selected; its text in accentText (Context::list)
+        if ($n->selected) { // filled with the accent, as the reference implementation's Selected; its text in accentText (Context::list)
             if ($n->radii !== null) { $list->box($n->x, $n->y, $n->w, $n->h, $radii, $t->accent, $n->alpha); } else { $list->rect($n->x, $n->y, $n->w, $n->h, $t->accent, $n->alpha, $n->radius); } // corners each its own: rows chosen together, one block
         }
         if ($n->kind === Node::RICH) {
@@ -1262,7 +1262,7 @@ final class Painter
                         $shown = $best;
                     } else {
                         [$ew] = $text->measure('…', $n->fontSize, $n->style);
-                        // As many characters as fit whole with it, the spaces before it left out (mygo's ellipsize).
+                        // As many characters as fit whole with it, the spaces before it left out.
                         $fit = max(0.0, $room - $ew);
                         $cut = $text->indexForX($shown, $n->fontSize, $fit, $n->style);
                         while ($cut > 0 && $text->xForIndex($shown, $n->fontSize, $cut, $n->style) > $fit + 1e-6) {
@@ -1276,7 +1276,7 @@ final class Painter
             if ($n->kind === Node::TEXT && $tsAlign !== Node::CENTER && $tsAlign !== Node::END
                 && ($n->rtl || (!mb_check_encoding($shown, 'ASCII') && \MyPHP\Text\System::isRTL(\MyPHP\Text\System::runes($shown), false)))) {
                 [$tw] = $text->measure($shown, $n->fontSize, $n->style);
-                $x += max(0.0, $room - $tw); // right to left, a line starts at the right of its box; so does one that reads right to left (Arabic, Hebrew), as its paragraph's start (mygo's)
+                $x += max(0.0, $room - $tw); // right to left, a line starts at the right of its box; so does one that reads right to left (Arabic, Hebrew), as its paragraph's start
             }
             if ($n->content === null || $rt === null || $n->kind !== Node::TEXT || !self::contentText($n, $list, $text, $shown, $x, $y, $rt)) {
                 $text->paint($list, $shown, $n->fontSize, $x, $y, $n->fg, $n->alpha, $n->style);
@@ -1311,7 +1311,7 @@ final class Painter
             self::dividerLines($n, $list);
         }
         if ($n->drawOver !== null) {
-            self::callDraw($n, true, $list, $t, $text, $rt); // over the children, inside a scrolling container's clip (mygo's DrawOver)
+            self::callDraw($n, true, $list, $t, $text, $rt); // over the children, inside a scrolling container's clip
         }
         if ($rounded) { $list->setMask($outerMask); }
         if ($n->clip !== 0 && !$scrollClips) {
@@ -1358,7 +1358,7 @@ final class Painter
 
     /**
      * How box() paints $g across a box $w by $h, its colors' alphas times
-     * $alpha: [paint, rgb, alpha, rgb2, alpha2, g, stops] (mygo's
+     * $alpha: [paint, rgb, alpha, rgb2, alpha2, g, stops] (the reference implementation's
      * Painter.gradient, conic and radial). A gradient of stops, a radial's
      * and a conic's, paints through them; $asStops paints a linear one of
      * two colors so too, as a border's gradient does.
@@ -1390,7 +1390,7 @@ final class Painter
         return [$g->oklab ? DisplayList::PAINT_LINEAR_STOPS_OKLAB : DisplayList::PAINT_LINEAR_STOPS, 0, 0.0, 0, 0.0, $line, $stops];
     }
 
-    /** The line a gradient runs along across a box $w by $h, from its top left, as CSS's (mygo's Painter.gradient): through the middle at its angle, as long as the box's corners reach along it, cut at its start and end. @return array{0: float, 1: float, 2: float, 3: float} */
+    /** The line a gradient runs along across a box $w by $h, from its top left, as CSS's: through the middle at its angle, as long as the box's corners reach along it, cut at its start and end. @return array{0: float, 1: float, 2: float, 3: float} */
     public static function gradientLine(float $w, float $h, LinearGradient $g): array
     {
         $a = deg2rad($g->angle);
@@ -1405,7 +1405,7 @@ final class Painter
         return [$sx, $sy, $x0 + ($x1 - $x0) * $end, $y0 + ($y1 - $y0) * $end];
     }
 
-    /** The circle a radial gradient spreads to in a box $w by $h, from its top left (mygo's Painter.radial): its center and radius, the box's farthest corner without one, a quarter of a point at least (in an empty box, a hard edge). @return array{0: float, 1: float, 2: float, 3: float} */
+    /** The circle a radial gradient spreads to in a box $w by $h, from its top left: its center and radius, the box's farthest corner without one, a quarter of a point at least (in an empty box, a hard edge). @return array{0: float, 1: float, 2: float, 3: float} */
     public static function radialCircle(float $w, float $h, RadialGradient $g): array
     {
         $cx = $w * $g->centerX; $cy = $h * $g->centerY;
@@ -1413,7 +1413,7 @@ final class Painter
         return [$cx, $cy, max($r, 0.25), 0.0];
     }
 
-    /** The box shadow $sh (Node::$shadows) of $box, rounded by $radii, outside it, as CSS's box-shadow (mygo's Painter.shadow). @param array{0: float, 1: float, 2: float, 3: float} $box @param array{0: float, 1: float, 2: float, 3: float} $radii */
+    /** The box shadow $sh (Node::$shadows) of $box, rounded by $radii, outside it, as CSS's box-shadow. @param array{0: float, 1: float, 2: float, 3: float} $box @param array{0: float, 1: float, 2: float, 3: float} $radii */
     public static function boxShadow(DisplayList $list, array $box, array $radii, array $sh): void
     {
         [$x, $y, $blur, $spread, $rgb, $alpha] = $sh;
@@ -1422,7 +1422,7 @@ final class Painter
         $list->boxShadow($box[0] + $x - $spread, $box[1] + $y - $spread, $box[2] + 2 * $spread, $box[3] + 2 * $spread, $grown, $rgb, $alpha, $sigma, false, $box, $radii);
     }
 
-    /** The inner shadow $sh of $box, rounded by $radii, inside its padding edge within the border $bw, as CSS's box-shadow: inset (mygo's Painter.insetShadow). @param array{0: float, 1: float, 2: float, 3: float} $box @param array{0: float, 1: float, 2: float, 3: float} $radii @param array{0: float, 1: float, 2: float, 3: float} $bw */
+    /** The inner shadow $sh of $box, rounded by $radii, inside its padding edge within the border $bw, as CSS's box-shadow: inset. @param array{0: float, 1: float, 2: float, 3: float} $box @param array{0: float, 1: float, 2: float, 3: float} $radii @param array{0: float, 1: float, 2: float, 3: float} $bw */
     public static function insetShadow(DisplayList $list, array $box, array $radii, array $bw, array $sh): void
     {
         [$x, $y, $blur, $spread, $rgb, $alpha] = $sh;
@@ -1440,7 +1440,7 @@ final class Painter
         $list->boxShadow($pad[0], $pad[1], $pad[2], $pad[3], $pr, $rgb, $alpha, $sigma, true, $hole, $hr);
     }
 
-    /** The lines between the children of $n (Node::dividers), in the middle of the room between each two: below each row of a list but its last, else between children next to each other, on the same line (mygo's Painter.dividers). */
+    /** The lines between the children of $n (Node::dividers), in the middle of the room between each two: below each row of a list but its last, else between children next to each other, on the same line. */
     private static function dividerLines(Node $n, DisplayList $list): void
     {
         [$width, $rgb, $alpha] = $n->dividers;
@@ -1473,7 +1473,7 @@ final class Painter
         }
     }
 
-    /** Outlines $n and the nodes inside it (Node::debug): their margins in orange, padding in green, boxes in blue, at full opacity (mygo's Painter.debug); a node debugging itself outlines its own. */
+    /** Outlines $n and the nodes inside it (Node::debug): their margins in orange, padding in green, boxes in blue, at full opacity; a node debugging itself outlines its own. */
     private static function debugOutlines(Node $n, DisplayList $list): void
     {
         $saved = $list->opacity();
@@ -1498,7 +1498,7 @@ final class Painter
         $list->setOpacity($saved);
     }
 
-    /** Paints a copy of the node dragging its value under the pointer, above the rest, at three quarters' opacity (mygo's paintDrag). */
+    /** Paints a copy of the node dragging its value under the pointer, above the rest, at three quarters' opacity. */
     public static function dragCopy(DisplayList $list, TextPainter $text, Theme $t, Runtime $rt): void
     {
         $d = $rt->valueDrag;
@@ -1517,7 +1517,7 @@ final class Painter
      * is in the window (its world, a map of window points), at the list's
      * opacity: a copy of a node already painted elsewhere in the frame, as
      * a phone's context menu lifts its node over the blurred window
-     * (Context::touchMenu). Not mygo's.
+     * (Context::touchMenu). Not the reference implementation's.
      */
     public function copyOf(Node $n, Affine $map): void
     {
@@ -1565,7 +1565,7 @@ final class Painter
         $list->popClip();
     }
 
-    /** Draws the shapes of $svg fitted in the rect (contain, centered) in $rgb, turned by $rotate degrees around its center, as mygo's Painter.Icon: from a mask the text system caches in its atlas, so the GPU draws the icon in any color without drawing its shapes again. */
+    /** Draws the shapes of $svg fitted in the rect (contain, centered) in $rgb, turned by $rotate degrees around its center, as the reference implementation's Painter.Icon: from a mask the text system caches in its atlas, so the GPU draws the icon in any color without drawing its shapes again. */
     public static function paintIcon(DisplayList $list, TextPainter $text, SVG $svg, float $x, float $y, float $w, float $h, int $rgb, float $alpha = 1.0, float $rotate = 0.0): void
     {
         if ($svg->w <= 0 || $svg->h <= 0 || $alpha <= 0) { return; }
@@ -1574,7 +1574,7 @@ final class Painter
         if ($q !== null && !$list->clipped($q[0], $q[1], $q[2], $q[3])) { $list->glyph($q[0], $q[1], $q[2], $q[3], $rgb, $alpha, $q[4], $q[5]); }
     }
 
-    /** Draws an image, or an SVG in its own colors, in the node's box as its fit says (mygo's Painter.image: fitIn, drawBitmap, drawSVG), rounded, faded, gray if asked. */
+    /** Draws an image, or an SVG in its own colors, in the node's box as its fit says (the reference implementation's Painter.image: fitIn, drawBitmap, drawSVG), rounded, faded, gray if asked. */
     private static function paintImage(Node $n, DisplayList $list, TextPainter $text, Theme $t): void
     {
         if ($n->tileScale > 0 && $n->image !== null) {
@@ -1599,7 +1599,7 @@ final class Painter
     /**
      * Draws a bitmap or an SVG in the box ($x, $y, $w, $h) as $fit says
      * (Node::CONTAIN…), an SVG's current color $rgb, as an image node draws
-     * its picture (mygo's Painter.Image).
+     * its picture.
      *
      * @internal
      */
@@ -1621,7 +1621,7 @@ final class Painter
                 $sh = max(1, (int)floor($sh * $clamp));
             }
             $s = $text->svgSlot($pic, $sw, $sh, $rgb);
-        } else { // far smaller than its pixels, a level of it, as smooth (mygo's drawBitmap)
+        } else { // far smaller than its pixels, a level of it, as smooth
             $shrink = min($frac[2] * $pic->w / ($dst[2] * $scale), $frac[3] * $pic->h / ($dst[3] * $scale));
             $pixelated = $pic->pixelated && $shrink <= 1;
             if ($pic->canvas?->loose()) {
@@ -1639,7 +1639,7 @@ final class Painter
     /**
      * Where a picture $w × $h points goes in the box as $fit says, and which
      * part of it shows there, as fractions of its size: [the rect shown,
-     * [x, y, w, h] fractions, the picture's full width and height], mygo's fitIn.
+     * [x, y, w, h] fractions, the picture's full width and height], the reference implementation's fitIn.
      */
     public static function fitIn(float $bx, float $by, float $bw, float $bh, float $w, float $h, int $fit): array
     {
@@ -1653,27 +1653,27 @@ final class Painter
         return [[$x0, $y0, $x1 - $x0, $y1 - $y0], [($x0 - $dx) / $dw, ($y0 - $dy) / $dh, ($x1 - $x0) / $dw, ($y1 - $y0) / $dh], $dw, $dh];
     }
 
-    /** mygo's inputBorder: the accent while focused, the border a quarter toward the text under the pointer, the border otherwise. */
+    /** the reference implementation's inputBorder: the accent while focused, the border a quarter toward the text under the pointer, the border otherwise. */
     public static function inputBorder(Node $n, Theme $t, ?Runtime $rt): int
     {
         return $n->focused ? $t->accent : (($rt?->hovered($n->id) ?? false) ? Theme::mix($t->border, $t->text, 0.25) : $t->border);
     }
 
-    /** mygo's chevron: a down-pointing angle in a $d-square box at (x, y), stroked 1.5. */
+    /** the reference implementation's chevron: a down-pointing angle in a $d-square box at (x, y), stroked 1.5. */
     public static function chevron(DisplayList $list, float $x, float $y, float $d, int $color): void
     {
         $list->line($x + $d * 0.1, $y + $d * 0.3, $x + $d * 0.5, $y + $d * 0.7, $color, 1.0, 1.5);
         $list->line($x + $d * 0.5, $y + $d * 0.7, $x + $d * 0.9, $y + $d * 0.3, $color, 1.0, 1.5);
     }
 
-    /** mygo's Painter.FocusRing: a 2-point ring of the focus color a point outside the rect. */
+    /** the reference implementation's Painter.FocusRing: a 2-point ring of the focus color a point outside the rect. */
     public static function paintFocusRing(DisplayList $list, float $x, float $y, float $w, float $h, float $radius, Theme $t): void
     {
         $list->ring($x - 3, $y - 3, $w + 6, $h + 6, $t->focus, $t->focusAlpha, $radius + 3, 2.0);
     }
 
     /**
-     * A checkbox or radio with its label, as mygo's: a Space(4) box
+     * A checkbox or radio with its label, as the reference implementation's: a Space(4) box
      * (radius Space(1)) or disc, the background with a border a quarter
      * toward the text — the accent under the pointer — or the accent
      * with a check stroked Space(0.5) in the accent's text (a dot Space(1.5)
@@ -1693,7 +1693,7 @@ final class Painter
             } elseif ($n->kind === Node::RADIO) {
                 $d = $t->space(1.5);
                 $list->rect($x + ($box - $d) / 2, $y + ($box - $d) / 2, $d, $d, $t->accentText, 1.0, $d / 2);
-            } else { // mygo's checkPath
+            } else { // the reference implementation's checkPath
                 $w = $t->space(0.5);
                 $list->line($x + $box * 0.22, $y + $box * 0.52, $x + $box * 0.42, $y + $box * 0.71, $t->accentText, 1.0, $w);
                 $list->line($x + $box * 0.42, $y + $box * 0.71, $x + $box * 0.78, $y + $box * 0.31, $t->accentText, 1.0, $w);
@@ -1701,7 +1701,7 @@ final class Painter
         } else {
             $fill = $pressed ? $t->surfacePressed : $t->background;
             $borderColor = ($hovered || $pressed) ? $t->accent : Theme::mix($t->border, $t->text, 0.25);
-            $list->box($x, $y, $box, $box, [$radius, $radius, $radius, $radius], $fill, 1.0, [1.0, 1.0, 1.0, 1.0], $borderColor, 1.0); // the background inside a border a point wide (mygo's Background and Border)
+            $list->box($x, $y, $box, $box, [$radius, $radius, $radius, $radius], $fill, 1.0, [1.0, 1.0, 1.0, 1.0], $borderColor, 1.0); // the background inside a border a point wide
         }
         if ($n->focusVisible) {
             self::paintFocusRing($list, $x, $y, $box, $box, $radius, $t);
@@ -1711,7 +1711,7 @@ final class Painter
     }
 
     /**
-     * A spinner, as mygo's: twelve spokes, a twelfth of a turn on every
+     * A spinner, as the reference implementation's: twelve spokes, a twelfth of a turn on every
      * twelfth of 0.9 s, fading behind the one leading. A spoke is a run
      * of overlapping dots, the list having no rotated quads.
      */
@@ -1720,12 +1720,12 @@ final class Painter
         $spokes = 12; $turn = 0.9;
         $phase = fmod(($rt?->now ?? hrtime(true)) / 1e9, $turn) / $turn * $spokes;
         $lead = (int)$phase;
-        $rt?->after(($lead + 1 - $phase) * $turn / $spokes); // painted again for its next spoke, not every frame (mygo's spinner)
+        $rt?->after(($lead + 1 - $phase) * $turn / $spokes); // painted again for its next spoke, not every frame
         $cx = $n->x + $n->w / 2; $cy = $n->y + $n->h / 2;
         $side = min($n->w, $n->h); // the short side: a spinner stretched along a row (refreshable's) keeps its height's size
         $in = $side * 0.22; $out = $side * 0.46; $w = max(1.5, $side * 0.09);
         $dots = 4;
-        $color = $n->ts?->color ?? $t->textMuted; $own = $n->ts?->color !== null ? ($n->ts->alpha ?? 1.0) : 1.0; // the muted text color, or its own text color (mygo's TextColor), as on a chosen row
+        $color = $n->ts?->color ?? $t->textMuted; $own = $n->ts?->color !== null ? ($n->ts->alpha ?? 1.0) : 1.0; // the muted text color, or its own text color, as on a chosen row
         for ($i = 0; $i < $spokes; $i++) {
             $a = $i / $spokes * 2 * M_PI - M_PI / 2;
             $age = ($lead - $i + $spokes) % $spokes;
@@ -1738,7 +1738,7 @@ final class Painter
     }
 
     /**
-     * A switch, as mygo's: Space(9) by Space(5), radius Space(2.5), the
+     * A switch, as the reference implementation's: Space(9) by Space(5), radius Space(2.5), the
      * border a sixth toward the text when off and the accent when on,
      * mixed as the knob moves ($fraction, from 0 off to 1 on); the knob
      * white, inset Space(0.5), on a shadow (0, 1, 3, 0.25); the label
@@ -1762,7 +1762,7 @@ final class Painter
             $list->rect($sx, $y, $tw, $th, Theme::mix($offColor, $onColor, $n->fraction), 1.0, $th / 2);
         }
         $stretch = $pressed ? $t->space(0.75) : 0.0;
-        $k0 = $t->switchWidth > 0 ? $tw * 37 / 63 : $d; // iOS 26's knob a capsule 37 wide, mygo's a circle
+        $k0 = $t->switchWidth > 0 ? $tw * 37 / 63 : $d; // iOS 26's knob a capsule 37 wide, the reference implementation's a circle
         $kw = $k0 + $stretch;
         $travel = $tw - 2 * $in - $k0;
         $kx = $n->rtl
@@ -1782,7 +1782,7 @@ final class Painter
      * A slider: the track, the part up to the value in the accent, and the
      * knob, a capsule that sits on a soft shadow and, while held, grows
      * into a lens the track shows through, rimmed and lit inside, as
-     * AppKit's does (mygo's paintKnob).
+     * AppKit's does.
      */
     private static function paintSlider(Node $n, DisplayList $list, Theme $t): void
     {
@@ -1795,11 +1795,11 @@ final class Painter
             [$x, $y, $w, $h] = self::knobRect($t, $kx, $cy, $n->held);
             $list->rect($x, $y, $w, $h, 0xffffff, 0.1 * $n->held, $h / 2);
         }
-        for ($i = 0; $i < $n->ticks; $i++) { // a step slider's tick marks, under the track (mygo's paintTicks)
+        for ($i = 0; $i < $n->ticks; $i++) { // a step slider's tick marks, under the track
             $x = $x0 + ($x1 - $x0) * $i / max($n->ticks - 1, 1);
             $list->rect($x - 0.5, $cy + $kh / 2 + $t->space(1), 1.0, $t->space(1.5), $t->textMuted, 0.6);
         }
-        // The track spans the slider, the knob's center its content box, as mygo's.
+        // The track spans the slider, the knob's center its content box, as the reference implementation's.
         $list->rect($n->x, $cy - $trackH / 2, $n->w, $trackH, $t->border, 1.0, $trackH / 2);
         $list->rect($n->rtl ? $kx : $n->x, $cy - $trackH / 2, $n->rtl ? $n->x + $n->w - $kx : $kx - $n->x, $trackH, $t->accent, 1.0, $trackH / 2);
         self::knob($list, $t, $kx, $cy, $n->held, $n->focusVisible);
@@ -1807,7 +1807,7 @@ final class Painter
 
     /**
      * Paints the text of $n changing, $shown at ($x, $y), and reports whether
-     * it does: no transition otherwise (mygo's contentText). The old fades
+     * it does: no transition otherwise. The old fades
      * out as the new fades in; numeric, on one line and with motion, the
      * characters the old and the new share at their start and end stay,
      * the end sliding to where it goes, and those between roll.
@@ -1866,7 +1866,7 @@ final class Painter
         return true;
     }
 
-    /** Paints the icon of $n changing, and reports whether it does: the old shrinking away, the new growing in (mygo's contentIcon); without motion they only fade. */
+    /** Paints the icon of $n changing, and reports whether it does: the old shrinking away, the new growing in; without motion they only fade. */
     private static function contentIcon(Node $n, DisplayList $list, TextPainter $text, Theme $t, Runtime $rt): bool
     {
         [$r, $k, $changing] = $rt->contentStep($n, $n->x, $n->y, $n->fg);
@@ -1888,7 +1888,7 @@ final class Painter
         return true;
     }
 
-    /** Paints the picture of $n changing, and reports whether it does: the old fading out as the new fades in (mygo's contentImage). */
+    /** Paints the picture of $n changing, and reports whether it does: the old fading out as the new fades in. */
     private static function contentImage(Node $n, DisplayList $list, TextPainter $text, Theme $t, Runtime $rt): bool
     {
         [$r, $k, $changing] = $rt->contentStep($n, $n->x, $n->y, $n->fg);
@@ -1909,7 +1909,7 @@ final class Painter
         return true;
     }
 
-    /** A slider's knob centered at (x, cy), held from 0 to 1, mygo's knobRect: Space(5) by Space(4), growing by 0.35 as it is held. @return array{0: float, 1: float, 2: float, 3: float} */
+    /** A slider's knob centered at (x, cy), held from 0 to 1, the reference implementation's knobRect: Space(5) by Space(4), growing by 0.35 as it is held. @return array{0: float, 1: float, 2: float, 3: float} */
     public static function knobRect(Theme $t, float $kx, float $cy, float $held): array
     {
         $g = 1 + 0.35 * $held;
@@ -1917,7 +1917,7 @@ final class Painter
         return [$kx - $w / 2, $cy - $h / 2, $w, $h];
     }
 
-    /** A slider's knob at (x, cy), held from 0 to 1, mygo's paintKnob: a capsule of white, which grows into a lens of glass as it is held, as AppKit's does. */
+    /** A slider's knob at (x, cy), held from 0 to 1, the reference implementation's paintKnob: a capsule of white, which grows into a lens of glass as it is held, as AppKit's does. */
     public static function knob(DisplayList $list, Theme $t, float $kx, float $cy, float $held, bool $focus): void
     {
         [$x, $y, $w, $h] = self::knobRect($t, $kx, $cy, $held); $r = $h / 2;
@@ -1939,7 +1939,7 @@ final class Painter
         }
     }
 
-    /** The color and opacity of a selection in text of style $ts: its own (selectionColor()), else the theme's (mygo's selectionColor). @return array{int, float} */
+    /** The color and opacity of a selection in text of style $ts: its own (selectionColor()), else the theme's. @return array{int, float} */
     private static function selectionColor(TextStyle $ts, Theme $t): array
     {
         return $ts->selection !== null ? [$ts->selection, $ts->selectionAlpha ?? 1.0] : [$t->selection, $t->selectionAlpha];
@@ -1948,7 +1948,7 @@ final class Painter
     /**
      * Rich text: its layout from its top left, with the background,
      * underline or strikethrough of its text style, and the colors,
-     * backgrounds and lines of its spans (mygo's textLayout with a
+     * backgrounds and lines of its spans (the reference implementation's textLayout with a
      * spanPaint); then the focus rings of the text inside it, around their
      * words, whose text it draws (paintInline).
      */
@@ -1971,7 +1971,7 @@ final class Painter
             $glyphs = fn(): bool => self::contentText($n, $list, $text, $n->spans[0]->text, $x + $line->x, $y + $line->y, $rt);
         }
         self::paintSpans($list, $text, $l, $n->spans, $x, $y, $ts->color ?? $n->fg, ($ts->alpha ?? 1.0) * $n->alpha, $n->alpha, $ts, $under, $glyphs);
-        if ($n->drawObjects !== null) { // its inline objects, after the glyphs (mygo's textObjects)
+        if ($n->drawObjects !== null) { // its inline objects, after the glyphs
             $p = null;
             foreach (TextLayout::objectBoxes($l) as [$at, $r]) {
                 $r = [$x + $r[0], $y + $r[1], $r[2], $r[3]];
@@ -1985,7 +1985,7 @@ final class Painter
      * Paints layout $l of $spans at ($x, $y), as rich text shows: the text's
      * background and the spans', what $under paints over them, the glyphs in
      * their spans' colors or $color, and the underlines and strikethroughs
-     * of the spans and of $ts (mygo's Painter.TextLayout). $nodeAlpha dims
+     * of the spans and of $ts. $nodeAlpha dims
      * the spans' own colors, as a node's opacity; $glyphs, when it returns
      * true, painted the glyphs instead (a content transition's).
      *
@@ -2081,7 +2081,7 @@ final class Painter
     /**
      * The underline and strikethrough of $d (underline, wavy, strike,
      * color, thickness, dotted) along glyphs [i, j) of line $li of $l from
-     * (x, y), where the fonts place them, in $d's color or $rgb (mygo's
+     * (x, y), where the fonts place them, in $d's color or $rgb (the reference implementation's
      * decorationRun); a wavy underline follows the underline, at least a
      * pixel thick, and a dotted one is dots as thick as it.
      * @param array{0: bool, 1: bool, 2: bool, 3: ?int, 4: float, 5: bool} $d
@@ -2110,7 +2110,7 @@ final class Painter
         }
     }
 
-    /** A wave from x0 to x1 around y, $thick points wide, one and a half times as high, as spell checkers underline words (mygo's wave). */
+    /** A wave from x0 to x1 around y, $thick points wide, one and a half times as high, as spell checkers underline words. */
     private static function wave(DisplayList $list, float $x0, float $x1, float $y, float $thick, int $rgb, float $alpha): void
     {
         $amp = $thick * 1.5 / 2;
@@ -2125,14 +2125,14 @@ final class Painter
         $list->path($path, $rgb, $alpha, $thick);
     }
 
-    /** The width of $n's caret, its caretWidth() on whole device pixels, one at least (mygo's). */
+    /** The width of $n's caret, its caretWidth() on whole device pixels, one at least. */
     private static function caretWidthOf(Node $n, TextPainter $text): float
     {
         $s = $text->scale();
         return max(round($n->caretWidth * $s), 1.0) / $s;
     }
 
-    /** Square dots as thick as the underline's stroke, which ends at $bottom, whole pixels, every three points or two dots' widths apart when they are thicker, as links mark hover (mygo's dots). */
+    /** Square dots as thick as the underline's stroke, which ends at $bottom, whole pixels, every three points or two dots' widths apart when they are thicker, as links mark hover. */
     private static function dots(DisplayList $list, float $x0, float $x1, float $bottom, float $thick, float $scale, int $rgb, float $alpha): void
     {
         $size = max(round($thick * $scale), 1.0) / $scale;
@@ -2141,7 +2141,7 @@ final class Painter
         }
     }
 
-    /** The focus rings of the text inside a paragraph, around their words, and of the text inside that (mygo's paintInline). */
+    /** The focus rings of the text inside a paragraph, around their words, and of the text inside that. */
     private static function paintInline(Node $n, DisplayList $list, Theme $t): void
     {
         foreach ($n->kids as $k) {
@@ -2177,7 +2177,7 @@ final class Painter
     private static function paintField(Node $n, DisplayList $list, TextPainter $text, Theme $t, ?Runtime $rt): void
     {
         $s = $n->edit;
-        // Its padding, radius, background and border as the app set them (mygo's on a TextInput), else the theme's field.
+        // Its padding, radius, background and border as the app set them, else the theme's field.
         [$insetL, $insetR] = $n->pads !== null ? [$n->padL(), $n->padR()] : [Runtime::FIELD_INSET, Runtime::FIELD_INSET];
         $inset = $insetL + $n->insetL;
         if ($n->bordered) { // its own box; a combobox's input sits in a field box drawn around it
@@ -2195,16 +2195,16 @@ final class Painter
         [$tw, $lh] = $text->measure($display === '' ? 'X' : $display, $n->fontSize, $s->style);
         $ty = $n->y + ($n->h - $lh) / 2;
         $inner = $n->w - $inset - $insetR - $n->insetR;
-        // Keep the caret in view when the text is wider than the field; without the focus, its start shows (mygo's InputShowsItsStartUnfocused).
+        // Keep the caret in view when the text is wider than the field; without the focus, its start shows.
         $caretX = $text->xForIndex($display, $n->fontSize, $s->shownIndex($s->displayCaret()), $s->style);
         $shift = $n->focused ? max(0.0, $caretX - $inner) : 0.0;
         $tx = $n->x + $inset - $shift;
         $align = $n->ts?->align ?? Node::START;
-        if ($n->rtl && $align !== Node::CENTER) { $align = $align === Node::END ? Node::START : Node::END; } // right to left, the text starts at the right, whatever it reads (mygo's RTLTextInput)
-        $at = fn(float $w): float => $w <= $inner && $align !== Node::START ? ($inner - $w) * ($align === Node::CENTER ? 0.5 : 1.0) : 0.0; // a text that fits goes where textAlign() puts it (mygo's TextAlign)
+        if ($n->rtl && $align !== Node::CENTER) { $align = $align === Node::END ? Node::START : Node::END; } // right to left, the text starts at the right, whatever it reads
+        $at = fn(float $w): float => $w <= $inner && $align !== Node::START ? ($inner - $w) * ($align === Node::CENTER ? 0.5 : 1.0) : 0.0; // a text that fits goes where textAlign() puts it
         $tx += $at($display === '' ? 0.0 : $tw); // an empty field's caret where its text would start
         $s->offsetX = $tx - ($n->x + $inset); // where the text starts in the field, which a click and the input method's caret go by
-        $b = $n->bordered ? $n->borderWidth : 0.0; // clipped inside its border, as mygo's paintInput: a field without padding shows its text's first pixels
+        $b = $n->bordered ? $n->borderWidth : 0.0; // clipped inside its border, as the reference implementation's paintInput: a field without padding shows its text's first pixels
         $list->pushClip($n->x + $b + $n->insetL, $n->y + $b, $n->w - 2 * $b - $n->insetL - $n->insetR, $n->h - 2 * $b);
         if ($display === '') {
             if ($n->text !== null && $n->text !== '') {
@@ -2213,7 +2213,7 @@ final class Painter
             }
         } else {
             $ts = $n->textStyle();
-            if ($ts->background !== null) { // the text's background, under the selection (mygo's textBackgrounds)
+            if ($ts->background !== null) { // the text's background, under the selection
                 $list->rect($tx, $ty, $tw, $lh, $ts->background);
             }
             if ($n->focused && $s->hasSelection() && $s->marked === null) {
@@ -2230,7 +2230,7 @@ final class Painter
             if ($s->marked !== null) {
                 $xa = $text->xForIndex($display, $n->fontSize, $s->shownIndex($s->cursor), $s->style);
                 $xb = $text->xForIndex($display, $n->fontSize, $s->shownIndex($s->cursor + strlen($s->marked)), $s->style);
-                $list->rect($tx + $xa, $ty + $lh - 2, $xb - $xa, 1.0, $ts->color ?? $n->fg); // the composition's underline, over the glyphs (mygo's)
+                $list->rect($tx + $xa, $ty + $lh - 2, $xb - $xa, 1.0, $ts->color ?? $n->fg); // the composition's underline, over the glyphs
             }
         }
         if ($n->focused && !$s->readOnly && ($rt === null || $rt->caretVisible())) { // read-only: selected and copied, without a caret
@@ -2245,7 +2245,7 @@ final class Painter
     private static function paintArea(Node $n, DisplayList $list, TextPainter $text, Theme $t, ?Runtime $rt): void
     {
         $s = $n->edit;
-        // Its padding, radius, background and border as textarea() set them, or a call after it (mygo's textInput); textAreaBase() has none of them.
+        // Its padding, radius, background and border as textarea() set them, or a call after it; textAreaBase() has none of them.
         [$insetT, $insetR, $insetB, $inset] = $n->areaInsets();
         $bw = $n->bordered ? $n->borderWidth : 0.0;
         foreach ($n->shadows as $sh) { // outside the box, under it
@@ -2264,13 +2264,13 @@ final class Painter
         // Never scroll past the text; bring the caret into view when it moved (not while the wheel scrolls away from it).
         $range = max(0.0, $layout->height() - $innerH);
         $s->scrollY = max(0.0, min($s->scrollY, $range));
-        $caret = $s->displayCaret(); // the caret alone: a text the app changes around it leaves the view (mygo's KeepsViewOnAppText)
+        $caret = $s->displayCaret(); // the caret alone: a text the app changes around it leaves the view
         if ($n->focused && $caret !== $s->caretSeen) {
             $s->caretSeen = $caret;
             [, $cy] = $layout->caret($text, $s->displayCaret());
             if ($cy < $s->scrollY) { $s->scrollY = $cy; }
             if ($cy + $lh > $s->scrollY + $innerH) {
-                // The paragraphs above the caret's that the view will show are wrapped first, so that the caret ends at its bottom whatever lines they make (mygo's reveal).
+                // The paragraphs above the caret's that the view will show are wrapped first, so that the caret ends at its bottom whatever lines they make.
                 $layout->measureAbove($caret, (int)ceil($innerH / $lh));
                 [, $cy] = $layout->caret($text, $caret);
                 $s->scrollY = $cy + $lh - $innerH;
@@ -2280,7 +2280,7 @@ final class Painter
         $s->scrollRange = $range; $s->visibleHeight = $innerH;
         $tx = $n->x + $inset; $ty = $n->y + $insetT - $s->scrollY;
         $list->pushClip($n->x + $bw, $n->y + $bw, $n->w - 2 * $bw, $n->h - 2 * $bw); // inside the border
-        if ($display === '' && $n->text !== null && $n->text !== '') { // the placeholder wraps as the text would (mygo's)
+        if ($display === '' && $n->text !== null && $n->text !== '') { // the placeholder wraps as the text would
             $ph = FieldLayout::wrap($text, $n->text, $n->fontSize, $innerW, null, $s->style);
             [$prgb, $palpha] = $n->placeholderColor ?? [$t->textMuted, 1.0];
             for ($i = 0; $i < $ph->count(); $i++) { $text->paint($list, $ph->lineText($i), $n->fontSize, $tx, $ty + $i * $ph->lineHeight, $prgb, $palpha, $s->style); }

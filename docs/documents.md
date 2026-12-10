@@ -1,8 +1,8 @@
 # Documents
 
 Apps whose windows each show a file, such as a text editor, a drawing app
-or a notes app, are document-based apps. `MyPHP\Documents` (mygo's
-`NewDocuments`) gives them what AppKit's `NSDocument` and SwiftUI's
+or a notes app, are document-based apps. `MyPHP\Documents` gives them
+what AppKit's `NSDocument` and SwiftUI's
 `DocumentGroup` give Mac apps:
 
 - a window per document, with its name in the title, the file's icon in
@@ -198,5 +198,5 @@ own, and PageOptions' `trustedOrigins`.
 
 What only a real `NSDocument` does: renaming in the title bar's popover,
 "— Edited" next to the title, browsing versions, locking files, iCloud
-drafts; documents that are folders (packages). See docs/upstream-deviations.md
-for what differs from mygo's.
+drafts; documents that are folders (packages). These are not part of the
+current cross-platform document API.

@@ -9,7 +9,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * What a watch with FileWatchOptions::$hintsOnly keeps (mygo's
+ * What a watch with FileWatchOptions::$hintsOnly keeps (the reference implementation's
  * fileWatchHints): no snapshot, only the directories it enrolls, and where
  * to look next. It stats no file: its events are FileHint, each naming a
  * directory in or under which the system said something changed.
@@ -423,7 +423,7 @@ final class Hints implements Looker
 
     /**
      * The directories hinted at as events, sorted, leaving out those under
-     * another one: a hint covers what is beneath (mygo's fileWatchHintEvents).
+     * another one: a hint covers what is beneath.
      *
      * @param array<string, true> $hints
      * @return list<FileEvent>

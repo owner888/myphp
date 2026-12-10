@@ -6,7 +6,7 @@ namespace MyPHP\Platform\Darwin;
 use MyPHP\Native\Keychain;
 use MyPHP\Platform;
 
-/** Generic passwords of the login Keychain (mygo's darwin secrets.go). */
+/** Generic passwords of the login Keychain. */
 final class Secrets implements Platform\Secrets
 {
     public function setSecret(string $service, string $account, string $secret): void

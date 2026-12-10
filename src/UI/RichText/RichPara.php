@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\RichText;
 
 /**
- * A paragraph of a Text (mygo's richPara). Its runs hold its runes and,
+ * A paragraph of a Text. Its runs hold its runes and,
  * last, its end: its newline, or for the last paragraph the end of the
  * text, whose attributes are those typing gets in an empty paragraph.
  * They are as long as they can be, none empty: $n + 1 runes in all. A

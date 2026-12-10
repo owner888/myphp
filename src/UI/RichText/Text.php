@@ -11,7 +11,7 @@ use MyPHP\UI\Editor\RopeText;
 
 /**
  * Text whose runs have attributes of their own, in paragraphs that have a
- * style of their own (mygo's richtext.Text): what an Editor edits, as
+ * style of their own: what an Editor edits, as
  * Foundation's AttributedString is what SwiftUI's TextEditor edits. It is
  * a value: methods return a new text and leave the one they are called on
  * as it was, sharing what did not change with it, so that keeping a
@@ -26,7 +26,7 @@ use MyPHP\UI\Editor\RopeText;
  */
 final class Text
 {
-    /** The character an Attachment takes in a text (mygo's ObjectReplacement). */
+    /** The character an Attachment takes in a text. */
     public const OBJECT_REPLACEMENT = "\u{FFFC}";
 
     private static ?Seq $emptyParas = null;
@@ -44,14 +44,14 @@ final class Text
         return $this->paras ?? (self::$emptyParas ??= Seq::leaf([new RichPara(0, new ParagraphStyle, 0, [[1, new Attributes]])]));
     }
 
-    /** $s as a Text, without attributes (mygo's NewText). */
+    /** $s as a Text, without attributes. */
     public static function new(string $s): Text
     {
         return self::of(new Paragraph(runs: [new Run($s)]));
     }
 
     /**
-     * A Text of paragraphs (mygo's TextOf). A newline in a run starts
+     * A Text of paragraphs. A newline in a run starts
      * another paragraph of the same style, without its ID.
      *
      *     Text::of(
@@ -392,7 +392,7 @@ final class Text
         return $this->formatParas($pa, $pz, $fn);
     }
 
-    /** The text with $fn changing the styles of paragraphs $pa to $pz (mygo's formatParas). @internal Document @param Closure(ParagraphStyle): void $fn */
+    /** The text with $fn changing the styles of paragraphs $pa to $pz. @internal Document @param Closure(ParagraphStyle): void $fn */
     public function formatParas(int $pa, int $pz, Closure $fn): Text
     {
         $out = [];

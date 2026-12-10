@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Svg;
 
-/** Reads the numbers, names and separators of attribute values (mygo's internal/svg scanner). */
+/** Reads the numbers, names and separators of attribute values. */
 final class Scanner
 {
     public int $i = 0;

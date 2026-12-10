@@ -7,7 +7,7 @@ use MyPHP\UI\{TextInputRange, TextInputSelection, TextState};
 use MyPHP\UI\Editor\Rope;
 
 /**
- * The editor as the client of the system's input methods (mygo's richtext
+ * The editor as the client of the system's input methods (the reference implementation's richtext
  * ime.go): they read the text around the caret and compose there, in
  * UTF-16 units of the text with the composition, which is a virtual
  * insertion at the caret until it is committed, as one step of undo with

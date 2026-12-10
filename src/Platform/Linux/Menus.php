@@ -10,7 +10,7 @@ use MyPHP\Platform\{Accelerator, AppHandler, Menu, MenuItem};
 use MyPHP\Native\Mem;
 
 /**
- * GTK's menus (mygo's linux menu.go and menuicon.go): the menu bar at the
+ * GTK's menus: the menu bar at the
  * top of each window, which shows the application menu, and the context
  * menus. Native items are tracked per owner (a window's menu bar, a popup,
  * a submenu filled anew as it opens) so that they are updated in place and
@@ -19,11 +19,11 @@ use MyPHP\Native\Mem;
  */
 final class Menus
 {
-    /** The roles of the editing commands, which the content of the window performs (mygo's editCommands). */
+    /** The roles of the editing commands, which the content of the window performs. */
     private const EDIT_ROLES = ['undo', 'redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'delete', 'selectAll'];
-    /** The GDK modifiers that make a key a shortcut: Shift, Control, Alt, Super, Hyper and Meta (mygo's modifierMask). */
+    /** The GDK modifiers that make a key a shortcut: Shift, Control, Alt, Super, Hyper and Meta. */
     public const MODIFIER_MASK = 1 << 0 | 1 << 2 | 1 << 3 | 1 << 26 | 1 << 27 | 1 << 28;
-    /** GDK's names of the accelerators' named keys (mygo's gdkKeyNames). */
+    /** GDK's names of the accelerators' named keys. */
     private const KEY_NAMES = [
         'Enter' => 'Return', 'Tab' => 'Tab', 'Space' => 'space', 'Backspace' => 'BackSpace', 'Delete' => 'Delete',
         'Insert' => 'Insert', 'Escape' => 'Escape', 'Up' => 'Up', 'Down' => 'Down', 'Left' => 'Left', 'Right' => 'Right',
@@ -104,7 +104,7 @@ final class Menus
         }
     }
 
-    /** The GtkMenuItem of $it, tracked as $owner's (mygo's buildItem). */
+    /** The GtkMenuItem of $it, tracked as $owner's. */
     private function item(MenuItem $it, ?CData $accel, int $owner, ?Window $window, bool $bar): CData
     {
         $f = Gtk::ffi();
@@ -145,7 +145,7 @@ final class Menus
         return $item;
     }
 
-    /** Gives a native item $it's state (mygo's applyState); a header is an item that does nothing. */
+    /** Gives a native item $it's state; a header is an item that does nothing. */
     private function apply(CData $item, MenuItem $it, bool $check): void
     {
         $f = Gtk::ffi();
@@ -165,7 +165,7 @@ final class Menus
     /**
      * An item was activated: an editing role's command goes to the
      * content of its window, or of the active one; the others are the
-     * app's (mygo's cbMenuActivate).
+     * app's.
      */
     private function activated(CData $item, int $id): void
     {
@@ -186,7 +186,7 @@ final class Menus
 
     /**
      * Activates the item of menu bar $bar at the end of $path, the labels
-     * along it, as a click does (mygo's TestActivateMenuItem).
+     * along it, as a click does.
      * @param list<string> $path
      */
     public function activate(CData $bar, array $path): void
@@ -226,7 +226,7 @@ final class Menus
         return $found;
     }
 
-    /** Gives every native item of $it's id its state (mygo's UpdateMenuItem). */
+    /** Gives every native item of $it's id its state. */
     public function update(MenuItem $it): void
     {
         $this->appMenu?->apply($it); // new windows build the application menu as it is now
@@ -272,7 +272,7 @@ final class Menus
     /**
      * Shows $m as a context menu over the content of $w, at $at points
      * from its top-left corner, else at the press or key that brought it
-     * up, else at the pointer; it returns once the menu closes (mygo's
+     * up, else at the pointer; it returns once the menu closes (the reference implementation's
      * PopupMenu). @param ?array{0: float, 1: float} $at
      */
     public function popup(Menu $m, Window $w, ?array $at): void
@@ -318,7 +318,7 @@ final class Menus
         }
     }
 
-    /** The keyval and GDK modifiers of an accelerator, null for one GTK has no key of (mygo's gtkAccelerator). @return ?array{0: int, 1: int} */
+    /** The keyval and GDK modifiers of an accelerator, null for one GTK has no key of. @return ?array{0: int, 1: int} */
     public static function accelerator(string $accel): ?array
     {
         try {
@@ -349,7 +349,7 @@ final class Menus
      * The keyval the key typing $keyval types with Shift, in the keyboard's
      * layout: plus for equal on a US keyboard. GTK matches a shortcut with
      * Shift by what the key types, Shift consumed, so Alt+Shift+= is
-     * Alt+Shift+plus to it. $keyval when no key types it (mygo's shifted).
+     * Alt+Shift+plus to it. $keyval when no key types it.
      */
     private static function shifted(int $keyval): int
     {
@@ -378,7 +378,7 @@ final class Menus
     }
 
     /**
-     * Shows $ic in a native item, null for none (mygo's setItemIcon): the
+     * Shows $ic in a native item, null for none: the
      * item gets a box holding an image and its label, the image first, as
      * GTK 3 advises in place of the deprecated GtkImageMenuItem.
      * @param array{owner: int, item: CData, check: bool, window: ?Window, bar: bool, icon: ?MenuIcon, image: ?CData, label: ?CData} $n
@@ -440,7 +440,7 @@ final class Menus
 
     /**
      * Gives the item a tray's menu exports for a GTK menu item an icon,
-     * null for none (mygo's setTrayItemIcon): the panel draws a tray's menu,
+     * null for none: the panel draws a tray's menu,
      * which libdbusmenu exports, from the PNG of the item's "icon-data",
      * the image at most twice the size the panel draws it at.
      */
@@ -466,7 +466,7 @@ final class Menus
         $d->dbusmenu_menuitem_property_set_byte_array($mi, 'icon-data', $png, strlen($png));
     }
 
-    /** The PNG a tray's menu exports of an icon: the image, shrunk to twice the size the panel draws it at (mygo's trayIconPNG). */
+    /** The PNG a tray's menu exports of an icon: the image, shrunk to twice the size the panel draws it at. */
     private static function trayPNG(MenuIcon $ic): string
     {
         $f = Gtk::ffi();
@@ -482,7 +482,7 @@ final class Menus
         return $sized === null ? $ic->png : (Clipboard::png($sized) ?: $ic->png);
     }
 
-    /** $ic's image fit to a box of $box pixels (0: as it is), decoded once with the sizes asked for kept as long as the icon (mygo's iconPixbuf); null for an image GDK cannot read. */
+    /** $ic's image fit to a box of $box pixels (0: as it is), decoded once with the sizes asked for kept as long as the icon; null for an image GDK cannot read. */
     private static function pixbuf(MenuIcon $ic, int $box): ?CData
     {
         $f = Gtk::ffi();
@@ -509,7 +509,7 @@ final class Menus
         }
         if (!isset($p['sized'][$box])) {
             [$w, $h] = [$f->gdk_pixbuf_get_width($p['image']), $f->gdk_pixbuf_get_height($p['image'])];
-            [$w, $h] = $w >= $h ? [$box, max(1, intdiv($h * $box + intdiv($w, 2), $w))] : [max(1, intdiv($w * $box + intdiv($h, 2), $h)), $box]; // mygo's FitIcon
+            [$w, $h] = $w >= $h ? [$box, max(1, intdiv($h * $box + intdiv($w, 2), $w))] : [max(1, intdiv($w * $box + intdiv($h, 2), $h)), $box]; // the reference implementation's FitIcon
             $sized = $p['sized'];
             $sized[$box] = $f->gdk_pixbuf_scale_simple($p['image'], $w, $h, 3); // GDK_INTERP_HYPER, the finest when shrinking
             $p['sized'] = $sized;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Sqlite;
 
 /**
- * An SQLite error (mygo's sqlite.Error): getCode() is the primary result
+ * An SQLite error: getCode() is the primary result
  * code; $extendedCode distinguishes such errors as unique, foreign-key and
  * not-null constraints; $sqliteMessage is SQLite's own message.
  */

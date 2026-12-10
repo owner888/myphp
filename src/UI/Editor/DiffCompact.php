@@ -5,7 +5,7 @@ namespace MyPHP\UI\Editor;
 
 /**
  * Slides the groups of changed lines of one side of a diff up and down
- * where the same lines frame them, as git's xdl_change_compact (mygo's
+ * where the same lines frame them, as git's xdl_change_compact (the reference implementation's
  * diff/compact.go): groups merge when they meet, line up with a group of
  * the other side where they can, and otherwise take the place the indent
  * heuristic scores best.

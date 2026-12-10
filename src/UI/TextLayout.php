@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 use MyPHP\Text\{Boundaries, Layout, Params, System};
 
 /**
- * Shaped text kept for a text control of an app's own (mygo's TextLayout,
+ * Shaped text kept for a text control of an app's own (the reference implementation's TextLayout,
  * Context::shapeText and shapeRichText): the system's fonts, fallback,
  * bidi and line breaking, with no editing of its own. Offsets are UTF-16
  * code units, as TextInputClient's; carets snap to whole graphemes. Keep
@@ -14,7 +14,7 @@ use MyPHP\Text\{Boundaries, Layout, Params, System};
  */
 final class TextLayout
 {
-    /** Which of the two places of an index a caret takes, where bidi runs or a soft wrap give it two: the edge after the text before it, or before the text after it (mygo's TextDownstream, TextUpstream). */
+    /** Which of the two places of an index a caret takes, where bidi runs or a soft wrap give it two: the edge after the text before it, or before the text after it (the reference implementation's TextDownstream, TextUpstream). */
     public const DOWNSTREAM = Layout::DOWNSTREAM, UPSTREAM = Layout::UPSTREAM;
 
     /** @var list<int> the UTF-16 offset of each rune, then of the end */
@@ -38,7 +38,7 @@ final class TextLayout
      * at newlines only), aligned by $align (Node::START, CENTER, END)
      * within it; $rtl, as in an interface laid out right to left, lines
      * start at the right and paragraphs with no strong direction read
-     * right to left (mygo's ShapeRichTextWith and its TextShape).
+     * right to left.
      * $justify stretches every line $width wraps to it but the last of
      * each paragraph, widening the spaces between its words and the room
      * after Han characters and kana, as printed prose sets them; $align
@@ -69,7 +69,7 @@ final class TextLayout
     }
 
     /**
-     * The lines of the layout, from the top (mygo's Lines): where a page
+     * The lines of the layout, from the top: where a page
      * ends, which line holds an offset, or how many lines fit a height.
      * @return list<TextLine>
      */
@@ -82,7 +82,7 @@ final class TextLayout
         return $out;
     }
 
-    /** The layout's width and height, in points (mygo's Size). @return array{0: float, 1: float} */
+    /** The layout's width and height, in points. @return array{0: float, 1: float} */
     public function size(): array
     {
         return [$this->layout->width, $this->layout->height];
@@ -95,34 +95,34 @@ final class TextLayout
         return [$x, $y, 1.0, $h];
     }
 
-    /** The caret on the edge $affinity of $index: [x, y, 1, h] (mygo's CaretAt). @return array{0: float, 1: float, 2: float, 3: float} */
+    /** The caret on the edge $affinity of $index: [x, y, 1, h]. @return array{0: float, 1: float, 2: float, 3: float} */
     public function caretAt(int $index, int $affinity = self::DOWNSTREAM): array
     {
         [$x, $y, $h] = $this->layout->caretAt($this->runeAt($index, false), $affinity);
         return [$x, $y, 1.0, $h];
     }
 
-    /** The caret nearest ($x, $y), hit-testing whole graphemes: [index, affinity] (mygo's PositionAt). @return array{0: int, 1: int} */
+    /** The caret nearest ($x, $y), hit-testing whole graphemes: [index, affinity]. @return array{0: int, 1: int} */
     public function positionAt(float $x, float $y): array
     {
         [$i, $a] = $this->layout->positionAt($x, $y);
         return [$this->units[$i], $a];
     }
 
-    /** The index of the caret nearest ($x, $y) (mygo's IndexAt). */
+    /** The index of the caret nearest ($x, $y). */
     public function indexAt(float $x, float $y): int
     {
         return $this->positionAt($x, $y)[0];
     }
 
-    /** The caret one visual grapheme left ($direction < 0) or right of [$index, $affinity] (mygo's MoveCaret). @return array{0: int, 1: int} */
+    /** The caret one visual grapheme left ($direction < 0) or right of [$index, $affinity]. @return array{0: int, 1: int} */
     public function moveCaret(int $index, int $affinity, int $direction): array
     {
         [$i, $a] = $this->layout->moveCaret($this->runeAt($index, false), $affinity, $direction);
         return [$this->units[$i], $a];
     }
 
-    /** The logical ranges a visual selection from caret $anchor to caret $caret, each [index, affinity], covers, apart through mixed directions (mygo's SelectionRanges). @param array{0: int, 1: int} $anchor @param array{0: int, 1: int} $caret @return list<TextInputRange> */
+    /** The logical ranges a visual selection from caret $anchor to caret $caret, each [index, affinity], covers, apart through mixed directions. @param array{0: int, 1: int} $anchor @param array{0: int, 1: int} $caret @return list<TextInputRange> */
     public function selectionRanges(array $anchor, array $caret): array
     {
         $out = [];
@@ -132,7 +132,7 @@ final class TextLayout
         return $out;
     }
 
-    /** The rectangles [x, y, w, h] of $ranges, apart where bidi runs are (mygo's SelectionRects). @return list<array{0: float, 1: float, 2: float, 3: float}> */
+    /** The rectangles [x, y, w, h] of $ranges, apart where bidi runs are. @return list<array{0: float, 1: float, 2: float, 3: float}> */
     public function selectionRects(TextInputRange ...$ranges): array
     {
         $out = [];
@@ -143,21 +143,21 @@ final class TextLayout
         return $out;
     }
 
-    /** The whole-grapheme offset before $index, for deleting and moving by graphemes (mygo's PreviousBoundary). */
+    /** The whole-grapheme offset before $index, for deleting and moving by graphemes. */
     public function previousBoundary(int $index): int
     {
         $b = $this->search($this->runeAt($index, false));
         return $this->units[$this->bounds[max(0, $b - 1)]];
     }
 
-    /** The whole-grapheme offset after $index (mygo's NextBoundary). */
+    /** The whole-grapheme offset after $index. */
     public function nextBoundary(int $index): int
     {
         $b = $this->search($this->runeAt($index, false));
         return $this->units[$this->bounds[min(count($this->bounds) - 1, $b + 1)]];
     }
 
-    /** The inline objects (Span::$objectWidth), in the order of the text: the UTF-16 offset of each object replacement character and its box [x, y, w, h], standing on its line's baseline, its descent below it, or as far off it as its span's baselineShift (mygo's Objects). @return list<array{0: int, 1: array{0: float, 1: float, 2: float, 3: float}}> */
+    /** The inline objects (Span::$objectWidth), in the order of the text: the UTF-16 offset of each object replacement character and its box [x, y, w, h], standing on its line's baseline, its descent below it, or as far off it as its span's baselineShift. @return list<array{0: int, 1: array{0: float, 1: float, 2: float, 3: float}}> */
     public function objects(): array
     {
         $out = [];
@@ -190,7 +190,7 @@ final class TextLayout
         return $out;
     }
 
-    /** The rune of UTF-16 offset $index, on a whole grapheme: the one at or before it, or after it when $forward (mygo's runeAt). */
+    /** The rune of UTF-16 offset $index, on a whole grapheme: the one at or before it, or after it when $forward. */
     private function runeAt(int $index, bool $forward): int
     {
         $index = max(0, min($index, array_last($this->units)));

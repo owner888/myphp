@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** How Page::findInPage() finds (mygo's FindOptions). */
+/** How Page::findInPage() finds. */
 final class FindOptions
 {
     public function __construct(

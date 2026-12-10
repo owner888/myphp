@@ -7,7 +7,7 @@ use MyPHP\UI\{Context, InputEvent, Node, Painter};
 
 /**
  * What games need beyond what apps do, opt-in, out of MyPHP's core UI
- * (mygo's plugins/game): a game that view() runs in a native UI node,
+ *: a game that view() runs in a native UI node,
  * which updates its world in fixed steps with the player's input and
  * draws it every frame, as Ebitengine's Update and Draw; a camera that
  * looks at a 2D world (Camera), shown pixel-perfect at any size
@@ -66,7 +66,7 @@ abstract class Game
     /**
      * A node that runs $g: update() in fixed steps of its rate, with the
      * keys, pointer and wheel the node takes as Input, and draw() every
-     * frame, as long as it shows (mygo's game.View). It takes the keyboard
+     * frame, as long as it shows. It takes the keyboard
      * focus as it appears and when clicked, and lets go of what was held
      * when it or its window loses the keyboard. Size it as any node, as
      * with $node->grow = 1 or size().

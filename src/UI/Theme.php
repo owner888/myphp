@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * The colors and metrics widgets draw with, as mygo's Theme. Colors are
+ * The colors and metrics widgets draw with, as the reference implementation's Theme. Colors are
  * 0xRRGGBB; the translucent ones carry their alpha beside them.
  * App::theme() follows the system's appearance and accent color unless
  * the app sets one.
@@ -46,18 +46,18 @@ final class Theme
         /** The unit of paddings and gaps; widgets size in multiples of it; 0 is the default, 4. */
         public float $spacing = 4,
         public float $fontSize = 13,
-        /** Fills tooltips and toasts, the theme turned over so that they stand out from what they are over, and text on it; null for $text and $background (mygo's Inverse, InverseText). */
+        /** Fills tooltips and toasts, the theme turned over so that they stand out from what they are over, and text on it; null for $text and $background (the reference implementation's Inverse, InverseText). */
         public ?int $inverse = null,
         public ?int $inverseText = null,
     ) {}
 
-    /** The platform's text size the theme started from, which textScale() measures $fontSize against: 13 unless App::systemTheme set the platform's (defaultFontSize). Not mygo's. */
+    /** The platform's text size the theme started from, which textScale() measures $fontSize against: 13 unless App::systemTheme set the platform's (defaultFontSize). Not the reference implementation's. */
     public float $baseFontSize = 13.0;
-    /** UIKit's sizes for a phone's controls, 0 for mygo's measured ones (the desktop): the least height of a button, a field and a select (44), a switch's track (51 × 31), a segmented control's height (32). Not mygo's; Theme::phone() sets them. */
+    /** UIKit's sizes for a phone's controls, 0 for the reference implementation's measured ones (the desktop): the least height of a button, a field and a select (44), a switch's track (51 × 31), a segmented control's height (32). Not the reference implementation's; Theme::phone() sets them. */
     public float $controlHeight = 0.0, $switchWidth = 0.0, $switchHeight = 0.0, $segmentedHeight = 0.0;
     /** The height of a grouped list's row at least: 44 (UIKit's before iOS 26, the Mac's form), 52 on a phone (iOS 26's), and the radius of its sections' groups. */
     public float $rowHeight = 44.0, $groupRadius = 10.0;
-    /** UIKit's grouped list colors, where they differ from $surface and $background: the page behind inset grouped sections (systemGroupedBackground) and the sections themselves (secondarySystemGroupedBackground); null for $surface and $background. Not mygo's. */
+    /** UIKit's grouped list colors, where they differ from $surface and $background: the page behind inset grouped sections (systemGroupedBackground) and the sections themselves (secondarySystemGroupedBackground); null for $surface and $background. Not the reference implementation's. */
     public ?int $groupBackground = null, $groupSurface = null;
 
     /**
@@ -66,7 +66,7 @@ final class Theme
      * systemBlue, systemRed, systemOrange, systemGreen, and the grouped
      * backgrounds), 17-point text, corners rounded 12, and UIKit's control
      * sizes; the one design on iOS and Android. App::systemTheme() starts
-     * from it on the phones. Not mygo's.
+     * from it on the phones. Not the reference implementation's.
      */
     public static function phone(bool $dark): self
     {
@@ -95,8 +95,8 @@ final class Theme
 
     /**
      * The size of text the platform's controls use, which the system theme
-     * starts from (mygo's defaultFontSize): 13 points on macOS, 14 on Linux
-     * (mygo's), and 17 on a phone or tablet (iOS's body, the one design on
+     * starts from: 13 points on macOS, 14 on Linux
+     *, and 17 on a phone or tablet (iOS's body, the one design on
      * Android too). Theme::light() and dark() keep 13, so the headless tests
      * measure the same on every platform; App::systemTheme() applies this.
      */
@@ -108,7 +108,7 @@ final class Theme
         return 13.0; // macOS, Windows and Linux share macOS HIG's 13pt desktop control size
     }
 
-    /** The fill of tooltips and toasts and their text (mygo's inverse). @return array{0: int, 1: int} */
+    /** The fill of tooltips and toasts and their text. @return array{0: int, 1: int} */
     public function inverse(): array
     {
         return [$this->inverse ?? $this->text, $this->inverseText ?? $this->background];
@@ -135,10 +135,10 @@ final class Theme
     /** n units of spacing. */
     public function space(float $n): float
     {
-        return $n * ($this->spacing > 0 ? $this->spacing : 4.0); // no spacing is the default's (mygo's Spacing 0)
+        return $n * ($this->spacing > 0 ? $this->spacing : 4.0); // no spacing is the default's
     }
 
-    /** n times the font size, as CSS's rem, to size nodes with the text (mygo's Rem): the system's 13 points for a theme without one. */
+    /** n times the font size, as CSS's rem, to size nodes with the text: the system's 13 points for a theme without one. */
     public function rem(float $n): float
     {
         return $n * ($this->fontSize > 0 ? $this->fontSize : 13.0);
@@ -150,7 +150,7 @@ final class Theme
         return $this->fontSize > 0 && $this->baseFontSize > 0 ? $this->fontSize / $this->baseFontSize : 1.0;
     }
 
-    /** The theme following the desktop's settings (mygo's Theme.follow): its accent, more contrast, larger text. */
+    /** The theme following the desktop's settings: its accent, more contrast, larger text. */
     public function follow(Preferences $p): self
     {
         $t = $p->accent !== null ? $this->withAccent($p->accent) : clone $this;
@@ -187,7 +187,7 @@ final class Theme
             : [self::mix($rgb, 0x000000, 0.12), self::mix($rgb, 0x000000, 0.25)];
     }
 
-    /** Uses the system's accent color, as mygo's follow: hover and pressed shades, the selection and the focus ring of it, and text on it black where white would not stand out, as on yellow. */
+    /** Uses the system's accent color, as the reference implementation's follow: hover and pressed shades, the selection and the focus ring of it, and text on it black where white would not stand out, as on yellow. */
     public function withAccent(int $rgb): self
     {
         $t = clone $this;
@@ -209,7 +209,7 @@ final class Theme
         return $l << 16 | $l << 8 | $l;
     }
 
-    /** $a mixed with $b by $k (0 all $a, 1 all $b), as mygo's Color.Mix: by their wide colors when one is (WideColor::mix). */
+    /** $a mixed with $b by $k (0 all $a, 1 all $b), as the reference implementation's Color.Mix: by their wide colors when one is (WideColor::mix). */
     public static function mix(int $a, int $b, float $k): int
     {
         if (WideColor::isWide($a) || WideColor::isWide($b)) {

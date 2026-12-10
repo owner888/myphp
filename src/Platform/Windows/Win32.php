@@ -9,10 +9,10 @@ use FFI\CData;
 use MyPHP\Native\Mem;
 
 /**
- * Win32 over FFI (mygo's internal/windows win32.go): the system's
+ * Win32 over FFI: the system's
  * libraries, each a cdef of its own with the types its functions take
  * (another's types reach it as void *), wide strings, and the one window
- * procedure every window class of the backend shares (mygo's wndProc),
+ * procedure every window class of the backend shares,
  * which hands a window's messages to the closure route() gave for it.
  */
 final class Win32

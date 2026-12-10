@@ -7,7 +7,7 @@ use Closure;
 use RuntimeException;
 
 /**
- * `myphp build --upload` (mygo's publish.go): the installers and update
+ * `myphp build --upload`: the installers and update
  * files of a build, uploaded where updates point to: the bucket of
  * updates.s3, else the GitHub release of this version, a draft, with the
  * gh CLI. The manifests go last, so that they never point at a file that
@@ -24,7 +24,7 @@ final class Upload
         'exe' => 'application/vnd.microsoft.portable-executable',
         'zip' => 'application/zip',
         'ps1' => 'text/plain; charset=utf-8',
-    ]; // mygo's .deb and install.sh come with Linux's updates
+    ]; // the reference implementation's .deb and install.sh come with Linux's updates
 
     /** Checks, before a build, that --upload has somewhere to upload to. @param array<string, mixed> $c myphp.json */
     public static function check(array $c, string $configName): void

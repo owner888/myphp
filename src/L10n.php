@@ -6,7 +6,7 @@ namespace MyPHP;
 use RuntimeException;
 
 /**
- * MyPHP's own strings, as mygo's internal/l10n: those of the controls of
+ * MyPHP's own strings, as the reference implementation's internal/l10n: those of the controls of
  * UI\Context, of the code editor and of the roles of menus, in the
  * languages they are translated to (src/l10n/<tag>.json, English the
  * source, with the descriptions translators read). They are a library's

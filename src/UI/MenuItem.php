@@ -5,7 +5,7 @@ namespace MyPHP\UI;
 
 use MyPHP\MenuItem as NativeItem;
 
-/** An item of a Menu (mygo's MenuItem): its methods set it up and return it, for chaining, and chosen() reports the choice. */
+/** An item of a Menu: its methods set it up and return it, for chaining, and chosen() reports the choice. */
 final class MenuItem
 {
     public bool $disabled = false, $sub = false;
@@ -49,7 +49,7 @@ final class MenuItem
 
     /**
      * Shows the item as one of a group choosing one setting, as the one
-     * chosen when $on is true (mygo's Radio); chosen() reports the choice,
+     * chosen when $on is true; chosen() reports the choice,
      * and the view marks it as it builds the menu again:
      *
      *     foreach (['Name', 'Date', 'Size'] as $by) {

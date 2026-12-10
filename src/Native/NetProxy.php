@@ -10,7 +10,7 @@ use FFI\CData;
  * Sends myphp's own requests (the updater's, the fetch and WebSocket
  * plugins', a film's over HTTP) through the proxy the user set in the
  * system's settings, as browsers and the app's pages do, with its
- * exceptions and setup scripts (mygo's netproxy). For each request:
+ * exceptions and setup scripts. For each request:
  *
  *  1. Loopback hosts (localhost, *.localhost, 127.0.0.0/8, ::1) are
  *     reached directly.
@@ -71,7 +71,7 @@ final class NetProxy
         return $proxy;
     }
 
-    /** The first proxy of $list curl can use, null to go direct: "direct://" comes first, or none can be used (mygo's firstSupported). @param list<string> $list */
+    /** The first proxy of $list curl can use, null to go direct: "direct://" comes first, or none can be used. @param list<string> $list */
     public static function first(array $list): ?string
     {
         foreach ($list as $s) {

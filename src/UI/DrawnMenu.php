@@ -8,7 +8,7 @@ use MyPHP\MenuItem as NativeItem;
 
 /**
  * A menu drawn in the window (Node::popoverMenu, popoverMenuButton,
- * mygo's popovermenu.go) that shows, of node $id: what it keeps from
+ * the reference implementation's popovermenu.go) that shows, of node $id: what it keeps from
  * frame to frame, and the build of its panels, one for the menu and one
  * for each submenu open from it, in an overlay, as popovers of the node.
  *
@@ -63,7 +63,7 @@ final class DrawnMenu
 
     /**
      * Builds the menu of $e, which $build fills, in an overlay of $c
-     * (mygo's drawMenu): the items, the keys and the pointer, the item
+     *: the items, the keys and the pointer, the item
      * chosen reaching $build. Whether it still shows.
      * @param Closure(Menu): void $build
      */
@@ -354,7 +354,7 @@ final class DrawnMenu
         }
     }
 
-    /** An accelerator ("Super+Shift+z", Runtime::accelerator) as a menu shows it by its item: with macOS's symbols there, as "⇧⌘Z", elsewhere written out, as "Ctrl+Shift+Z" (mygo's shortcutText). */
+    /** An accelerator ("Super+Shift+z", Runtime::accelerator) as a menu shows it by its item: with macOS's symbols there, as "⇧⌘Z", elsewhere written out, as "Ctrl+Shift+Z". */
     public static function shortcutText(string $a): string
     {
         if ($a === '') {

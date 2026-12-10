@@ -5,7 +5,7 @@ namespace MyPHP\UI\RichText;
 
 use Closure;
 
-/** Configure an editor (mygo's richtext.EditorOptions). */
+/** Configure an editor. */
 final class EditorOptions
 {
     /**
@@ -18,7 +18,7 @@ final class EditorOptions
         public string $label = '',
         /** Shows while the text is empty. */
         public string $placeholder = '',
-        /** The text's family and size, the window theme's when unset (mygo's Font). */
+        /** The text's family and size, the window theme's when unset. */
         public string $font = '',
         public float $fontSize = 0,
         /** Shows the text without letting the user change it: it is selected and copied, and its links and tasks are clicked. */

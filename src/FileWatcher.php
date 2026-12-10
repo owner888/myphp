@@ -9,7 +9,7 @@ use MyPHP\Native\FileWatch\{Backend, Backends, Hints, Looker, Scan};
 use Throwable;
 
 /**
- * A watch App::watchFiles() started (mygo's FileWatcher). It looks at what
+ * A watch App::watchFiles() started. It looks at what
  * the system reported when next() is called, on the main thread: changes
  * that came meanwhile wait in the system's queue, and the debounce starts
  * once next() sees them.
@@ -18,7 +18,7 @@ final class FileWatcher
 {
     /** @var ?list<FileEvent> the changes waiting for next(), null when none do: the watch doesn't look again until next() takes them */
     private ?array $batch = null;
-    /** What a watched file that the batch removes was (its stat), and that of the batch next() returned last (mygo's fileWatchGone). */
+    /** What a watched file that the batch removes was (its stat), and that of the batch next() returned last. */
     private ?array $gone = null, $taken = null;
     private bool $stopped = false;
     private ?Throwable $err = null;
@@ -69,9 +69,9 @@ final class FileWatcher
      * batch.
      *
      * It returns null once the watch is closed, or ended because its
-     * directory went away (mygo's io.EOF), and throws the error that
+     * directory went away, and throws the error that
      * stopped it otherwise. With a $timeout in seconds, it returns [] when
-     * no batch came in that time, at once for 0 (mygo's context deadline).
+     * no batch came in that time, at once for 0.
      * While the app runs it keeps processing events as it waits.
      *
      * @return ?list<FileEvent>
@@ -123,7 +123,7 @@ final class FileWatcher
     /**
      * @internal The identity of the watched file that the batch next() returned last removes, as the watch last saw it
      * (device, inode and type), or null: a document finds the file again where another app renamed it, which a look
-     * at the file after the batch came may be too late for, once it moved (mygo's fileWatchGone).
+     * at the file after the batch came may be too late for, once it moved.
      * @return ?array{0: int, 1: int, 2: int}
      */
     public function gone(): ?array
@@ -131,7 +131,7 @@ final class FileWatcher
         return $this->taken === null ? null : [$this->taken[0], $this->taken[1], $this->taken[2] & 0o170000];
     }
 
-    /** Whether the watch has stopped and released its handles (mygo's Done). */
+    /** Whether the watch has stopped and released its handles. */
     public function done(): bool
     {
         return $this->done;

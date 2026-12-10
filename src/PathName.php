@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** A well-known directory, for App::path (mygo's PathName). */
+/** A well-known directory, for App::path. */
 enum PathName: string
 {
     case Home = 'home';
@@ -19,7 +19,7 @@ enum PathName: string
      * The files the app ships with: the contents of the project's resources
      * directory, with those of its directories for the app's platform (as
      * resources/darwin-arm64) merged in, and the resources listed in
-     * myphp.json, which `myphp dev` and `myphp build` copy there (mygo's
+     * myphp.json, which `myphp dev` and `myphp build` copy there (the reference implementation's
      * PathResources). It is Contents/Resources of the app's bundle;
      * unbundled, the resources directory next to the script the app runs.
      */

@@ -7,7 +7,7 @@ use Closure;
 use MyPHP\UI\Font;
 
 /**
- * A code editor's options for a frame (mygo's editor options), from a
+ * A code editor's options for a frame, from a
  * State, or from a diff viewer for each of its sides.
  */
 final class Options

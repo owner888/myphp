@@ -5,7 +5,7 @@ namespace MyPHP\UI;
 
 use MyPHP\UI\Editor\{Rope, RopeNode};
 
-/** An unchanging view of a TextBuffer at one version, sharing the chunks the buffer did not change since (mygo's TextSnapshot). Offsets are runes, as TextBuffer's; utf16Offset and runeOffset bridge native input's. */
+/** An unchanging view of a TextBuffer at one version, sharing the chunks the buffer did not change since. Offsets are runes, as TextBuffer's; utf16Offset and runeOffset bridge native input's. */
 final class TextSnapshot
 {
     /** @internal */
@@ -49,7 +49,7 @@ final class TextSnapshot
     public function textForRange(TextInputRange $r): array
     {
         $a = $this->runeOffset(min($r->start, $r->end)); $z = $this->runeOffset(max($r->start, $r->end));
-        $was = mb_substitute_character(); mb_substitute_character(0xFFFD); // a malformed byte to native input as U+FFFD, a unit as the summaries count it (mygo's)
+        $was = mb_substitute_character(); mb_substitute_character(0xFFFD); // a malformed byte to native input as U+FFFD, a unit as the summaries count it
         $text = mb_scrub($this->slice($a, $z), 'UTF-8');
         mb_substitute_character($was);
         return [$text, new TextInputRange($this->utf16Offset($a), $this->utf16Offset($z))];

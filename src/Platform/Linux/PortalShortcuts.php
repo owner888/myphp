@@ -12,7 +12,7 @@ use RuntimeException;
 use MyPHP\Native\Mem;
 
 /**
- * Global shortcuts through the desktop portal (mygo's linux
+ * Global shortcuts through the desktop portal (the reference implementation's linux
  * hotkey_portal.go). Wayland lets apps grab no keys: the desktop binds
  * global shortcuts for the apps that ask its GlobalShortcuts portal, in a
  * session. A session binds its shortcuts once, so a change replaces it with

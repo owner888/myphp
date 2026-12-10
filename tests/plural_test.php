@@ -1,7 +1,7 @@
 <?php
-// Plural categories (mygo's plural_test.go): the operands of numbers, the
+// Plural categories: the operands of numbers, the
 // categories of languages, CLDR's samples of each category and ICU's
-// categories of numbers (tests/i18n, mygo's testdata).
+// categories of numbers (tests/i18n, the reference implementation's testdata).
 declare(strict_types=1);
 
 namespace MyPHP\Tests;

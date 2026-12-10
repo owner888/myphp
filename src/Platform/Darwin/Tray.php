@@ -10,7 +10,7 @@ use MyPHP\Rectangle;
 use RuntimeException;
 use MyPHP\Native\Mem;
 
-/** An icon in the menu bar, an NSStatusItem (mygo's darwin tray). */
+/** An icon in the menu bar, an NSStatusItem. */
 final class Tray implements Platform\Tray
 {
     private const VARIABLE_LENGTH = -1.0;
@@ -41,9 +41,9 @@ final class Tray implements Platform\Tray
     public function __construct(private readonly Menus $menus, private readonly TrayHandler $h)
     {
         $bar = ObjC::msg('p:', ObjC::cls('NSStatusBar'), 'systemStatusBar');
-        // The status bar keeps no reference: the item leaves the menu bar when the pool that holds it drains, so the tray owns it (as mygo's retain).
+        // The status bar keeps no reference: the item leaves the menu bar when the pool that holds it drains, so the tray owns it (as the reference implementation's retain).
         $this->item = ObjC::msg('p:', ObjC::msg('p:d', $bar, 'statusItemWithLength:', self::VARIABLE_LENGTH), 'retain');
-        // The title's digits at one width (mygo's 477eae5), so that a changing number (a rate, a timer) does not resize the
+        // The title's digits at one width, so that a changing number (a rate, a timer) does not resize the
         // item and move the icon and those beside it: the menu bar's font at its size, set on the button rather than in
         // an attributed title, which keeps AppKit's colors for light and dark bars and the highlight.
         $size = ObjC::msg('d:', ObjC::msg('p:d', ObjC::cls('NSFont'), 'menuBarFontOfSize:', 0.0), 'pointSize');
@@ -99,7 +99,7 @@ final class Tray implements Platform\Tray
 
     /**
      * Whether a click on the icon ending with an event of type $type and
-     * modifier flags $flags is a right-click (mygo's secondaryClick): the
+     * modifier flags $flags is a right-click: the
      * right button's, or the primary button's with Control held, as a
      * Control-click is a secondary click across macOS.
      * @internal Tray's, and its test's
@@ -195,7 +195,7 @@ final class Tray implements Platform\Tray
     }
 
     /**
-     * Whether the menu bar the icon shows on is dark (mygo's Dark), as
+     * Whether the menu bar the icon shows on is dark, as
      * AppKit tints its items: by the system's appearance, or the wallpaper
      * under a translucent bar. A template icon follows the bar by itself;
      * this is for an icon in color, whose ink goes light on a dark bar.
@@ -222,7 +222,7 @@ final class Tray implements Platform\Tray
     }
 
     /**
-     * Where the icon is in the menu bar, on the screens (mygo's Bounds):
+     * Where the icon is in the menu bar, on the screens:
      * macOS shows a menu bar item on each display, and this is the copy the
      * user last clicked, so a window placed against it, as a flyout, goes on
      * the display the user clicked; nothing while it shows in none.
@@ -254,7 +254,7 @@ final class Tray implements Platform\Tray
     /**
      * @internal the frame on screen of the copy of a menu bar item of $size
      * that a click hit at $at, a point on screen, and at $in, its place in
-     * the item's window (mygo's clickedCopy).
+     * the item's window.
      * @param array{0: float, 1: float} $at @param array{0: float, 1: float} $in @param array{0: float, 1: float} $size
      * @return array{0: float, 1: float, 2: float, 3: float}
      */
@@ -267,7 +267,7 @@ final class Tray implements Platform\Tray
      * @internal where a menu bar item shows, given its $window's frame: the
      * copy the user last clicked, while the window keeps the frame it had
      * then, or else the window's frame. A window that moved, as the menu
-     * bar was laid out again, may have moved its copies too (mygo's
+     * bar was laid out again, may have moved its copies too (the reference implementation's
      * itemFrame).
      * @param array{0: float, 1: float, 2: float, 3: float} $window
      * @param ?array{0: float, 1: float, 2: float, 3: float} $clicked
@@ -288,7 +288,7 @@ final class Tray implements Platform\Tray
         return self::itemFrame([$f->x, $f->y, $f->w, $f->h], $this->clicked, $this->of);
     }
 
-    /** Whether the event being handled is a press on the icon (mygo's pressed): a flyout of the icon leaves it to its click, which toggles it. */
+    /** Whether the event being handled is a press on the icon: a flyout of the icon leaves it to its click, which toggles it. */
     public function pressed(): bool
     {
         if ($this->item === null) { return false; }
@@ -301,7 +301,7 @@ final class Tray implements Platform\Tray
             $p = ObjC::msg('q:qp', $button, 'convertPoint:fromView:', ObjC::msg('q:', $ev, 'locationInWindow'), null);
             return self::inRect($p, ObjC::msg('r:', $button, 'bounds'));
         }
-        // A button down with the pointer over it, or over the copy of it the user last clicked (mygo's 5a4e4b8, b89df06): the app
+        // A button down with the pointer over it, or over the copy of it the user last clicked (the reference implementation's 5a4e4b8, b89df06): the app
         // hears of the press only after it made the app resign, or in a monitor of other apps' events, which the menu bar's are on recent macOS.
         if (ObjC::msg('L:', ObjC::cls('NSEvent'), 'pressedMouseButtons') === 0) { return false; }
         [$x, $y, $w, $h] = $this->frame();
@@ -314,7 +314,7 @@ final class Tray implements Platform\Tray
         return $p->x >= $r->x && $p->y >= $r->y && $p->x < $r->x + $r->w && $p->y < $r->y + $r->h;
     }
 
-    /** Takes the icon out of the menu bar (mygo's Destroy). */
+    /** Takes the icon out of the menu bar. */
     public function destroy(): void
     {
         if ($this->item === null) {

@@ -67,7 +67,7 @@ final class Fs
     }
 
     /**
-     * The names of the directories in directory $path (mygo's
+     * The names of the directories in directory $path (the reference implementation's
      * fileWatchSubdirs), from the types readdir gives, so that what isn't a
      * directory is not stat'ed; an entry of unknown type is lstat'ed, so a
      * symlink is never one. @return list<string>
@@ -193,7 +193,7 @@ final class Fs
     /**
      * Whether $a and $b are the same file (Go's os.SameFile, false for a missing one), of the same type: a file never
      * changes type, but a file system such as ext4 gives a freed inode to the next file created, so that a directory
-     * removed and a symlink created in its place can have the same inode (mygo's 0915563).
+     * removed and a symlink created in its place can have the same inode.
      */
     public static function same(?array $a, ?array $b): bool
     {
@@ -206,7 +206,7 @@ final class Fs
         return $st[0] . ':' . $st[1] . ':' . ($st[2] & self::S_IFMT);
     }
 
-    /** Whether a file's content may have changed, as its size or modification time says (mygo's fileInfoChanged). */
+    /** Whether a file's content may have changed, as its size or modification time says. */
     public static function changed(array $a, array $b): bool
     {
         return $a[3] !== $b[3] || $a[4] !== $b[4];

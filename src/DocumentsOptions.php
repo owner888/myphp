@@ -6,7 +6,7 @@ namespace MyPHP;
 use Closure;
 
 /**
- * Configures Documents (mygo's DocumentsOptions). $read, $write, $window
+ * Configures Documents. $read, $write, $window
  * and at least one type are required.
  */
 final class DocumentsOptions

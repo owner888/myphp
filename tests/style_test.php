@@ -1,5 +1,5 @@
 <?php
-// Element styles and flags (mygo's style_test.go TestInvisible,
+// Element styles and flags (the reference implementation's style_test.go TestInvisible,
 // TestClipOneWay, TestBorderWidths, TestPaints, TestScrollbarInsets,
 // TestDebugAndCursors, shadow_test.go TestInsetShadow): what the painter
 // lists for corners, gradients, stripes, dashed borders, shadows inside
@@ -201,7 +201,7 @@ $h = new Headless(function (Context $c): void {
 $h->frame();
 same([100.0, 200.0], [styleFind($h->root, 'a')->w, styleFind($h->root, 'b')->w], 'a fixed column and the rest');
 
-// A radial gradient (mygo's 977740f): out from its center, the middle unless set, to its radius, or the farthest corner.
+// A radial gradient: out from its center, the middle unless set, to its radius, or the farthest corner.
 $list = $h->paint(); $list->reset(); $pt = new \MyPHP\UI\Painter($list, $h->metrics, \MyPHP\UI\Theme::light());
 $pt->fillRadialGradient([10, 20, 60, 80], new \MyPHP\UI\RadialGradient(0xffffff, 1.0, 0x000000, 0.0));
 same([8.0, 30.0, 40.0, 50.0], [$list->buf[16 + 11], $list->buf[28], $list->buf[29], $list->buf[30]], 'a radial paint (8) from the middle to the corners');

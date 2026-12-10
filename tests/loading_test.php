@@ -1,5 +1,5 @@
 <?php
-// The loading plugin, as mygo's plugins/loading: loading.dev's 29
+// The loading plugin, as the reference implementation's plugins/loading: loading.dev's 29
 // indicators, each in its box at every point of its cycle, moving in
 // cycles and asking for frames as it does; still where the desktop asks
 // for less motion; paused where it is, going on from there; in the color

@@ -1,5 +1,5 @@
 <?php
-// The rich text model (mygo's ui/richtext text_test.go and
+// The rich text model (the reference implementation's ui/richtext text_test.go and
 // document_test.go): Text against a naive model of a cell per rune, and
 // the Document's commands and undo.
 declare(strict_types=1);

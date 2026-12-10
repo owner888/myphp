@@ -1,5 +1,5 @@
 <?php
-// What widgets of an app's own are made of (mygo's primitives_test.go
+// What widgets of an app's own are made of (the reference implementation's primitives_test.go
 // TestAccessStatesOfYourOwn, TestReadOnlyInput, TestComposing,
 // TestOpenURLOutcome, TestPopoverLightDismiss, TestAttachTo,
 // TestModalOverlayOfYourOwn, TestSliderBaseSettings, TestSelectHighlight,
@@ -213,7 +213,7 @@ $h->clickOn($h->byLabel('h'));
 same(50.0, $hh, 'pressing the middle');
 $h->right(); $h->key(Key::PAGE_UP, 'scrollPageUp:');
 same(100.0, $hh, 'Right and Page Up by steps of 25 from 50');
-// A change only of its value, as mygo's: a move to where it is, an arrow at an end, is none.
+// A change only of its value, as the reference implementation's: a move to where it is, an arrow at an end, is none.
 $changes = 0;
 $h2 = new Headless(function (Context $c) use (&$hh, &$changes): void {
     if ($c->changed($c->sliderBase($hh, 0, 100, 25)->size(100, 20)->label('h2'))) { $changes++; }
@@ -351,7 +351,7 @@ foreach ([[Role::SLIDER, 'plain', 2.0], [Role::SLIDER, 'stepped', 5.0], [Role::S
     same($step, pmAccess($tree, $role, $label)?->step, "the step of $label");
 }
 
-// onTextKey: a composer sends with Enter and breaks the line with Shift+Enter; one taken changes nothing (mygo's TestOnTextKeyTakesEnterByModifier, TestOnTextKeySeesModifiersAndHolds).
+// onTextKey: a composer sends with Enter and breaks the line with Shift+Enter; one taken changes nothing (the reference implementation's TestOnTextKeyTakesEnterByModifier, TestOnTextKeySeesModifiersAndHolds).
 foreach ([false, true] as $multiline) {
     $text = new TextState(''); $submits = 0; $takes = false; $sent = ''; $sends = 0; $seen = [];
     $text->onTextKey = function (int $code, string $chars, int $mods, TextState $s) use (&$takes, &$sent, &$sends, &$seen, $multiline): bool {
@@ -379,7 +379,7 @@ foreach ([false, true] as $multiline) {
     same($multiline ? "hello\nx" : 'x', $text->text, "$what: it edits on");
 }
 
-// onTextKey sees the keys that type no text, Tab and the arrows among them; what it leaves goes on: Tab moves the focus, Up the caret (mygo's TestOnTextKeySeesKeysThatTypeNoText).
+// onTextKey sees the keys that type no text, Tab and the arrows among them; what it leaves goes on: Tab moves the focus, Up the caret.
 $draft = new TextState(''); $other = new TextState(''); $seen = []; $take = [];
 $draft->onTextKey = function (int $code, string $chars, int $mods, TextState $s) use (&$seen, &$take): bool {
     $seen[] = [$code, $mods];

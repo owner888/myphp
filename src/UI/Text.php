@@ -213,17 +213,17 @@ final class Text implements TextPainter
         return $this->imageSlot($pic);
     }
 
-    /** The side of a tile of a path's mask too large for the atlas, in device pixels (mygo's pathTiles). */
+    /** The side of a tile of a path's mask too large for the atlas, in device pixels. */
     public const PATH_TILE = 511;
 
     /**
      * The glyph quads of $path filled, or stroked $width points wide (round
      * joins and caps), from masks cached in the atlas by the shape, as
-     * mygo's drawPath: x, y, w, h in points and the slot's u, v each; none
+     * the reference implementation's drawPath: x, y, w, h in points and the slot's u, v each; none
      * for an empty path. The key covers the shape relative to the pixel
      * grid in quarters of a pixel, so a path looks the same wherever it is.
      * A mask the atlas cannot hold (past 4095 pixels a side) is drawn in
-     * tiles of it, PATH_TILE a side (mygo's b0d5f43): each a mask of the
+     * tiles of it, PATH_TILE a side: each a mask of the
      * whole path cut to the tile, so tiles meet as the pixels of one mask
      * do; those $visible(x, y, w, h) says do not show, and those the path
      * leaves empty, are not made, and those it covers whole share one.
@@ -292,7 +292,7 @@ final class Text implements TextPainter
 
     /**
      * A glyph's bitmap: its mask's atlas slot, or, for a color glyph (an
-     * emoji's), its picture, which the image atlas holds as mygo's color
+     * emoji's), its picture, which the image atlas holds as the reference implementation's color
      * atlas; with its offsets and size in pixels; null without ink.
      * @return ?array{0: ?array{u: int, v: int, w: int, h: int}, 1: ?Image, 2: int, 3: int, 4: int, 5: int, 6?: string} 6: the mask's key
      */
@@ -380,7 +380,7 @@ final class Text implements TextPainter
         $this->offsets = array_intersect_key($this->offsets, $this->colorIndex);
     }
 
-    /** A color glyph's picture with its top left at ($x, $y), at $alpha: in its own colors, as mygo's. */
+    /** A color glyph's picture with its top left at ($x, $y), at $alpha: in its own colors, as the reference implementation's. */
     private function paintColor(DisplayList $list, Image $img, float $x, float $y, float $alpha): void
     {
         $s = $this->ct->scale();
@@ -409,7 +409,7 @@ final class Text implements TextPainter
                 $lines = array_intersect_key($lines, $this->lines);
                 if ($lines === []) { unset($this->users[$k]); } else { $this->users[$k] = $lines; }
             }
-            foreach ($this->pictureUsed as $key => $used) { // the pictures no frame drew for a while are forgotten (mygo's prunePictures)
+            foreach ($this->pictureUsed as $key => $used) { // the pictures no frame drew for a while are forgotten
                 if ($used < $limit) { unset($this->pictures[$key], $this->pictureUsed[$key]); }
             }
         }
@@ -664,7 +664,7 @@ final class Text implements TextPainter
     }
 
     /**
-     * The shade of text of $rgb (mygo's ShadeOf): its relative luminance
+     * The shade of text of $rgb: its relative luminance
      * rounded to a quarter, at most 3/4, by which Core Text's font
      * smoothing emboldens it, the lighter the more.
      */

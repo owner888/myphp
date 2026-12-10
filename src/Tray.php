@@ -7,7 +7,7 @@ use Closure;
 use RuntimeException;
 
 /**
- * An icon in the menu bar, as mygo's Tray. Create it from
+ * An icon in the menu bar, as the reference implementation's Tray. Create it from
  * App::whenReady(). With a menu, clicking shows the menu; without one,
  * clicks reach onClick() and onRightClick().
  */
@@ -52,7 +52,7 @@ final class Tray implements Platform\TrayHandler
         $this->native?->setImage($png, $template);
     }
 
-    /** The text shown while the pointer rests on the icon (mygo's SetToolTip). */
+    /** The text shown while the pointer rests on the icon. */
     public function setToolTip(string $tip): void
     {
         $this->native?->setToolTip($tip);
@@ -76,14 +76,14 @@ final class Tray implements Platform\TrayHandler
         $this->native?->setDualLineTitle($top, $bottom);
     }
 
-    /** Sets the menu a click shows; null removes it, so that clicks reach onClick (mygo's SetMenu). */
+    /** Sets the menu a click shows; null removes it, so that clicks reach onClick. */
     public function setMenu(?Menu $menu): void
     {
         $this->menu = $menu;
         $this->native?->setMenu($menu?->snapshot());
     }
 
-    /** Shows the tray's menu, as a click would (mygo's PopUpMenu): the status item places and tracks it, the icon highlighted; nothing without one. */
+    /** Shows the tray's menu, as a click would: the status item places and tracks it, the icon highlighted; nothing without one. */
     public function popUpMenu(): void
     {
         if ($this->menu !== null) {
@@ -106,7 +106,7 @@ final class Tray implements Platform\TrayHandler
     }
 
     /**
-     * Whether the menu bar the icon shows on is dark (mygo's Dark), as the
+     * Whether the menu bar the icon shows on is dark, as the
      * system tints its items: by the system's appearance, or the wallpaper
      * under a translucent bar. A template icon follows the bar by itself;
      * this is for an icon in color, whose ink goes light on a dark bar.
@@ -116,7 +116,7 @@ final class Tray implements Platform\TrayHandler
         return $this->native?->dark() ?? false;
     }
 
-    /** Called when the bar the icon shows on turns dark or light (see dark()): set the icon drawn for it again (mygo's OnAppearanceChange). Returns a function that removes the listener. */
+    /** Called when the bar the icon shows on turns dark or light (see dark()): set the icon drawn for it again. Returns a function that removes the listener. */
     public function onAppearanceChange(Closure $fn): Closure
     {
         $this->onAppearance[] = $fn;
@@ -136,7 +136,7 @@ final class Tray implements Platform\TrayHandler
     }
 
     /**
-     * Where the icon is in the menu bar, on the screens (mygo's Bounds):
+     * Where the icon is in the menu bar, on the screens:
      * macOS shows a menu bar item on each display, and this is the copy the
      * user last clicked, so a window placed against it, as a flyout, goes on
      * the display the user clicked; nothing while it shows in none.
@@ -146,13 +146,13 @@ final class Tray implements Platform\TrayHandler
         return $this->native?->bounds() ?? new Rectangle(0, 0, 0, 0);
     }
 
-    /** Whether the event being handled is a press on the icon (mygo's pressed): a flyout of the icon leaves it to its click, which toggles it. */
+    /** Whether the event being handled is a press on the icon: a flyout of the icon leaves it to its click, which toggles it. */
     public function pressed(): bool
     {
         return $this->native?->pressed() ?? false;
     }
 
-    /** Takes the icon out of the menu bar (mygo's Destroy). */
+    /** Takes the icon out of the menu bar. */
     public function destroy(): void
     {
         $this->native?->destroy();

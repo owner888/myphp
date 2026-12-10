@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\WebSocket;
 
-/** The opening handshake a page asks for, as Options::$allow sees it before it goes (mygo's *http.Request). */
+/** The opening handshake a page asks for, as Options::$allow sees it before it goes (the reference implementation's *http.Request). */
 final class Request
 {
     /** @param list<array{0: string, 1: string}> $headers the handshake's headers, names and values: the page's, then those of WebSocket */

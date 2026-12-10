@@ -5,7 +5,7 @@ namespace MyPHP\Platform;
 
 use Closure;
 
-/** Power and session events, and keeping the computer awake (mygo's platform.Power). */
+/** Power and session events, and keeping the computer awake. */
 interface Power
 {
     /** Starts reporting AppHandler::powerEvent. */

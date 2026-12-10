@@ -12,7 +12,7 @@ use MyPHP\UI\Shader\Ir\{BasicType, Type};
 use MyPHP\UI\Shader\Syntax\{Parser, SyntaxError};
 
 /**
- * A shader an app writes (mygo's ui/shader Shader): a fragment shader in
+ * A shader an app writes: a fragment shader in
  * Go's syntax, Ebitengine's Kage, that computes the color of every pixel
  * of what it fills on the GPU, from its position, values the app passes
  * each frame and images it reads:
@@ -53,7 +53,7 @@ final class Shader
         self::DISTORTION_EFFECT => ['DistortionEffect', 'return layerSample(DistortionEffect(q))'],
         self::LAYER_EFFECT => ['LayerEffect', 'return LayerEffect(q)'],
     ];
-    /** The bridge's uniforms, which drawing sets, first: the images' sizes, the size of what it fills, the pixels a point, an effect's box in its content, a backdrop's map and area (mygo's bridge). */
+    /** The bridge's uniforms, which drawing sets, first: the images' sizes, the size of what it fills, the pixels a point, an effect's box in its content, a backdrop's map and area. */
     private const BRIDGE = ['__imageSizes', '__rectSize', '__scale', '__layerInset', '__backdropRow0', '__backdropRow1', '__backdropArea'];
     /** Where the bridge's uniforms start, in words. */
     private const BRIDGE_WORDS_AT = [0, 8, 10, 11, 13, 16, 19];
@@ -76,7 +76,7 @@ final class Shader
     private function __construct(private readonly int $kind, private readonly bool $backdrop) {}
 
     /**
-     * Compiles $src, the source of a Go file as described above (mygo's
+     * Compiles $src, the source of a Go file as described above (the reference implementation's
      * Compile). It throws ParseError for what is wrong with the source,
      * line by line, and InvalidArgumentException for a shader of two entry
      * points or reading an image that holds its content or its backdrop.
@@ -162,7 +162,7 @@ final class Shader
         }
     }
 
-    /** The uniform variable $name, which Values sets by: look it up once (mygo's Uniform). It throws for a name the shader has not. */
+    /** The uniform variable $name, which Values sets by: look it up once. It throws for a name the shader has not. */
     public function uniform(string $name): Uniform
     {
         $u = $this->uniforms[$name] ?? null;
@@ -172,7 +172,7 @@ final class Shader
         return new Uniform($this, $name, $u[0], $u[1], $u[2]);
     }
 
-    /** Values for the shader's uniform variables, all zero (mygo's NewValues). */
+    /** Values for the shader's uniform variables, all zero. */
     public function newValues(): Values
     {
         return new Values($this, $this->words);
@@ -181,7 +181,7 @@ final class Shader
     /**
      * Fills $r, in points of $p, with the shader, as $p's other drawings
      * are: clipped, transformed and faded with the painter; Options::$radius
-     * rounds its corners (mygo's Draw).
+     * rounds its corners.
      * @param array{0: float, 1: float, 2: float, 3: float} $r
      */
     public function draw(Painter $p, array $r, Options $o = new Options): void
@@ -200,7 +200,7 @@ final class Shader
      * shader's color times the shape's coverage, the shader filling $box,
      * in points, whose corner its positions start from and whose size
      * rectSize() returns. Emoji keep their colors, and the rest $fn paints,
-     * as rectangles and images, paints as it would (mygo's Fill).
+     * as rectangles and images, paints as it would.
      * @param array{0: float, 1: float, 2: float, 3: float} $box
      */
     public function fill(Painter $p, array $box, Options $o, Closure $fn): void
@@ -212,7 +212,7 @@ final class Shader
         $p->shaderFill($this->code, $box, $fn, ...$this->input($p->scale(), $p->world(), $box, $o, [0.0, 0.0]));
     }
 
-    /** Fills $path with the shader (non-zero winding), the shader filling the path's bounds (mygo's FillPath). */
+    /** Fills $path with the shader (non-zero winding), the shader filling the path's bounds. */
     public function fillPath(Painter $p, Path $path, Options $o = new Options): void
     {
         $b = $path->bounds();
@@ -221,7 +221,7 @@ final class Shader
         }
     }
 
-    /** Strokes $path with the shader, $width points wide, with its caps and joins, the shader filling the path's bounds grown by half the width (mygo's StrokePath). */
+    /** Strokes $path with the shader, $width points wide, with its caps and joins, the shader filling the path's bounds grown by half the width. */
     public function strokePath(Painter $p, Path $path, float $width, Options $o = new Options): void
     {
         $b = $path->bounds();
@@ -231,7 +231,7 @@ final class Shader
         }
     }
 
-    /** Draws a line of $text with its top left corner at ($x, $y), $size points tall, filled with the shader, which fills the text's box (mygo's Text). */
+    /** Draws a line of $text with its top left corner at ($x, $y), $size points tall, filled with the shader, which fills the text's box. */
     public function text(Painter $p, float $x, float $y, string $text, float $size, Options $o = new Options): void
     {
         [$w, $h] = $p->measureText(0, new Span($text, size: $size));
@@ -242,7 +242,7 @@ final class Shader
      * The shader drawing an element with $o, for Node::effect: the shader of
      * an effect, whose entry point reads the element's content, rendered
      * with its children, in points from the corner of its box, as
-     * SwiftUI's effects do (mygo's Effect):
+     * SwiftUI's effects do:
      *
      *     func ColorEffect(pos vec2, color vec4) vec4  // the content's colors, changed
      *     func DistortionEffect(pos vec2) vec2         // where to read the content for pos
@@ -367,7 +367,7 @@ final class Shader
      * Writes $v, the value of uniform $name, into its $n words from $at, as
      * numbers of $kind: a number, a bool, or a list of them, from the
      * first. Integers set ints and uints by their low 32 bits; floats set
-     * them dropping their fraction (mygo's set).
+     * them dropping their fraction.
      * @param list<int> $words
      */
     private static function set(array &$words, int $at, int $n, int $kind, string $name, mixed $v): void

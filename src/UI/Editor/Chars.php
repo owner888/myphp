@@ -6,7 +6,7 @@ namespace MyPHP\UI\Editor;
 use MyPHP\Text\Boundaries;
 
 /**
- * Characters as the editor steps over them (the functions of mygo's
+ * Characters as the editor steps over them (the functions of the reference implementation's
  * selection.go): the classes of characters, the words and subwords of
  * code, whole graphemes, and indentation. Runes are UTF-8 strings.
  */
@@ -86,7 +86,7 @@ final class Chars
         return $off;
     }
 
-    /** Whether $a and $b, next to each other and both of class $cls, are in different words all the same: each ideograph and kana is one, Chinese and Japanese having no spaces between words (mygo's apart). */
+    /** Whether $a and $b, next to each other and both of class $cls, are in different words all the same: each ideograph and kana is one, Chinese and Japanese having no spaces between words. */
     private static function apart(int $cls, string $a, string $b): bool
     {
         return $cls === self::WORD && (strlen($a) >= 3 && Boundaries::standsAlone(mb_ord($a, 'UTF-8')) || strlen($b) >= 3 && Boundaries::standsAlone(mb_ord($b, 'UTF-8')));

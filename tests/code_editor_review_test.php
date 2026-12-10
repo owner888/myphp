@@ -1,5 +1,5 @@
 <?php
-// Regressions found by reviewing the editor (mygo's review_test.go). Its
+// Regressions found by reviewing the editor. Its
 // tests of edits from other goroutines have nothing to check in PHP, which
 // edits a buffer from one thread.
 declare(strict_types=1);

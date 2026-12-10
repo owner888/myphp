@@ -1,5 +1,5 @@
 <?php
-// Haptic feedback (MyPHP\Haptics, Platform\Shell::haptic; not mygo's):
+// Haptic feedback (MyPHP\Haptics, Platform\Shell::haptic; not the reference implementation's):
 // every kind the facade plays has a code on each platform that has a
 // Taptic Engine or a vibrator, and an impact style that is not UIKit's
 // throws.

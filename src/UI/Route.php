@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** A page a Router's view builds (mygo's Route): match() tells its path apart and param() reads the parts of the path the pattern matched. */
+/** A page a Router's view builds: match() tells its path apart and param() reads the parts of the path the pattern matched. */
 final class Route
 {
     /**

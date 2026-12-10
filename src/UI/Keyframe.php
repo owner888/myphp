@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 use Closure;
 
 /**
- * A value at $at seconds since a sequence starts (mygo's Keyframe). The
+ * A value at $at seconds since a sequence starts. The
  * first $at must be zero, later ones strictly increase. $ease controls
  * the segment arriving at this frame; null means linear.
  */

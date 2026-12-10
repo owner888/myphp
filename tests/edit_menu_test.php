@@ -1,6 +1,6 @@
 <?php
 // The Edit menu's items enabled only while the focus can act on them
-// (mygo's TestEditMenuEnabled and TestEditMenuEnabledSelectable): a text
+//: a text
 // input as its own menu says, a read-only one Copy and Select All, a
 // password neither Cut nor Copy, a node taking its input every command,
 // what the focus leaves when a shortcut of its key would take it, a

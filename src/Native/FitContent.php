@@ -5,7 +5,7 @@ namespace MyPHP\Native;
 
 /**
  * What a window that takes the size of its page's content keeps
- * (FlyoutOptions::$fitContent, WindowOptions::$fitContent; mygo's
+ * (FlyoutOptions::$fitContent, WindowOptions::$fitContent; the reference implementation's
  * fitContent): the limits of that size in points, 0 for none, the size it
  * last took, and the content's size its page last told, which another zoom
  * makes another size.

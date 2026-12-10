@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform;
 
-/** What the app plays, where the system shows media (mygo's platform.NowPlaying). */
+/** What the app plays, where the system shows media. */
 interface NowPlaying
 {
     /**

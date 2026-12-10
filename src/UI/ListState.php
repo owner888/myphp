@@ -41,32 +41,32 @@ final class ListState implements Scrollable
     public float $gap = 0;
     /** How far rows wider than the list (Node::rowWidth) are scrolled sideways, how far they can go and the list's width: Layout sets the last two. */
     public float $x = 0, $maxX = 0, $viewportW = 0;
-    /** Glides a list following its end there as rows come, as $followAnimation says, rather than show it at once: what is added comes up from below; none shows it at once (mygo's FollowAnimation). And how far below its place the end shows on the way. */
+    /** Glides a list following its end there as rows come, as $followAnimation says, rather than show it at once: what is added comes up from below; none shows it at once. And how far below its place the end shows on the way. */
     public ?Animation $followAnimation = null;
-    /** Rounds a table's chosen and hovered rows at the theme's radius (mygo's RoundRows). */
+    /** Rounds a table's chosen and hovered rows at the theme's radius. */
     public bool $roundRows = false;
-    /** Gives a table's header a context menu, built as Node::contextMenu's: fn(Menu $m, int $col), $col the column clicked in the columns given, -1 past them (mygo's HeaderMenu). */
+    /** Gives a table's header a context menu, built as Node::contextMenu's: fn(Menu $m, int $col), $col the column clicked in the columns given, -1 past them. */
     public ?Closure $headerMenu = null;
     public float $lag = 0.0;
     /** Whether the end glides as it moves down (a FollowAnimation, motion allowed), and that it moved last frame; the first row Layout showed and where its top was, without the lag. @internal */
     public bool $glides = false, $grew = false;
     public int $shownRow = -1;
     public float $shownTop = 0.0;
-    /** Rows went since last frame: the glide does not follow the end up, the rows showing in place (mygo's review_follow TestReviewFollowRemoveDuringGlide). @internal */
+    /** Rows went since last frame: the glide does not follow the end up, the rows showing in place. @internal */
     public bool $went = false;
     /** The chosen row, -1 for none; null leaves rows unchosen by clicks and keys. */
     public ?int $selected = null;
-    /** Set, lets the user choose several rows, held by their keys (mygo's ListState.Selection): a click chooses one, Cmd-click adds or takes out, Shift-click and Shift with the keys extend, Cmd+A chooses all; $selected is then the row the keys move from. A right-click on a row not chosen chooses it before its context menu opens, as Finder does, so that the menu acts on it ($menuKeepsSelection keeps the choice). */
+    /** Set, lets the user choose several rows, held by their keys: a click chooses one, Cmd-click adds or takes out, Shift-click and Shift with the keys extend, Cmd+A chooses all; $selected is then the row the keys move from. A right-click on a row not chosen chooses it before its context menu opens, as Finder does, so that the menu acts on it ($menuKeepsSelection keeps the choice). */
     public ?Selection $selection = null;
-    /** Set, lets the user drag rows to another place (mygo's ListState.Reorder): called with the rows dragged (those chosen, when the row dragged is one, else that row), in order, and the row they go before (the count for the end); move them there. The list shows where they would go and scrolls near its edges. */
+    /** Set, lets the user drag rows to another place: called with the rows dragged (those chosen, when the row dragged is one, else that row), in order, and the row they go before (the count for the end); move them there. The list shows where they would go and scrolls near its edges. */
     public ?Closure $reorder = null;
     /** The rows being dragged: rows, row (the one pressed), ox, oy (the press in it), dist (how far the pointer went), far (past 4 points: a drag, not a click). */
     public ?array $drag = null;
     /** An identity for row $i (Closure(int): int|string), for the selection to follow its items as rows come, go and move; the index without one. */
     public ?Closure $key = null;
-    /** @internal That the app asked the list to scroll (scrollTo, scrollToOffset, scrollIntoView, scrollToEnd): a mouse wheel's notches on their way stop there (Runtime::glideWheels, mygo's 9fd99c0). */
+    /** @internal That the app asked the list to scroll (scrollTo, scrollToOffset, scrollIntoView, scrollToEnd): a mouse wheel's notches on their way stop there (Runtime::glideWheels, the reference implementation's 9fd99c0). */
     public bool $scrolled = false;
-    /** Keeps a list with a $key where it is scrolled as its rows move, rather than with the item at its top (mygo's KeepOffset): for rows sorted again as they change, as a process monitor's, which the list would otherwise scroll along with the item at its top. The choice and the row Shift chooses from still follow their items. */
+    /** Keeps a list with a $key where it is scrolled as its rows move, rather than with the item at its top: for rows sorted again as they change, as a process monitor's, which the list would otherwise scroll along with the item at its top. The choice and the row Shift chooses from still follow their items. */
     public bool $keepOffset = false;
     /** A list showing its end keeps showing it as rows are appended (a chat, a log), until the user scrolls up. */
     public bool $followEnd = false;
@@ -78,22 +78,22 @@ final class ListState implements Scrollable
     private bool $didChange = false;
     /** How many times the choice changed, and how many of those the list built last saw: changed() of its node reports the others (Context::list). */
     private int $changes = 0, $changesBuilt = 0;
-    /** The text of row $i (Closure(int): string, mygo's Label): typing the first letters of a row's text while the list has the keyboard focus chooses it, and assistive technology reads it as the row's name. */
+    /** The text of row $i (Closure(int): string, the reference implementation's Label): typing the first letters of a row's text while the list has the keyboard focus chooses it, and assistive technology reads it as the row's name. */
     public ?Closure $label = null;
-    /** Whether row $i heads a section (Closure(int): bool, mygo's Header): the header of the section at the top of the list stays there while the rows of its section scroll under it, until the next header pushes it away. Give headers a background. Headers are not chosen. */
+    /** Whether row $i heads a section (Closure(int): bool, the reference implementation's Header): the header of the section at the top of the list stays there while the rows of its section scroll under it, until the next header pushes it away. Give headers a background. Headers are not chosen. */
     public ?Closure $header = null;
     /** What was typed to go to a row by its label, and when, in seconds. */
     public string $typed = '';
     public float $typedAt = 0.0;
     /** That an editable text (Context::editableText) was built in a row the last frame: Enter on the chosen row then edits it rather than submits; and that Enter or F2 asked the chosen row's to edit. @internal */
     public bool $editables = false, $editAsked = false;
-    /** For a table: the order and the widths the user gave its columns by dragging their headers (mygo's Columns). */
+    /** For a table: the order and the widths the user gave its columns by dragging their headers. */
     public TableLayout $columns;
-    /** For a table: the column the rows are sorted by, chosen by a click on a sortable column's header, which reverses it on a second; null for none. The app sorts its rows by it (mygo's Sort). With $sortBy, the first of those. */
+    /** For a table: the column the rows are sorted by, chosen by a click on a sortable column's header, which reverses it on a second; null for none. The app sorts its rows by it. With $sortBy, the first of those. */
     public ?SortOrder $sort = null;
     /**
      * For a table, null or the columns the rows are sorted by, first to
-     * last (mygo's SortBy): a Cmd-click or a Shift-click on a sortable
+     * last: a Cmd-click or a Shift-click on a sortable
      * column's header adds it after the others, a second makes it
      * descending, a third takes it out; a click sorts by it alone. A click
      * gives a new list, so one the app kept stays as it was.
@@ -108,7 +108,7 @@ final class ListState implements Scrollable
         $this->cells = new ColumnRange();
     }
 
-    /** The list built with this state in a pass of a context, the focus owner, and the pass (mygo's listFrame owner). */
+    /** The list built with this state in a pass of a context, the focus owner, and the pass. */
     private ?Node $owner = null;
     private ?Context $ownerContext = null;
     private int $ownerPass = -1;
@@ -117,34 +117,34 @@ final class ListState implements Scrollable
     public function own(Context $c, Node $n): void
     {
         if ($this->current($c) !== null) {
-            throw new \LogicException('a ListState shown by two lists'); // the place, the heights and the choice are one list's (mygo's buildList)
+            throw new \LogicException('a ListState shown by two lists'); // the place, the heights and the choice are one list's
         }
         [$this->owner, $this->ownerContext] = [$n, $c];
         $this->ownerPass = $c->runtime === null ? -1 : $c->runtime->frameNumber * 8 + $c->runtime->pass;
     }
 
-    /** The list built with this state in the current pass of $c, or null: one hidden, or not built yet, is none (mygo's current). */
+    /** The list built with this state in the current pass of $c, or null: one hidden, or not built yet, is none. */
     private function current(Context $c): ?Node
     {
         $rt = $c->runtime;
         return $rt !== null && $this->ownerContext === $c && $this->ownerPass === $rt->frameNumber * 8 + $rt->pass ? $this->owner : null;
     }
 
-    /** Whether the list, table or outline using this state has the keyboard focus; false when it was not built in the current pass of $c, as when hidden. Call it after building the list, or while building its rows (mygo's Focused). */
+    /** Whether the list, table or outline using this state has the keyboard focus; false when it was not built in the current pass of $c, as when hidden. Call it after building the list, or while building its rows. */
     public function focused(Context $c): bool
     {
         $n = $this->current($c);
         return $n !== null && $c->focused($n);
     }
 
-    /** Whether the list or one inside it has the keyboard focus, as focused() (mygo's FocusWithin): row builders can ask it before the list returns. */
+    /** Whether the list or one inside it has the keyboard focus, as focused(): row builders can ask it before the list returns. */
     public function focusWithin(Context $c): bool
     {
         $n = $this->current($c);
         return $n !== null && $c->focusWithin($n);
     }
 
-    /** Gives the list the keyboard focus, and reports whether it was built in the current pass of $c: a focus asked for can wait while the list is hidden (mygo's Focus). */
+    /** Gives the list the keyboard focus, and reports whether it was built in the current pass of $c: a focus asked for can wait while the list is hidden. */
     public function focus(Context $c): bool
     {
         $n = $this->current($c);
@@ -155,7 +155,7 @@ final class ListState implements Scrollable
         return true;
     }
 
-    /** Whether $key with $mods was pressed while the list or one inside it had the focus (mygo's Shortcut); a list not built in the current pass of $c takes none. */
+    /** Whether $key with $mods was pressed while the list or one inside it had the focus; a list not built in the current pass of $c takes none. */
     public function shortcut(Context $c, int|string $key, int $mods = 0): bool
     {
         $n = $this->current($c);
@@ -170,7 +170,7 @@ final class ListState implements Scrollable
         return $s;
     }
 
-    /** The sort after a click on the header of column $id, a Cmd- or Shift-click when $add (mygo's sortClicked). @internal */
+    /** The sort after a click on the header of column $id, a Cmd- or Shift-click when $add. @internal */
     public function sortClicked(string $id, bool $add): void
     {
         if ($this->sortBy === null) {
@@ -193,13 +193,13 @@ final class ListState implements Scrollable
         $this->didSort = true;
     }
 
-    /** Keeps $sort, with $sortBy, the first column $sortBy sorts by, or null when it sorts by none (mygo's syncSort). @internal */
+    /** Keeps $sort, with $sortBy, the first column $sortBy sorts by, or null when it sorts by none. @internal */
     public function syncSort(): void
     {
         if ($this->sortBy !== null) { $this->sort = $this->sortBy[0] ?? null; }
     }
 
-    /** The place of column $id among those the rows are sorted by, from 0, and whether descending; null when they are not sorted by it (mygo's sortPlace). @return ?array{0: int, 1: bool} */
+    /** The place of column $id among those the rows are sorted by, from 0, and whether descending; null when they are not sorted by it. @return ?array{0: int, 1: bool} */
     public function sortPlace(string $id): ?array
     {
         foreach ($this->sortBy ?? ($this->sort !== null ? [$this->sort] : []) as $i => $o) {
@@ -208,25 +208,25 @@ final class ListState implements Scrollable
         return null;
     }
 
-    /** Gives column $col the width $w the user chose, within its bounds (mygo's setWidth). @internal */
+    /** Gives column $col the width $w the user chose, within its bounds. @internal */
     public function setWidth(TableColumn $col, float $w): void
     {
         $this->columns->widths[$col->id()] = $col->clampWidth($w);
     }
     private bool $didSubmit = false;
     private ?int $target = null;
-    /** A row to show aligned (Node::CENTER or END) once Layout has measured it: [row, align], or null (mygo's listRequest). @internal */
+    /** A row to show aligned (Node::CENTER or END) once Layout has measured it: [row, align], or null. @internal */
     public ?array $aligning = null;
-    /** How far from where it was a list looks for an item's key when its rows changed (mygo's listSearch). */
+    /** How far from where it was a list looks for an item's key when its rows changed. */
     private const SEARCH = 1000;
-    /** The key of the anchor row last frame, and the row chosen then with its key: rows coming or going above them move them with their items (mygo's anchorKey, selRow, selKey). */
+    /** The key of the anchor row last frame, and the row chosen then with its key: rows coming or going above them move them with their items (the reference implementation's anchorKey, selRow, selKey). */
     private int|string|null $anchorKey = null;
     private int $anchorRow = 0;
     private int $selRow = -1;
     private int|string|null $selKey = null;
 
     /**
-     * Follows what changed since the last frame, with $key (mygo's sync):
+     * Follows what changed since the last frame, with $key:
      * rows came or went above the anchor, which moves with its item, as
      * the heights known do; the chosen row follows its item, and is gone
      * with it. The app choosing another row is not rows moving: with a
@@ -259,7 +259,7 @@ final class ListState implements Scrollable
         $this->selKey = $this->key !== null && $this->selRow >= 0 && $this->selRow < $this->count ? $this->keyOf($this->selRow) : null;
     }
 
-    /** The row whose key is $k, looking around row $near (mygo's find). */
+    /** The row whose key is $k, looking around row $near. */
     private function find(int|string $k, int $near, int $count): ?int
     {
         for ($d = 0; $d <= self::SEARCH; $d++) {
@@ -344,7 +344,7 @@ final class ListState implements Scrollable
             $this->offset += $this->step($this->row);
         }
         // Rows above not measured yet: the place stays on the row it knows, the view's top above it, and the list builds the
-        // rows there, which Layout measures and counts the place from, so that a step moves the rows by the step (mygo's anchor).
+        // rows there, which Layout measures and counts the place from, so that a step moves the rows by the step.
         while ($this->row < $this->count - 1 && $this->offset >= $this->step($this->row)) {
             $this->offset -= $this->step($this->row);
             $this->row++;
@@ -379,7 +379,7 @@ final class ListState implements Scrollable
     /**
      * Puts row $row at the top of the view, gliding there over the next
      * frames unless $smooth is false; with $align Node::CENTER or END, at
-     * once in the middle or at the bottom of the view (mygo's ScrollTo
+     * once in the middle or at the bottom of the view (the reference implementation's ScrollTo
      * and its Align), as far as the rows go.
      */
     public function scrollTo(int $row, bool $smooth = true, int $align = Node::START): void
@@ -409,7 +409,7 @@ final class ListState implements Scrollable
         $this->scrollBy(0);
     }
 
-    /** Shows the end: the last rows fill the view (mygo's ScrollToEnd). */
+    /** Shows the end: the last rows fill the view. */
     public function scrollToEnd(): void
     {
         $this->scrollTo($this->count - 1, false, Node::END);
@@ -417,7 +417,7 @@ final class ListState implements Scrollable
 
     /**
      * The first and the last row the list showed in the last frame, the
-     * last below the first when it showed none (mygo's Visible): a list
+     * last below the first when it showed none: a list
      * nearing the end of what was loaded, say, loads more. A frame that
      * changes them builds another, for what read them.
      * @return array{0: int, 1: int}
@@ -428,7 +428,7 @@ final class ListState implements Scrollable
         return [$this->visibleFirst, $this->visibleLast];
     }
 
-    /** Whether the list showed its end in the last frame, as visible() does its rows (mygo's AtEnd). */
+    /** Whether the list showed its end in the last frame, as visible() does its rows. */
     public function atEnd(): bool
     {
         $this->read = true;
@@ -492,7 +492,7 @@ final class ListState implements Scrollable
         return -1;
     }
 
-    /** Chooses row $row (clamped to the rows the list had when last built; -1 for none) and brings it into view; with a selection, alone. A header is passed over, toward where the choice moves. Rows the list was not built with yet: set $selected (mygo's way). */
+    /** Chooses row $row (clamped to the rows the list had when last built; -1 for none) and brings it into view; with a selection, alone. A header is passed over, toward where the choice moves. Rows the list was not built with yet: set $selected. */
     public function choose(int $row): void
     {
         $row = max(-1, min($this->count - 1, $row));
@@ -540,7 +540,7 @@ final class ListState implements Scrollable
         if ($changed) { $this->noteChange(); }
     }
 
-    /** The rows a drag from row $i moves: those chosen when it is one of them, else row $i (mygo's listFrame.dragged). @return list<int> */
+    /** The rows a drag from row $i moves: those chosen when it is one of them, else row $i. @return list<int> */
     public function draggedRows(int $i): array
     {
         if ($this->selection === null || !$this->chosen($i)) { return [$i]; }

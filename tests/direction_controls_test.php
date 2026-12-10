@@ -1,5 +1,5 @@
 <?php
-// The controls right to left (mygo's direction_controls_test.go, but
+// The controls right to left (the reference implementation's direction_controls_test.go, but
 // TestRTLTable, in tables_test): mirrored, their keys going the way the
 // arrows point; paragraphs reading by their first strong character.
 declare(strict_types=1);
@@ -253,14 +253,14 @@ same(390.0, (float)($wide[0] + $wide[2]), 'the wide button, scrolled to its star
 $h->input->push(['access', $node(Role::SLIDER, 'Volume')->id, AccessNode::INCREMENT]); $h->frame();
 check($v > 30, "increment raises it: $v");
 
-// Paragraphs without a strong character read as the node is laid out, the others by their first strong character (mygo's TestRTLParagraphs).
+// Paragraphs without a strong character read as the node is laid out, the others by their first strong character.
 $sys = new \MyPHP\Text\System(new \MyPHP\Text\StubEngine());
 foreach ([['123', false, false], ['123', true, true], ['', true, true], ['Hello', true, false], ['שלום', false, true], ['(1) مرحبا', false, true]] as [$s, $rtl, $want]) {
     $l = $sys->layout(new \MyPHP\Text\Params($s, new \MyPHP\Text\Style(size: 14), rtl: $rtl));
     same($want, $l->lines[0]->rtl, json_encode($s) . ($rtl ? ' right to left' : ' left to right'));
 }
 
-// The word arrows go the way they point in a right-to-left paragraph, as AppKit's (mygo's TestRTLWordArrows); the line-end ones too.
+// The word arrows go the way they point in a right-to-left paragraph, as AppKit's; the line-end ones too.
 $hebrew = new TextState('שלום עולם');
 $h = new Headless(function (Context $c) use ($hebrew): void { $c->input($hebrew, '', 300)->label('Field'); }, 300, 100);
 $h->frame();

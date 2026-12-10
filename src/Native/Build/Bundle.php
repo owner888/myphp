@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Native\Build;
 
 /**
- * The property lists of an app bundle as `myphp build` writes them (mygo's
+ * The property lists of an app bundle as `myphp build` writes them (the reference implementation's
  * bundle.go): its Info.plist, and the XML property list format.
  *
  * @internal
@@ -17,7 +17,7 @@ final class Bundle
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n" . self::value($kv, '') . "</plist>\n";
     }
 
-    /** A value as XML property list, indented by $indent: lists are arrays, other arrays dicts, their keys sorted (mygo's writePlistValue). */
+    /** A value as XML property list, indented by $indent: lists are arrays, other arrays dicts, their keys sorted. */
     private static function value(mixed $v, string $indent): string
     {
         $esc = fn(string $s): string => htmlspecialchars($s, ENT_XML1);
@@ -42,10 +42,10 @@ final class Bundle
     }
 
     /**
-     * The bundle's Info.plist (mygo's infoPlist): what myphp.json says of the
+     * The bundle's Info.plist: what myphp.json says of the
      * app, its documents and URL schemes, its localizations, the update feed,
      * whether it is a production build (MyPHPProduction, which turns
-     * App::isDev() off as mygo's production flag does), then
+     * App::isDev() off as the reference implementation's production flag does), then
      * macos.infoPlist's keys, which win.
      *
      * @param array<string, mixed> $localizations

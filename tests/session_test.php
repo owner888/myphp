@@ -1,5 +1,5 @@
 <?php
-// Sessions (mygo's session_test.go, the part without WebKit): the
+// Sessions (the reference implementation's session_test.go, the part without WebKit): the
 // sessions of names, the same at every call; ephemeral ones apart; the
 // UUIDs that name their stores; the kinds of data they clear; the default
 // session's cookies, Cookies'.

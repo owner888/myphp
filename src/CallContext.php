@@ -6,7 +6,7 @@ namespace MyPHP;
 use Closure;
 
 /**
- * The page a bound method was called from, and its life (mygo's context of
+ * The page a bound method was called from, and its life (the reference implementation's context of
  * a call, with CallerWindow and CallerPage). A method of a bound service
  * that has a CallContext parameter gets it in that place; the page passes
  * no argument for it. It is the same for every call of one document of a
@@ -23,19 +23,19 @@ final class CallContext
     /** @internal pages make them, one per document */
     public function __construct(private readonly ?Window $window, private readonly ?Page $page = null) {}
 
-    /** The window whose page called, the one a web view is in for a web view's page (mygo's CallerWindow). */
+    /** The window whose page called, the one a web view is in for a web view's page. */
     public function window(): ?Window
     {
         return $this->window;
     }
 
-    /** The page that called: a window's, or a web view's (mygo's CallerPage). */
+    /** The page that called: a window's, or a web view's. */
     public function page(): ?Page
     {
         return $this->page;
     }
 
-    /** Whether the page went away (mygo's ctx.Err() != nil). */
+    /** Whether the page went away (the reference implementation's ctx.Err() != nil). */
     public function done(): bool
     {
         return $this->done;

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Glass;
 
-/** The material of Glass (mygo's glass.Style). */
+/** The material of Glass. */
 enum Style: int
 {
     /** Frosts what shows through and lightens it, or darkens it in dark mode, so that what is on the glass reads over anything: for bars, buttons and panels. Larger panes are frostier. */

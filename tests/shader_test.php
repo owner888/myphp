@@ -1,5 +1,5 @@
 <?php
-// Shaders an app draws with (mygo's ui/shader tests, without a GPU): what
+// Shaders an app draws with (the reference implementation's ui/shader tests, without a GPU): what
 // compiling checks, the uniforms' words in their lanes, the quads and the
 // runs a draw, a fill and an effect add, and the library Metal compiles.
 declare(strict_types=1);
@@ -165,5 +165,5 @@ $throws(fn() => Shader::compile("package main\n\nfunc Fragment(dst vec4, pos vec
 $throws(fn() => Shader::compile("package main\n\nvar X float\n"), \Throwable::class, 'compile: no entry point');
 // The entry point found without parsing: not in comments or strings; a broken effect's error is the source's, no entry wrapped after it.
 check(Shader::compile("package main\n\n// func ColorEffect(pos vec2, c vec4) vec4\n/* func LayerEffect( */\nfunc Fragment(dst vec4, pos vec2) vec4 { return vec4(1) }\n") instanceof Shader, 'compile: entry points in comments are none');
-$throws(fn() => Shader::compile("package main\n\nfunc ColorEffect(pos vec2, c vec4) vec4 {\n\treturn c\n"), ParseError::class, 'compile: a broken effect', "expected '(', found rectSize"); // the bridge's next, as mygo's
+$throws(fn() => Shader::compile("package main\n\nfunc ColorEffect(pos vec2, c vec4) vec4 {\n\treturn c\n"), ParseError::class, 'compile: a broken effect', "expected '(', found rectSize"); // the bridge's next, as the reference implementation's
 $throws(fn() => Shader::compile("package main\n\nfunc Fragment() vec4 { return vec4(1) }\nfunc ColorEffect(pos vec2, c vec4) vec4 { return c\n"), ParseError::class, 'compile: two entry points that do not parse', 'expected');

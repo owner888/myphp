@@ -1,10 +1,10 @@
 <?php
-// The terminal (mygo's plugins/terminal terminal_test.go): a shell typed
+// The terminal: a shell typed
 // into, the scrollback, snapshots, selecting and copying, pasting, keys,
 // input methods, the mouse, the program's exit, menus, keybinds, themes,
 // fonts, links, the hooks that take pastes, keys, the wheel and zooms,
 // and pastes a program reads itself. libghostty-vt as Terminal::load()
-// finds it: $MYGO_GHOSTTY_VT, or the one in the cache.
+// finds it: $MYPHP_GHOSTTY_VT, or the one in the cache.
 declare(strict_types=1);
 
 namespace MyPHP\Tests;
@@ -270,7 +270,7 @@ TermClock::install();
         same($on === CopyOnSelect::CopyOnSelectClipboard ? 'hello' : '', $tt->clipboard(), "copyOnSelect {$on->name}");
         $tt->setClipboard('');
         $tt->command('selectAll');
-        same($on === CopyOnSelect::CopyOnSelectClipboard ? 'hello world' : '', $tt->clipboard(), "Select All with copyOnSelect {$on->name} (mygo's 4bda750)");
+        same($on === CopyOnSelect::CopyOnSelectClipboard ? 'hello world' : '', $tt->clipboard(), "Select All with copyOnSelect {$on->name}");
         $term->close();
     }
     $term = Terminal::new(new Options(conn: new TermPipe));
@@ -400,7 +400,7 @@ TermClock::install();
 })();
 
 (function () {
-    // OnClear sees the user's clears, the keys' and the menu's, and takes them or leaves them to the terminal; not on the alternate screen (mygo's TestOnClear).
+    // OnClear sees the user's clears, the keys' and the menu's, and takes them or leaves them to the terminal; not on the alternate screen.
     $conn = new TermPipe;
     $asked = []; $take = true;
     $term = Terminal::new(new Options(conn: $conn, keybinds: [new Keybind(Key::OPTION, Key::K, Action::ActionClearScreen, true)],
@@ -440,7 +440,7 @@ TermClock::install();
 })();
 
 (function () {
-    // OnCopy tells of each copy, and what made it (mygo's TestOnCopy).
+    // OnCopy tells of each copy, and what made it.
     $got = [];
     $term = Terminal::new(new Options(conn: new TermPipe, copyOnSelect: \MyPHP\Plugins\Terminal\CopyOnSelect::CopyOnSelectClipboard,
         onCopy: function (string $text, \MyPHP\Plugins\Terminal\CopySource $by) use (&$got): void { $got[] = [$text, $by->name]; }));
@@ -458,7 +458,7 @@ TermClock::install();
 })();
 
 (function () {
-    // Dropped files' paths are quoted for the program's shell, so that each is one argument, whatever it holds: a newline does not end the command, nor do PowerShell's $(…) or $var expand (mygo's TestQuotePaths).
+    // Dropped files' paths are quoted for the program's shell, so that each is one argument, whatever it holds: a newline does not end the command, nor do PowerShell's $(…) or $var expand.
     $Q = \MyPHP\Plugins\Terminal\ShellQuote::class;
     $cases = [
         [$Q::POSIX, '/Users/me/My Shots/shot (1).png', '/Users/me/My\ Shots/shot\ \(1\).png'],
@@ -496,7 +496,7 @@ TermClock::install();
 })();
 
 (function () {
-    // Files dropped on a terminal paste their paths, quoted for a shell and between spaces, as Ghostty does: bracketed for a program that asks (mygo's TestDropFiles).
+    // Files dropped on a terminal paste their paths, quoted for a shell and between spaces, as Ghostty does: bracketed for a program that asks.
     $conn = new TermPipe;
     $term = Terminal::new(new Options(conn: $conn));
     $tt = new TermTester($term, 400, 200, false);
@@ -515,7 +515,7 @@ TermClock::install();
 })();
 
 (function () {
-    // A server's terminal has no view, but programs still ask the colors configured for it; once they subscribe (mode 2031), each change between light and dark is told once (mygo's TestHeadlessThemeQueries, TestHeadlessAppearanceChanges).
+    // A server's terminal has no view, but programs still ask the colors configured for it; once they subscribe (mode 2031), each change between light and dark is told once (the reference implementation's TestHeadlessThemeQueries, TestHeadlessAppearanceChanges).
     foreach ([['light', Terminal::lightTheme(), 2], ['dark', Terminal::darkTheme(), 1]] as [$name, $theme, $mode]) {
         $p = new TermPipe;
         $term = Terminal::new(new Options(conn: $p, theme: $theme));
@@ -546,7 +546,7 @@ TermClock::install();
 })();
 
 (function () {
-    // The padding, and what it shows: the background, or the backgrounds of the cells nearest to it (mygo's TestPadding, TestPaddingPartialRows).
+    // The padding, and what it shows: the background, or the backgrounds of the cells nearest to it (the reference implementation's TestPadding, TestPaddingPartialRows).
     $th = Terminal::lightTheme();
     [$red, $green, $blue] = [$th->palette[1], $th->palette[2], $th->palette[4]];
     $at = function (DisplayList $l, float $x, float $y): int { // the color of the last opaque rectangle over the point
@@ -598,7 +598,7 @@ TermClock::install();
 })();
 
 (function () {
-    // The minimum contrast: text mixed toward black or white as little as reaches the ratio; shapes keep their colors (mygo's TestContrasted, TestMinimumContrastShapes).
+    // The minimum contrast: text mixed toward black or white as little as reaches the ratio; shapes keep their colors (the reference implementation's TestContrasted, TestMinimumContrastShapes).
     $C = \MyPHP\Plugins\Terminal\Contrast::class;
     foreach ([[0xf0f0f0, 0xffffff, 3.0], [0x1e1e1e, 0x000000, 3.0], [0xe5e510, 0xffffff, 4.5]] as [$fg, $bg, $ratio]) {
         $r = $C::ratio($C::luminance($C::contrasted($fg, $bg, $ratio)), $C::luminance($bg));
@@ -687,7 +687,7 @@ TermClock::install();
 })();
 
 (function () {
-    // Command-hover underlines the cells Command-click opens, bare file names and paths to hidden directories too (mygo's TestCommandHoverFilePath).
+    // Command-hover underlines the cells Command-click opens, bare file names and paths to hidden directories too.
     foreach (['notes.md', '.log-outputs/takumi-session-analysis.md'] as $path) {
         $term = Terminal::new(new Options(conn: new TermPipe, openLink: fn(string $l): bool => true));
         $term->feed("write($path)\r\n");
@@ -703,7 +703,7 @@ TermClock::install();
 })();
 
 (function () {
-    // Powerline's rounded caps are drawn, spanning the cell as its triangles do, not taken from the font, which fell short of tall cells (mygo's TestPowerlineRoundedCaps).
+    // Powerline's rounded caps are drawn, spanning the cell as its triangles do, not taken from the font, which fell short of tall cells.
     $term = Terminal::new(new Options(conn: new TermPipe, font: new Font(lineHeight: 1.6)));
     $tt = new TermTester($term, 400, 200, false);
     $term->feed("\x1b[38;2;255;0;0m\u{e0b4}\u{e0b5}\u{e0b6}\u{e0b7}");
@@ -833,7 +833,7 @@ TermClock::install();
 })();
 
 (function () {
-    // The pointer is Ghostty's (mygo's TestPointerShape): the I-beam, the arrow while a program takes the mouse (the I-beam with Shift, which selects then), and the shape a program asks for with OSC 22 until the mouse mode changes again.
+    // The pointer is Ghostty's: the I-beam, the arrow while a program takes the mouse (the I-beam with Shift, which selects then), and the shape a program asks for with OSC 22 until the mouse mode changes again.
     $term = Terminal::new(new Options(conn: new TermPipe));
     $term->feed('hello');
     $tt = new TermTester($term);
@@ -1012,7 +1012,7 @@ TermClock::install();
     same("\x1b[200~some text\x1b[201~", $conn->take(1), 'without the mode, the text, bracketed');
     $tt->setClipboardData(new Data(new Item(Representation::bytes(Format::PNG, $image))));
     $tt->key(Key::COMMAND, Key::V);
-    same("\x1b[200~\x1b[201~", $conn->take(1), 'only an image, bracketed pastes asked: an empty one, as VS Code sends (mygo\'s 8dc7b74)');
+    same("\x1b[200~\x1b[201~", $conn->take(1), 'only an image, bracketed pastes asked: an empty one, as VS Code sends');
     $term->feed("\x1b[?2004l");
     $tt->key(Key::COMMAND, Key::V);
     same('', $conn->take(0), 'only an image and neither mode pastes nothing');
@@ -1078,7 +1078,7 @@ TermClock::install();
 })();
 
 (function () {
-    // A touchpad's gesture keeps what it began as: its momentum does not zoom when Command comes down meanwhile, nor stop zooming when it is let go (mygo's 9c69cf8).
+    // A touchpad's gesture keeps what it began as: its momentum does not zoom when Command comes down meanwhile, nor stop zooming when it is let go.
     $term = Terminal::new(new Options(conn: new TermPipe, font: new Font(size: 14)));
     $tt = new TermTester($term);
     $size = function () use ($tt, $term): float { $tt->frame(); return $term->v->font['size']; };
@@ -1136,7 +1136,7 @@ TermClock::install();
 })();
 
 (function () {
-    // Reading the clipboard (mygo's 123d8a9): allowed, the read is answered with it as the view builds; refused by default and with deny, an empty OSC 52 reply.
+    // Reading the clipboard: allowed, the read is answered with it as the view builds; refused by default and with deny, an empty OSC 52 reply.
     $conn = new TermPipe;
     $term = Terminal::new(new Options(conn: $conn, clipboardRead: ClipboardAccess::ClipboardAllow));
     $tt = new TermTester($term);
@@ -1234,7 +1234,7 @@ TermClock::install();
 })();
 
 (function () {
-    // The scroll bar (mygo's TestScrollbarDrag) shows while the pointer is over the terminal, as the code editor's does, and goes as it leaves; over its strip the pointer is the arrow rather than the I-beam. It drags the scrollback along: by the thumb, or from where the track is pressed.
+    // The scroll bar shows while the pointer is over the terminal, as the code editor's does, and goes as it leaves; over its strip the pointer is the arrow rather than the I-beam. It drags the scrollback along: by the thumb, or from where the track is pressed.
     $term = Terminal::new(new Options(conn: new TermPipe));
     $tt = new TermTester($term);
     $now = 1_000_000 * 1_000_000_000;
@@ -1287,7 +1287,7 @@ TermClock::install();
 })();
 
 (function () {
-    // Shift-click extends the selection there is from its anchor, across lines, shrinking it too (mygo's TestShiftClickExtendsSelection, TestShiftClickKeepsSelectionAnchor).
+    // Shift-click extends the selection there is from its anchor, across lines, shrinking it too (the reference implementation's TestShiftClickExtendsSelection, TestShiftClickKeepsSelectionAnchor).
     $select = function (TermTester $tt, string $mode): void {
         [$x, $y] = $tt->cell(0, 0);
         if ($mode === 'reverse') {
@@ -1336,7 +1336,7 @@ TermClock::install();
         same('untouched', $tt->clipboard(), "Shift-click, $mode: no cleared selection revived");
         $term->close();
     }
-    // A Shift-click held and dragged past the bottom scrolls, from the anchor (mygo's TestShiftClickDragAutoscroll).
+    // A Shift-click held and dragged past the bottom scrolls, from the anchor.
     $term = Terminal::new(new Options(conn: new TermPipe, copyOnSelect: CopyOnSelect::CopyOnSelectClipboard));
     $tt = new TermTester($term);
     $lines = '';
@@ -1360,7 +1360,7 @@ TermClock::install();
 })();
 
 (function () {
-    // The scroll multiplier: the rows a notch scrolls, a touchpad's distance scaled, changed in a running terminal (mygo's TestScrollMultiplier, TestScrollMultiplierRows).
+    // The scroll multiplier: the rows a notch scrolls, a touchpad's distance scaled, changed in a running terminal (the reference implementation's TestScrollMultiplier, TestScrollMultiplierRows).
     $seen = [];
     $term = Terminal::new(new Options(conn: new TermPipe, scrollMultiplier: new \MyPHP\Plugins\Terminal\ScrollMultiplier(discrete: 1), onScroll: function (int $rows) use (&$seen): bool { $seen[] = $rows; return true; }));
     $tt = new TermTester($term);
@@ -1377,7 +1377,7 @@ TermClock::install();
     $term->close();
 })();
 
-// Sextants are drawn across the cell, two across and three down, sharing edges, not taken from the font, which stops short of tall cells: a QR code of them is solid (mygo's TestSextants). The smooth mosaics after them stay with the font.
+// Sextants are drawn across the cell, two across and three down, sharing edges, not taken from the font, which stops short of tall cells: a QR code of them is solid. The smooth mosaics after them stay with the font.
 (function () {
     check(\MyPHP\Plugins\Terminal\Box::drawn(0x1fb00) && \MyPHP\Plugins\Terminal\Box::drawn(0x1fb3b) && !\MyPHP\Plugins\Terminal\Box::drawn(0x1fb3c), 'U+1FB00 to U+1FB3B drawn, U+1FB3C not');
     $rects = function (int $r): array {

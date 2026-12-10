@@ -1,5 +1,5 @@
 <?php
-// Code generated from mygo's i18n/tables.go (CLDR 48.2.0) by bin/cldr-tables; do not edit by hand.
+// Code generated from source i18n/tables.go (CLDR 48.2.0) by bin/cldr-tables; do not edit by hand.
 declare(strict_types=1);
 
 namespace MyPHP\Native;
@@ -7,8 +7,7 @@ namespace MyPHP\Native;
 use MyPHP\{Operands, Plural};
 
 /**
- * The plural rules and the parent locales of CLDR 48.2.0, as mygo's
- * generated tables: the rule sets, the languages each is for, the
+ * The plural rules and parent locales of CLDR 48.2.0: the rule sets, the languages each is for, the
  * categories each has (a bit per Plural), and the locales whose parent
  * CLDR names.
  *

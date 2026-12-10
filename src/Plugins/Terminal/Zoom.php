@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-/** A change of the font's size the user asks for (Options::$onZoom, mygo's terminal.Zoom). */
+/** A change of the font's size the user asks for (Options::$onZoom, the reference implementation's terminal.Zoom). */
 final class Zoom
 {
     public function __construct(

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Sqlite;
 
-/** Configure the page plugin (mygo's sqlite.Options). PHP's Sqlite::open() takes its own path and OpenOptions, not these. */
+/** Configure the page plugin. PHP's Sqlite::open() takes its own path and OpenOptions, not these. */
 final class Options
 {
     public function __construct(

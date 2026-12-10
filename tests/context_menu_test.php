@@ -1,5 +1,5 @@
 <?php
-// A page's context menu (mygo's context_menu_test.go, the part without
+// A page's context menu (the reference implementation's context_menu_test.go, the part without
 // WebKit): the names of WebKit's items, the listeners' changes compared
 // with the menu as it was, separators tidied, an item shown once, the
 // page's record of what was clicked matched to the menu, Menu::remove.

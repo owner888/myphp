@@ -5,7 +5,7 @@ namespace MyPHP\UI;
 
 /**
  * What a node's ElementTransition keeps from frame to frame, by the node's
- * id (mygo's transition). It outlives the node while a copy of it leaves.
+ * id. It outlives the node while a copy of it leaves.
  *
  * A box is what a transition moves: the node's place in its parent's box,
  * its size, its opacity, and the scale and rotation of a TransitionMotion,
@@ -26,7 +26,7 @@ final class TransitionState
     public int $built = 0, $laid = 0;
     public ?Node $elem = null;
     public int $parent = 0;
-    /** Where the node was among its parent's children the last frame it was built: the copies going under one parent go in that order (mygo's index). */
+    /** Where the node was among its parent's children the last frame it was built: the copies going under one parent go in that order. */
     public int $index = 0;
     /** Where the layout put the node in frame $laid, $next where it puts it in the frame being laid out, and $shown where it shows: $ch move the components of $moving there. */
     public array $target = [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0], $next = [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0], $shown = [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0];

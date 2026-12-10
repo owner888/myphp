@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\RichText;
 
 /**
- * The attributes of a run of a Text (mygo's richtext.Attributes). What
+ * The attributes of a run of a Text. What
  * they leave unset takes the style of the editor showing the text (its
  * font, size and color), and italic, underline, strikethrough and code
  * only turn those on. Runs with equal attributes (equals()) are one.

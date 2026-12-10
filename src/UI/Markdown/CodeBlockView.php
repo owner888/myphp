@@ -5,7 +5,7 @@ namespace MyPHP\UI\Markdown;
 
 use MyPHP\UI\{Context, Direction, Node, Role, SVG};
 
-/** A code block as Options::$codeBlock and Options::$code build it (mygo's CodeBlockView). */
+/** A code block as Options::$codeBlock and Options::$code build it. */
 final class CodeBlockView
 {
     private static ?SVG $copyIcon = null, $checkIcon = null;
@@ -28,7 +28,7 @@ final class CodeBlockView
     /** @internal */
     public function state(): ViewState { return $this->st; }
 
-    /** Builds a button copying the block's code, which shows that it did for two seconds, and waits for a block being written to close (mygo's CopyButton). */
+    /** Builds a button copying the block's code, which shows that it did for two seconds, and waits for a block being written to close. */
     public function copyButton(Context $c): Node
     {
         $th = $this->st->th;
@@ -57,7 +57,7 @@ final class CodeBlockView
         return $btn;
     }
 
-    /** Builds the block's code, highlighted, selectable with the view's text, scrolling sideways unless Options::$wrapCode (mygo's Body). */
+    /** Builds the block's code, highlighted, selectable with the view's text, scrolling sideways unless Options::$wrapCode. */
     public function body(Context $c): Node
     {
         $st = $this->st;
@@ -65,8 +65,8 @@ final class CodeBlockView
         $cs = $st->codeState($this->index);
         $st->highlight($cs, $this->index);
         $pad = $th->em($th->codeBlockPadding);
-        $outer = $st->o->wrapCode ? $c->column() : $c->row()->alignItems(Node::START)->scroll($cs->scroll, true, false); // sideways (mygo's ScrollHorizontal)
-        // Code reads left to right in a right-to-left interface too, as in editors (mygo's).
+        $outer = $st->o->wrapCode ? $c->column() : $c->row()->alignItems(Node::START)->scroll($cs->scroll, true, false); // sideways
+        // Code reads left to right in a right-to-left interface too, as in editors.
         $outer->direction(Direction::LeftToRight)->alignSelf(Node::STRETCH)->font($th->codeFont)->fontSize($th->em($th->codeSize))->lineHeight($th->codeLineHeight);
         $col = $c->column()->padding($th->em(0.25), $pad, $pad, $pad);
         if (!$st->o->wrapCode) {

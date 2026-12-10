@@ -1,5 +1,5 @@
 <?php
-// The theme's units (mygo's style_test.go TestThemeUnits), and only text
+// The theme's units, and only text
 // inside a text (inline_test.go TestInlineOnlyText).
 declare(strict_types=1);
 

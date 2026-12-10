@@ -7,7 +7,7 @@ use UnexpectedValueException;
 
 /**
  * An Electron style keyboard accelerator, as "CmdOrCtrl+Shift+Z", parsed
- * into a platform neutral form (mygo's internal/accelerator).
+ * into a platform neutral form.
  *
  * @internal
  */
@@ -55,7 +55,7 @@ final class Accelerator
         return implode('+', $parts);
     }
 
-    /** X11's keysym names of the keys that are not their own (mygo's keysyms). */
+    /** X11's keysym names of the keys that are not their own. */
     private const KEYSYMS = [
         '!' => 'exclam', '"' => 'quotedbl', '#' => 'numbersign', '$' => 'dollar', '%' => 'percent',
         '&' => 'ampersand', "'" => 'apostrophe', '(' => 'parenleft', ')' => 'parenright', '*' => 'asterisk',
@@ -75,7 +75,7 @@ final class Accelerator
         'NumMult' => 'KP_Multiply', 'NumDiv' => 'KP_Divide',
     ];
 
-    /** The key's X11 keysym name, as XStringToKeysym takes it (mygo's Keysym). */
+    /** The key's X11 keysym name, as XStringToKeysym takes it. */
     public function keysym(): string
     {
         if (isset(self::KEYSYMS[$this->key])) {
@@ -90,7 +90,7 @@ final class Accelerator
         return $this->key; // letters, digits and F1-F24
     }
 
-    /** The accelerator as a trigger of the XDG shortcuts specification, as "CTRL+SHIFT+k", which desktop portals take (mygo's XDGTrigger). */
+    /** The accelerator as a trigger of the XDG shortcuts specification, as "CTRL+SHIFT+k", which desktop portals take. */
     public function xdgTrigger(): string
     {
         $parts = [];

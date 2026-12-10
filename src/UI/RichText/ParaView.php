@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\RichText;
 
 /**
- * What an editor made of a paragraph (mygo's richtext paraView): its
+ * What an editor made of a paragraph: its
  * layout, for the paragraph, style and composition it was made of, and its
  * height with the room around it, 0 until laid out.
  *

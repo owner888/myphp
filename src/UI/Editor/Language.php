@@ -6,7 +6,7 @@ namespace MyPHP\UI\Editor;
 use Closure;
 
 /**
- * What a Buffer knows of the language of its text (mygo's Language):
+ * What a Buffer knows of the language of its text:
  * how to highlight it, comment it, match its brackets and indent it.
  */
 final class Language
@@ -24,7 +24,7 @@ final class Language
      * @param int $tabSize with $hardTabs, the indentation the language's files usually have, which editors take unless set: Go's tabs
      * @param ?Tokenizer $tokenizer highlights the text a line at a time, as TextMate grammars do (TokenHighlighter): the default highlighter, which $highlighter replaces
      * @param ?Closure(Snapshot): Highlighter $highlighter makes the highlighter of a buffer of the language, for highlighting of its own, as a parser's; when null, $tokenizer highlights
-     * @param ?string $imports a regular expression (PCRE, with delimiters) matching a line that imports, as one starting with import: a run of them folds as one, the lines in brackets of each with them, and State::foldImports folds the first (mygo's Imports)
+     * @param ?string $imports a regular expression (PCRE, with delimiters) matching a line that imports, as one starting with import: a run of them folds as one, the lines in brackets of each with them, and State::foldImports folds the first
      */
     public function __construct(
         public readonly string $name, public readonly array $extensions = [], public readonly array $filenames = [],

@@ -1,5 +1,5 @@
 <?php
-// The rope (mygo's internal/rope tests): random edits keep the tree
+// The rope: random edits keep the tree
 // balanced and its text, lines, UTF-16 and chunks right.
 declare(strict_types=1);
 
@@ -98,7 +98,7 @@ foreach ([[0, strlen($s)], [10, 10], [Rope::CHUNK - 3, Rope::CHUNK + 3], [5000, 
 }
 check($ok, 'chunks and slice match the string');
 
-// Long lines are read in batches of 64 KB, a line at least (mygo's 9965d50): each line whole, in order both ways.
+// Long lines are read in batches of 64 KB, a line at least: each line whole, in order both ways.
 $long = []; foreach (range(0, 9) as $i) { $long[] = str_repeat(chr(97 + $i), 30000 + $i * 7000); }
 $text = RopeText::new(implode("\n", $long));
 $got = []; $text->eachLine(0, 10, function ($i, $start, $l) use (&$got) { $got[] = [$i, $start, strlen($l), $l[0]]; return true; });

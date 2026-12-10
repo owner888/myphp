@@ -7,7 +7,7 @@ use Closure;
 use MyPHP\{App, Protocol, ProtocolRequest, ProtocolResponse};
 
 /**
- * The app's frontend, its web UI (mygo's frontend.go). Windows load it
+ * The app's frontend, its web UI. Windows load it
  * with URLs without a scheme, "/" or "/settings" (WindowOptions::$url,
  * Page::loadURL), which resolve against the dev server at myphp.json's
  * devUrl while `myphp dev` runs the app (MYPHP_DEV_URL), and otherwise
@@ -17,7 +17,7 @@ use MyPHP\{App, Protocol, ProtocolRequest, ProtocolResponse};
  * Resources/frontend, which `myphp build` copies frontendDist to.
  *
  * Which pages may call the app's bound methods is decided here too
- * (mygo's isTrusted): the app's own.
+ *: the app's own.
  *
  * @internal
  */

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** The press dragging a selection (mygo's gesture). */
+/** The press dragging a selection. */
 final class Gesture
 {
     /** What the drag selects: characters, words, lines or columns. */

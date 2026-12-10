@@ -5,7 +5,7 @@ namespace MyPHP\UI\Editor;
 
 use MyPHP\UI\{DisplayList, Painter, Path, Scrollbar, ScrollbarState, TextPainter, Theme as UITheme};
 
-/** Painting an editor (mygo's paint.go). */
+/** Painting an editor. */
 trait EditorPaint
 {
     /** How long the caret shows and hides, as Zed's. */
@@ -25,7 +25,7 @@ trait EditorPaint
         if ($this->o->signs) { $this->textX += 2 * $v->charWidth; }
         $this->viewH = $h;
         $wrap = $this->o->wrap !== $this->toggledWrap;
-        $ww = $w - $this->textX - $this->trackWidth() - 4; // a diff fitting its content wraps at its edge, no scroll bar's room kept (mygo's 1967821)
+        $ww = $w - $this->textX - $this->trackWidth() - 4; // a diff fitting its content wraps at its edge, no scroll bar's room kept
         if ($this->o->wrapColumn > 0) { $ww = min($ww, $this->o->wrapColumn * $v->charWidth); }
         $v->setWrap($wrap, max($ww, $v->charWidth * 8));
         if ($wrap) {
@@ -538,7 +538,7 @@ trait EditorPaint
         $list->popClip();
     }
 
-    /** Draws a diff's change bar: solid for additions, striped for deletions, as Pierre's, so the two differ without their colors. The stripes keep to the content, not to the bar, so those of consecutive lines make one pattern, which scrolls with them (mygo's ac4e0ff). */
+    /** Draws a diff's change bar: solid for additions, striped for deletions, as Pierre's, so the two differ without their colors. The stripes keep to the content, not to the bar, so those of consecutive lines make one pattern, which scrolls with them. */
     public function paintBar(DisplayList $list, float $x, float $y, float $w, float $h, LineLook $s): void
     {
         if (!$s->stripes) {
@@ -548,7 +548,7 @@ trait EditorPaint
         foreach (self::barStripes($y, $h, $y - $this->r[1] + $this->scrollY) as [$sy, $sh]) { self::fill($list, $x, $sy, $w, $sh, $s->bar); }
     }
 
-    /** The stripes of a deletion bar from $y, $h high, whose top is at $top in the content: 2 points every 4 from the content's top, cut to the bar (mygo's barStripes). @return list<array{0: float, 1: float}> [y, height] each @internal */
+    /** The stripes of a deletion bar from $y, $h high, whose top is at $top in the content: 2 points every 4 from the content's top, cut to the bar. @return list<array{0: float, 1: float}> [y, height] each @internal */
     public static function barStripes(float $y, float $h, float $top): array
     {
         $phase = fmod($top, 4.0);
@@ -561,7 +561,7 @@ trait EditorPaint
         return $out;
     }
 
-    /** A scroll bar in the window, the element at $r (mygo's barIn). @param array{0: float, 1: float, 2: float, 3: float} $r */
+    /** A scroll bar in the window, the element at $r. @param array{0: float, 1: float, 2: float, 3: float} $r */
     private function barIn(array $r, bool $horizontal): Scrollbar
     {
         $b = $this->bar($horizontal);

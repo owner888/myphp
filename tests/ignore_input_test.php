@@ -1,5 +1,5 @@
 <?php
-// Nodes ignoring input (mygo's ignoreinput_test.go): the pointer goes
+// Nodes ignoring input: the pointer goes
 // through to what is under them, Tab and clicks pass them by and they
 // lose the focus, their text is not selected; assistive technology still
 // finds them and presses them, but neither focuses them nor steps them.

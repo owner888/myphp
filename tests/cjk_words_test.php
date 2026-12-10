@@ -1,5 +1,5 @@
 <?php
-// Words in Chinese and Japanese (mygo's 5a134b4): each Han ideograph, Hiragana
+// Words in Chinese and Japanese: each Han ideograph, Hiragana
 // and Katakana is a word of its own, as platforms segment without a
 // dictionary; Latin, digits, _ and Hangul keep their runs; script changes are
 // boundaries. Text fields, the code editor, rich text and Markdown's reveal

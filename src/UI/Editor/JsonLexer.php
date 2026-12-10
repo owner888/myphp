@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** JSON: the strings before colons are keys (mygo's jsonLexer). */
+/** JSON: the strings before colons are keys. */
 final class JsonLexer extends Lexer
 {
     public function tokenize(string $line, int $state, array $tokens): array

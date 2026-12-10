@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 /**
  * Highlights over the content the node under the pointer, in the tree or
  * picking, else the node chosen while the tree has the focus, as Chrome
- * does (mygo's inspector_overlay.go): its content in blue, padding in
+ * does: its content in blue, padding in
  * green, border in yellow and margins in orange, with a tip telling what
  * it is, its size, colors, font and spacing, and what assistive
  * technology sees.

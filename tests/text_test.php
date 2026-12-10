@@ -1,7 +1,7 @@
 <?php
-// The text system (mygo's internal/text tests that need no fonts, on the
+// The text system (the reference implementation's internal/text tests that need no fonts, on the
 // stub engine), and text styles, rich text and paragraphs with text inside
-// them (mygo's richtext_test.go, textstyle_test.go and inline elements).
+// them (the reference implementation's richtext_test.go, textstyle_test.go and inline elements).
 declare(strict_types=1);
 
 namespace MyPHP\Tests;
@@ -79,7 +79,7 @@ $l = $sys->layout(new Params(' ab', new Style(size: 20)));
 same(10.0, $sys->decorate($l, 0, 0, 3, 0, 0, 2, System::UNDERLINE, 0)[0][0], 'spaces starting the line are not underlined');
 same([], $sys->decorate($l, 0, 0, 1, 0, 0, 2, System::UNDERLINE, 0), 'nor is a run of them alone');
 
-// An underline skips the ink of descenders (mygo's TestDecorate): the stub's g, p and y reach across it at 3 to 7 points of their 10, cut a thickness (1) further on either side.
+// An underline skips the ink of descenders: the stub's g, p and y reach across it at 3 to 7 points of their 10, cut a thickness (1) further on either side.
 $l = $sys->layout(new Params('gypsy', new Style(size: 20)));
 $under = $sys->decorate($l, 0, 0, 5, 0, 0, 2, System::UNDERLINE, 0);
 same([[0.0, 2.0], [8.0, 12.0], [18.0, 22.0], [28.0, 42.0], [48.0, 50.0]], array_map(fn(array $s) => [$s[0], $s[1]], $under), 'the underline of gypsy in pieces around g, y, p and y');
@@ -103,7 +103,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
     check(count($mac->decorate($l, 0, 0, count($l->lines[0]->glyphs), 0, 0, 2, System::UNDERLINE, 0)) >= 3, 'on macOS, the underline of gypsy in at least 3 pieces');
     $l = $mac->layout(new Params('ace 直', new Style(size: 24)));
     same(1, count($mac->decorate($l, 0, 0, count($l->lines[0]->glyphs), 0, 0, 2, System::UNDERLINE, 0)), 'nothing crosses the underline of ace 直');
-    // Laid out at the width it measured, text stays on one line (mygo's TestCoreTextLayoutAtMeasuredWidth): that width sums
+    // Laid out at the width it measured, text stays on one line: that width sums
     // advances that may round below Core Text's own.
     $wrapped = [];
     foreach ([400, 500, 600, 700] as $weight) {
@@ -116,7 +116,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
     same([], $wrapped, 'one line at its measured width');
 }
 
-// Visual carets in mixed directions, from fixed advances (mygo's caret_test.go).
+// Visual carets in mixed directions, from fixed advances.
 $mixed = function (): Layout {
     $runes = System::runes('abc אבג def');
     $l = new Layout(new Params('abc אבג def'), $runes);

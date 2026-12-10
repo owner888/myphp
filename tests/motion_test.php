@@ -1,5 +1,5 @@
 <?php
-// Values that move (mygo's motion_test.go and motion_api_test.go): curves,
+// Values that move: curves,
 // springs, delays, jumps, colors and keyframes, on a clock the test sets.
 declare(strict_types=1);
 
@@ -7,7 +7,7 @@ namespace MyPHP\Tests;
 
 use MyPHP\UI\{Animation, Context, Easing, Keyframe, KeyframeOptions, KeyframeSequence, Motion, MotionChannel, Node, ScrollState, SpringOptions};
 
-/** A harness whose frames happen at $now, in nanoseconds, which the test moves on (mygo's motionTester). */
+/** A harness whose frames happen at $now, in nanoseconds, which the test moves on. */
 function motionTester(\Closure $view, ?int &$now): Headless
 {
     $now = 1000 * 1_000_000_000;

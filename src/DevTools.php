@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP;
 
 /**
- * Whether a window has developer tools (WindowOptions::$devTools, mygo's
+ * Whether a window has developer tools (WindowOptions::$devTools, the reference implementation's
  * DevTools): the web inspector of a page, the inspector of native UI
  * (UI\Inspector). Auto turns them on while the app runs from its project
  * (App::isDev), off in a bundle `myphp build` made.

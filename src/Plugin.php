@@ -6,7 +6,7 @@ namespace MyPHP;
 use Closure;
 
 /**
- * A plugin of the app (mygo's Plugin), added with App::use(): a PHP
+ * A plugin of the app, added with App::use(): a PHP
  * service pages call as "plugin:<name>.<method>", and what it sets up.
  * Plugins are PHP; their page side is a TypeScript client of their own
  * over window.myphp.call (the plugin's client/ directory).
@@ -14,7 +14,7 @@ use Closure;
 final class Plugin
 {
     public function __construct(
-        /** Identifies the plugin: lowercase letters, digits and hyphens, starting with a letter, as "sqlite". "myphp" and "mygo" are reserved. */
+        /** Identifies the plugin: lowercase letters, digits and hyphens, starting with a letter, as "sqlite". "myphp" and "the reference implementation" are reserved. */
         public readonly string $name,
         /** Bound as "plugin:<name>", when not null, as Ipc::bind binds a service. */
         public readonly ?object $service = null,

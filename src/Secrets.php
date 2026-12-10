@@ -5,7 +5,7 @@ namespace MyPHP;
 
 /**
  * Small secrets, such as access tokens and API keys, in the login Keychain
- * (mygo's Secrets), which the system encrypts for the user, unlike a file
+ *, which the system encrypts for the user, unlike a file
  * in App::path(PathName::UserData):
  *
  *     Secrets::set('github-token', $token);
@@ -19,7 +19,7 @@ namespace MyPHP;
  */
 final class Secrets
 {
-    /** The largest secret set() stores, in bytes: the most Windows' Credential Manager keeps, as mygo's, so that an app behaves the same everywhere. */
+    /** The largest secret set() stores, in bytes: the most Windows' Credential Manager keeps, as the reference implementation's, so that an app behaves the same everywhere. */
     public const MAX_SECRET_SIZE = 2560;
     /** The longest key and service, in bytes. */
     public const MAX_KEY_LEN = 256;

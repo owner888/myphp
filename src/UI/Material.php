@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * What fills a node in place of a background color (mygo's ui.Material):
+ * What fills a node in place of a background color:
  * Node::material() fills it, shaped by its round(); the node's children
  * draw over it. Plugins\Glass has Liquid Glass, a blur and macOS's scroll
  * edges.

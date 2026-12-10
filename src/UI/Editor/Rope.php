@@ -6,7 +6,7 @@ namespace MyPHP\UI\Editor;
 use RuntimeException;
 
 /**
- * Text as a persistent tree of chunks of UTF-8, as mygo's internal/rope:
+ * Text as a persistent tree of chunks of UTF-8, as the reference implementation's internal/rope:
  * an AVL tree whose leaves own up to 4 KB of the text each, and whose
  * nodes sum the bytes, runes, UTF-16 units and newlines below them, as
  * Zed's rope sums its chunks. An edit copies the chunks it touches and

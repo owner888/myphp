@@ -9,7 +9,7 @@ use MyPHP\UI\Editor\{Rope, RopeText};
 
 /**
  * The editor's input as it comes: keys, text, edit commands, the pointer
- * and the wheel (mygo's richtext input.go), as macOS has them.
+ * and the wheel, as macOS has them.
  *
  * @internal part of View
  */
@@ -86,7 +86,7 @@ trait ViewInput
     /** The rune as a code point, for Text\Boundaries ('' as none). */
     private static function cp(string $r): int { return $r === '' ? 0 : mb_ord($r, 'UTF-8'); }
 
-    /** The end of the word after $i: each ideograph and kana is a word (Text\Boundaries::wordBoundary, mygo's 5a134b4). */
+    /** The end of the word after $i: each ideograph and kana is a word (Text\Boundaries::wordBoundary, the reference implementation's 5a134b4). */
     private function nextWord(int $i): int
     {
         $n = $this->shown->len(); $word = false; $prev = 0;
@@ -524,7 +524,7 @@ trait ViewInput
         return $this->hs->top(count($this->paras)) > $this->viewH && $x >= $this->rect[2] - self::SCROLLBAR_WIDTH;
     }
 
-    /** The scroll bar, in the element (mygo's bar). */
+    /** The scroll bar, in the element. */
     private function bar(): Scrollbar
     {
         return new Scrollbar([0.0, 0.0, $this->rect[2], $this->rect[3]], false, $this->viewH, $this->hs->top(count($this->paras)), $this->scroll);
@@ -542,7 +542,7 @@ trait ViewInput
         $this->setScroll($this->bar()->offsetAt($y - $this->thumbGrab));
     }
 
-    /** Builds the editor's context menu: the editing items of a text input (mygo's EditItems). */
+    /** Builds the editor's context menu: the editing items of a text input. */
     public function menu(Menu $m): void
     {
         $t = \MyPHP\L10n::in(\MyPHP\App::locale());

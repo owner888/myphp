@@ -6,7 +6,7 @@ namespace MyPHP\Plugins\Automation;
 use MyPHP\UI\AccessTree;
 
 /**
- * What the protocol asks of the app (mygo's automation driver): the
+ * What the protocol asks of the app: the
  * app's windows (AppDriver), or a fake one in the tests. Window 0 is the
  * focused window, else the first. Methods throw a Failure for what they
  * cannot do.
@@ -34,7 +34,7 @@ interface Driver
     /** @param list<string> $path the titles of the item of the application menu and of the menus it is in */
     public function menu(int $window, array $path): void;
 
-    /** Resizes the window so that its content is $width × $height points, as Window::setContentSize (myphp's: mygo's protocol has no resize). */
+    /** Resizes the window so that its content is $width × $height points, as Window::setContentSize (myphp's: the reference implementation's protocol has no resize). */
     public function resize(int $window, int $width, int $height): void;
 
     /** A PNG of what the window shows. */

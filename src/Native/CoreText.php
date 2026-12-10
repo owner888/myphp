@@ -120,7 +120,7 @@ final class CoreText implements \MyPHP\Platform\Fonts
             ?? throw new RuntimeException('kCGColorSpaceSRGB');
     }
 
-    /** Whether the user leaves font smoothing on: AppKit turns it off when AppleFontSmoothing is 0 (mygo's fontSmoothing); unset, it is on. */
+    /** Whether the user leaves font smoothing on: AppKit turns it off when AppleFontSmoothing is 0; unset, it is on. */
     private static function fontSmoothing(): bool
     {
         if (\MyPHP\App::isIOS()) {
@@ -131,7 +131,7 @@ final class CoreText implements \MyPHP\Platform\Fonts
         return ObjC::msg('p:p', $defaults, 'objectForKey:', $key) === null || ObjC::msg('l:p', $defaults, 'integerForKey:', $key) !== 0;
     }
 
-    /** The sRGB gray of the relative luminance shade $shade stands for, a quarter a shade (mygo's shadeGray). */
+    /** The sRGB gray of the relative luminance shade $shade stands for, a quarter a shade. */
     private static function shadeGray(int $shade): float
     {
         $y = $shade / 4;
@@ -142,14 +142,14 @@ final class CoreText implements \MyPHP\Platform\Fonts
      * How many positions within a pixel Core Graphics draws glyphs of $px
      * pixels an em at, its subpixel quantization, which AppKit leaves on:
      * fewer the larger they are, at most five a pixel and one from 34
-     * pixels an em (mygo's positions). A glyph goes to the one left of its pen.
+     * pixels an em. A glyph goes to the one left of its pen.
      */
     public function positions(float $px): int
     {
         return $px <= 0 ? 1 : min(5, max(1, (int)ceil(100 / (3 * $px) - 1e-9)));
     }
 
-    /** Where Core Graphics draws a baseline $y device pixels from the top: the whole pixel at or below it, as AppKit does on flipped views (mygo's baseline). */
+    /** Where Core Graphics draws a baseline $y device pixels from the top: the whole pixel at or below it, as AppKit does on flipped views. */
     public function baseline(float $y): float
     {
         return ceil($y - 1e-3);
@@ -284,12 +284,12 @@ final class CoreText implements \MyPHP\Platform\Fonts
      * without ink (spaces). Offsets are in device pixels from the glyph
      * origin: ox to the right, oy up to the bitmap's bottom edge. The
      * bitmap (w*h bytes of coverage, top row first; for a color glyph,
-     * $color, w*h premultiplied RGBA pixels in sRGB, as mygo's) is
+     * $color, w*h premultiplied RGBA pixels in sRGB, as the reference implementation's) is
      * Mem-allocated: free it with Mem::free.
      *
      * For text of $shade (Text::shadeOf, 0 to 3) the glyph is drawn with
      * font smoothing while the user leaves it on, as AppKit draws text and
-     * mygo's: Core Graphics emboldens it the more the lighter the shade's
+     * the reference implementation's: Core Graphics emboldens it the more the lighter the shade's
      * gray is, in a mask too. A $shade of -1 draws it without, as a
      * canvas's text. A $stroke (points) draws the glyph grown by it all
      * round, without smoothing, the mask an outline of the text paints
@@ -377,7 +377,7 @@ final class CoreText implements \MyPHP\Platform\Fonts
     /**
      * The outline of glyph $glyph of font $fontId in points from its
      * origin, y up, as line segments [x0, y0, x1, y1], its curves each in
-     * 16 lines (mygo's glyphOutline); none for a glyph without one (a
+     * 16 lines; none for a glyph without one (a
      * bitmap's, a space).
      *
      * @return list<array{0: float, 1: float, 2: float, 3: float}>
@@ -430,7 +430,7 @@ final class CoreText implements \MyPHP\Platform\Fonts
         $this->atX = $x; $this->atY = $y;
     }
 
-    /** The point at $t of the Bézier curve of control points $cp (mygo's bezier). @param list<array{0: float, 1: float}> $cp @return array{0: float, 1: float} */
+    /** The point at $t of the Bézier curve of control points $cp. @param list<array{0: float, 1: float}> $cp @return array{0: float, 1: float} */
     private static function bezier(array $cp, float $t): array
     {
         for ($n = count($cp) - 1; $n > 0; $n--) {

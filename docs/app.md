@@ -32,6 +32,10 @@ system (`App::setOpenAtLogin()`, `App::registerURLScheme()`). The
 clipboard, displays, dialogs, notifications, global shortcuts, trays and
 the like need the running app: use them from `whenReady()` on.
 
+Register plugins with `App::use()` before `App::run()`. Plugin names must begin
+with a lowercase letter and contain only lowercase letters, digits and hyphens;
+`myphp` is reserved.
+
 ## The log
 
 `Logger::verbose()`, `debug()`, `info()`, `warn()`, `error()` and `fault()`
@@ -238,8 +242,8 @@ $db = App::path(PathName::UserData) . '/notes.db';
 ```
 
 `<Name>` is `App::name()`: what `App::setName()` set, else the script's
-file name; not the `identifier` of the configuration, as mygo's
-`Path` joins the application's name. Call `App::setName()` before the first
+file name, not the `identifier` of the configuration. The default path
+is based on the application's name. Call `App::setName()` before the first
 `App::path()`, which makes the directory. `App::setPath()` overrides a
 directory, for example to keep test data apart; `myphp screenshot -data`
 moves them all for a run (see [the CLI](cli.md#myphp-screenshot)).

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Native\FileWatch;
 
 /**
- * The system can't watch this way (mygo's platform.ErrUnsupported).
+ * The system can't watch this way.
  *
  * @internal
  */

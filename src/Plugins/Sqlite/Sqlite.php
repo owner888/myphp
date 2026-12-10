@@ -9,8 +9,8 @@ use MyPHP\{App, Plugin};
 use MyPHP\Plugins\NativeLibrary;
 
 /**
- * SQLite (mygo's plugins/sqlite): SQLite's C amalgamation and mygo's small
- * C shim, the library mygo's release carries, loaded through FFI.
+ * SQLite: SQLite's C amalgamation and the reference implementation's small
+ * C shim, the library the reference implementation's release carries, loaded through FFI.
  *
  *     $db = Sqlite::open(App::path(PathName::UserData) . '/app.db');
  *     $db->execute('CREATE TABLE IF NOT EXISTS notes (title TEXT)');
@@ -27,7 +27,7 @@ final class Sqlite
     private static bool $loaded = false;
 
     /**
-     * The page plugin with default options (mygo's sqlite.Plugin), for
+     * The page plugin with default options, for
      * App::use() when pages use the plugin's TypeScript client
      * (client/index.ts): it binds "plugin:sqlite". It loads the library
      * only when a page opens its first database. PHP and native UI code
@@ -38,7 +38,7 @@ final class Sqlite
         return self::new(new Options);
     }
 
-    /** The page plugin with options (mygo's sqlite.New). Connections belong to their page, close when it goes away, and close as the app quits. */
+    /** The page plugin with options. Connections belong to their page, close when it goes away, and close as the app quits. */
     public static function new(Options $opts): Plugin
     {
         $s = new Service($opts);
@@ -48,7 +48,7 @@ final class Sqlite
     }
 
     /**
-     * Opens $path, or ":memory:" (mygo's Open). It creates a missing file
+     * Opens $path, or ":memory:". It creates a missing file
      * unless $opts->readOnly; the parent directory must exist. Close the
      * connection when done. It throws an Error SQLite gives.
      */
@@ -74,7 +74,7 @@ final class Sqlite
         return new DB($h, max(0, min($ms, 0x7fffffff)));
     }
 
-    /** Loads the plugin's SQLite library once (mygo's Load). open() calls it; call it earlier to report a missing library. */
+    /** Loads the plugin's SQLite library once. open() calls it; call it earlier to report a missing library. */
     public static function load(): void
     {
         if (!self::$loaded) {
@@ -93,9 +93,9 @@ final class Sqlite
     }
 
     /**
-     * The library the plugin loads (mygo's LibraryPath): the one
+     * The library the plugin loads: the one
      * $MYPHP_SQLITE_LIBRARY names, the app's resources, the executable's
-     * directory, then mygo's SHA-256-checked cache, where programs that
+     * directory, then the reference implementation's SHA-256-checked cache, where programs that
      * are not packaged apps download it when it is missing. Null on iOS,
      * where the same release is linked into the app (as libcurl is) and
      * found in its process: every platform has the plugin's SQLite.

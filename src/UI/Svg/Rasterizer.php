@@ -8,7 +8,7 @@ use FFI\CData;
 use MyPHP\Native\Mem;
 
 /**
- * Rasterizes polygons into anti-aliased coverage, as mygo's internal/vec
+ * Rasterizes polygons into anti-aliased coverage, as the reference implementation's internal/vec
  * does with the signed area accumulation of font-rs: every edge adds the
  * area it covers to the cells it crosses, and a running sum along each
  * row gives the coverage. Uses compact C float/uint8_t buffers via FFI so a

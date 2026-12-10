@@ -10,7 +10,7 @@ use MyPHP\Native\Mem;
 use MyPHP\Platform\{Accelerator, AppHandler, Menu, MenuItem};
 
 /**
- * Win32's menus (mygo's windows menu.go): the menu bar of each window,
+ * Win32's menus: the menu bar of each window,
  * which shows the application menu, its keyboard shortcuts, and the
  * context menus, popup menus' items drawn in Windows 11's style there
  * (MenuDraw). WM_COMMAND reports 16-bit command
@@ -20,10 +20,10 @@ use MyPHP\Platform\{Accelerator, AppHandler, Menu, MenuItem};
  */
 final class Menus
 {
-    /** The roles of the editing commands, which the content of the window performs (mygo's editRole, Linux's EDIT_ROLES). */
+    /** The roles of the editing commands, which the content of the window performs (the reference implementation's editRole, Linux's EDIT_ROLES). */
     private const EDIT_ROLES = ['undo', 'redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'delete', 'selectAll'];
     private const MF_STRING = 0x0, MF_GRAYED = 0x1, MF_CHECKED = 0x8, MF_POPUP = 0x10, MF_SEPARATOR = 0x800, MF_BYPOSITION = 0x400;
-    /** The virtual keys of the accelerators' named keys (mygo's namedVirtualKeys). */
+    /** The virtual keys of the accelerators' named keys. */
     private const NAMED_KEYS = [
         'Enter' => 0x0D, 'Tab' => 0x09, 'Space' => 0x20, 'Backspace' => 0x08, 'Delete' => 0x2E, 'Insert' => 0x2D,
         'Escape' => 0x1B, 'Up' => 0x26, 'Down' => 0x28, 'Left' => 0x25, 'Right' => 0x27, 'Home' => 0x24, 'End' => 0x23,
@@ -65,7 +65,7 @@ final class Menus
         return $o;
     }
 
-    /** Forgets the items of $owner, and of the owners made in it (mygo's drop). */
+    /** Forgets the items of $owner, and of the owners made in it. */
     public function dropOwner(int $owner): void
     {
         foreach ($this->parents as $child => $parent) {
@@ -92,7 +92,7 @@ final class Menus
     }
 
     /**
-     * A native menu bar ($bar) or popup menu of $m (mygo's buildMenu), its
+     * A native menu bar ($bar) or popup menu of $m, its
      * items $owner's; the shortcuts of its items go into $accels, by
      * "virtual key:modifiers", for a window's bar.
      * @param ?array<string, int> $accels
@@ -186,7 +186,7 @@ final class Menus
         }
     }
 
-    /** Gives the item of command $item, or at position $item ($byPosition), its bitmap, null for none (mygo's setItemBitmap). */
+    /** Gives the item of command $item, or at position $item ($byPosition), its bitmap, null for none. */
     private static function setBitmap(CData $menu, int $item, bool $byPosition, ?CData $bmp): void
     {
         $u = Win32::user32();
@@ -207,7 +207,7 @@ final class Menus
         return $this->next;
     }
 
-    /** Gives an item its label, state and kind (mygo's setItemInfo): a radio item shows a bullet; one drawn here ($drawn) stays so. */
+    /** Gives an item its label, state and kind: a radio item shows a bullet; one drawn here ($drawn) stays so. */
     private static function setState(CData $menu, int $cmd, string $label, bool $enabled, bool $checked, bool $radio, bool $drawn): void
     {
         $u = Win32::user32();
@@ -222,7 +222,7 @@ final class Menus
     }
 
     /**
-     * Runs the item of command id $cmd (mygo's menuCommand): an editing
+     * Runs the item of command id $cmd: an editing
      * role's command goes to the content of its window, or of the active
      * one; the others are the app's.
      */
@@ -243,7 +243,7 @@ final class Menus
     /**
      * Runs the item of a window's menu bar whose shortcut the key down $vk
      * is, with the modifiers held now, and reports whether it ran one
-     * (mygo's menuShortcut): the app's own items take their keys before
+     *: the app's own items take their keys before
      * the content, which gets only what they leave; items with a role
      * ($roles), only those the content leaves, as Ctrl+C copies in a field
      * and is Edit › Copy's.
@@ -264,7 +264,7 @@ final class Menus
         return true;
     }
 
-    /** Gives every native item of $it's id its label and state (mygo's UpdateMenuItem): the snapshots kept build the menus to come as it is now. */
+    /** Gives every native item of $it's id its label and state: the snapshots kept build the menus to come as it is now. */
     public function update(MenuItem $it): void
     {
         $this->appMenu?->apply($it);
@@ -324,7 +324,7 @@ final class Menus
     /**
      * Shows $m as a context menu over $w's content, at $at points from its
      * top-left corner, else at the pointer, and runs the item chosen once it
-     * closes (mygo's PopupMenu). @param ?array{0: float, 1: float} $at
+     * closes. @param ?array{0: float, 1: float} $at
      */
     public function popup(Menu $m, Window $w, ?array $at): void
     {
@@ -357,7 +357,7 @@ final class Menus
         $this->dropOwner($id);
     }
 
-    /** Shows a popup menu over $owner and returns the command chosen, or 0 (mygo's trackPopup); TrackPopupMenuEx's $flags besides those it always gives. */
+    /** Shows a popup menu over $owner and returns the command chosen, or 0; TrackPopupMenuEx's $flags besides those it always gives. */
     private function track(CData $menu, CData $owner, int $x, int $y, int $flags): int
     {
         $u = Win32::user32();
@@ -369,7 +369,7 @@ final class Menus
 
     /**
      * Runs the item of menu bar $bar at the end of $path, the labels along
-     * it, as choosing it does (mygo's TestActivateMenuItem).
+     * it, as choosing it does.
      * @param list<string> $path
      */
     public function activate(CData $bar, array $path, Window $w): void
@@ -396,7 +396,7 @@ final class Menus
         }
     }
 
-    /** The modifiers held now, as an accelerator's (mygo's currentModifiers). */
+    /** The modifiers held now, as an accelerator's. */
     private static function modifiers(): int
     {
         $u = Win32::user32();
@@ -404,7 +404,7 @@ final class Menus
         return ($down(0x11) ? Accelerator::CTRL : 0) | ($down(0x12) ? Accelerator::ALT : 0) | ($down(0x10) ? Accelerator::SHIFT : 0) | ($down(0x5B) || $down(0x5C) ? Accelerator::SUPER : 0);
     }
 
-    /** An accelerator as Windows's menus show it, "Ctrl+Shift+Z" (mygo's acceleratorText). */
+    /** An accelerator as Windows's menus show it, "Ctrl+Shift+Z". */
     private static function text(Accelerator $a): string
     {
         $parts = [];
@@ -415,7 +415,7 @@ final class Menus
         return implode('+', $parts);
     }
 
-    /** The virtual key of an accelerator's key, null for one that has none (mygo's virtualKey). */
+    /** The virtual key of an accelerator's key, null for one that has none. */
     /** @internal also the global shortcuts' (Backend::registerHotkey) */
     public static function virtualKey(string $key): ?int
     {

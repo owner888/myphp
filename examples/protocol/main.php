@@ -1,5 +1,5 @@
 <?php
-// Custom schemes served by PHP (mygo's Protocol): the app's frontend at
+// Custom schemes served by PHP: the app's frontend at
 // myphp://localhost/ (App::setFrontend, the frontend folder here), images
 // a "shapes" scheme draws at run time, a body streamed a chunk at a time,
 // a download served by PHP, and a bound method the page may call, being

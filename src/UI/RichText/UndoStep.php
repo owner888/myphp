@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\RichText;
 
 /**
- * A step of undo (mygo's undoStep): the texts before and after it, which
+ * A step of undo: the texts before and after it, which
  * share all they did not change, the selections, and the region it
  * changed ($start < 0 while it changed nothing).
  *

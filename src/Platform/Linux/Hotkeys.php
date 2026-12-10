@@ -9,7 +9,7 @@ use MyPHP\Platform\{Accelerator, AppHandler};
 use RuntimeException;
 
 /**
- * Global shortcuts on X11 (mygo's linux hotkey.go): each grabs its key on
+ * Global shortcuts on X11: each grabs its key on
  * the root window, with Caps Lock and Num Lock either way, and the presses
  * arrive through a GDK event filter. Elsewhere (Wayland) the desktop binds
  * them through its portal (PortalShortcuts).
@@ -19,7 +19,7 @@ final class Hotkeys
     private const SHIFT = 1 << 0, LOCK = 1 << 1, CONTROL = 1 << 2, MOD1 = 1 << 3, MOD2 = 1 << 4, MOD4 = 1 << 6; // X's masks: Caps Lock LOCK, Alt MOD1, Num Lock MOD2, Super MOD4
     private const LOCKS = [0, self::LOCK, self::MOD2, self::LOCK | self::MOD2];
 
-    /** Makes X11 sessions bind global shortcuts through the portal too (mygo's portalShortcutsOnly, for tests). */
+    /** Makes X11 sessions bind global shortcuts through the portal too (the reference implementation's portalShortcutsOnly, for tests). */
     private static bool $portalOnly = false;
 
     private ?FFI $x = null;
@@ -33,7 +33,7 @@ final class Hotkeys
 
     /**
      * Makes global shortcuts bind through the XDG desktop portal, as on
-     * Wayland, and tells whether the desktop offers it (mygo's
+     * Wayland, and tells whether the desktop offers it (the reference implementation's
      * TestUsePortalShortcuts).
      *
      * @internal for tests

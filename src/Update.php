@@ -9,7 +9,7 @@ use MyPHP\Native\Update\{Archive, Delta, Format, Http};
 use RuntimeException;
 use Throwable;
 
-/** A newer version of the app, found by Updater::check() (mygo's Update). */
+/** A newer version of the app, found by Updater::check(). */
 final class Update
 {
     /**
@@ -45,7 +45,7 @@ final class Update
      * The app must be able to write where it is installed: a bundle in
      * /Applications of an administrator, or in ~/Applications. It waits as
      * App::go()'s work does (see Updater); $canceled, when set, stops it
-     * once it returns true (mygo's context).
+     * once it returns true.
      *
      * @param ?Closure(int, int): void $progress
      * @param ?Closure(): bool $canceled
@@ -156,7 +156,7 @@ final class Update
 
     /**
      * Leaves the files in $dir to replace those of the app's directory
-     * $target once the app has exited (mygo's swapFiles, after the exit as
+     * $target once the app has exited (the reference implementation's swapFiles, after the exit as
      * Windows keeps a running program's files): a PowerShell helper,
      * detached (Native\Detached), waits for the app's process and the
      * others running from $target (the launcher), moves each file of the
@@ -183,7 +183,7 @@ final class Update
         self::$staged = [$work, $pid];
     }
 
-    /** The helper of stageFlat (mygo's swapFiles, run once the app exited); it removes its own script. */
+    /** The helper of stageFlat (the reference implementation's swapFiles, run once the app exited); it removes its own script. */
     private const SWAP_AFTER_EXIT = <<<'PS'
         param([int]$AppPid, [string]$Target, [string]$New, [string]$Work, [string]$Exe)
         $ErrorActionPreference = 'SilentlyContinue'
@@ -227,7 +227,7 @@ final class Update
     /**
      * Leaves the bundle in $dir to replace the one at $target once the app
      * has exited, however it exits, in place of an update staged before
-     * (mygo's stageBundle): replacing it while the app ran moved the
+     *: replacing it while the app ran moved the
      * running app's bundle away, the Dock's tile followed it, and the new
      * version, opened where the app was, got a second tile. A helper of
      * /bin/sh, detached, waits for the app's process to end, swaps the
@@ -256,7 +256,7 @@ final class Update
     }
 
     /**
-     * The helper's script (mygo's installAfterExit): with the app's pid,
+     * The helper's script: with the app's pid,
      * the target, the new bundle and the work directory, then open's
      * arguments, it waits for the app to exit, swaps the bundles, and opens
      * the app through Launch Services when it was asked to, without -n: the

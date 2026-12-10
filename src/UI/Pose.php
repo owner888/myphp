@@ -5,7 +5,7 @@ namespace MyPHP\UI;
 
 /**
  * Where a node shows, from its place in the layout, which
- * Node::animatePose moves it to (mygo's Pose): moved by $x and $y points,
+ * Node::animatePose moves it to: moved by $x and $y points,
  * scaled by $scale around its transform origin (0 keeps its size, as 1
  * does), turned by $rotate degrees clockwise, and faded by $fade, from 0,
  * opaque, to 1, gone.

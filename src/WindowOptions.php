@@ -5,7 +5,7 @@ namespace MyPHP;
 
 use MyPHP\UI\Content;
 
-/** What a window is created with: mygo's WindowOptions (Linux's and Windows' own options have no place here); Window::flyout() takes FlyoutOptions. */
+/** Cross-platform window creation options;  Window::flyout() takes FlyoutOptions. */
 final class WindowOptions
 {
     public function __construct(
@@ -49,20 +49,20 @@ final class WindowOptions
         /** Makes the window a child that stays above $parent; $modal makes it a sheet of it. */
         public ?Window $parent = null,
         public bool $modal = false,
-        /** Makes the window a panel, as the windows of launchers and quick entry are (mygo's Panel): it floats above the windows of all apps, on whichever Space the user is on, over full screen apps too, out of the window cycle; it cannot be minimized, zoomed or go full screen. Showing or focusing it gives it the keyboard without activating the app, so the app the user was in gets it back when the panel hides; it closes on an Escape its content leaves. */
+        /** Makes the window a panel, as the windows of launchers and quick entry are: it floats above the windows of all apps, on whichever Space the user is on, over full screen apps too, out of the window cycle; it cannot be minimized, zoomed or go full screen. Showing or focusing it gives it the keyboard without activating the app, so the app the user was in gets it back when the panel hides; it closes on an Escape its content leaves. */
         public bool $panel = false,
         /** Native UI drawn by MyPHP: make it with Content::view(). */
         public ?Content $content = null,
         /** A web page instead: HTML to show, or a URL to load: http(s), file:, a scheme Protocol serves, or one without a scheme, "/" or "/settings", of the app's frontend (Page::loadURL). */
         public ?string $html = null,
         public ?string $url = null,
-        /** The window's page: its preload script, trusted origins, developer tools, zoom and user agent; the developer tools serve native UI too (mygo's Page). */
+        /** The window's page: its preload script, trusted origins, developer tools, zoom and user agent; the developer tools serve native UI too. */
         public PageOptions $page = new PageOptions(),
         /**
          * Sizes the page area to its page's content, and follows it, within
          * $minWidth, $minHeight, $maxWidth and $maxHeight and the work area
          * of its display, as FlyoutOptions::$fitContent sizes a flyout
-         * (mygo's FitContent): a panel whose results grow and shrink, as a
+         *: a panel whose results grow and shrink, as a
          * launcher's. It follows the content only when the content's size
          * changes, and only in the dimension that changed, so a size the
          * user gives the window holds until then, and not while the window
@@ -71,11 +71,11 @@ final class WindowOptions
         public bool $fitContent = false,
         /** Remembers the window's position and size under this key across runs (WindowState). */
         public string $stateKey = '',
-        /** 'default', or 'hidden' / 'hiddenInset' (mygo's TitleBarStyle): the title bar hides but the traffic lights stay, over the view, which draws its own title bar under them (Context::titleBar, Node::dragWindow); hiddenInset lowers the lights as a toolbar would. */
+        /** 'default', or 'hidden' / 'hiddenInset': the title bar hides but the traffic lights stay, over the view, which draws its own title bar under them (Context::titleBar, Node::dragWindow); hiddenInset lowers the lights as a toolbar would. */
         public string $titleBarStyle = 'default',
-        /** Moves the window controls of a window with a hidden title bar (mygo's TrafficLightPosition): [x, y] points from the window's top-left corner to the close button's; the bar leaves as much room below them as above. */
+        /** Moves the window controls of a window with a hidden title bar: [x, y] points from the window's top-left corner to the close button's; the bar leaves as much room below them as above. */
         public ?array $trafficLightPosition = null,
-        /** Keeps a hidden title bar ($titleBarStyle) but hides its window controls, for an app that draws its own (mygo's HideWindowButtons): Context::titleBar is then zero. */
+        /** Keeps a hidden title bar ($titleBarStyle) but hides its window controls, for an app that draws its own: Context::titleBar is then zero. */
         public bool $hideWindowButtons = false,
     ) {}
 }

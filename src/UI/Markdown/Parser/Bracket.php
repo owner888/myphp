@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown\Parser;
 
-/** An opening bracket the inline parser may close into a link (mygo's bracket). @internal */
+/** An opening bracket the inline parser may close into a link. @internal */
 final class Bracket
 {
     public bool $bracketAfter = false;

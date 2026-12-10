@@ -31,7 +31,7 @@ final class Context
     private array $keyed = [];
     /**
      * Where the nodes built at the root are numbered: the view's, and the
-     * overlays' apart (mygo's overlay layer), while one is built; the row
+     * overlays' apart, while one is built; the row
      * of a list being built, whose nodes are numbered under its key, not
      * among the list's (the rows in view change as it scrolls).
      */
@@ -64,7 +64,7 @@ final class Context
 
     /**
      * Whether the window shows its material (WindowOptions::$vibrancy)
-     * wherever the view draws no background (mygo's Vibrancy). The root
+     * wherever the view draws no background. The root
      * draws the theme's background unless told otherwise; a sidebar over the
      * material, beside opaque content:
      *
@@ -81,9 +81,9 @@ final class Context
 
     /** The room the window controls take in a window with a hidden title bar (Window::titleBar): height, left, right, and on macOS controls, how far down their middle is (the bar may be taller); zero elsewhere. */
     public array $titleBar = ['height' => 0.0, 'left' => 0.0, 'right' => 0.0];
-    /** The safe area on the mobile platforms: how far from the window's top, right, bottom and left edges the system's bars, the cutout and the home indicator reach (zeros on the desktop); safeArea() keeps content out of it, a tabBar or navigationBar extends into it. Not mygo's. */
+    /** The safe area on the mobile platforms: how far from the window's top, right, bottom and left edges the system's bars, the cutout and the home indicator reach (zeros on the desktop); safeArea() keeps content out of it, a tabBar or navigationBar extends into it. Not the reference implementation's. */
     public array $safeArea = [0.0, 0.0, 0.0, 0.0];
-    /** How far a bar floating over the page covers its bottom (a phone's tabBar), which the page's first scroll takes as room after its content, scrolling under the bar as iOS's do (takeBottomInset); what no scroll takes, the page keeps out of. Not mygo's. */
+    /** How far a bar floating over the page covers its bottom (a phone's tabBar), which the page's first scroll takes as room after its content, scrolling under the bar as iOS's do (takeBottomInset); what no scroll takes, the page keeps out of. Not the reference implementation's. */
     public float $bottomInset = 0.0;
 
     /** The scroll that took the bottom inset (a page's under a tab bar), which the bar follows to shrink as it scrolls. @internal */
@@ -96,14 +96,14 @@ final class Context
         $this->bottomInset = 0.0;
         return $v;
     }
-    /** The window's safe area as the system gives it, which $safeArea starts as each frame: a navigationBar or tabView takes its edge off $safeArea for what it builds below, while an overlay (sheet, actionSheet) keeps out of the window's own. Not mygo's. */
+    /** The window's safe area as the system gives it, which $safeArea starts as each frame: a navigationBar or tabView takes its edge off $safeArea for what it builds below, while an overlay (sheet, actionSheet) keeps out of the window's own. Not the reference implementation's. */
     public array $windowSafeArea = [0.0, 0.0, 0.0, 0.0];
-    /** How high the software keyboard stands over the window's bottom edge; 0 while hidden, and on the desktop. Not mygo's. */
+    /** How high the software keyboard stands over the window's bottom edge; 0 while hidden, and on the desktop. Not the reference implementation's. */
     public float $keyboard = 0.0;
 
     /**
      * The room the window controls take in a window with a hidden title
-     * bar (WindowOptions::$titleBarStyle), as mygo's Context.TitleBar:
+     * bar (WindowOptions::$titleBarStyle), as the reference implementation's Context.TitleBar:
      * height, left and right in points, all zero in other windows and in
      * full screen. Keep clear of the controls and let the bar drag the
      * window: `$c->row(...)->size(0, max($bar['height'], 32))->dragWindow()`.
@@ -124,14 +124,14 @@ final class Context
         $this->stack = [$this->root];
     }
 
-    /** The arrow keys that go back and forth along a line of $n: Left and Right, or Right and Left right to left, as the arrows move among items laid out from the right (mygo's arrows). @return array{0: int, 1: int} */
+    /** The arrow keys that go back and forth along a line of $n: Left and Right, or Right and Left right to left, as the arrows move among items laid out from the right. @return array{0: int, 1: int} */
     private function arrows(Node $n): array
     {
         return $n->rtl ? [Key::RIGHT, Key::LEFT] : [Key::LEFT, Key::RIGHT];
     }
 
     /**
-     * The direction of the nodes built now (mygo's Direction): that of the
+     * The direction of the nodes built now: that of the
      * node they go in. Widgets of an app's own read it to draw what points
      * along the line, as an arrow forward.
      */
@@ -161,7 +161,7 @@ final class Context
         $top->kids[] = $n;
         $n->context = $this;
         if ($this->runtime !== null) { $this->runtime->builtNodes++; } // built anew, not kept (RuntimeMemo::noteBuilt)
-        $n->disabledIn = $top->disabled || $top->disabledIn; // inside a disabled node (mygo's IsDisabled)
+        $n->disabledIn = $top->disabled || $top->disabledIn; // inside a disabled node
         if ($this->theme !== $this->window && $n->theme === null) { // built in a themed() scope: its theme, which an overlay opened there, at the root, takes as its own
             if ($top === $this->root) { self::takeTheme($n, $this->theme); } else { $n->theme = $this->theme; }
         }
@@ -170,7 +170,7 @@ final class Context
         }
         if ($top->kind === Node::RICH) {
             if ($n->kind !== Node::TEXT && $n->kind !== Node::RICH) {
-                throw new \LogicException('only text nodes (text, link, richText) go inside a text'); // they continue its paragraph (mygo's inline elements)
+                throw new \LogicException('only text nodes (text, link, richText) go inside a text'); // they continue its paragraph
             }
             $n->inline = true;
         } elseif ($n->kind === Node::TEXT || $n->kind === Node::RICH) {
@@ -191,7 +191,7 @@ final class Context
             $h = $base ^ $b ^ ($b << 23) ^ 0x632BE59BD9B4E019;
             $h ^= $h << 13; $h ^= ($h >> 7) & 0x01FFFFFFFFFFFFFF; $h ^= $h << 17;
             $h ^= $h << 13; $h ^= ($h >> 7) & 0x01FFFFFFFFFFFFFF; $h ^= $h << 17;
-            $n->id = $h; // mygo's: its parent's, mixed with its place among its children and its kind
+            $n->id = $h; // the reference implementation's: its parent's, mixed with its place among its children and its kind
         }
         if ($in !== null && $in->open && $n->id === $in->selected) {
             $in->source = Inspector::callSite(); // where the app builds the node the inspector shows
@@ -219,11 +219,11 @@ final class Context
         elseif ($top === $this->root) { $this->inOverlay ? $this->overlayCount++ : $this->rootCount++; }
     }
 
-    /** The id of the overlays' layer, which the nodes of overlays are numbered under (mygo's overlayID). */
+    /** The id of the overlays' layer, which the nodes of overlays are numbered under. */
     private const OVERLAY = 0x6f7665726c6179;
 
     /**
-     * $a mixed with $b, as mygo's mix (a splitmix64 finalizer) mixes a
+     * $a mixed with $b, as the reference implementation's mix (a splitmix64 finalizer) mixes a
      * parent's id with a child's place or key, by shifts and exclusive ors
      * alone (xorshift64 twice): PHP's integers multiplied past 64 bits turn
      * to floats, and a hash call a node cost some 4 ms a frame of 9 000.
@@ -236,7 +236,7 @@ final class Context
         return $h;
     }
 
-    /** Key $key hashed (a string and an int apart, as mygo's keys of different types are). */
+    /** Key $key hashed (a string and an int apart, as the reference implementation's keys of different types are). */
     private static function keyHash(string|int $key): int
     {
         return self::hash((is_int($key) ? 'i' : 's') . $key) ^ 0x25A5A5A5A5A5A5A5;
@@ -271,7 +271,7 @@ final class Context
     /**
      * The regional formats the controls write dates and times in, and the
      * locale that puts them together with the app's language
-     * (Region::formatLocale), as mygo's formats: where the system says
+     * (Region::formatLocale), as the reference implementation's formats: where the system says
      * nothing of them, as without a running app (the tests), they are
      * those CLDR gives the language.
      * @return array{0: Region, 1: string}
@@ -309,7 +309,7 @@ final class Context
         return self::mix($this->place(array_last($this->stack))[0], self::keyHash($key));
     }
 
-    /** The router whose page is being built, which links to paths go through, or null outside one (mygo's Router). */
+    /** The router whose page is being built, which links to paths go through, or null outside one. */
     public function router(): ?Router
     {
         return $this->router;
@@ -331,7 +331,7 @@ final class Context
         [$this->router, $this->inert] = [$savedRouter, $savedInert];
     }
 
-    /** The color behind what is being built: the background of the nearest container around it that has one, else the theme's (mygo's backdrop). */
+    /** The color behind what is being built: the background of the nearest container around it that has one, else the theme's. */
     public function background(): int
     {
         for ($i = count($this->stack) - 1; $i >= 0; $i--) {
@@ -342,13 +342,13 @@ final class Context
         return $this->theme->background;
     }
 
-    /** A button going back in $router's history, disabled at its start, as in the toolbar of Finder or a browser; a right click lists the pages before, to go back several (mygo's BackButton). */
+    /** A button going back in $router's history, disabled at its start, as in the toolbar of Finder or a browser; a right click lists the pages before, to go back several. */
     public function backButton(Router $router): Node
     {
         return $this->historyButton($router, -1);
     }
 
-    /** A button going forward in $router's history, as backButton goes back (mygo's ForwardButton). */
+    /** A button going forward in $router's history, as backButton goes back. */
     public function forwardButton(Router $router): Node
     {
         return $this->historyButton($router, 1);
@@ -419,7 +419,7 @@ final class Context
         return $this->metrics;
     }
 
-    /** Builds what $fn builds over everything else, at the window's root, wherever the build is (mygo's Overlay): popups placed with Node::at in the window's coordinates. */
+    /** Builds what $fn builds over everything else, at the window's root, wherever the build is: popups placed with Node::at in the window's coordinates. */
     public function overlay(Closure $fn): void
     {
         $saved = $this->toRoot();
@@ -443,7 +443,7 @@ final class Context
         [$this->stack, $this->overlayInModal, $this->inOverlay] = $saved;
     }
 
-    /** Whether what is built now is inside the dialog on top, or no dialog shows (mygo's insideModal): the window's shortcuts built behind one wait. */
+    /** Whether what is built now is inside the dialog on top, or no dialog shows: the window's shortcuts built behind one wait. */
     private function insideModal(): bool
     {
         $m = $this->runtime?->modal;
@@ -458,7 +458,7 @@ final class Context
         return false;
     }
 
-    /** Runs $fn when $key with exactly $mods is pressed in the scope built now: the container open, else the window wherever the focus is (mygo's Context.OnShortcut). */
+    /** Runs $fn when $key with exactly $mods is pressed in the scope built now: the container open, else the window wherever the focus is. */
     public function onShortcut(int|string $key, int $mods, Closure $fn): void
     {
         $top = array_last($this->stack);
@@ -469,13 +469,13 @@ final class Context
         }
     }
 
-    /** $s shaped in the font of the text built now, or $font, wrapped at $width points (0 breaks at newlines only), kept for a text control of one's own (mygo's ShapeText). */
+    /** $s shaped in the font of the text built now, or $font, wrapped at $width points (0 breaks at newlines only), kept for a text control of one's own. */
     public function shapeText(string $s, float $width = 0, ?TextStyle $font = null): TextLayout
     {
         return $this->shapeRichText([new Span($s)], $width, $font);
     }
 
-    /** $spans shaped as shapeText does, aligned by $align (Node::START, CENTER, END) in the direction of what is built now, justified, indented or broken between words alone as TextLayout::shape says (mygo's ShapeRichText, ShapeRichTextWith). @param list<Span> $spans */
+    /** $spans shaped as shapeText does, aligned by $align (Node::START, CENTER, END) in the direction of what is built now, justified, indented or broken between words alone as TextLayout::shape says (the reference implementation's ShapeRichText, ShapeRichTextWith). @param list<Span> $spans */
     public function shapeRichText(array $spans, float $width = 0, ?TextStyle $font = null, int $align = Node::START, bool $justify = false, float $indent = 0, bool $noBreakWords = false): TextLayout
     {
         $style = ($font ?? new TextStyle())->over($this->inheritedText());
@@ -485,7 +485,7 @@ final class Context
     /**
      * $s shaped on one line in $font over the text style here, without
      * wrapping: its glyphs with the pen at 0 on the baseline at 0, for
-     * Painter::glyphs (mygo's ui.Shape). A line break starts a line below.
+     * Painter::glyphs. A line break starts a line below.
      * @return list<\MyPHP\Text\Glyph>
      */
     public function shape(string $s, ?TextStyle $font = null): array
@@ -506,7 +506,7 @@ final class Context
         return $out;
     }
 
-    /** The ascent, descent and line gap of $font over the text style here, in points (mygo's Font.Metrics). @return array{ascent: float, descent: float, lineGap: float} */
+    /** The ascent, descent and line gap of $font over the text style here, in points. @return array{ascent: float, descent: float, lineGap: float} */
     public function fontMetrics(?TextStyle $font = null): array
     {
         $style = ($font ?? new TextStyle())->over($this->inheritedText())->style($this->theme->fontSize);
@@ -519,7 +519,7 @@ final class Context
      * baseline, in points, onto a $w × $h point image at $scale pixels a
      * point: a byte a pixel, ceil($w * $scale) wide and ceil($h * $scale)
      * high, top row first; for effects the painter has not, as a blur of
-     * letters (mygo's ui.Render of a view drawing glyphs).
+     * letters (the reference implementation's ui.Render of a view drawing glyphs).
      * @param list<\MyPHP\Text\Glyph> $glyphs
      */
     public function renderGlyphs(array $glyphs, float $x, float $y, float $w, float $h, float $scale): string
@@ -527,31 +527,31 @@ final class Context
         return $this->metrics->glyphCoverage($glyphs, $x, $y, (int)ceil($w * $scale), (int)ceil($h * $scale), $scale);
     }
 
-    /** How far the pointer moved since the last frame while the left button is down from a press on $n: [dx, dy] in points, or null when $n is not being dragged (mygo's Element.Dragged). @return array{0: float, 1: float}|null */
+    /** How far the pointer moved since the last frame while the left button is down from a press on $n: [dx, dy] in points, or null when $n is not being dragged. @return array{0: float, 1: float}|null */
     public function dragged(Node $n): ?array
     {
         return $this->runtime?->dragged($n->id);
     }
 
-    /** The value of the member of $field (Node::focusBind) that has the focus, as the last frame committed it, whatever the field asks for meanwhile; null for none (mygo's FocusedValue). */
+    /** The value of the member of $field (Node::focusBind) that has the focus, as the last frame committed it, whatever the field asks for meanwhile; null for none. */
     public function focusedValue(mixed &$field): mixed
     {
         return $this->runtime?->focusedValue($field);
     }
 
-    /** The settings of the desktop that controls follow: a frame follows their changes (mygo's Preferences). */
+    /** The settings of the desktop that controls follow: a frame follows their changes. */
     public function preferences(): Preferences
     {
         return $this->runtime?->preferences ?? new Preferences();
     }
 
-    /** Opens $url with the system's handler (mygo's OpenURL): an error goes unheard. */
+    /** Opens $url with the system's handler: an error goes unheard. */
     public function openURL(string $url): void
     {
         $this->runtime?->openURLThen($url);
     }
 
-    /** Opens $url as openURL does, and $done(?\Throwable $err) gets what came of it before a frame builds anew with what it changed: an error when no app could open it (mygo's OpenURLThen). */
+    /** Opens $url as openURL does, and $done(?\Throwable $err) gets what came of it before a frame builds anew with what it changed: an error when no app could open it. */
     public function openURLThen(string $url, Closure $done): void
     {
         $this->runtime?->openURLThen($url, $done);
@@ -569,7 +569,7 @@ final class Context
         return $this->runtime?->clickedOutside($outer->id, $inner->id) ?? false;
     }
 
-    /** The pointer's position from $n's top left in its axes, and whether it is over $n (mygo's PointerPosition). @return array{0: float, 1: float, 2: bool} */
+    /** The pointer's position from $n's top left in its axes, and whether it is over $n. @return array{0: float, 1: float, 2: bool} */
     public function pointerPosition(Node $n): array
     {
         $rt = $this->runtime;
@@ -581,7 +581,7 @@ final class Context
         return [$p[0], $p[1], $rt->input->mouseInside && $p[0] >= 0 && $p[1] >= 0 && $p[0] < $r[2] && $p[1] < $r[3]];
     }
 
-    /** How fast the pointer pressing $n moves now, in points per second along $n's axes: zero once it stops for a moment, or while nothing presses $n (mygo's DragVelocity). @return array{0: float, 1: float} */
+    /** How fast the pointer pressing $n moves now, in points per second along $n's axes: zero once it stops for a moment, or while nothing presses $n. @return array{0: float, 1: float} */
     public function dragVelocity(Node $n): array
     {
         $n->draggable = true; // a press on it is its own
@@ -592,7 +592,7 @@ final class Context
         return $this->runtime->alongAxes($n->id, $p['track']->velocity($this->runtime->now));
     }
 
-    /** Whether the pointer pressing $n, and moving, let go since the last frame: how fast it moved then, as dragVelocity, which a spring taking over keeps going; null for none. A click, which does not move, ends no drag (mygo's DragEnded). @return ?array{0: float, 1: float} */
+    /** Whether the pointer pressing $n, and moving, let go since the last frame: how fast it moved then, as dragVelocity, which a spring taking over keeps going; null for none. A click, which does not move, ends no drag. @return ?array{0: float, 1: float} */
     public function dragEnded(Node $n): ?array
     {
         $n->draggable = true;
@@ -605,20 +605,20 @@ final class Context
         return $rt->alongAxes($n->id, $p['v']);
     }
 
-    /** The time of the frame being built, in nanoseconds (mygo's Now): what moves computes from it; a test's clock (Runtime::$clock) when it sets one. */
+    /** The time of the frame being built, in nanoseconds: what moves computes from it; a test's clock (Runtime::$clock) when it sets one. */
     public function now(): int
     {
         return $this->runtime?->now ?? hrtime(true);
     }
 
-    /** The size of the view being built, [width, height] in points (mygo's Size). @return array{0: float, 1: float} */
+    /** The size of the view being built, [width, height] in points. @return array{0: float, 1: float} */
     public function size(): array
     {
         return [$this->width, $this->height];
     }
 
     /**
-     * Zooms the window's content by $z, as a browser zooms a page (mygo's
+     * Zooms the window's content by $z, as a browser zooms a page (the reference implementation's
      * SetZoom): the view is laid out in a window 1/z its size and shown z
      * times larger, drawn at the screen's resolution times z, so that text,
      * icons, vectors and images stay as sharp as at that size natively,
@@ -637,25 +637,25 @@ final class Context
         $this->runtime?->setZoom($z);
     }
 
-    /** The zoom setZoom set, 1 for none (mygo's Zoom). */
+    /** The zoom setZoom set, 1 for none. */
     public function zoom(): float
     {
         return $this->runtime?->zoom ?? 1.0;
     }
 
-    /** Asks for a frame $seconds from now, for what changes then (mygo's After). */
+    /** Asks for a frame $seconds from now, for what changes then. */
     public function after(float $seconds): void
     {
         $this->runtime?->after($seconds);
     }
 
-    /** Asks for the next frame as soon as the display can show it, for what moves with now(): call it in every frame while it moves (mygo's AnimationFrame). */
+    /** Asks for the next frame as soon as the display can show it, for what moves with now(): call it in every frame while it moves. */
     public function animationFrame(): void
     {
         $this->runtime?->animationFrame();
     }
 
-    /** Whether the pointer holds $n down: pressed on it last frame and not let go (mygo's Pressed). */
+    /** Whether the pointer holds $n down: pressed on it last frame and not let go. */
     public function pressed(Node $n): bool
     {
         return $this->runtime?->holds($n->id) ?? false;
@@ -679,13 +679,13 @@ final class Context
         return $this->runtime?->keysReleased() ?? [];
     }
 
-    /** Whether the pointer went down since the last frame outside $n: on neither it, nor what is in it, nor the node it is attached to (Node::attachTo), nor what is attached to a node inside it. A popover closes then, the press going on to what is under it; the last press decides (mygo's PressedOutside). */
+    /** Whether the pointer went down since the last frame outside $n: on neither it, nor what is in it, nor the node it is attached to (Node::attachTo), nor what is attached to a node inside it. A popover closes then, the press going on to what is under it; the last press decides. */
     public function pressedOutside(Node $n): bool
     {
         return $this->runtime?->pressedOutside($n->id) ?? false;
     }
 
-    /** Whether $key with exactly $mods was pressed for $n, an overlay, which gets the keys left, wherever the focus is: the overlay built last first, so that Escape closes the one on top (mygo's OverlayShortcut). */
+    /** Whether $key with exactly $mods was pressed for $n, an overlay, which gets the keys left, wherever the focus is: the overlay built last first, so that Escape closes the one on top. */
     public function overlayShortcut(Node $n, int|string $key, int $mods = 0): bool
     {
         return $this->runtime?->overlayShortcut($n->id, $key, $mods) ?? false;
@@ -699,7 +699,7 @@ final class Context
 
     /**
      * Whether, while a row of a list or a table builds, the row was
-     * double-clicked this frame with the pointer over $n (mygo's
+     * double-clicked this frame with the pointer over $n (the reference implementation's
      * RowDoubleClicked): a cell sees its row's double click this way and
      * leaves the click to the row, which chooses, where doubleClicked()
      * would take it:
@@ -755,36 +755,36 @@ final class Context
         return $this->runtime?->hovered($n->id) ?? false;
     }
 
-    /** The box of $n in the last frame, before its transform, in the window's coordinates of the layout, which draw closures use (mygo's LayoutBounds): x, y, w, h. @return array{0: float, 1: float, 2: float, 3: float} */
+    /** The box of $n in the last frame, before its transform, in the window's coordinates of the layout, which draw closures use: x, y, w, h. @return array{0: float, 1: float, 2: float, 3: float} */
     public function layoutBounds(Node $n): array
     {
         return $this->runtime?->rectOf($n->id) ?? [0.0, 0.0, 0.0, 0.0];
     }
 
-    /** The bounds of $n in the window in the last frame, through its transform (mygo's Bounds): x, y, w, h. @return array{0: float, 1: float, 2: float, 3: float} */
+    /** The bounds of $n in the window in the last frame, through its transform: x, y, w, h. @return array{0: float, 1: float, 2: float, 3: float} */
     public function bounds(Node $n): array
     {
         $r = $this->runtime?->rectOf($n->id);
         return $r === null ? [0.0, 0.0, 0.0, 0.0] : $this->runtime->worldOf($n->id)->bounds(...$r);
     }
 
-    /** The point ($x, $y) of the last frame's box of $n, from its top left, in the window (mygo's LocalToWindow). @return array{0: float, 1: float} */
+    /** The point ($x, $y) of the last frame's box of $n, from its top left, in the window. @return array{0: float, 1: float} */
     public function localToWindow(Node $n, float $x, float $y): array
     {
         return $this->runtime?->toWindow($n->id, $x, $y) ?? [0.0, 0.0];
     }
 
-    /** The window's point ($x, $y) in the last frame's box of $n, from its top left (mygo's WindowToLocal); null through a singular transform, which takes no pointer. @return ?array{0: float, 1: float} */
+    /** The window's point ($x, $y) in the last frame's box of $n, from its top left; null through a singular transform, which takes no pointer. @return ?array{0: float, 1: float} */
     public function windowToLocal(Node $n, float $x, float $y): ?array
     {
         return $this->runtime?->toLocal($n->id, $x, $y);
     }
 
     /**
-     * A grid, as mygo's Grid: its children fill its cells row by row, in
+     * A grid, as the reference implementation's Grid: its children fill its cells row by row, in
      * columns sized by $cols (Track::fixed, fr, fit) and rows that fit
      * their content, or by $rows; $gap between tracks. An int $cols gives
-     * that many columns of equal width (mygo's Columns(n)).
+     * that many columns of equal width (the reference implementation's Columns(n)).
      * @param int|list<Track> $cols @param list<Track> $rows
      */
     public function grid(int|array $cols, float $gap = 0, array $rows = [], float $pad = 0, int $grow = 0, ?int $color = null): Node
@@ -803,14 +803,14 @@ final class Context
         return $this->open(new Node(Node::CONTAINER, Node::ROW, $pad, $gap, 0, 0, $grow, null, $color));
     }
 
-    /** A column that scrolls what is built in it up and down, keeping its offset while it shows, as a page of a router keeps it in the history: end() it (mygo's Scroll). */
+    /** A column that scrolls what is built in it up and down, keeping its offset while it shows, as a page of a router keeps it in the history: end() it. */
     public function scroll(float $pad = 0, float $gap = 0, int $grow = 0, ?int $color = null): Node
     {
         $n = $this->column($pad, $gap, $grow, $color);
         return $n->scroll($this->runtime?->local($n->id, fn() => new ScrollState, ScrollState::class) ?? new ScrollState);
     }
 
-    /** A column that scrolls what is built in it both ways, keeping its offsets while it shows: end() it (mygo's ScrollBoth). */
+    /** A column that scrolls what is built in it both ways, keeping its offsets while it shows: end() it. */
     public function scrollBoth(float $pad = 0, float $gap = 0, int $grow = 0, ?int $color = null): Node
     {
         $n = $this->column($pad, $gap, $grow, $color);
@@ -828,7 +828,7 @@ final class Context
 
     /**
      * A column whose children build with $t, which themes a part of the
-     * window as App::setTheme themes all of it (mygo's Themed): a theme
+     * window as App::setTheme themes all of it: a theme
      * picker previewing light beside dark, a light preview pane in dark
      * chrome. end() closes it.
      *
@@ -895,7 +895,7 @@ final class Context
      * that asks for frames (an animation, after()) or changes the runtime's
      * state other than adding to it is built every frame. Style the node in
      * $build: what is done to the node returned is done again to the node
-     * kept. (Not mygo's, which compares its nodes one by one with last
+     * kept. (Not the reference implementation's, which compares its nodes one by one with last
      * frame's: in PHP that costs about as much as laying them out.)
      */
     public function memo(int|string $key, array $deps, Closure $build): Node
@@ -1009,12 +1009,12 @@ final class Context
      * for 1.5 views' worth of estimated height, and asks for another frame
      * if that fell short. Without rows, $empty builds what the list shows
      * instead, laid out as a column's content: a message that it is empty,
-     * say (mygo's List with children). A state shows one list at a time.
+     * say. A state shows one list at a time.
      */
     public function list(ListState $state, int $count, Closure $row, ?Closure $empty = null): Node
     {
         if (($state->dragSelect || $state->choosesCells()) && $state->reorder !== null) {
-            throw new \LogicException('a list cannot both drag-select (or choose cells) and reorder'); // a drag over the rows is one or the other (mygo's buildList)
+            throw new \LogicException('a list cannot both drag-select (or choose cells) and reorder'); // a drag over the rows is one or the other
         }
         $state->went = $count < $state->count;
         $state->sync($count); // rows that came or went above the place and the choice, with keys
@@ -1030,14 +1030,14 @@ final class Context
         $state->own($this, $node); // for focused(), focusWithin(), focus() and shortcut() on the state
         $node->sizedByRows = $this->stack[count($this->stack) - 2]->scroll !== null;
         $state->glides = $state->followAnimation !== null && $state->viewport > 0 && $this->runtime !== null && !$this->runtime->reduceMotion && !$this->runtime->instant();
-        if ($state->followAnimation !== null && $this->runtime !== null) { // what came rises from below as the list glides to its end (mygo's FollowAnimation)
+        if ($state->followAnimation !== null && $this->runtime !== null) { // what came rises from below as the list glides to its end
             if ($state->grew) { // the end moved down last frame, as Layout measured it: the glide goes on from where that left it
                 $this->jump($node, 'follow', $state->lag);
                 $state->grew = false;
             }
             $state->lag = $state->went ? $this->jump($node, 'follow', 0.0) : $this->animateTo($node, 'follow', 0.0, $state->followAnimation); // rows gone: in place at once
             if ($state->lag != 0.0 && $this->runtime->wheeled) { $state->lag = $this->jump($node, 'follow', 0.0); } // the user scrolling stops it
-        } elseif ($state->lag != 0.0) { // no glide this frame: the rows at their place at once, a glide on its way dropped (mygo's glideToEnd without a FollowAnimation)
+        } elseif ($state->lag != 0.0) { // no glide this frame: the rows at their place at once, a glide on its way dropped
             $state->lag = $this->jump($node, 'follow', 0.0);
         }
         $node->focused = $state->selected !== null && ($this->runtime?->focused($node->id) ?? false);
@@ -1059,7 +1059,7 @@ final class Context
             $this->row = [$node, self::rowBase($node, $state, $i), 0]; // the row's nodes are numbered under its item's key, else its index
             $k = count($node->kids);
             $this->listRow = [$state, $i, $node];
-            // A chosen row is filled with the accent and its text takes the accent's text color (mygo's Selected): what the row builds inherits it.
+            // A chosen row is filled with the accent and its text takes the accent's text color: what the row builds inherits it.
             $onAccent = $state->selected !== null && !$state->isHeader($i) && !$state->choosesCells() && $state->chosen($i);
             if ($onAccent) { $ts = $node->ts; $node->ts = ($ts !== null ? clone $ts : new TextStyle()); $node->ts->color = $this->theme->accentText; $node->ts->alpha = 1.0; }
             $row($i);
@@ -1087,7 +1087,7 @@ final class Context
                         $state->drag = ['rows' => $state->draggedRows($i), 'row' => $i, 'ox' => $rt->input->mouseX - $r[0], 'oy' => $rt->input->mouseY - $r[1], 'dist' => 0.0, 'far' => false];
                     }
                     $state->drag['dist'] += hypot($d[0], $d[1]);
-                    $state->drag['far'] = $state->drag['far'] || $state->drag['dist'] >= 4; // mygo's dragStart
+                    $state->drag['far'] = $state->drag['far'] || $state->drag['dist'] >= 4; // the reference implementation's dragStart
                 }
                 if ($state->drag !== null && $state->drag['far'] && in_array($i, $state->drag['rows'], true)) {
                     self::fade($first, 0.4); // where the row was, as it moves with the pointer
@@ -1098,7 +1098,7 @@ final class Context
             }
             if ($rt !== null && (($state->drag !== null && $state->drag['far']) || $state->dragSel !== null)) {
                 $rt->clicked($first->id); // the release that ends a drag is no click
-            } elseif ($rt !== null && $state->selected !== null) { // rows not chosen leave a click to the row's own (mygo's TestDragAroundControls)
+            } elseif ($rt !== null && $state->selected !== null) { // rows not chosen leave a click to the row's own
                 if ($rt->doubleClicked($first->id)) {
                     $state->choose($i);
                     $state->submit();
@@ -1114,7 +1114,7 @@ final class Context
             }
         }
         if ($state->focusRow !== null && ($state->focusRow < $start || $state->focusRow >= $i) && $state->focusRow < $count && $this->runtime !== null) {
-            // The row holding the focus, scrolled out of view, is built still, out of it: the focus stays and takes the keys (mygo's focusedRow).
+            // The row holding the focus, scrolled out of view, is built still, out of it: the focus stays and takes the keys.
             $this->row = [$node, self::rowBase($node, $state, $state->focusRow), 0];
             $k = count($node->kids);
             $this->listRow = [$state, $state->focusRow, $node];
@@ -1149,7 +1149,7 @@ final class Context
         $this->row = $outer;
         $rt = $this->runtime;
         if ($rt !== null && $state->label !== null && $state->selected !== null && $count > 0 && ($typed = $rt->typed($node->id)) !== '') {
-            // Typing the first letters of a row's label goes to it (mygo's typed).
+            // Typing the first letters of a row's label goes to it.
             $now = $rt->now / 1e9;
             if ($now - $state->typedAt >= 1.0) { $state->typed = ''; }
             $state->typed .= $typed; $state->typedAt = $now;
@@ -1164,7 +1164,7 @@ final class Context
         }
         $this->end();
         $state->remember();
-        $node->changed = $state->changedSinceBuilt(); // the choice, by the keys before the build or a click in it (mygo's List Changed)
+        $node->changed = $state->changedSinceBuilt(); // the choice, by the keys before the build or a click in it
         if ($state->drag !== null && $this->runtime !== null) {
             $this->reorderRows($state, $node, $count);
         }
@@ -1178,7 +1178,7 @@ final class Context
      * do; one chosen waits for the release, which keeps a drag of the
      * choice. Once the pointer goes 4 points, the drag chooses: from the row
      * alone, or with Cmd held as it began, besides those chosen, or with
-     * Shift, as the Shift-press extended (mygo's listRowValueInput and
+     * Shift, as the Shift-press extended (the reference implementation's listRowValueInput and
      * dragSelect).
      */
     private function pressRow(ListState $state, Node $first, int $i): void
@@ -1194,7 +1194,7 @@ final class Context
             return;
         }
         $state->pressDist += hypot($d[0], $d[1]);
-        if ($state->pressDist < 4) { // mygo's dragStart
+        if ($state->pressDist < 4) { // the reference implementation's dragStart
             return;
         }
         $add = ($rt->pressMods & Key::COMMAND) !== 0; $extend = ($rt->pressMods & Key::SHIFT) !== 0;
@@ -1215,7 +1215,7 @@ final class Context
      * last frame, the first or the last built when the pointer is above or
      * below them; in a table choosing cells, the columns too. Near the
      * list's edges, or past them, it scrolls the list, sideways too for
-     * cells (mygo's dragSelect and scrollDragSelect).
+     * cells.
      */
     private function dragSelectRows(ListState $state, Node $list): void
     {
@@ -1257,7 +1257,7 @@ final class Context
     /**
      * How far a list a drag chooses rows in scrolls a frame, $at points into
      * it along an axis $size long: near or past an edge, 32 points each, or
-     * half of a list shorter than both, faster nearer and past (mygo's
+     * half of a list shorter than both, faster nearer and past (the reference implementation's
      * scrollDragSelect).
      */
     private static function dragSpeed(float $at, float $size): float
@@ -1272,7 +1272,7 @@ final class Context
 
     /**
      * The row whose label starts with $text, ignoring case, from row $cur
-     * (the one chosen, -1 for none) on and round, or -1 (mygo's typed): the
+     * (the one chosen, -1 for none) on and round, or -1: the
      * same letter again goes to the next row starting with it. $skip
      * passes over rows, as a list's headers.
      */
@@ -1303,7 +1303,7 @@ final class Context
      * The rows of $list being dragged (ListState::$drag): shows where they
      * would go, a copy of the row under the pointer with how many go with
      * it, scrolls the list near its edges, and as they drop calls
-     * ListState::$reorder with them and the row they go before, as mygo's
+     * ListState::$reorder with them and the row they go before, as the reference implementation's
      * listFrame.reorder.
      */
     private function reorderRows(ListState $state, Node $list, int $count): void
@@ -1344,7 +1344,7 @@ final class Context
         if (isset($list->kids[$k])) { $this->dragGhost($list->kids[$k], count($drag['rows']), $x - $drag['ox'], $y - $drag['oy']); }
     }
 
-    /** A copy of $src under the pointer at three quarters, at ($gx, $gy), with an accent pill of how many go with it when more than one; at the root, over everything (mygo's paintDrag). */
+    /** A copy of $src under the pointer at three quarters, at ($gx, $gy), with an accent pill of how many go with it when more than one; at the root, over everything. */
     private function dragGhost(Node $src, int $count, float $gx, float $gy): void
     {
         $t = $this->theme; $x = $this->runtime->input->mouseX; $y = $this->runtime->input->mouseY;
@@ -1362,7 +1362,7 @@ final class Context
         }
     }
 
-    /** The scrolling container $node scrolls while a drag is within 32 points of its top or bottom, faster nearer to it (mygo's dragScroll). */
+    /** The scrolling container $node scrolls while a drag is within 32 points of its top or bottom, faster nearer to it. */
     private function dragScroll(Node $node, Scrollable $state, float $y): void
     {
         $lr = $this->runtime->rectOf($node->id);
@@ -1402,7 +1402,7 @@ final class Context
     private ?Node $scopeTop = null;
     private int $scopeFlags = -1, $scopeVal = 0;
 
-    /** The Selectable container text built now is in: the innermost, unless a control, an Unselectable or a disabled node is nearer (mygo's prepareSelectable); 0 for none. */
+    /** The Selectable container text built now is in: the innermost, unless a control, an Unselectable or a disabled node is nearer; 0 for none. */
     private function selectScope(): int
     {
         $top = array_last($this->stack);
@@ -1423,7 +1423,7 @@ final class Context
         return $this->scopeVal = 0;
     }
 
-    /** The text style the nodes being built set over the theme's, which text built now inherits (mygo's resolvedText). */
+    /** The text style the nodes being built set over the theme's, which text built now inherits. */
     public function inheritedText(): TextStyle
     {
         if ($this->base === null) {
@@ -1468,7 +1468,7 @@ final class Context
     /**
      * Spans that differ in style over the text style of the node, which it
      * and the nodes around it set as for text (Node::fontSize, font(),
-     * textColor()…), or $size and $color, as mygo's RichText: the spans
+     * textColor()…), or $size and $color, as the reference implementation's RichText: the spans
      * wrap together as one paragraph, or several at newlines, at $width;
      * with $wrap at the width its container had last frame, inside its
      * padding (the window's width the first time, and a frame follows when
@@ -1522,14 +1522,14 @@ final class Context
         }
     }
 
-    /** Whether node $n, or one inside it, has the keyboard focus (mygo's FocusWithin). */
+    /** Whether node $n, or one inside it, has the keyboard focus. */
     public function focusWithin(Node $n): bool
     {
         return $this->runtime?->focusWithin($n->id) ?? false;
     }
 
     /**
-     * A button without a look (mygo's ButtonBase): a row centering what is
+     * A button without a look: a row centering what is
      * built in it until end(), focusable, keeping its width, that clicked()
      * reports and assistive technology presses; give it its look and its
      * label.
@@ -1544,7 +1544,7 @@ final class Context
     /**
      * The size spans of text take as rich text shows them, wrapping lines
      * at $width points (none for 0), to lay out what depends on it while
-     * building (mygo's MeasureText).
+     * building.
      * @return array{0: float, 1: float}
      */
     public function measureText(float $width, Span ...$spans): array
@@ -1563,7 +1563,7 @@ final class Context
     /**
      * Whether a link to $url can open in the system when others wrote it,
      * as a message, a language model's reply or a pasted document: an http,
-     * https or mailto address; other schemes and paths do not (mygo's
+     * https or mailto address; other schemes and paths do not (the reference implementation's
      * SafeToOpen).
      */
     public static function safeToOpen(string $url): bool
@@ -1582,7 +1582,7 @@ final class Context
 
     /**
      * $value as a text the user edits in place, as a file's name in Finder
-     * (mygo's EditableText): a double click on it, or Enter while it has
+     *: a double click on it, or Enter while it has
      * the focus, shows a text input of it with the name before its
      * extension selected; Enter keeps what was typed, as the focus moving
      * away does, and Escape goes back; changed() reports a new value. In a
@@ -1673,7 +1673,7 @@ final class Context
     public function link(string $s, string $url, ?float $size = null): Node
     {
         $n = $this->text($s, $size, $this->theme->accent)->focusable();
-        $n->underline = $this->hovered($n); // underlined under the pointer, as mygo's
+        $n->underline = $this->hovered($n); // underlined under the pointer, as the reference implementation's
         $n->url = $url;
         $n->role = Role::LINK;
         $router = $this->router;
@@ -1697,7 +1697,7 @@ final class Context
     }
 
     /**
-     * A bar showing $value between $lo and $hi, as mygo's Meter (AppKit's
+     * A bar showing $value between $lo and $hi, as the reference implementation's Meter (AppKit's
      * level indicator): the success color, or the warning and danger
      * colors from $levels (MeterLevels), none for neither.
      */
@@ -1716,7 +1716,7 @@ final class Context
     }
 
     /**
-     * A field holding a number between $lo and $hi, as mygo's NumberInput:
+     * A field holding a number between $lo and $hi, as the reference implementation's NumberInput:
      * the arrows Up and Down, and the − and + beside it, step it by $step;
      * what is typed applies as soon as it is a number in range, and shows
      * rounded to the decimals of $step once the field loses the focus.
@@ -1760,7 +1760,7 @@ final class Context
 
     /**
      * A field holding $value as an exact decimal between $lo and $hi, as
-     * mygo's DecimalInput: a numberInput for amounts of money, which it
+     * the reference implementation's DecimalInput: a numberInput for amounts of money, which it
      * never rounds. $value is written with exactly the decimals of $step,
      * as "1234.50"; $lo and $hi are written the same way, "" for no limit.
      * The arrows Up and Down, and the − and + beside it, step it by $step.
@@ -1848,7 +1848,7 @@ final class Context
     /**
      * Marks $e, a control checking what is typed into it, as not
      * valid for $msg, as field()'s $error does, and shows $msg below the
-     * control of the field() around it (mygo's fieldError).
+     * control of the field() around it.
      */
     private function fieldError(Node $e, string $msg): void
     {
@@ -1870,14 +1870,14 @@ final class Context
         return $this->makeButton($s, $size, false);
     }
 
-    /** A button in the accent color, for the main action (mygo's PrimaryButton). */
+    /** A button in the accent color, for the main action. */
     public function primaryButton(string $s, ?float $size = null): Node
     {
         return $this->makeButton($s, $size, true);
     }
 
     /**
-     * As mygo's styleButton: padding Space(1.5) by Space(3.5), a bordered
+     * As the reference implementation's styleButton: padding Space(1.5) by Space(3.5), a bordered
      * surface face, or the accent without a border when primary, or in a
      * toolbar no face until hovered (padding Space(1.5) by Space(2.5));
      * hover and press shade it, and $on (a toggle) keeps it pressed.
@@ -1892,7 +1892,7 @@ final class Context
         $toolbar = $this->toolbars > 0 && !$primary && !$segment;
         [$base, $hover, $pressed, $fg] = $primary ? [$t->accent, $t->accentHover, $t->accentPressed, $t->accentText] : [$toolbar || $segment ? null : $t->surface, $t->surfaceHover, $t->surfacePressed, $t->text];
         $bordered = !$primary && !$toolbar && !$segment;
-        $edge = $bordered ? 2.0 : 0.0; // its border, a point each side, around the padding, as mygo's
+        $edge = $bordered ? 2.0 : 0.0; // its border, a point each side, around the padding, as the reference implementation's
         [$py, $px] = [$t->space($segment ? 1 : 1.5), $t->space($segment ? 3 : ($toolbar ? 2.5 : 3.5))];
         if ($t->controlHeight > 0 && !$segment && !$toolbar) { // a phone's: UIButton's 44 points at least, padded 20 at the sides, a capsule
             $py = max($py, ($t->controlHeight - $h - $edge) / 2); $px = 20.0;
@@ -1922,7 +1922,7 @@ final class Context
     /** Whether toggleGroup() builds now: its buttons are segments. */
     private int $segments = 0;
 
-    /** A row of the toggles and buttons $fn builds, drawn joined as the segments of one control, as Bold, Italic and Underline: one stop of Tab, among which the arrows move the focus (mygo's ToggleGroup); label() names it. */
+    /** A row of the toggles and buttons $fn builds, drawn joined as the segments of one control, as Bold, Italic and Underline: one stop of Tab, among which the arrows move the focus; label() names it. */
     public function toggleGroup(Closure $fn): Node
     {
         $t = $this->theme;
@@ -1937,7 +1937,7 @@ final class Context
         return $g;
     }
 
-    /** A button that stays pressed while $on, as Bold in an editor's toolbar (mygo's Toggle): a click presses it or lets it go, as does Space while it has the focus; changed() reports it. */
+    /** A button that stays pressed while $on, as Bold in an editor's toolbar: a click presses it or lets it go, as does Space while it has the focus; changed() reports it. */
     public function toggle(bool &$on, string $label, ?float $size = null): Node
     {
         $n = $this->makeButton($label, $size, false, $on);
@@ -1951,7 +1951,7 @@ final class Context
     }
 
     /**
-     * A row of controls across the top of a window, as mygo's Toolbar:
+     * A row of controls across the top of a window, as the reference implementation's Toolbar:
      * buttons, toggles, segmented controls and menu buttons built by $fn,
      * which take no face of their own until hovered.
      */
@@ -1963,7 +1963,7 @@ final class Context
         $n = $this->row($padding, $gap)->alignItems(Node::CENTER)->focusGroup(Node::HORIZONTAL)->role(Role::TOOLBAR); // one stop of Tab; Left and Right move inside
         $this->toolbars++;
           $fn();
-          // Controls that do not fit go, from the last, into a menu at the end (mygo's layoutToolbar): the room is the toolbar's last-frame width.
+          // Controls that do not fit go, from the last, into a menu at the end: the room is the toolbar's last-frame width.
           $cw = ($rt?->rectOf($n->id)[2] ?? INF) - 2 * $padding;
           $items = $n->kids; $moreW = $t->space(3) + 2 * $t->space(2.5);
           $total = 0.0;
@@ -1981,7 +1981,7 @@ final class Context
               $n->kids = array_slice($items, 0, $fits);
               $overflow = array_slice($items, $fits);
               $more = $this->key('more')->column(0, 0)->padding($t->space(1.5), $t->space(2.5))->radius($t->radius)->focusable()->center()->role(Role::MENU_BUTTON)->label($this->texts()->get('more'))
-                  ->draw(static function (Painter $p, array $r) { // mygo's chevrons: »
+                  ->draw(static function (Painter $p, array $r) { // the reference implementation's chevrons: »
                       $t = $p->theme(); $list = $p->displayList();
                       $d = $t->space(3); $x = $r[0] + ($r[2] - $d) / 2; $y = $r[1] + ($r[3] - $d) / 2;
                       foreach ([0.2, 0.5] as $k) {
@@ -1992,7 +1992,7 @@ final class Context
               $more->size($moreW, $t->space(3) + 2 * $t->space(1.5));
               if ($this->hovered($more)) { $more->color = $t->surfaceHover; }
               $this->end();
-              $more->menu(function (\MyPHP\UI\Menu $m) use ($overflow, $rt): void { // choosing an item does what clicking the control does, a toggle checked as it is; a divider is a separator (mygo's toolbar menu)
+              $more->menu(function (\MyPHP\UI\Menu $m) use ($overflow, $rt): void { // choosing an item does what clicking the control does, a toggle checked as it is; a divider is a separator
                   foreach ($overflow as $k) {
                       $label = $k->text ?? self::labelOf($k);
                       if ($label === null) { $m->separator(); continue; }
@@ -2017,13 +2017,13 @@ final class Context
         return null;
     }
 
-    /** The modifier keys held (Key::SHIFT, CONTROL, OPTION, COMMAND), as of the last key, change of modifiers or pointer event (mygo's Modifiers). */
+    /** The modifier keys held (Key::SHIFT, CONTROL, OPTION, COMMAND), as of the last key, change of modifiers or pointer event. */
     public function modifiers(): int
     {
         return $this->runtime?->input->mods ?? 0;
     }
 
-    /** Whether $key (a Key code or a character) was pressed this frame with exactly $mods, unless a focused control took it (mygo's Shortcut). */
+    /** Whether $key (a Key code or a character) was pressed this frame with exactly $mods, unless a focused control took it. */
     public function shortcut(int|string $key, int $mods = 0): bool
     {
         if ($this->inert || !$this->insideModal()) {
@@ -2032,19 +2032,19 @@ final class Context
         return $this->runtime?->shortcut($key, $mods) ?? false;
     }
 
-    /** Whether Escape or a press outside closed the dialog or popover $n (modal, popover) this frame, setting its $open false: one that must stay open sets it back to true (mygo's Dismissed). */
+    /** Whether Escape or a press outside closed the dialog or popover $n (modal, popover) this frame, setting its $open false: one that must stay open sets it back to true. */
     public function dismissed(Node $n): bool
     {
         return $n->dismissed;
     }
 
-    /** The modifiers (Key::SHIFT, CONTROL, OPTION, COMMAND) held at the last click of $n, none for a click by Enter or Space (mygo's ClickModifiers). */
+    /** The modifiers (Key::SHIFT, CONTROL, OPTION, COMMAND) held at the last click of $n, none for a click by Enter or Space. */
     public function clickModifiers(Node $n): int
     {
         return $this->runtime?->clickModifiers($n->id) ?? 0;
     }
 
-    /** Whether the control just built changed its value this frame (checkbox, radio, slider, select), as mygo's Changed. */
+    /** Whether the control just built changed its value this frame (checkbox, radio, slider, select), as the reference implementation's Changed. */
     public function changed(Node $n): bool
     {
         return $n->changed;
@@ -2068,14 +2068,14 @@ final class Context
         return $n;
     }
 
-    /** A switch with a label, toggling $on, as mygo's Switch; changed() reports it. */
+    /** A switch with a label, toggling $on, as the reference implementation's Switch; changed() reports it. */
     public function switch(string $label, bool &$on, ?float $size = null): Node
     {
         $t = $this->theme;
         $size ??= $t->fontSize;
         [$w, $h] = $this->metrics->measure($label, $size);
-        [$tw, $th] = $t->switchWidth > 0 ? [$t->switchWidth, $t->switchHeight] : [$t->space(9), $t->space(5)]; // the track: UISwitch's 63 × 28 on a phone, mygo's Space(9) × Space(5) on the desktop
-        $n = $this->add(new Node(Node::SWITCH, 0, 0, 0, $label === '' ? $tw : $w + $tw + $t->space(2), max($h, $th), 0, $label, null, $size, $t->text)); // the gap Space(2) before a label; without one the track alone, as mygo's
+        [$tw, $th] = $t->switchWidth > 0 ? [$t->switchWidth, $t->switchHeight] : [$t->space(9), $t->space(5)]; // the track: UISwitch's 63 × 28 on a phone, the reference implementation's Space(9) × Space(5) on the desktop
+        $n = $this->add(new Node(Node::SWITCH, 0, 0, 0, $label === '' ? $tw : $w + $tw + $t->space(2), max($h, $th), 0, $label, null, $size, $t->text)); // the gap Space(2) before a label; without one the track alone, as the reference implementation's
         $n->focusable = true;
         if ($this->runtime?->clicked($n->id)) {
             $on = !$on;
@@ -2090,7 +2090,7 @@ final class Context
 
     /**
      * Sections one above the other in a bordered box, that $fn builds with
-     * accordionItem, as mygo's Accordion: each opens and closes on its own;
+     * accordionItem, as the reference implementation's Accordion: each opens and closes on its own;
      * Up and Down move the focus between their headers, Home and End too.
      */
     public function accordion(Closure $fn): Node
@@ -2108,7 +2108,7 @@ final class Context
 
     /**
      * A section of an accordion titled $title, whose content $fn builds
-     * while $open, as mygo's AccordionItem: a click on the header, or Enter
+     * while $open, as the reference implementation's AccordionItem: a click on the header, or Enter
      * or Space while it has the focus, opens and closes it; changed()
      * reports it.
      */
@@ -2120,7 +2120,7 @@ final class Context
           if ($acc->heads !== []) { $this->divider(); } // a line above all but the first
           $head = $this->row(0, $t->space(2))->padding($t->space(2.5), $t->space(3))->alignItems(Node::CENTER)->focusable()->role(Role::DISCLOSURE);
           $acc->heads[] = $head->id;
-          if ($this->focused($head) && ($at = array_search($head->id, $acc->last, true)) !== false) { // the arrows, Home and End between the headers, each a stop of Tab (mygo's accordion keys)
+          if ($this->focused($head) && ($at = array_search($head->id, $acc->last, true)) !== false) { // the arrows, Home and End between the headers, each a stop of Tab
               $to = null; $last = count($acc->last) - 1;
               if ($this->shortcut(Key::DOWN)) { $to = min($at + 1, $last); }
               elseif ($this->shortcut(Key::UP)) { $to = max($at - 1, 0); }
@@ -2143,7 +2143,7 @@ final class Context
     }
 
     /**
-     * A row of $max stars of which $value are filled, as mygo's Rating
+     * A row of $max stars of which $value are filled, as the reference implementation's Rating
      * (AppKit's rating level indicator): a click on a star sets it, a click
      * on the star set clears it, and the arrows, Home and End change it
      * while the rating has the focus; the stars the pointer would set show
@@ -2172,14 +2172,14 @@ final class Context
             if ($this->clicked($star)) { $set($value === $i + 1 ? 0 : $i + 1); if ($rt !== null) { $rt->focus = $n->id; } }
             $filled = $i < $value; $color = $t->warning; $alpha = 1.0;
             if ($hover >= 0) { $filled = $i <= $hover; $alpha = 0.6; }
-            // mygo's star path: filled in the warning color, or outlined 1.2 wide in the muted color.
+            // the reference implementation's star path: filled in the warning color, or outlined 1.2 wide in the muted color.
             $star->draw(static fn(Painter $p, array $r) => $filled ? $p->fillPath(self::starPath($r), $color, $alpha) : $p->strokePath(self::starPath($r), 1.2, $p->theme()->textMuted));
         }
         $n->range(0, $max, $value, 1);
         return $n;
     }
 
-    /** A five-pointed star in $r (mygo's starPath). @param array{0: float, 1: float, 2: float, 3: float} $r */
+    /** A five-pointed star in $r. @param array{0: float, 1: float, 2: float, 3: float} $r */
     private static function starPath(array $r): Path
     {
         $path = new Path();
@@ -2194,7 +2194,7 @@ final class Context
 
     /**
      * Two knobs on one track choosing the range $low to $high between $lo
-     * and $hi, as mygo's RangeSlider: a press drags the knob nearest, the
+     * and $hi, as the reference implementation's RangeSlider: a press drags the knob nearest, the
      * arrows, Home and End move the knob with the focus by $step (a
      * hundredth of the range when 0, which also leaves values unsnapped),
      * and changed() reports a move. Space(5) high, at least Space(25) wide.
@@ -2257,7 +2257,7 @@ final class Context
         $n->draw(static function (Painter $p, array $r, Node $n) use ($low, $high, $lo, $hi, $kw, $ticks, $dragging, $held, $focusLow, $focusHigh) {
             [$x, $y, $w] = $r; $t = $p->theme();
             $h = $t->space(1.5); $cy = $y + $t->space(2.5);
-            for ($i = 0; $i < $ticks; $i++) { // the tick marks of the steps, under the track (mygo's paintTicks)
+            for ($i = 0; $i < $ticks; $i++) { // the tick marks of the steps, under the track
                 $p->fill([$x + $kw / 2 + ($w - $kw) * $i / max($ticks - 1, 1) - 0.5, $cy + $t->space(2) + $t->space(1), 1.0, $t->space(1.5)], $t->textMuted, 0.0, 0.6);
             }
             $f = fn(float $v) => ($hi > $lo ? ($v - $lo) / ($hi - $lo) : 0.0) * ($n->rtl ? -1 : 1) + ($n->rtl ? 1 : 0); // right to left, from the right
@@ -2271,7 +2271,7 @@ final class Context
     }
 
     /**
-     * A tree of items $fn builds with treeItem, as mygo's Tree: while an
+     * A tree of items $fn builds with treeItem, as the reference implementation's Tree: while an
      * item has the keyboard focus, Up and Down move it to the items
      * around, Right opens the item or moves to its first child, and Left
      * closes it or moves to its parent.
@@ -2290,7 +2290,7 @@ final class Context
 
     /**
      * An item of a tree showing $label, inside the item it is built in, as
-     * mygo's TreeItem: $children builds the items inside it, shown while
+     * the reference implementation's TreeItem: $children builds the items inside it, shown while
      * $open; null children or a null $open makes a leaf. A click on its
      * arrow opens or closes it; clicked() reports a click elsewhere on it,
      * or Enter, for choosing it, which $selected shows.
@@ -2341,7 +2341,7 @@ final class Context
     }
 
     /**
-     * A list of items in a tree, as AppKit's outline view (mygo's
+     * A list of items in a tree, as AppKit's outline view (the reference implementation's
      * Outline): $roots at the top, and below each item open its children,
      * indented, which $children(item) returns, null for an item without any.
      * A click on an item's arrow opens or closes it, with Option all inside
@@ -2370,7 +2370,7 @@ final class Context
 
     /**
      * An outline whose rows are a table's, as AppKit's outline view with
-     * columns (mygo's OutlineTable): the first of $columns shows the items'
+     * columns: the first of $columns shows the items'
      * arrows, indented as deep as they are, before what $cell(item, col)
      * builds; the columns, the sort and the keys of a table, and those of
      * an outline.
@@ -2392,7 +2392,7 @@ final class Context
         return $n;
     }
 
-    /** The indentation and the arrow of row $i of an outline, $item the row assistive technology sees (mygo's OutlineState.prefix). */
+    /** The indentation and the arrow of row $i of an outline, $item the row assistive technology sees. */
     private function outlinePrefix(OutlineState $s, int $i, Node $item, Closure $children): void
     {
         $t = $this->theme;
@@ -2419,7 +2419,7 @@ final class Context
         $turn = $this->animate($arrow, 'open', $open ? 90.0 : 0.0, 0.15);
         $color = $s->list->selected !== null && $s->list->chosen($i) ? $t->accentText : $t->textMuted;
         $rtl = $arrow->rtl;
-        $arrow->draw(static function (Painter $p, array $r) use ($turn, $rtl, $color): void { // a chevron pointing along the line, turned down as it opens (mygo's disclosurePath)
+        $arrow->draw(static function (Painter $p, array $r) use ($turn, $rtl, $color): void { // a chevron pointing along the line, turned down as it opens
             $d = min($r[2], $r[3]); $cx = $r[0] + $r[2] / 2; $cy = $r[1] + $r[3] / 2;
             $deg = $rtl ? -$turn : $turn;
             [$sin, $cos] = [sin(deg2rad($deg)), cos(deg2rad($deg))];
@@ -2449,7 +2449,7 @@ final class Context
     }
 
     /**
-     * A sidebar of items in sections, as mygo's Sidebar (Finder's,
+     * A sidebar of items in sections, as the reference implementation's Sidebar (Finder's,
      * Mail's), $width wide, scrolling when they do not fit: a click
      * chooses an item, whose id $selected holds, and while the sidebar has
      * the focus Up, Down, Home, End and typing the first letters of an
@@ -2472,7 +2472,7 @@ final class Context
                 if ($this->shortcut(Key::UP)) { $to = $at === false ? 0 : max($at - 1, 0); }
                 if ($this->shortcut(Key::HOME)) { $to = 0; }
                 if ($this->shortcut(Key::END)) { $to = count($items) - 1; }
-                if (($typed = $rt->typed($n->id)) !== '') { // the first letters of an item (mygo's sidebar keys)
+                if (($typed = $rt->typed($n->id)) !== '') { // the first letters of an item
                     $now = $rt->now / 1e9;
                     if ($now - $local->typedAt >= 1.0) { $local->typed = ''; }
                     $local->typed .= $typed; $local->typedAt = $now;
@@ -2493,7 +2493,7 @@ final class Context
     }
 
     /**
-     * A section of a sidebar titled $title, as mygo's SidebarSection: the
+     * A section of a sidebar titled $title, as the reference implementation's SidebarSection: the
      * items $fn builds while $open (null keeps it open); a click on the
      * title shows and hides them, its arrow showing as the pointer rests
      * on it.
@@ -2527,7 +2527,7 @@ final class Context
     /**
      * An item of a sidebar choosing $id, showing $label after $icon (an
      * SVG in the accent, a glyph, an original-color bitmap, a closure making
-     * an Image in the color it is given, a symbol, or null), as mygo's SidebarItem; $trailing builds what sits at
+     * an Image in the color it is given, a symbol, or null), as the reference implementation's SidebarItem; $trailing builds what sits at
      * its end, a badge say. Chosen, it is the accent while the sidebar has
      * the focus and gray otherwise, as AppKit's.
      */
@@ -2575,7 +2575,7 @@ final class Context
     }
 
     /**
-     * The popup of a combobox or autocomplete, mygo's comboboxBase and
+     * The popup of a combobox or autocomplete, the reference implementation's comboboxBase and
      * styleOptions: $options below $anchor while open, at most Space(70)
      * high and scrolling, each item padded Space(1.5) by Space(2.5), the
      * one highlighted in the accent; Up and Down move the highlight, Enter
@@ -2638,7 +2638,7 @@ final class Context
     }
 
     /**
-     * A combobox choosing $selected among $options, as mygo's Combobox: a
+     * A combobox choosing $selected among $options, as the reference implementation's Combobox: a
      * field showing the choice, whose text filters the options below it
      * as the user types, those starting with it first, while a click or
      * Down shows them all; Up and Down move among them and Enter chooses,
@@ -2652,14 +2652,14 @@ final class Context
     {
         $t = $this->theme;
         $rt = $this->runtime;
-        $f = $this->row(0, $t->space(1.5), 0, $t->surface)->padding($t->space(1.5), $t->space(2.5))->radius($t->radius)->border()->alignItems(Node::CENTER)->cursor(Cursor::Text)->role(Role::NONE); // mygo's field: as wide as its content in a row, stretched in a column; its label names the input
+        $f = $this->row(0, $t->space(1.5), 0, $t->surface)->padding($t->space(1.5), $t->space(2.5))->radius($t->radius)->border()->alignItems(Node::CENTER)->cursor(Cursor::Text)->role(Role::NONE); // the reference implementation's field: as wide as its content in a row, stretched in a column; its label names the input
         if ($width > 0) { $f->size($width, 0); }
         $make = static fn() => new class($selected) { public TextState $text; public bool $open = false, $typed = false; public int $highlight = -1; public array $values = [], $pointer = [0.0, 0.0]; public ?string $seen = null, $shown = null; public ScrollState $scroll; public function __construct(string $s) { $this->text = new TextState($s); $this->scroll = new ScrollState(); } };
         $local = $rt?->local($f->id, $make) ?? $make();
         $state = $local->text;
           [, $h] = $this->metrics->measure('X', $t->fontSize);
           $in = $this->add(new Node(Node::INPUT, 0, 0, 0, 0, $h, 1, $placeholder, null, $t->fontSize, $t->text)); // the input, unframed, in the field's box
-          $f->focusTo = $in; // autoFocus() and focusBind() on the box give the focus to the input (mygo's focusTo)
+          $f->focusTo = $in; // autoFocus() and focusBind() on the box give the focus to the input
           $in->edit = $state; $in->changed = $state->editedSinceBuilt(); $in->inset(-Runtime::FIELD_INSET, -Runtime::FIELD_INSET); $in->minWidth($t->space(25))->minHeight(0);
           $in->focused = $rt?->focused($in->id) ?? false;
           $in->role = Role::COMBO_BOX; $in->nameFrom = $f;
@@ -2692,7 +2692,7 @@ final class Context
     /**
      * A text field editing $value which suggests below it those of
      * $suggestions containing what was typed, those starting with it
-     * first, as mygo's Autocomplete: Up and Down move among them and Enter
+     * first, as the reference implementation's Autocomplete: Up and Down move among them and Enter
      * takes one, as does a click, while Enter on none is $state->submitted.
      * changed() reports a change, typed or taken.
      * @param list<string> $suggestions
@@ -2715,7 +2715,7 @@ final class Context
     }
 
     /**
-     * A field of tokens, as of tags or a mail's recipients, as mygo's
+     * A field of tokens, as of tags or a mail's recipients, as the reference implementation's
      * TokenField: $tokens show as chips, each with a button taking it out,
      * before an input where Enter or a comma adds what was typed and
      * Backspace while empty takes out the last; the $suggestions containing
@@ -2731,7 +2731,7 @@ final class Context
     {
         $t = $this->theme;
         $rt = $this->runtime;
-        $f = $this->row(0, $t->space(1.5), 0, $t->surface)->padding($t->space(1.5), $t->space(2.5))->radius($t->radius)->border()->alignItems(Node::CENTER)->cursor(Cursor::Text)->role(Role::NONE); // mygo's field: as wide as its content in a row, stretched in a column; its label names the input
+        $f = $this->row(0, $t->space(1.5), 0, $t->surface)->padding($t->space(1.5), $t->space(2.5))->radius($t->radius)->border()->alignItems(Node::CENTER)->cursor(Cursor::Text)->role(Role::NONE); // the reference implementation's field: as wide as its content in a row, stretched in a column; its label names the input
         if ($width > 0) { $f->size($width, 0); }
         $f->wrap($rt?->rectOf($f->id)[2] ?? 0.0);
         $make = static fn() => new class { public TextState $text; public bool $open = false, $typed = false; public int $highlight = -1; public array $values = [], $pointer = [0.0, 0.0]; public ?string $seen = null, $shown = null; public ScrollState $scroll; public function __construct() { $this->text = new TextState(''); $this->scroll = new ScrollState(); } };
@@ -2750,7 +2750,7 @@ final class Context
               if ($this->clicked($x)) { array_splice($tokens, $i, 1); $changed = true; }
           }
           [, $h] = $this->metrics->measure('X', $t->fontSize);
-          $this->key('input'); // mygo's: the input keeps its identity, whatever tokens come before it
+          $this->key('input'); // the reference implementation's: the input keeps its identity, whatever tokens come before it
           $in = $this->add(new Node(Node::INPUT, 0, 0, 0, 0, $h, 1, $placeholder, null, $t->fontSize, $t->text)); // the input, unframed, after the chips
           $f->focusTo = $in;
           $in->edit = $state; $in->changed = $state->editedSinceBuilt(); $in->inset(-Runtime::FIELD_INSET, -Runtime::FIELD_INSET); $in->minWidth($t->space(20))->minHeight(0);
@@ -2779,7 +2779,7 @@ final class Context
     }
 
     /**
-     * A field showing the day of $date, as mygo's DateInput: a plain
+     * A field showing the day of $date, as the reference implementation's DateInput: a plain
      * button of the date (en-US, 1/5/2026) and a calendar page, which a
      * click, Enter or Space opens a calendar below; there a click chooses
      * a day, as the arrows and Enter do, Page Up and Page Down or its
@@ -2817,7 +2817,7 @@ final class Context
         return $b;
     }
 
-    /** A plain button's face as a row holding what follows, mygo's styleButton on coreButton: a bordered surface, the theme's radius, shaded under the pointer and while pressed, focusable (ringed by the painter). */
+    /** A plain button's face as a row holding what follows, the reference implementation's styleButton on coreButton: a bordered surface, the theme's radius, shaded under the pointer and while pressed, focusable (ringed by the painter). */
     private function buttonFace(float $padY, float $padX): Node
     {
         $t = $this->theme;
@@ -2827,7 +2827,7 @@ final class Context
     }
 
     /**
-     * A month's calendar choosing the day of $date, as mygo's Calendar: a
+     * A month's calendar choosing the day of $date, as the reference implementation's Calendar: a
      * click chooses a day, as the arrows do while the calendar has the
      * focus, Page Up and Page Down or its buttons move by months, Home
      * and End go to the month's first and last day. changed() reports a
@@ -2839,7 +2839,7 @@ final class Context
     {
         $changed = false;
         $g = $this->calendarBox();
-        // Input reaches the calendar as it is built, before this build's browse(): it follows the build before, which the user saw (mygo's b7e6bdd).
+        // Input reaches the calendar as it is built, before this build's browse(): it follows the build before, which the user saw.
         $makeCal = static fn() => new class($date) { public bool $now = false, $shown = false; public \DateTimeImmutable $cursor, $date; public function __construct(\DateTimeImmutable $d) { $this->cursor = $this->date = $d; } };
         $set = $this->runtime?->local($g->id, $makeCal) ?? $makeCal();
         [$set->shown, $set->now] = [$set->now, false];
@@ -2859,7 +2859,7 @@ final class Context
         return $g;
     }
 
-    /** The node of a month's grid, which calendarGrid fills (mygo's calendarBox). */
+    /** The node of a month's grid, which calendarGrid fills. */
     private function calendarBox(): Node
     {
         $grid = $this->column(0, $this->theme->space(0.5))->focusable()->role(Role::TABLE);
@@ -2877,7 +2877,7 @@ final class Context
     }
 
     /**
-     * mygo's calendarGrid: the month around $cursor, the day the keys move,
+     * the reference implementation's calendarGrid: the month around $cursor, the day the keys move,
      * with $date chosen; $choose chooses a day, as a click and Enter do,
      * and every move does with $moveChooses. Cells Space(8) by Space(7),
      * the chosen in the accent, the cursor's surfaceHover, today ringed
@@ -2935,7 +2935,7 @@ final class Context
                   if ($chosen) { $cell->color = $t->accent; $fg = $t->accentText; }
                   elseif ($atCursor || $this->hovered($cell)) { $cell->color = $t->surfaceHover; }
                   if ($ymd === $today && !$chosen) { $cell->border(1, $t->accent); }
-                    $this->text(I18n::formatNumber($locale, (int)$day->format('j')), $t->fontSize, $fg)->fontFeatures('tnum'); // digits of one width (mygo's)
+                    $this->text(I18n::formatNumber($locale, (int)$day->format('j')), $t->fontSize, $fg)->fontFeatures('tnum'); // digits of one width
                   $this->end();
                   if ($this->clicked($cell)) { $choose($day); if (!$moveChooses) { $cursor = $day; } } // with moveChooses the cursor is the date, which choose set
               }
@@ -2945,7 +2945,7 @@ final class Context
         return $grid;
     }
 
-    /** A calendar's button to the month before, $back, or after: a chevron drawn in its middle, where the text's ‹ and › sat low, mirrored right to left (mygo's monthChevron, e554723). */
+    /** A calendar's button to the month before, $back, or after: a chevron drawn in its middle, where the text's ‹ and › sat low, mirrored right to left (the reference implementation's monthChevron, e554723). */
     private function monthButton(bool $back): Node
     {
         $t = $this->theme;
@@ -2968,7 +2968,7 @@ final class Context
     }
 
     /**
-     * A field of the time of day of $time, as mygo's TimeInput in the
+     * A field of the time of day of $time, as the reference implementation's TimeInput in the
      * 12-hour cycle of en-US: 3:04 PM. The hours, the minutes and the half
      * of the day each take the focus: Up and Down step the one focused
      * round the clock, digits typed set it, going on to the minutes once
@@ -3060,7 +3060,7 @@ final class Context
 
     /**
      * What separates the hours from the minutes in a time pattern, and
-     * whether the day period comes before the hours (mygo's timeLayout):
+     * whether the day period comes before the hours:
      * the fields (a letter repeated, outside quotes) and the literal text
      * between them.
      * @return array{0: string, 1: bool}
@@ -3091,12 +3091,12 @@ final class Context
         return [$sep, $period >= 0 && $hour >= 0 && $period < $hour];
     }
 
-    /** mygo's swatches: the colors a picker offers, by name. */
+    /** the reference implementation's swatches: the colors a picker offers, by name. */
     private const SWATCHES = ['red' => 0xef4444, 'orange' => 0xf97316, 'yellow' => 0xeab308, 'green' => 0x22c55e, 'teal' => 0x14b8a6, 'blue' => 0x3b82f6,
         'indigo' => 0x6366f1, 'purple' => 0xa855f7, 'pink' => 0xec4899, 'brown' => 0x92400e, 'gray' => 0x71717a, 'black' => 0x000000];
 
     /**
-     * A picker of $rgb at $alpha, as mygo's ColorPicker after AppKit's
+     * A picker of $rgb at $alpha, as the reference implementation's ColorPicker after AppKit's
      * color panel: a square choosing the saturation, across, and the
      * brightness, up, of the hue its slider chooses below it, a slider of
      * opacity, the color in hex, which the user edits, and swatches of
@@ -3195,7 +3195,7 @@ final class Context
         return $panel;
     }
 
-    /** mygo's channelSlider: a slider of a picker's channel from 0 to $max named $name, Space(4) high, padded by half its Space(3) knob, whose track $track paints in the rect it is given. */
+    /** the reference implementation's channelSlider: a slider of a picker's channel from 0 to $max named $name, Space(4) high, padded by half its Space(3) knob, whose track $track paints in the rect it is given. */
     private function channelSlider(float &$v, float $max, string $name, Closure $track): Node
     {
         $t = $this->theme;
@@ -3217,7 +3217,7 @@ final class Context
         return $s;
     }
 
-    /** mygo's checkers: the gray squares, $size wide, that show transparency, over white. */
+    /** the reference implementation's checkers: the gray squares, $size wide, that show transparency, over white. */
     public static function checkers(DisplayList $list, float $x, float $y, float $w, float $h, float $size): void
     {
         $list->rect($x, $y, $w, $h, 0xffffff);
@@ -3230,7 +3230,7 @@ final class Context
 
     /**
      * A swatch of $rgb at $alpha that opens a colorPicker below it, as
-     * mygo's ColorWell after AppKit's: a click, Enter or Space opens it,
+     * the reference implementation's ColorWell after AppKit's: a click, Enter or Space opens it,
      * Escape or a click outside closes it. changed() reports a new color.
      */
     public function colorWell(int &$rgb, float &$alpha): Node
@@ -3264,7 +3264,7 @@ final class Context
         return $b;
     }
 
-    /** The hue (0..360), saturation and value (0..1) of $rgb, mygo's toHSVA. */
+    /** The hue (0..360), saturation and value (0..1) of $rgb, the reference implementation's toHSVA. */
     public static function toHSV(int $rgb): array
     {
         $r = (($rgb >> 16) & 255) / 255; $g = (($rgb >> 8) & 255) / 255; $b = ($rgb & 255) / 255;
@@ -3278,7 +3278,7 @@ final class Context
         return [$h, $hi > 0 ? $d / $hi : 0.0, $hi];
     }
 
-    /** The color of a hue, saturation and value, mygo's hsva.color. */
+    /** The color of a hue, saturation and value, the reference implementation's hsva.color. */
     public static function fromHSV(float $h, float $s, float $v): int
     {
         $c = $v * $s; $hh = fmod($h, 360) / 60; $y = $c * (1 - abs(fmod($hh, 2) - 1));
@@ -3295,7 +3295,7 @@ final class Context
         return $alpha >= 1.0 ? sprintf('#%06x', $rgb) : sprintf('#%06x%02x', $rgb, (int)round($alpha * 255));
     }
 
-    /** The [rgb, alpha] of #rgb, #rgba, #rrggbb or #rrggbbaa (the # optional, around spaces), or null (mygo's parseHex). */
+    /** The [rgb, alpha] of #rgb, #rgba, #rrggbb or #rrggbbaa (the # optional, around spaces), or null. */
     public static function parseHex(string $s): ?array
     {
         $s = trim($s);
@@ -3312,7 +3312,7 @@ final class Context
 
     /**
      * A check box over the check boxes $fn builds, indented below it, as
-     * mygo's CheckboxGroup (a list of permissions): checked when they all
+     * the reference implementation's CheckboxGroup (a list of permissions): checked when they all
      * are, mixed when some are, and a click, or Space while it has the
      * focus, checks them all, or none when they all are. changed() reports
      * a click.
@@ -3342,7 +3342,7 @@ final class Context
     }
 
     /**
-     * A path of $items separated by chevrons, as mygo's Breadcrumbs after
+     * A path of $items separated by chevrons, as the reference implementation's Breadcrumbs after
      * Finder's path bar: the items but the last are links, which a click
      * chooses, as Enter does, setting $chosen to its index, which
      * changed() reports. Long items shorten with an ellipsis as room runs
@@ -3377,7 +3377,7 @@ final class Context
     public const ALERT_DISMISSED = -2;
 
     /**
-     * An alert over the window while $open, as mygo's AlertDialog after
+     * An alert over the window while $open, as the reference implementation's AlertDialog after
      * AppKit's: $title, $message and $buttons, the last the default, in
      * the accent with the focus, which Enter clicks. Escape closes it
      * choosing no button, whatever the buttons say; a click outside does
@@ -3399,7 +3399,7 @@ final class Context
         $t = $this->theme;
         $chosen = -1;
         $back = null;
-        $this->overlay(function () use (&$back, &$chosen, $t, $rt, $title, $message, $buttons): void { // over the window, wherever it is built (mygo's Overlay)
+        $this->overlay(function () use (&$back, &$chosen, $t, $rt, $title, $message, $buttons): void { // over the window, wherever it is built
             $back = $this->column(0, 0, 0, 0x000000)->at(0, 0)->size($this->width, $this->height)->center()->block();
             $back->alpha = 0.4;
               $panel = $this->column($t->space(5), $t->space(3), 0, $t->background)->size(min($t->space(75), $this->width - $t->space(10)), 0)->radius($t->space(2.5))->shadow(0, 10, 30, 0, 0x000000, 0.3)
@@ -3425,7 +3425,7 @@ final class Context
     }
 
     /**
-     * A scroll container of $n items in a grid, as mygo's GridView after
+     * A scroll container of $n items in a grid, as the reference implementation's GridView after
      * Photos' library and Finder's icon view, built with $item($i): as
      * many columns as fit items at least $minWidth wide, which share the
      * width left, and rows $height high, built only as they show, so
@@ -3537,7 +3537,7 @@ final class Context
         return $grid;
     }
 
-    /** The items of a grid being dragged (GridState::$drag), as reorderRows does a list's rows: the line beside the cell they would go before, the ghost, the scrolling, the drop (mygo's GridState.reorder and dropAt). */
+    /** The items of a grid being dragged (GridState::$drag), as reorderRows does a list's rows: the line beside the cell they would go before, the ghost, the scrolling, the drop. */
     private function reorderItems(GridState $s, Node $grid, int $n, int $cols, float $gap): void
     {
         $rt = $this->runtime;
@@ -3576,7 +3576,7 @@ final class Context
     }
 
     /**
-     * An SVG as an icon, as mygo's Icon: its shapes in the color of the
+     * An SVG as an icon, as the reference implementation's Icon: its shapes in the color of the
      * text around it (or $color, or its own textColor()), whatever colors
      * the SVG has, as high as the font size around it (or $size), keeping
      * its aspect ratio; given another size, it fits in it, centered.
@@ -3597,7 +3597,7 @@ final class Context
     }
 
     /**
-     * A picture of a person or a thing named $name, as mygo's Avatar: the
+     * A picture of a person or a thing named $name, as the reference implementation's Avatar: the
      * $image cropped to a circle, or the initials of $name on a color it
      * picks from it, 2.25 times the font size high.
      */
@@ -3630,7 +3630,7 @@ final class Context
         return $first . $last;
     }
 
-    /** A color of hue (0..360), saturation and lightness (0..1), mygo's hslColor. */
+    /** A color of hue (0..360), saturation and lightness (0..1), the reference implementation's hslColor. */
     public static function hsl(float $h, float $s, float $l): int
     {
         $c = (1 - abs(2 * $l - 1)) * $s; $x = $c * (1 - abs(fmod($h / 60, 2) - 1)); $m = $l - $c / 2;
@@ -3638,7 +3638,7 @@ final class Context
         return ((int)(($r + $m) * 255) << 16) | ((int)(($g + $m) * 255) << 8) | (int)(($b + $m) * 255);
     }
 
-    /** Chooses item $i of a grid as a click with $mods does (mygo's GridState.click); whether the choice changed. */
+    /** Chooses item $i of a grid as a click with $mods does; whether the choice changed. */
     private function gridChoose(GridState $s, int $i, int $n, int $mods): bool
     {
         if ($s->selection !== null) { return $s->selection->click($i, $mods, $n, $s->keyOf(...), $s->selected); }
@@ -3647,7 +3647,7 @@ final class Context
         return true;
     }
 
-    /** mygo's matching: the options starting with $query (ignoring case) first, then those containing it; all for an empty query. */
+    /** the reference implementation's matching: the options starting with $query (ignoring case) first, then those containing it; all for an empty query. */
     public static function matching(array $options, string $query): array
     {
         $q = strtolower(trim($query));
@@ -3662,7 +3662,7 @@ final class Context
 
     /**
      * A panel built by $fn below $anchor (a node built this frame) while
-     * $open, as mygo's Popover: a press outside the panel and the anchor,
+     * $open, as the reference implementation's Popover: a press outside the panel and the anchor,
      * or Escape, sets $open false, which dismissed() reports; the press goes
      * on to what is under it. Where there is no room below, the panel
      * shows above. It is built over everything else, at the window's root.
@@ -3691,7 +3691,7 @@ final class Context
     /**
      * A plain button with a chevron that drops a menu below it as the
      * pointer goes down on it, or for Enter, Space or Down while it has the
-     * focus, which $build fills as Node::menu's (mygo's MenuButton):
+     * focus, which $build fills as Node::menu's:
      *
      *     $c->menuButton('Sort by', function (Menu $m) use ($app) {
      *         foreach (['Name', 'Date', 'Size'] as $by) {
@@ -3708,7 +3708,7 @@ final class Context
         return $n->menu($build);
     }
 
-    /** A menu button as menuButton() makes, whose menu myphp draws in the window with the theme's look (mygo's PopoverMenuButton; Node::popoverMenuButton). @param Closure(Menu): void $build */
+    /** A menu button as menuButton() makes, whose menu myphp draws in the window with the theme's look (the reference implementation's PopoverMenuButton; Node::popoverMenuButton). @param Closure(Menu): void $build */
     public function popoverMenuButton(string $label, Closure $build): Node
     {
         $n = $this->button($label);
@@ -3718,7 +3718,7 @@ final class Context
     }
 
     /**
-     * A field for a search, as mygo's SearchField: a glass at its left,
+     * A field for a search, as the reference implementation's SearchField: a glass at its left,
      * "Search" while empty, and a button clearing it at its right while it
      * holds any, as Escape does while it has the focus. changed() reports
      * a change of its text, $state->submitted Enter. A $width of 0 fills
@@ -3728,7 +3728,7 @@ final class Context
     {
         $t = $this->theme;
         $size ??= $t->fontSize;
-        // mygo's field(): padding Space(1.5) by Space(2), the glass, the input and the clear button Space(1.5) apart.
+        // the reference implementation's field(): padding Space(1.5) by Space(2), the glass, the input and the clear button Space(1.5) apart.
         $glass = $t->space(3.75); $clear = $t->space(4); $pad = $t->space(2) + 1; $gap = $t->space(1.5); // its padding inside its border, which takes a point
         $phone = $this->runtime?->touch ?? false;
         if ($phone) { $glass = 17.0; $clear = 17.0; $pad = 13.0; $gap = 9.0; } // iOS 26's: a capsule 44 high, the glass 17 at 13 in, the text 39 in
@@ -3757,17 +3757,17 @@ final class Context
         return $n;
     }
 
-    /** The magnifying glass of a field for searching, as mygo's (MingCute's search icon, Apache 2.0): a ring and a handle stroked 2 on its 24 grid, in the muted color. */
+    /** The magnifying glass of a field for searching, as the reference implementation's (MingCute's search icon, Apache 2.0): a ring and a handle stroked 2 on its 24 grid, in the muted color. */
     private static ?SVG $magnifier = null;
 
-    /** The magnifying glass of a field for searching (mygo's searchIcon), shown Space(3.75) square in the muted color of text (its magnifier). */
+    /** The magnifying glass of a field for searching, shown Space(3.75) square in the muted color of text (its magnifier). */
     private static function magnifier(): SVG
     {
         return self::$magnifier ??= SVG::parse('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M14.5 14.5L20 20m-4-10a6 6 0 1 1-12 0a6 6 0 0 1 12 0Z"/></svg>');
     }
 
     /**
-     * A bar for finding text while $open, as mygo's FindBar after Safari's
+     * A bar for finding text while $open, as the reference implementation's FindBar after Safari's
      * and Xcode's: a field of $query, which takes the focus as the bar
      * opens with what was found before selected, how many $matches there
      * are, previous and next buttons choosing $current among them, and
@@ -3794,7 +3794,7 @@ final class Context
         $current = max(0, min($current, $matches - 1));
         $step = function (int $d) use (&$current, $matches, $bar) { if ($matches > 0) { $current = ($current + $d + $matches) % $matches; $bar->changed = true; } };
         if ($this->shortcut('g', Key::COMMAND)) { $step(1); } elseif ($this->shortcut('g', Key::SHIFT | Key::COMMAND)) { $step(-1); }
-          // The field: mygo's field() with a magnifier and the input, grown to at most Space(90).
+          // The field: the reference implementation's field() with a magnifier and the input, grown to at most Space(90).
           $glass = $t->space(3.75);
           $f = $this->row(0, $t->space(1.5), 1, $t->surface)->padding($t->space(1.5), $t->space(2.5))->radius($t->radius)->border()->alignItems(Node::CENTER)->cursor(Cursor::Text)->role(Role::NONE)->label($this->texts()->get('find'));
             $this->icon(self::magnifier(), $glass, $t->textMuted);
@@ -3834,7 +3834,7 @@ final class Context
      * A column of the fields $fn builds (field, fieldset), gap Space(3),
      * whose labels sit in a column of their own beside the controls, as
      * macOS's forms: aligned to the right, as wide as the widest, and
-     * level with the first line of text of their control (mygo's).
+     * level with the first line of text of their control.
      */
     public function form(Closure $fn): Node
     {
@@ -3848,7 +3848,7 @@ final class Context
     }
 
     /**
-     * A field, as mygo's Field: $label above the control $fn builds, or
+     * A field, as the reference implementation's Field: $label above the control $fn builds, or
      * beside it in a form; a click on the label focuses the control (or
      * clicks a check box, switch or radio button). $description shows
      * below the control muted, $error in the danger color, which an input
@@ -3862,7 +3862,7 @@ final class Context
         $rt = $this->runtime;
         $inForm = $this->form !== null;
         $f = $inForm ? $this->row(0, $t->space(3))->alignItems(Node::START) : $this->column(0, $t->space(1.5));
-        $f->baselines = $inForm; // the label level with the first line of text of its control, as laid out (mygo's)
+        $f->baselines = $inForm; // the label level with the first line of text of its control, as laid out
           if ($inForm) {
               [$lw] = $this->metrics->measure($label, $t->fontSize);
               $this->form->width = max($this->form->width, $lw);
@@ -3875,7 +3875,7 @@ final class Context
           $content = $this->column(0, $t->space(1.5), $inForm ? 1 : 0); // in a form: the rest of the row
             $saved = $this->field; $this->field = new class { public array $errors = []; };
               $fn();
-              foreach ($this->field->errors as $msg) { $this->text($msg, $t->fontSize - 1, $t->danger); } // those of the controls inside, below the control (mygo's fieldError)
+              foreach ($this->field->errors as $msg) { $this->text($msg, $t->fontSize - 1, $t->danger); } // those of the controls inside, below the control
             $this->field = $saved;
             if ($description !== '') { $this->text($description, $t->fontSize - 1, $t->textMuted); }
             if ($error !== '') { $this->text($error, $t->fontSize - 1, $t->danger); }
@@ -3892,12 +3892,12 @@ final class Context
         if ($this->clicked($l) && $rt !== null) {
             $to = self::focusIn($ctrl);
             if ($to !== null) { $rt->focusOn($to->id); }
-            if (in_array($ctrl->kind, [Node::CHECKBOX, Node::SWITCH, Node::RADIO], true)) { $rt->press($ctrl->id); } // clicked next frame, as mygo's clickLater
+            if (in_array($ctrl->kind, [Node::CHECKBOX, Node::SWITCH, Node::RADIO], true)) { $rt->press($ctrl->id); } // clicked next frame, as the reference implementation's clickLater
         }
         return $f;
     }
 
-    /** Whether a field's control names itself to assistive technology, by its label or its text (mygo's namesItself). */
+    /** Whether a field's control names itself to assistive technology, by its label or its text. */
     private static function namesItself(Node $e): bool
     {
         if ($e->label !== '') { return true; }
@@ -3945,7 +3945,7 @@ final class Context
     }
 
     /**
-     * A group of the fields $fn builds under $legend (bold), as mygo's
+     * A group of the fields $fn builds under $legend (bold), as the reference implementation's
      * Fieldset: gap Space(3), and Space(3) apart from what is above it, as
      * a section. In a form, its fields' labels line up with the others'.
      */
@@ -3963,7 +3963,7 @@ final class Context
     }
 
     /**
-     * A dialog built by $fn over the dimmed window while $open, as mygo's
+     * A dialog built by $fn over the dimmed window while $open, as the reference implementation's
      * Modal: what is behind it is inert, Tab goes round what is inside;
      * a click outside the panel or Escape sets $open false, which
      * dismissed() reports.
@@ -3975,7 +3975,7 @@ final class Context
         }
         $t = $this->theme;
         $back = $panel = null;
-        $this->overlay(function () use (&$back, &$panel, $t, $fn): void { // over the window, wherever it is built (mygo's DialogBase)
+        $this->overlay(function () use (&$back, &$panel, $t, $fn): void { // over the window, wherever it is built
             $back = $this->key('modal')->column(0, 0, 0, 0x000000)->at(0, 0)->size($this->width, $this->height)->center()->block(); // keyed: it comes and goes
             $back->alpha = 0.4;
               $panel = $this->column($t->space(5), $t->space(3), 0, $t->background)->radius($t->space(2.5))->shadow(0, 10, 30, 0, 0x000000, 0.3)->role(Role::DIALOG)
@@ -3994,7 +3994,7 @@ final class Context
     /**
      * Asks screen readers to read $text out once, after what they are
      * reading, for news the keyboard focus does not bring, as a search
-     * done or a file saved (mygo's Announce): a toast announces its text.
+     * done or a file saved: a toast announces its text.
      * It does nothing while no assistive technology reads the window.
      */
     public function announce(string $text): void
@@ -4002,25 +4002,25 @@ final class Context
         $this->runtime?->announce($text);
     }
 
-    /** Shows $message near the bottom of the window (or where $alignment says: top, center, bottom, with leading or trailing) for a few seconds ($duration seconds when it is more than 0), as the outcome of what the user just did: one already showing shows anew, others stack above it, three at most; it shows while the pointer rests on it; screen readers read it out. addToast with $message as the id and the title (mygo's Toast). */
+    /** Shows $message near the bottom of the window (or where $alignment says: top, center, bottom, with leading or trailing) for a few seconds ($duration seconds when it is more than 0), as the outcome of what the user just did: one already showing shows anew, others stack above it, three at most; it shows while the pointer rests on it; screen readers read it out. addToast with $message as the id and the title. */
     public function toast(string $message, ?\Alignment $alignment = null, float $duration = 0.0): void
     {
         $this->addToast(new Toast($message, $message, timeout: $duration, alignment: $alignment));
     }
 
-    /** Shows $message as toast() does, for longer, with a button of $label that runs $action, as Undo after deleting, and closes the toast; Tab reaches the button (mygo's ToastAction). */
+    /** Shows $message as toast() does, for longer, with a button of $label that runs $action, as Undo after deleting, and closes the toast; Tab reaches the button. */
     public function toastAction(string $message, string $label, Closure $action): void
     {
         $this->addToast(new Toast($message, $message, timeout: Runtime::ACTION_TOAST_FOR, action: $label, onAction: $action));
     }
 
-    /** Shows $t near the bottom of the window, as toast() does, and returns its id, to close it with closeToast (mygo's AddToast). */
+    /** Shows $t near the bottom of the window, as toast() does, and returns its id, to close it with closeToast. */
     public function addToast(Toast $t): string
     {
         return $this->runtime?->addToast($t) ?? $t->id;
     }
 
-    /** Closes the toast of $id, or every toast for '', running their onClose (mygo's CloseToast). */
+    /** Closes the toast of $id, or every toast for '', running their onClose. */
     public function closeToast(string $id = ''): void
     {
         $this->runtime?->closeToast($id);
@@ -4031,7 +4031,7 @@ final class Context
 
     /**
      * Builds the window's toasts without a look, in place of the theme's
-     * (mygo's ToastViewportBase): $fn(Node $viewport, list<Toast> $toasts)
+     *: $fn(Node $viewport, list<Toast> $toasts)
      * styles $viewport, a column over the window the pointer goes through,
      * holding them at its bottom, and builds each with toastBase(). Call
      * it once in the view. Their time stops while the pointer rests on the
@@ -4076,7 +4076,7 @@ final class Context
         return $viewport;
     }
 
-    /** The toast $t without a look, in the viewport of toastViewportBase: its root, a status that Escape closes while the focus is in it, built in until end() (mygo's ToastBase). */
+    /** The toast $t without a look, in the viewport of toastViewportBase: its root, a status that Escape closes while the focus is in it, built in until end(). */
     public function toastBase(Toast $t): ToastParts
     {
         $rt = $this->runtime;
@@ -4090,7 +4090,7 @@ final class Context
         return new ToastParts($root, $this, $t->id, $age, $left);
     }
 
-    /** The window's toasts in the theme's look, unless the view built them with toastViewportBase: the inverse of the theme, fading in and out, with the action's button (mygo's buildToasts). Window builds them after the view. */
+    /** The window's toasts in the theme's look, unless the view built them with toastViewportBase: the inverse of the theme, fading in and out, with the action's button. Window builds them after the view. */
     public function toasts(): void
     {
         $t = $this->theme;
@@ -4156,7 +4156,7 @@ final class Context
     }
 
     /**
-     * A table of $count rows under a header of $columns, as mygo's Table:
+     * A table of $count rows under a header of $columns, as the reference implementation's Table:
      * the rows are a list's (only those in view are built, $state keeps
      * the place and the choice, the keys move it), $cell($row, $col)
      * builds a cell's content, usually a text, $col the column's index in
@@ -4200,7 +4200,7 @@ final class Context
                 // Keyed by its column, a cell keeps its state as the columns move: a header being dragged keeps the press.
                 $box = $this->key('c' . $col->id())->row(0, 0, $w === null ? 1 : 0)->padding($t->space(1.5), $t->space(2.5))->alignItems(Node::CENTER)->justify($col->align);
                 if ($w === null) {
-                    $box->size(max($col->minWidth, $flexMin), 0)->minWidth(max($col->minWidth, $flexMin))->minHeight(0); // a shared column measures its least width and grows: its content does not push it (mygo's Shrink(1))
+                    $box->size(max($col->minWidth, $flexMin), 0)->minWidth(max($col->minWidth, $flexMin))->minHeight(0); // a shared column measures its least width and grows: its content does not push it (the reference implementation's Shrink(1))
                 } else {
                     $box->size($w, 0)->shrink(0);
                 }
@@ -4210,7 +4210,7 @@ final class Context
                 }
                   $fill($j);
                 $this->end();
-                if ($row !== null && $state->cellMenu !== null) { // the cell's context menu, over the whole cell (mygo's CellMenu)
+                if ($row !== null && $state->cellMenu !== null) { // the cell's context menu, over the whole cell
                     $i = $row[1]; $menu = $state->cellMenu;
                     $box->contextMenu(static fn(\MyPHP\UI\Menu $m) => $menu($m, $i, $j));
                 }
@@ -4239,12 +4239,12 @@ final class Context
                 }
                 $this->text($place[1] ? '▾' : '▴', $t->fontSize - 2, $t->textMuted)->role(Role::NONE)->marginStart($t->space(1));
             }
-            if (!$col->fixed && !($layout->width($col) === null && $j === array_last($order))) { // the last column sharing the room left ends at the table's end: an edge there would resize nothing, as AppKit's has none (mygo's 976f17c)
+            if (!$col->fixed && !($layout->width($col) === null && $j === array_last($order))) { // the last column sharing the room left ends at the table's end: an edge there would resize nothing, as AppKit's has none
                 $edges[$j] = $this->key('g' . $col->id())->column()->absolute()->top(0)->bottom(0)->end(0)->size($t->space(2), 0)->cursor(Cursor::ResizeEW)->role(Role::NONE);
                 $this->end();
             }
         }, Role::COLUMN_HEADER);
-        if ($state->headerMenu !== null && $rt !== null) { // the header's context menu, told the column under the pointer, -1 past them (mygo's HeaderMenu)
+        if ($state->headerMenu !== null && $rt !== null) { // the header's context menu, told the column under the pointer, -1 past them
             $head->contextMenu(function (\MyPHP\UI\Menu $m) use ($state, $heads, $order, $rt): void {
                 $col = -1;
                 foreach ($heads as $k => $h) {
@@ -4322,13 +4322,13 @@ final class Context
         $this->divider();
         $list = $this->list($state, $count, function (int $i) use ($cells, $cell, $rowH, $t, $state) {
             $row = $this->row(0, 0)->alignItems(Node::STRETCH)->minWidth(0)->minHeight($rowH)->role(Role::NONE); // as high as its tallest cell, at least the header; the list's row holds its cells
-            if ($state->isHeader($i)) { // a section's header spans the columns, built as column 0 (mygo's Header rows)
+            if ($state->isHeader($i)) { // a section's header spans the columns, built as column 0
                 $row->padding($t->space(1.5), $t->space(2.5))->alignItems(Node::CENTER)->background($t->surface)->fontWeight(600);
                   $cell($i, 0);
                 $this->end();
                 return;
             }
-            if ($state->roundRows) { // chosen and hovered rows rounded, as a list's; rows chosen together one block, rounded at its ends (mygo's RoundRows)
+            if ($state->roundRows) { // chosen and hovered rows rounded, as a list's; rows chosen together one block, rounded at its ends
                 $r = $t->radius;
                 if ($state->chosen($i)) {
                     $top = $i > 0 && $state->chosen($i - 1) ? 0.0 : $r; $bottom = $i + 1 < $state->count && $state->chosen($i + 1) ? 0.0 : $r;
@@ -4350,7 +4350,7 @@ final class Context
         $list->rowWidth($least);
         $head->scrollWith($list);
         $this->end();
-        if ($drag->fit !== null) { // fits the column to its cells built in this frame and its header, before the table is measured (mygo's tableFit)
+        if ($drag->fit !== null) { // fits the column to its cells built in this frame and its header, before the table is measured
             $fit = $drag->fit;
             $n->colFit = static function () use ($fitting, $layout, $drag, $fit): void {
                 $drag->fit = null;
@@ -4363,7 +4363,7 @@ final class Context
         return $n;
     }
 
-    /** Moves the column being dragged past a neighbor whose middle it passed, keeping it under the pointer (mygo's moveColumn). @param list<Node> $heads @param list<int> $order @param list<TableColumn> $columns */
+    /** Moves the column being dragged past a neighbor whose middle it passed, keeping it under the pointer. @param list<Node> $heads @param list<int> $order @param list<TableColumn> $columns */
     private function moveColumn(ListState $state, TableDrag $drag, array $heads, array $order, array $columns): void
     {
         $rt = $this->runtime;
@@ -4395,7 +4395,7 @@ final class Context
     /**
      * Two panes side by side (or $vertical: one above the other) with a
      * divider between them the user drags, or moves with the arrows once
-     * it has the focus, as mygo's Split: $size is the first pane's width
+     * it has the focus, as the reference implementation's Split: $size is the first pane's width
      * (height), kept Space(10) from either edge; $first and $second build
      * the panes. With less room than that, the first pane gives way down to
      * Space(10), keeping $size for when there is room again. changed()
@@ -4406,13 +4406,13 @@ final class Context
         return $this->splitPanes($size, $first, $second, $vertical, false);
     }
 
-    /** split() with $percent the percentage of the room the first pane takes, from 0 to 100, so that both panes grow and shrink with the room, in proportion (mygo's SplitPercent, SplitVerticalPercent). */
+    /** split() with $percent the percentage of the room the first pane takes, from 0 to 100, so that both panes grow and shrink with the room, in proportion (the reference implementation's SplitPercent, SplitVerticalPercent). */
     public function splitPercent(float &$percent, Closure $first, Closure $second, bool $vertical = false): Node
     {
         return $this->splitPanes($percent, $first, $second, $vertical, true);
     }
 
-    /** split() and splitPercent(): $size is the first pane's size, or with $inPercent its percentage of the room (mygo's split). */
+    /** split() and splitPercent(): $size is the first pane's size, or with $inPercent its percentage of the room. */
     private function splitPanes(float &$size, Closure $first, Closure $second, bool $vertical, bool $inPercent): Node
     {
         $t = $this->theme;
@@ -4448,7 +4448,7 @@ final class Context
           $least($b, $minPane);
             $second();
           $this->end();
-          // The handle the pointer drags spans a few points over either pane, above them, on the divider where this frame lays it out (mygo's placeOn).
+          // The handle the pointer drags spans a few points over either pane, above them, on the divider where this frame lays it out.
           $rtl = !$vertical && $n->rtl; // right to left, the first pane is at the right
           $handle = $this->box(0, 0, 0)->absolute()->cursor($vertical ? Cursor::ResizeNS : Cursor::ResizeEW);
           $handle->placeOn = $div;
@@ -4485,14 +4485,14 @@ final class Context
         return $this->add(new Node(Node::CONTAINER, Node::ROW, 0, 0, 0, 0, 1, null, null));
     }
 
-    /** A spinner showing activity of unknown length, as mygo's: spokes turning, as high as the font size, in the muted text color, or the one textColor() gives it, as on a chosen row. */
+    /** A spinner showing activity of unknown length, as the reference implementation's: spokes turning, as high as the font size, in the muted text color, or the one textColor() gives it, as on a chosen row. */
     public function spinner(): Node
     {
         $size = $this->theme->fontSize * 1.25;
         return $this->add(new Node(Node::SPINNER, 0, 0, 0, $size, $size, 0, null, null))->role(Role::PROGRESS)->range(0, 1, -1); // of unknown length
     }
 
-    /** A short text in a pill, as mygo's Badge: a count beside a sidebar's item, in the text color at a tenth. */
+    /** A short text in a pill, as the reference implementation's Badge: a count beside a sidebar's item, in the text color at a tenth. */
     public function badge(string $text): Node
     {
         $t = $this->theme;
@@ -4506,7 +4506,7 @@ final class Context
     }
 
     /**
-     * Segments to choose one of, as mygo's Segmented: $options' labels in a
+     * Segments to choose one of, as the reference implementation's Segmented: $options' labels in a
      * row, the chosen one raised; changed() reports a choice.
      * @param list<string> $options
      */
@@ -4514,7 +4514,7 @@ final class Context
     {
         $t = $this->theme;
         $index = max(0, min($index, count($options) - 1));
-        // The track, a radio group the arrows choose in: the surface inside its border, as wide as it is given (mygo's).
+        // The track, a radio group the arrows choose in: the surface inside its border, as wide as it is given.
         $phone = $t->segmentedHeight > 0; // UISegmentedControl, iOS 26's: 32 high, a see-through gray capsule of no border, the chosen segment raised in white (the dark's gray), its text 13 points, semibold chosen
         $n = $phone
             ? $this->row(2, 2, 0, 0x767680)->radius($t->segmentedHeight / 2)->minHeight($t->segmentedHeight)
@@ -4555,7 +4555,7 @@ final class Context
     }
 
     /**
-     * Tabs, as mygo's Tabs: the labels in a row, the chosen one underlined
+     * Tabs, as the reference implementation's Tabs: the labels in a row, the chosen one underlined
      * in the accent; the caller builds the chosen tab's content after it.
      * changed() reports a choice.
      * @param list<string> $labels
@@ -4589,7 +4589,7 @@ final class Context
     }
 
     /**
-     * A disclosure, as mygo's Collapsible (SwiftUI's DisclosureGroup):
+     * A disclosure, as the reference implementation's Collapsible (SwiftUI's DisclosureGroup):
      * $label beside an arrow, which a click opens and closes, as do Enter
      * and Space, showing below it what $fn builds while $open. The arrow
      * turns and the content grows into view as it opens; changed()
@@ -4614,11 +4614,11 @@ final class Context
     }
 
     /**
-     * The trigger of a collapsible, as mygo's CollapsibleBase: a click on
+     * The trigger of a collapsible, as the reference implementation's CollapsibleBase: a click on
      * $head, or Enter or Space while it has the focus, or assistive
      * technology, opens and closes it, which $head->changed reports. How
      * far it is open, from 0 closed to 1 open, moving between them over
-     * 200 ms as it opens and closes (mygo's Progress).
+     * 200 ms as it opens and closes.
      */
     private function collapsibleToggle(Node $head, bool &$open): float
     {
@@ -4629,7 +4629,7 @@ final class Context
     }
 
     /**
-     * The panel of a collapsible open $p of the way, as mygo's Panel: what
+     * The panel of a collapsible open $p of the way, as the reference implementation's Panel: what
      * $fn builds while $open, and as it opens and closes, when the panel
      * grows and shrinks with $p, cutting off what $fn built; in a column
      * $gap apart, padded $top, $start, $end and $bottom. Nothing while
@@ -4659,7 +4659,7 @@ final class Context
         }
     }
 
-    /** mygo's disclosurePath: a chevron pointing right in box $a ([x, y, w, h]), turned $deg clockwise, stroked 1.5 in $color. */
+    /** the reference implementation's disclosurePath: a chevron pointing right in box $a ([x, y, w, h]), turned $deg clockwise, stroked 1.5 in $color. */
     public static function disclosure(DisplayList $list, array $a, float $deg, int $color): void
     {
         $cx = $a[0] + $a[2] / 2; $cy = $a[1] + $a[3] / 2; $d = $a[2] / 8;
@@ -4671,7 +4671,7 @@ final class Context
     }
 
     /**
-     * A stepper, as mygo's and AppKit's beside a field: a bordered column
+     * A stepper, as the reference implementation's and AppKit's beside a field: a bordered column
      * of an up and a down arrow stepping $value by $step within [$min,
      * $max]; a press steps at once and keeps stepping while held, Up and
      * Down step while it has the focus, Home and End go to the ends.
@@ -4719,7 +4719,7 @@ final class Context
      * The radio buttons $fn builds (radio, radioBase), Space(2) apart, a
      * column or, $row, a row: one stop of Tab, which goes to the one
      * chosen, the arrows choosing among them, as do Home and End; seen as
-     * a radio group, named with label() (mygo's RadioGroup, its Row()).
+     * a radio group, named with label() (the reference implementation's RadioGroup, its Row()).
      */
     public function radioGroup(Closure $fn, bool $row = false): Node
     {
@@ -4758,7 +4758,7 @@ final class Context
         return $this->sliderOf($value, $min, $max, 0.0, $width);
     }
 
-    /** A slider setting $value to $min or a multiple of $step from it, up to $max, with a tick mark at each (none past 61), as AppKit's sliders with tick marks: dragging snaps to them, and the arrows step by step (mygo's StepSlider). */
+    /** A slider setting $value to $min or a multiple of $step from it, up to $max, with a tick mark at each (none past 61), as AppKit's sliders with tick marks: dragging snaps to them, and the arrows step by step. */
     public function stepSlider(float &$value, float $min, float $max, float $step, float $width = 160): Node
     {
         return $this->sliderOf($value, $min, $max, $step, $width);
@@ -4773,14 +4773,14 @@ final class Context
         $n->focusable = true;
         $n->ticks = $ticks;
         $n->paddingX($t->space(5) / 2); // the knob's half width each side: its center spans the values
-        $n->minWidth($t->space(20)); // as mygo's: a slider of no width, growing in a row, keeps a track to drag
+        $n->minWidth($t->space(20)); // as the reference implementation's: a slider of no width, growing in a row, keeps a track to drag
         $this->slide($n, $value, $min, $max, $step);
         $n->held = $this->animate($n, 'held', ($this->runtime?->sliding($n->id) ?? false) ? 1 : 0, 0.15);
         return $n;
     }
 
     /**
-     * A slider without a look (mygo's SliderBase): dragging across its
+     * A slider without a look: dragging across its
      * content box, inside its padding, sets $value between $min and $max,
      * as the arrows, Home and End do while it has the focus, by a
      * hundredth of the range or $step; changed() reports a new value, and
@@ -4820,13 +4820,13 @@ final class Context
             if (($j = $this->runtime->jumped($n->id)) !== 0) {
                 $value = $j < 0 ? $min : self::snap($max, $min, $max, $step);
             }
-            if ($value != $was) { $n->changed = true; } // only a value of its own, as mygo's set(): a move to where it is, an arrow at an end, is none
+            if ($value != $was) { $n->changed = true; } // only a value of its own, as the reference implementation's set(): a move to where it is, an arrow at an end, is none
         }
         $n->fraction = $max > $min ? max(0.0, min(1.0, ($value - $min) / ($max - $min))) : 0.0;
         $n->role(Role::SLIDER)->range($min, $max, $value, $by);
     }
 
-    /** $v rounded to $lo or a multiple of $step from it, within $hi, to the decimals of the step and of $lo, as browsers round their number inputs; $v itself for no step (mygo's snap). */
+    /** $v rounded to $lo or a multiple of $step from it, within $hi, to the decimals of the step and of $lo, as browsers round their number inputs; $v itself for no step. */
     public static function snap(float $v, float $lo, float $hi, float $step): float
     {
         if ($step <= 0) {
@@ -4844,7 +4844,7 @@ final class Context
         return $d >= 15 ? $v : round($v, $d);
     }
 
-    /** How many tick marks a slider of $step shows, 0 for none or too many to tell apart (mygo's tickCount). */
+    /** How many tick marks a slider of $step shows, 0 for none or too many to tell apart. */
     public static function tickCount(float $lo, float $hi, float $step): int
     {
         if ($step <= 0 || $hi <= $lo) {
@@ -4855,7 +4855,7 @@ final class Context
     }
 
     /**
-     * A drop-down choosing one of $options (labels) into $index, as mygo's
+     * A drop-down choosing one of $options (labels) into $index, as the reference implementation's
      * Select on SelectBase: a button showing the choice and a chevron,
      * whose popup below it lists the options, the choice on the surface
      * and the one the pointer or the arrows are on in the accent; a click,
@@ -4881,7 +4881,7 @@ final class Context
         $this->end();
         $sel->popup(function (Node $panel) use ($sel, $options, $index, $t): void {
             $this->stylePanel($panel);
-            $panel->scroll($this->runtime?->local($panel->id, fn() => new ScrollState) ?? new ScrollState); // options past the room the window has scroll (mygo's 39a5543): the panel is no taller than it (Layout::roomAlong)
+            $panel->scroll($this->runtime?->local($panel->id, fn() => new ScrollState) ?? new ScrollState); // options past the room the window has scroll: the panel is no taller than it (Layout::roomAlong)
             foreach ($options as $i => $opt) {
                 $item = $sel->item($i)->padding($t->space(1.5), $t->space(2.5))->radius($t->radius);
                 $fg = $t->text;
@@ -4894,7 +4894,7 @@ final class Context
         return $b;
     }
 
-    /** The arrow of a button opening something below it, Space(2.5) square in the muted text color (mygo's chevron). */
+    /** The arrow of a button opening something below it, Space(2.5) square in the muted text color. */
     private function chevron(): Node
     {
         $a = $this->box($this->theme->space(2.5), $this->theme->space(2.5), 0)->shrink(0);
@@ -4903,7 +4903,7 @@ final class Context
         return $a;
     }
 
-    /** Gives the panel of a popup the theme's look: Space(1) below what opens it, padded Space(1), rounded, bordered, shadowed (mygo's stylePanel). */
+    /** Gives the panel of a popup the theme's look: Space(1) below what opens it, padded Space(1), rounded, bordered, shadowed. */
     private function stylePanel(Node $panel): void
     {
         $t = $this->theme;
@@ -4920,11 +4920,11 @@ final class Context
         $t = $this->theme;
         $size ??= $t->fontSize;
         [, $h] = $this->metrics->measure('X', $size);
-        $fh = max($h + $t->space(3) + 2, $t->controlHeight); // mygo's: padding Space(1.5) by Space(2.5) and its border, a point each side, as a plain button's; a phone's field 44 at least
+        $fh = max($h + $t->space(3) + 2, $t->controlHeight); // the reference implementation's: padding Space(1.5) by Space(2.5) and its border, a point each side, as a plain button's; a phone's field 44 at least
         $n = $this->add(new Node(Node::INPUT, 0, 0, 0, $width, $fh, $this->growsAlong($width, $fh), $placeholder, $t->surface, $size, $t->text)); // the surface, bordered; 0: fills a row's remaining width, a column's across
         $n->bordered = true;
         $n->edit = $state;
-        $n->changed = $state->editedSinceBuilt(); // typed, deleted, pasted or undone in since the last build (mygo's Changed)
+        $n->changed = $state->editedSinceBuilt(); // typed, deleted, pasted or undone in since the last build
         $n->metrics = $this->metrics; // a style of its own (fontSize()) measures its line again in layout
         $state->password = false; // until password() says otherwise, this frame
         $n->focused = $this->runtime?->focused($n->id) ?? false;
@@ -4939,7 +4939,7 @@ final class Context
      * it, as its align says. With $maxLines, the
      * area is as high as its text wrapped at its width, from $minLines up
      * to $maxLines, past which it scrolls, as a message field grows with
-     * what is typed (mygo's Lines): $height is then the least it is.
+     * what is typed: $height is then the least it is.
      */
     public function textarea(TextState $state, string $placeholder = '', float $width = 320, float $height = 120, ?float $size = null, int $minLines = 0, int $maxLines = 0): Node
     {
@@ -4950,13 +4950,13 @@ final class Context
             $id = $this->nextId(Node::TEXTAREA);
             $w = $width > 0 ? $width : ($this->runtime?->rectOf($id)[2] ?? $this->width);
             $lines = $state->layout($this->metrics, $size, $w - 2 * Runtime::FIELD_INSET);
-            $lines->measureFirst($maxLines); // the lines past those it shows need not be wrapped, as mygo's wrappedHeight
+            $lines->measureFirst($maxLines); // the lines past those it shows need not be wrapped, as the reference implementation's wrappedHeight
             $height = max($height, max($minLines, min($maxLines, $lines->count())) * $lines->lineHeight + 2 * Runtime::FIELD_INSET_Y);
         }
         $n = $this->add(new Node(Node::TEXTAREA, 0, 0, 0, $width, $height, $this->growsAlong($width, $height), $placeholder, $t->surface, $size, $t->text));
-        $n->padding($t->space(1.5), $t->space(2.5))->radius($t->radius)->border(); // mygo's textInput: a call after these styles it differently
+        $n->padding($t->space(1.5), $t->space(2.5))->radius($t->radius)->border(); // the reference implementation's textInput: a call after these styles it differently
         $n->edit = $state;
-        $n->changed = $state->editedSinceBuilt(); // typed, deleted, pasted or undone in since the last build (mygo's Changed)
+        $n->changed = $state->editedSinceBuilt(); // typed, deleted, pasted or undone in since the last build
         $n->metrics = $this->metrics; // a style of its own (fontSize()) measures its line again in layout
         $n->focused = $this->runtime?->focused($n->id) ?? false;
         return $n;
@@ -4969,13 +4969,13 @@ final class Context
         return ($parent->dir === Node::ROW ? $w : $h) <= 0 ? 1 : 0;
     }
 
-        /** input() editing a TextBuffer (mygo's TextInputBuffer): edits replace what changed in it, a change of the program's shows. */
+        /** input() editing a TextBuffer: edits replace what changed in it, a change of the program's shows. */
     public function textInputBuffer(TextBuffer $buffer, string $placeholder = '', float $width = 200, ?float $size = null): Node
     {
         return $this->bufferControl($buffer, fn(TextState $s) => $this->input($s, $placeholder, $width, $size), Node::INPUT);
     }
 
-    /** textarea() editing a TextBuffer (mygo's TextAreaBuffer), for large documents. */
+    /** textarea() editing a TextBuffer, for large documents. */
     public function textAreaBuffer(TextBuffer $buffer, string $placeholder = '', float $width = 320, float $height = 120, ?float $size = null): Node
     {
         return $this->bufferControl($buffer, fn(TextState $s) => $this->textarea($s, $placeholder, $width, $height, $size), Node::TEXTAREA);
@@ -5014,7 +5014,7 @@ final class Context
 
     /**
      * Shows a video that plays, as image() shows an image: at its size, or
-     * fitted to the one given (mygo's Video). A short video looping behind
+     * fitted to the one given. A short video looping behind
      * the content, as a launcher's library or a music player's hero shows
      * one, or a preview in a grid:
      *
@@ -5040,7 +5040,7 @@ final class Context
 
     /**
      * Shows a web view, made with Window::newWebView, in the node's content
-     * box (mygo's ui.WebView). A web view has no size of its own: the node
+     * box. A web view has no size of its own: the node
      * stretches across its container, and takes the room along it with
      * grow() or a size:
      *

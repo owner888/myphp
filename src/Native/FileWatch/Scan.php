@@ -10,7 +10,7 @@ use Throwable;
 
 /**
  * What a watch saw of its tree, and which entries the backend watches
- * (mygo's fileWatchScan). The system only says where something changed, so
+ *. The system only says where something changed, so
  * the watch lists or stats those places again and compares what it finds
  * with what it saw: the events are the differences.
  *
@@ -257,7 +257,7 @@ final class Scan implements Looker
         return $this->all || $this->lists !== [] || $this->stats !== [] || $this->writes !== [];
     }
 
-    /** The watched file the last update found gone, as the watch last saw it (its stat), or null (mygo's removedFile). */
+    /** The watched file the last update found gone, as the watch last saw it (its stat), or null. */
     public function removedFile(): ?array
     {
         return $this->removed;
@@ -783,7 +783,7 @@ final class Scan implements Looker
 
     /**
      * What an update changed, as it was before and is after, as events
-     * (mygo's fileWatchDiff). An entry whose identity moved to another path
+     *. An entry whose identity moved to another path
      * is a rename, when nothing else has that identity; a file replaced at
      * its path by another file is a write.
      *
@@ -798,7 +798,7 @@ final class Scan implements Looker
         foreach (self::keys($before) as $p) {
             $b = $after[$p] ?? null;
             if ($b !== null && !Fs::same($before[$p], $b) && !Fs::isDir($before[$p]) && !Fs::isDir($b)) {
-                // A file replaced at its path by another (mygo's c0c4c42), as editors and atomic saves rename a temporary file
+                // A file replaced at its path by another, as editors and atomic saves rename a temporary file
                 // over it: written, not removed and created, which would have an app close a document it still has.
                 $replaced[$p] = true;
             } elseif (!Fs::same($before[$p], $b)) {
@@ -811,7 +811,7 @@ final class Scan implements Looker
             }
         }
         // Pairing looks each removed entry up by identity: comparing it with every entry instead would make a directory of
-        // n files renamed n² comparisons (mygo's d7b4d54). The entries before and after counted by identity, with the
+        // n files renamed n² comparisons. The entries before and after counted by identity, with the
         // path of one.
         $ids = [[], []];
         if ($removed !== [] && $created !== []) {

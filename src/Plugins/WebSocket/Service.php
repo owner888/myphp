@@ -9,7 +9,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * The WebSocket plugin's service (mygo's websocket service), bound as
+ * The WebSocket plugin's service, bound as
  * "plugin:websocket": connect() opens a connection and streams what
  * happens to it, send() writes the page's messages on it in the order the
  * page sent them.

@@ -6,7 +6,7 @@ namespace MyPHP\Native\FileWatch;
 use Throwable;
 
 /**
- * A change a backend reports (mygo's platform.FileWatchNotice): to a
+ * A change a backend reports: to a
  * target ($name empty) or to one of the immediate children of a directory
  * target ($name its name; a path for a subtree target). A notice with $err
  * ends the watch, except an Overflow, after which the scan looks at

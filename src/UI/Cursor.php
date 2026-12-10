@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** A pointer shape (mygo's Cursor), named as CSS's cursor property names it. */
+/** A pointer shape, named as CSS's cursor property names it. */
 enum Cursor: string
 {
     case Default = 'default';

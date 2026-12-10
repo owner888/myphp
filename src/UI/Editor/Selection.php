@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** A selection of an editor (mygo's editor.Selection): the text from $anchor to $head, byte offsets, with the caret at $head. $anchor == $head is a caret alone. */
+/** A selection of an editor: the text from $anchor to $head, byte offsets, with the caret at $head. $anchor == $head is a caret alone. */
 final class Selection
 {
     public function __construct(public int $anchor = 0, public int $head = 0) {}

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Audio;
 
 /**
- * Mixes the voices playing into the output's frames (mygo's mixer.go):
+ * Mixes the voices playing into the output's frames:
  * each voice resampled to the output's rate with a Catmull-Rom spline, at
  * its speed, through its gains, which ramp over 5 ms so that no change
  * clicks; the sum clipped to [-1, 1].

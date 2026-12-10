@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Ported to PHP from MyGo's internal/shaderir (exprtype.go, MyGo's own), by
+// Ported to PHP from the reference implementation's internal/shaderir (exprtype.go, the reference implementation's own), by
 // the MyPHP contributors.
 declare(strict_types=1);
 

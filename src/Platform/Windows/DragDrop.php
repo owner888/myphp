@@ -12,7 +12,7 @@ use MyPHP\Transfer\{Data, Format, Item, Offer, Operation, Representation, Result
 use MyPHP\UI\DataDragEvent;
 
 /**
- * OLE's drag and drop for the windows' content (mygo's surface_drag.go,
+ * OLE's drag and drop for the windows' content (the reference implementation's surface_drag.go,
  * surface_drop.go): a window is a drop target (RegisterDragDrop), the
  * content told what a drag offers as it moves (its formats enumerated,
  * unread) and given the formats it took once dropped; a drag out of it is
@@ -346,7 +346,7 @@ final class DragDrop
         $format->tymed = self::TYMED_HGLOBAL;
     }
 
-    /** A data object of $data's formats, each rendered when asked (mygo's setTransferProviders): plain text as CF_UNICODETEXT, HTML as CF_HTML, an image as the registered "PNG", a URL as UniformResourceLocatorW, files as CF_HDROP, each format by its name too, and the drag's session. */
+    /** A data object of $data's formats, each rendered when asked: plain text as CF_UNICODETEXT, HTML as CF_HTML, an image as the registered "PNG", a URL as UniformResourceLocatorW, files as CF_HDROP, each format by its name too, and the drag's session. */
     private static function dataObject(Data $data, string $session): CData
     {
         $u = Win32::user32();
@@ -454,7 +454,7 @@ final class DragDrop
     private static ?int $dragging = null;
 
     /**
-     * Drags $o's data out of $w (mygo's StartDataDrag): DoDragDrop of a data
+     * Drags $o's data out of $w: DoDragDrop of a data
      * object of its formats and the session's, its preview the shell's
      * drag image, from a press of the left button; its result told to
      * $o['done'] once it ends.
@@ -589,7 +589,7 @@ final class DragDrop
         return $p;
     }
 
-    /** A drag entering: its data object held, what it offers read of it (mygo's oleOffer). */
+    /** A drag entering: its data object held, what it offers read of it. */
     private static function enter(array &$t, CData $data, int $keys): void
     {
         self::leave($t);
@@ -672,7 +672,7 @@ final class DragDrop
         return $out;
     }
 
-    /** The bytes of format $cf of a data object, in global memory; null where it has none (mygo's oleDataBytes). */
+    /** The bytes of format $cf of a data object, in global memory; null where it has none. */
     private static function bytes(CData $data, int $cf): ?string
     {
         $f = self::f();

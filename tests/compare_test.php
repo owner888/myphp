@@ -1,6 +1,6 @@
 <?php
-// What running the examples beside mygo's showed (v1.26 to v1.28): a slider
-// given no width growing in a row of fit content keeps mygo's least width,
+// What running the examples beside the reference implementation's showed (v1.26 to v1.28): a slider
+// given no width growing in a row of fit content keeps the reference implementation's least width,
 // a leaf keeps the least size it is given, the track spans the slider, a
 // button's label shows in a style of its own, and a popover leaves the ids
 // of what is built after it.
@@ -21,7 +21,7 @@ $h = new Headless(function (Context $c) use (&$scrub, &$slider, &$box): void {
     $c->end();
 }, 400, 400);
 $h->frame();
-same(80.0, $h->rect($slider)[2], "a slider of no width keeps mygo's least width, Space(20)");
+same(80.0, $h->rect($slider)[2], "a slider of no width keeps the reference implementation's least width, Space(20)");
 same([40.0, 30.0], array_slice($h->rect($box), 2), 'a leaf keeps the least size it is given');
 $list = $h->paint(); $sr = $h->rect($slider); $spans = false;
 for ($i = 0; $i < $list->n; $i++) { // a quad as wide as the slider, where it starts: its track
@@ -42,7 +42,7 @@ $h = new Headless(function (Context $c) use (&$bb, &$sb, &$ub): void {
 $h->frame();
 same([\MyPHP\UI\Font::BOLD, true, true], [$bb->style & \MyPHP\UI\Font::BOLD, $sb->strike, $ub->underline], "the buttons' labels bold, struck through and underlined");
 
-// A text given a width alone keeps its height, centered in its row beside a slider, as mygo's Width(96).
+// A text given a width alone keeps its height, centered in its row beside a slider, as the reference implementation's Width(96).
 $sl2 = $tx2 = null; $v2 = 0.5;
 $h = new Headless(function (Context $c) use (&$sl2, &$tx2, &$v2): void {
     $c->row(0, 10);
@@ -80,7 +80,7 @@ $h->click($lx, $ly); $h->frame(3);
 $h->type('abc');
 same(['abc', 'hello'], [$url->text, $body->text], 'the popover field takes the typing, the text area keeps its text');
 
-// A button given a width alone keeps its height, as mygo's Width(44): the counter's primary + was its row's height (v1.28).
+// A button given a width alone keeps its height, as the reference implementation's Width(44): the counter's primary + was its row's height (v1.28).
 $plain = $prim = null;
 $h = new Headless(function (Context $c) use (&$plain, &$prim): void {
     $c->row(0, 8);
@@ -92,7 +92,7 @@ $h->frame();
 [$pr, $qr] = [$h->rect($plain), $h->rect($prim)];
 same([44.0, $pr[3] - 2, $pr[1] + 1], [$qr[2], $qr[3], $qr[1]], 'the primary button two points lower than the bordered one, centered beside it');
 
-// A select is at least Space(35) wide whatever width it is given, as mygo's MinWidth: the web views' zoom of width 100 was 140 in mygo (v1.28).
+// A select is at least Space(35) wide whatever width it is given, as the reference implementation's MinWidth: the web views' zoom of width 100 was 140 in the reference implementation (v1.28).
 $zoomI = 1; $zsel = null;
 $h = new Headless(function (Context $c) use (&$zoomI, &$zsel): void {
     $c->row(0, 8);

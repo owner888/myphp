@@ -6,31 +6,31 @@ namespace MyPHP;
 use RuntimeException;
 
 /**
- * The desktop (mygo's Shell): URLs and files opened with their default
+ * The desktop: URLs and files opened with their default
  * applications, the Finder, the Trash, file icons, the installed apps and
  * the alert sound. Call it once the app runs.
  */
 final class Shell
 {
-    /** Opens a URL with its default application, as a web page in the browser (mygo's OpenExternal); throws when it is no URL or no app opens it. */
+    /** Opens a URL with its default application, as a web page in the browser; throws when it is no URL or no app opens it. */
     public static function openExternal(string $url): void
     {
         self::backend()->openExternal($url);
     }
 
-    /** Opens a file or folder with its default application (mygo's OpenPath); throws when it cannot. */
+    /** Opens a file or folder with its default application; throws when it cannot. */
     public static function openPath(string $path): void
     {
         self::backend()->openPath($path);
     }
 
-    /** Shows the file in a Finder window, selected (mygo's ShowItemInFolder). */
+    /** Shows the file in a Finder window, selected. */
     public static function showItemInFolder(string $path): void
     {
         self::backend()->showItemInFolder($path);
     }
 
-    /** Moves a file or folder to the Trash (mygo's TrashItem); throws with the system's reason when it cannot. */
+    /** Moves a file or folder to the Trash; throws with the system's reason when it cannot. */
     public static function trashItem(string $path): void
     {
         App::backend()->shell()->trashItem($path);
@@ -38,7 +38,7 @@ final class Shell
 
     /**
      * The icon the Finder shows for a file, a folder or an application, as
-     * a PNG image of $size by $size pixels (mygo's FileIcon): the size in
+     * a PNG image of $size by $size pixels: the size in
      * points times the display's scale gives a sharp one. A symbolic link
      * gets the icon of what it points to.
      */
@@ -72,7 +72,7 @@ final class Shell
 
     /**
      * The applications installed on the computer, sorted by name, as a
-     * launcher shows them (mygo's InstalledApps). It reads the disk.
+     * launcher shows them. It reads the disk.
      * @return list<InstalledApp>
      */
     public static function installedApps(): array
@@ -80,7 +80,7 @@ final class Shell
         return App::backend()->applications();
     }
 
-    /** Starts an app of installedApps(), or brings it to the front if it runs (mygo's LaunchApp). */
+    /** Starts an app of installedApps(), or brings it to the front if it runs. */
     public static function launchApp(InstalledApp $app): void
     {
         if ($app->path === '') {
@@ -89,7 +89,7 @@ final class Shell
         self::backend()->openApplication($app->path);
     }
 
-    /** Plays the system's alert sound (mygo's Beep). */
+    /** Plays the system's alert sound. */
     public static function beep(): void
     {
         self::backend()->beep();

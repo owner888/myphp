@@ -5,7 +5,7 @@ namespace MyPHP\UI;
 
 /**
  * Decodes a video's frames one after another, for a VideoPlayer to show
- * (mygo's VideoDecoder): GifDecoder decodes animated GIFs; implement one
+ *: GifDecoder decodes animated GIFs; implement one
  * for another format. A decoder with a close() method has it called as
  * its player closes.
  *

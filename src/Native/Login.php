@@ -7,7 +7,7 @@ use MyPHP\App;
 use RuntimeException;
 
 /**
- * Starting at login (mygo's login.go and darwin login.go): on macOS 13
+ * Starting at login: on macOS 13
  * and later the app is a login item of the user through SMAppService
  * (System Settings > General > Login Items); on macOS 12 a launch agent
  * opens it. Both need an app bundle.

@@ -6,7 +6,7 @@ namespace MyPHP\Native\Build;
 use RuntimeException;
 
 /**
- * The PKGBUILD that Linux builds get next to the app's archive (mygo's
+ * The PKGBUILD that Linux builds get next to the app's archive (the reference implementation's
  * pkgbuild.go): makepkg -si packages the archive for Arch Linux, checked
  * against its SHA-256, with the files of the Debian package (Deb) — the app
  * in /opt/<slug>, its commands in /usr/bin, its desktop entry, icons and
@@ -19,10 +19,10 @@ final class Pkgbuild
 {
     public const NAME = 'PKGBUILD';
 
-    /** The architectures of Arch Linux (mygo's archArch, those myphp builds). */
+    /** The architectures of Arch Linux (the reference implementation's archArch, those myphp builds). */
     public const ARCH = ['amd64' => 'x86_64', 'arm64' => 'aarch64'];
 
-    /** The Arch Linux packages of the Debian ones apps commonly depend on, by the Debian name without its "t64" suffix (mygo's archPackages). */
+    /** The Arch Linux packages of the Debian ones apps commonly depend on, by the Debian name without its "t64" suffix. */
     public const PACKAGES = [
         'libgtk-3-0' => 'gtk3',
         'libwebkit2gtk-4.1-0' => 'webkit2gtk-4.1',
@@ -56,7 +56,7 @@ final class Pkgbuild
 
     /**
      * The Arch Linux packages of the Debian dependencies, and the Debian
-     * ones it knows none for (mygo's archDepends): of alternatives, the
+     * ones it knows none for: of alternatives, the
      * first that has one counts. Debian's PHP packages (php8.3-cli,
      * php8.3-intl…) are all Arch Linux's php, which has those extensions.
      *
@@ -86,14 +86,14 @@ final class Pkgbuild
         return [$depends, $unknown];
     }
 
-    /** The slug as an Arch Linux package name (mygo's archPkgname). */
+    /** The slug as an Arch Linux package name. */
     public static function pkgname(string $slug): string
     {
         $name = ltrim((string)preg_replace('/[^a-z0-9@._+-]+/', '-', strtolower($slug)), '-.');
         return $name === '' ? 'app' : $name;
     }
 
-    /** A semantic version as a pkgver (mygo's archVersion): 1.2.0beta.1 of 1.2.0-beta.1, 1.2.0pre1 of 1.2.0-1, 1.2.0_build.5 of 1.2.0+build.5. */
+    /** A semantic version as a pkgver: 1.2.0beta.1 of 1.2.0-beta.1, 1.2.0pre1 of 1.2.0-1, 1.2.0_build.5 of 1.2.0+build.5. */
     public static function version(string $v): string
     {
         [$v, $build] = array_pad(explode('+', ltrim($v, 'v'), 2), 2, '');
@@ -109,7 +109,7 @@ final class Pkgbuild
         return $v === '' ? '0' : $v;
     }
 
-    /** The string $key of the project's package.json, or '' (mygo's packageJSONString). */
+    /** The string $key of the project's package.json, or ''. */
     public static function packageJson(string $root, string $key): string
     {
         $data = @file_get_contents("$root/package.json");
@@ -117,7 +117,7 @@ final class Pkgbuild
         return is_array($pkg) && is_string($pkg[$key] ?? null) ? trim($pkg[$key]) : '';
     }
 
-    /** The app's license: package.json's SPDX expression, else LicenseRef-custom (mygo's archLicense). */
+    /** The app's license: package.json's SPDX expression, else LicenseRef-custom. */
     public static function license(string $root): string
     {
         $l = self::packageJson($root, 'license');
@@ -126,7 +126,7 @@ final class Pkgbuild
         return $l === '' || $l === 'UNLICENSED' || str_starts_with($l, 'SEE LICENSE IN') ? 'LicenseRef-custom' : $l;
     }
 
-    /** The app's home page: package.json's homepage, else updates.github's repository, else '' (mygo's archURL). */
+    /** The app's home page: package.json's homepage, else updates.github's repository, else ''. */
     public static function url(string $root, array $c): string
     {
         $u = self::packageJson($root, 'homepage');
@@ -136,13 +136,13 @@ final class Pkgbuild
         return ($c['updates']['github'] ?? '') !== '' ? 'https://github.com/' . $c['updates']['github'] : '';
     }
 
-    /** $s quoted for a POSIX shell (mygo's shQuote). */
+    /** $s quoted for a POSIX shell. */
     public static function quote(string $s): string
     {
         return "'" . str_replace("'", "'\\''", $s) . "'";
     }
 
-    /** $s as a shell word, quoted unless the shell reads it as it is (mygo's shWord). */
+    /** $s as a shell word, quoted unless the shell reads it as it is. */
     public static function word(string $s): string
     {
         return preg_match('~^[A-Za-z0-9@%+=:,./_-]+$~', $s) === 1 ? $s : self::quote($s);
@@ -158,7 +158,7 @@ final class Pkgbuild
      * Writes into $stage the PKGBUILD of the app $app (the launcher $name
      * and the files next to it), packaged from $archive, its archive in
      * $stage, and its icons next to it as sources, and returns the files
-     * written; $warn hears of Debian dependencies it leaves out (mygo's
+     * written; $warn hears of Debian dependencies it leaves out (the reference implementation's
      * writePKGBUILD).
      *
      * @param list<string> $app

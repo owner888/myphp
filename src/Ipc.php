@@ -13,13 +13,13 @@ use Throwable;
 
 /**
  * Bound services: PHP objects whose public methods pages call by
- * "Service.method", with JSON arguments and results, as mygo's Bind.
+ * "Service.method", with JSON arguments and results, as the reference implementation's Bind.
  * Calls run on the main thread, one at a time, in the order they arrive.
  * A Channel parameter streams values to the page (see Channel); a method
  * returning a Generator streams each yield through its first Channel
  * parameter and replies with the generator's return value, the run loop
  * turning between yields. A generator without a Channel yields only
- * Channel::wait(), for a method whose result comes later (one of mygo's
+ * Channel::wait(), for a method whose result comes later (one of the reference implementation's
  * that blocks on its goroutine). "myphp:window.*" calls are the page's
  * window controls (window.myphp.window in the page).
  */
@@ -189,12 +189,12 @@ final class Ipc
             } elseif ($j < count($args)) {
                 $v = $args[$j++];
                 if ($v === null && $p->isDefaultValueAvailable() && $pt !== null && !$pt->allowsNull()) {
-                    // An optional argument the page left out comes as null (JSON has no undefined): it takes its default, as mygo's
+                    // An optional argument the page left out comes as null (JSON has no undefined): it takes its default, as the reference implementation's
                     // takes the zero value for a null or a missing argument.
                     $out[] = $p->getDefaultValue();
                     continue;
                 }
-                // A backed enum comes as its value, as it goes (mygo decodes typed constants so): one not among its cases fails the call.
+                // A backed enum comes as its value, as it goes: one not among its cases fails the call.
                 $out[] = $pt instanceof ReflectionNamedType && !$pt->isBuiltin() && is_subclass_of($type, \BackedEnum::class) && (is_int($v) || is_string($v)) ? $type::from($v) : $v;
             } else {
                 break; // the defaults of the rest
@@ -203,7 +203,7 @@ final class Ipc
         return $out;
     }
 
-    /** Why the method a page called is missing (mygo's notBound). */
+    /** Why the method a page called is missing. */
     private static function notBound(string $method): string
     {
         if (str_starts_with($method, 'plugin:')) {
@@ -232,7 +232,7 @@ final class Ipc
 
     /**
      * Runs a generator one yield per run-loop turn: each yield goes to the
-     * first channel, waiting while the page is a window behind (mygo's flow
+     * first channel, waiting while the page is a window behind (the reference implementation's flow
      * control); a Channel::wait() goes on that much later; a channel the
      * page closed is thrown into the generator; the return value is the
      * call's reply. A generator without channels may only wait.

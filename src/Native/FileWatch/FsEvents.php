@@ -8,7 +8,7 @@ use FFI\CData;
 use RuntimeException;
 
 /**
- * macOS's backend (mygo's internal/darwin fseWatch): FSEvents, one stream
+ * macOS's backend: FSEvents, one stream
  * per directory target covering the whole tree beneath it, so a watch costs
  * no descriptor per file and a large folder is fine. A file target is
  * covered by the stream of the directory holding it, which the scan
@@ -71,7 +71,7 @@ final class FsEvents implements Backend
 
     /**
      * The notice of one event at $path with $flags, of the stream of target
-     * $id at $streamPath, or null for none (mygo's fseStream.event): pure,
+     * $id at $streamPath, or null for none: pure,
      * so the mapping is tested without the framework.
      */
     public static function notice(int $id, string $streamPath, bool $subtree, string $path, int $flags): ?Notice

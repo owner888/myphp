@@ -9,7 +9,7 @@ use MyPHP\Platform\Unsupported;
 use MyPHP\Native\Mem;
 
 /**
- * A WebKitWebView with the MyPHP bridge installed (mygo's linux
+ * A WebKitWebView with the MyPHP bridge installed (the reference implementation's linux
  * createWebView), the Linux side of what Native\WebView is on macOS: the
  * scripts at document start are WebKitUserScripts of a content manager of
  * its own, the bridge's messages come through its script message handler
@@ -33,9 +33,9 @@ final class WebView implements \MyPHP\Platform\Page
     private const NAV_LINK = 0, NAV_FORM = 1, NAV_BACK_FORWARD = 2, NAV_RELOAD = 3;
     /** WebKitAutoplayPolicy's allow. */
     private const AUTOPLAY_ALLOW = 0;
-    /** The features that slow down a hidden page (mygo's backgroundFeatures). */
+    /** The features that slow down a hidden page. */
     private const BACKGROUND_FEATURES = ['HiddenPageDOMTimerThrottling', 'HiddenPageCSSAnimationSuspension'];
-    /** The GtkGestureZoom WebKitGTK pinches with, in its view's data from 2.38 on (mygo's zoomGesture). */
+    /** The GtkGestureZoom WebKitGTK pinches with, in its view's data from 2.38 on. */
     private const ZOOM_GESTURE = 'wk-view-zoom-gesture';
     /** The capture states' properties by CaptureKind, and the keys macOS's WebView tells onChange of them. */
     private const CAPTURE_PROPERTIES = ['camera-capture-state', 'microphone-capture-state', 'display-capture-state'];
@@ -65,7 +65,7 @@ final class WebView implements \MyPHP\Platform\Page
     private int $id;
     /** What the user agent ends with, after a space (PageOptions::$userAgentSuffix). */
     private string $suffix = '';
-    /** Whether the app started the navigation to come (mygo's programmatic). */
+    /** Whether the app started the navigation to come. */
     private bool $programmatic = false;
     /** Whether a load failed since the last started: WebKit tells it finished after, macOS's does not. */
     private bool $failed = false;
@@ -115,7 +115,7 @@ final class WebView implements \MyPHP\Platform\Page
     private ?DataStore $store = null;
     /** Whether the page was made with developer tools (PageOptions::$devTools), which openDevTools() needs. */
     private bool $devTools = false;
-    /** The URL a certificate the app allowed failed at, loaded again once WebKit is done failing it (mygo's tlsRetry). */
+    /** The URL a certificate the app allowed failed at, loaded again once WebKit is done failing it. */
     private string $tlsRetry = '';
     /** What showContextMenu() decided of the menu WebKit is about to show: true shows none. */
     private bool $noMenu = false;
@@ -124,7 +124,7 @@ final class WebView implements \MyPHP\Platform\Page
 
     /**
      * A web view whose pages get $scripts at document start, the bridge
-     * first (mygo's createWebView), with a content manager of its own, so
+     * first, with a content manager of its own, so
      * messages and scripts never leak between pages. With $opened, the
      * WebKitNavigationAction of a window.open() (onOpen), it loads that
      * action's URL, as WebKit loads it in macOS's view.
@@ -136,7 +136,7 @@ final class WebView implements \MyPHP\Platform\Page
         self::hooks();
         $ctx = WebsiteData::context($store);
         $k = Mem::addr($ctx);
-        foreach (\MyPHP\Protocol::schemes() as $scheme) { // on the view's context, before the view loads anything (mygo's registerScheme)
+        foreach (\MyPHP\Protocol::schemes() as $scheme) { // on the view's context, before the view loads anything
             if (isset(self::$schemes[$k][$scheme])) { continue; }
             self::$schemes[$k][$scheme] = true;
             $f->webkit_web_context_register_uri_scheme($ctx, $scheme, self::$hooks['scheme']->fn, null, null);
@@ -152,7 +152,7 @@ final class WebView implements \MyPHP\Platform\Page
         $self->store = $store;
         $self->ucm = $f->webkit_user_content_manager_new();
         $self->web = $f->g_object_ref($store === null ? $f->webkit_web_view_new_with_user_content_manager($self->ucm) // held past its destroy, until close() lets it go
-            : $f->g_object_new($f->webkit_web_view_get_type(), 'web-context', $ctx, 'user-content-manager', $self->ucm, null)); // a session's (mygo's newWebView)
+            : $f->g_object_new($f->webkit_web_view_get_type(), 'web-context', $ctx, 'user-content-manager', $self->ucm, null)); // a session's
         $data = $f->cast('void*', $self->id);
         $f->webkit_user_content_manager_register_script_message_handler($self->ucm, 'myphp');
         self::on($self->ucm, 'script-message-received::myphp', 'message', $data);
@@ -177,7 +177,7 @@ final class WebView implements \MyPHP\Platform\Page
             $f->g_object_set($settings, 'enable-back-forward-navigation-gestures', 1, null);
         }
         if (!$pinch && ($g = $f->g_object_get_data($self->web, self::ZOOM_GESTURE)) !== null) {
-            $f->gtk_event_controller_set_propagation_phase($g, 0); // GTK_PHASE_NONE: pinches no longer magnify (mygo's stopPinchZoom)
+            $f->gtk_event_controller_set_propagation_phase($g, 0); // GTK_PHASE_NONE: pinches no longer magnify
         }
         foreach (['load-changed' => 'load', 'load-failed' => 'failed', 'notify::title' => 'title', 'decide-policy' => 'decide', 'create' => 'create',
             'close' => 'close', 'web-process-terminated' => 'gone', 'notify::is-playing-audio' => 'change', 'permission-request' => 'permission',
@@ -241,7 +241,7 @@ final class WebView implements \MyPHP\Platform\Page
                     break;
             }
         });
-        // Cancelled loads (WEBKIT_NETWORK_ERROR_CANCELLED, 302) and navigations a policy stopped (102) are none (mygo's cbLoadFailed).
+        // Cancelled loads (WEBKIT_NETWORK_ERROR_CANCELLED, 302) and navigations a policy stopped (102) are none.
         // The others are handled here: WebKit's error page would load after, telling a navigation and a load of its own, as macOS's never does.
         self::$hooks['failed'] = $h('HFailed', function ($web, int $event, $uri, $error, $data): int {
             $v = self::view($data);
@@ -270,13 +270,13 @@ final class WebView implements \MyPHP\Platform\Page
         });
         // WebKitGTK makes a related view share the opener's content manager, which would send the new window's messages to the opener:
         // the window opened gets the navigation action as its configuration, whose URL its own view loads, its page without an opener
-        // (mygo's cbCreate). WebKit is told no view.
+        //. WebKit is told no view.
         self::$hooks['create'] = $h('HCreate', function ($web, $action, $data) {
             $v = self::view($data);
             if ($v?->onOpen === null) { return null; }
             $f = WebKit::ffi();
             $url = (string)$f->webkit_uri_request_get_uri($f->webkit_navigation_action_get_request($action));
-            ($v->onOpen)($url, '', 0, 0, [$action, $v->store], (bool)$f->webkit_navigation_action_is_user_gesture($action)); // in the opener's session (mygo's)
+            ($v->onOpen)($url, '', 0, 0, [$action, $v->store], (bool)$f->webkit_navigation_action_is_user_gesture($action)); // in the opener's session
             return null;
         });
         self::$hooks['close'] = $h('HPlain', function ($web, $data): void {
@@ -296,7 +296,7 @@ final class WebView implements \MyPHP\Platform\Page
             $done($err[0] === null ? $value : null, $err[0] === null ? null : WebKit::errorMessage($err[0]));
         });
         self::$hooks['permission'] = $h('HBool', fn($web, $req, $data): int => self::view($data)?->permission($req) ?? 0);
-        // Returning false leaves the request to WebKit, which signs in with nothing: the server's refusal (mygo's cbAuthenticate).
+        // Returning false leaves the request to WebKit, which signs in with nothing: the server's refusal.
         self::$hooks['auth'] = $h('HBool', fn($web, $req, $data): int => self::view($data)?->authenticate($req) ?? 0);
         self::$hooks['tls'] = $h('HTls', fn($web, $uri, $cert, int $flags, $data): int => self::view($data)?->tlsError((string)$uri, $cert, $flags) ?? 0);
         self::$hooks['dialog'] = $h('HBool', fn($web, $dialog, $data): int => self::view($data)?->scriptDialog($dialog) ?? 0);
@@ -309,7 +309,7 @@ final class WebView implements \MyPHP\Platform\Page
             return $v->noMenu ? 1 : 0;
         });
         self::$hooks['scroll'] = $h('HBool', fn($web, $event, $data): int => (self::view($data)?->scrollTo)?->__invoke($event) ? 1 : 0);
-        // Downloads: the web context tells each, which asks where it goes and tells how it ended, "failed" before "finished" (mygo's download.go).
+        // Downloads: the web context tells each, which asks where it goes and tells how it ended, "failed" before "finished".
         self::$hooks['download'] = $h('HNotify', function ($ctx, $d, $data): void {
             $f = WebKit::ffi();
             $id = self::$byWeb[Mem::addr($f->webkit_download_get_web_view($d))] ?? 0;
@@ -365,7 +365,7 @@ final class WebView implements \MyPHP\Platform\Page
             (self::$printJobs[Mem::addr($op)] ?? null)?->__invoke(\FFI::string(WebKit::ffi()->cast('GError*', $error)->message));
         });
         self::contextMade(WebKit::ffi()->webkit_web_context_get_default());
-        // Requests of the schemes PHP serves (mygo's serveScheme); one of a view gone gets a 503, as macOS's.
+        // Requests of the schemes PHP serves; one of a view gone gets a 503, as macOS's.
         self::$hooks['scheme'] = $h('HScheme', function ($req, $data): void {
             $f = WebKit::ffi();
             $v = self::$views[self::$byWeb[Mem::addr($f->webkit_uri_scheme_request_get_web_view($req))] ?? 0] ?? null;
@@ -385,7 +385,7 @@ final class WebView implements \MyPHP\Platform\Page
     /**
      * Makes attachments, and what WebKit cannot show, downloads; one of a
      * scheme PHP serves is served again into a download, as WebKit makes
-     * none of what a scheme handler serves (mygo's decideResponse).
+     * none of what a scheme handler serves.
      */
     private function decideResponse(CData $decision): int
     {
@@ -410,7 +410,7 @@ final class WebView implements \MyPHP\Platform\Page
         return 1;
     }
 
-    /** Camera, microphone, location and notifications go to onPermission; other requests get WebKit's answer (mygo's cbPermission). */
+    /** Camera, microphone, location and notifications go to onPermission; other requests get WebKit's answer. */
     private function permission(CData $req): int
     {
         $f = WebKit::ffi();
@@ -432,10 +432,10 @@ final class WebView implements \MyPHP\Platform\Page
         return 1;
     }
 
-    /** WebKitAuthenticationScheme's HTTP schemes by their names; others, client certificates among them, get WebKit's handling (mygo's authScheme). */
+    /** WebKitAuthenticationScheme's HTTP schemes by their names; others, client certificates among them, get WebKit's handling. */
     private const AUTH_SCHEMES = [1 => 'basic', 2 => 'basic', 3 => 'digest', 5 => 'ntlm', 6 => 'negotiate'];
 
-    /** An HTTP sign-in (mygo's cbAuthenticate): onAuth's credentials, for the session, or none, the server's refusal. */
+    /** An HTTP sign-in: onAuth's credentials, for the session, or none, the server's refusal. */
     private function authenticate(CData $req): int
     {
         $f = WebKit::ffi();
@@ -458,12 +458,12 @@ final class WebView implements \MyPHP\Platform\Page
         return 1;
     }
 
-    /** GTlsCertificateFlags' errors, worded, by bit (mygo's tlsErrors). */
+    /** GTlsCertificateFlags' errors, worded, by bit. */
     private const TLS_ERRORS = ["the certificate's issuer is not known", 'the certificate does not match the host', 'the certificate is not valid yet',
         'the certificate expired', 'the certificate was revoked', "the certificate's algorithm is insecure", 'the certificate is invalid'];
 
     /**
-     * A server certificate that does not verify (mygo's cbTLSErrors): one
+     * A server certificate that does not verify: one
      * onCertificate allows is allowed for its host, and the page loaded
      * again once WebKit finished failing it; otherwise the load fails.
      */
@@ -556,7 +556,7 @@ final class WebView implements \MyPHP\Platform\Page
         WebKit::ffi()->g_signal_connect_data($ctx, 'download-started', WebKit::ffi()->cast('void*', self::$hooks['download']->fn), null, null, 0);
     }
 
-    /** Decides a navigation of the page (mygo's cbDecidePolicy): the main frame's go to onNavigate, the app's own and back/forward and reloads told so. */
+    /** Decides a navigation of the page: the main frame's go to onNavigate, the app's own and back/forward and reloads told so. */
     private function decide(CData $decision): int
     {
         $f = WebKit::ffi();
@@ -572,7 +572,7 @@ final class WebView implements \MyPHP\Platform\Page
         $allow = $this->onNavigate === null || ($this->onNavigate)($url, $user, $type === self::NAV_RELOAD, $unasked);
         if (!$allow) {
             $f->webkit_policy_decision_ignore($decision);
-        } elseif ($this->autoplay) { // audible media without a gesture (mygo's useWithAutoplay)
+        } elseif ($this->autoplay) { // audible media without a gesture
             $policies = $f->webkit_website_policies_new_with_policies('autoplay', self::AUTOPLAY_ALLOW, null);
             $f->webkit_policy_decision_use_with_policies($decision, $policies);
             $f->g_object_unref($policies);
@@ -587,7 +587,7 @@ final class WebView implements \MyPHP\Platform\Page
         return $this->web;
     }
 
-    /** Shows WebKit's inspector, in a window of its own, for a page made with developer tools (mygo's OpenDevTools). */
+    /** Shows WebKit's inspector, in a window of its own, for a page made with developer tools. */
     public function openDevTools(): void
     {
         if ($this->devTools) { WebKit::ffi()->webkit_web_inspector_show(WebKit::ffi()->webkit_web_view_get_inspector($this->web)); }
@@ -598,13 +598,13 @@ final class WebView implements \MyPHP\Platform\Page
         WebKit::ffi()->webkit_web_inspector_close(WebKit::ffi()->webkit_web_view_get_inspector($this->web));
     }
 
-    /** Whether the inspector has its web view, which it has while it shows (mygo's IsDevToolsOpened). */
+    /** Whether the inspector has its web view, which it has while it shows. */
     public function isDevToolsOpened(): bool
     {
         return WebKit::ffi()->webkit_web_inspector_get_web_view(WebKit::ffi()->webkit_web_view_get_inspector($this->web)) !== null;
     }
 
-    /** Replaces the scripts pages get at document start, all of them, as the content manager removes them so (mygo's SetUserScripts). */
+    /** Replaces the scripts pages get at document start, all of them, as the content manager removes them so. */
     public function setUserScripts(array $scripts): void
     {
         if ($this->ucm === null) {
@@ -620,7 +620,7 @@ final class WebView implements \MyPHP\Platform\Page
         }
     }
 
-    /** Replaces the content manager's filters (WebKitUserContentFilters of WebsiteData::compileContentRules), which apply to the loads from then on (mygo's setContentRules). */
+    /** Replaces the content manager's filters (WebKitUserContentFilters of WebsiteData::compileContentRules), which apply to the loads from then on. */
     public function setContentRules(array $lists): void
     {
         if ($this->ucm === null) {
@@ -658,13 +658,13 @@ final class WebView implements \MyPHP\Platform\Page
         WebKit::ffi()->{'webkit_web_view_set_' . self::CAPTURE_FUNCTIONS[$kind] . '_capture_state'}($this->web, $state);
     }
 
-    /** 0: WebKitGTK tells no web process of a view (mygo's ProcessID). */
+    /** 0: WebKitGTK tells no web process of a view. */
     public function processID(): int
     {
         return 0;
     }
 
-    /** WebKitGTK's serialized session state: the back/forward list, in its own versioned encoding (mygo's SessionState). */
+    /** WebKitGTK's serialized session state: the back/forward list, in its own versioned encoding. */
     public function sessionState(): string
     {
         $f = WebKit::ffi();
@@ -681,7 +681,7 @@ final class WebView implements \MyPHP\Platform\Page
     /**
      * Puts back the back/forward list, which WebKitGTK does without loading
      * anything, then goes to its current item, as Epiphany does; a state it
-     * can't read is none (mygo's RestoreSessionState).
+     * can't read is none.
      */
     public function restoreSessionState(string $state): bool
     {
@@ -705,7 +705,7 @@ final class WebView implements \MyPHP\Platform\Page
         return true;
     }
 
-    /** Lets the web view go: its handler and scripts, its page stopped; the view itself once GTK is done with it (mygo's cleanup). */
+    /** Lets the web view go: its handler and scripts, its page stopped; the view itself once GTK is done with it. */
     public function close(): void
     {
         if ($this->ucm === null) {
@@ -736,7 +736,7 @@ final class WebView implements \MyPHP\Platform\Page
     public function setZoom(float $f): void { WebKit::ffi()->webkit_web_view_set_zoom_level($this->web, $f); }
     public function zoom(): float { return WebKit::ffi()->webkit_web_view_get_zoom_level($this->web); }
 
-    /** Overrides the user agent, the suffix after it; '' restores WebKit's, the suffix appended to it (mygo's SetUserAgent). */
+    /** Overrides the user agent, the suffix after it; '' restores WebKit's, the suffix appended to it. */
     public function setUserAgent(string $ua): void
     {
         $settings = WebKit::ffi()->webkit_web_view_get_settings($this->web);
@@ -752,7 +752,7 @@ final class WebView implements \MyPHP\Platform\Page
         return (string)WebKit::ffi()->webkit_settings_get_user_agent(WebKit::ffi()->webkit_web_view_get_settings($this->web));
     }
 
-    /** Appends $suffix to WebKit's own user agent, after a space, as macOS's does: WebKitGTK's application details would join it with "/" (mygo's webkitSettingsSetUserAgentSuffix). */
+    /** Appends $suffix to WebKit's own user agent, after a space, as macOS's does: WebKitGTK's application details would join it with "/". */
     private static function setUserAgentSuffix(CData $settings, string $suffix): void
     {
         $f = WebKit::ffi();
@@ -760,7 +760,7 @@ final class WebView implements \MyPHP\Platform\Page
         $f->webkit_settings_set_user_agent($settings, $f->webkit_settings_get_user_agent($settings) . " $suffix");
     }
 
-    /** Turns off the features that slow down a hidden page (mygo's disableBackgroundThrottling). */
+    /** Turns off the features that slow down a hidden page. */
     private static function disableBackgroundThrottling(CData $settings): void
     {
         $f = WebKit::ffi();
@@ -774,7 +774,7 @@ final class WebView implements \MyPHP\Platform\Page
         $f->webkit_feature_list_unref($list);
     }
 
-    /** Loads a local file, as its file: URL: WebKitGTK reads the files of any folder (mygo's LoadFile). */
+    /** Loads a local file, as its file: URL: WebKitGTK reads the files of any folder. */
     public function loadFile(string $path, string $readAccessDir): void
     {
         $f = WebKit::ffi();
@@ -808,7 +808,7 @@ final class WebView implements \MyPHP\Platform\Page
         $f->webkit_web_view_call_async_javascript_function($this->web, $body, strlen($body), null, null, null, null, self::$hooks['async']->fn, $f->cast('void*', $key));
     }
 
-    /** A PNG of the visible part of the page (webkit_web_view_get_snapshot, mygo's CapturePage); $done gets it or the error. @param Closure(?string, ?string): void $done */
+    /** A PNG of the visible part of the page (webkit_web_view_get_snapshot, the reference implementation's CapturePage); $done gets it or the error. @param Closure(?string, ?string): void $done */
     public function capture(Closure $done): void
     {
         $f = WebKit::ffi();
@@ -847,7 +847,7 @@ final class WebView implements \MyPHP\Platform\Page
         WebKit::ffi()->webkit_web_view_load_uri($this->web, $url);
     }
 
-    /** Shows GTK's print dialog for the page over $window, the GtkWindow (mygo's Print). */
+    /** Shows GTK's print dialog for the page over $window, the GtkWindow. */
     public function print($window): void
     {
         $f = WebKit::ffi();
@@ -858,7 +858,7 @@ final class WebView implements \MyPHP\Platform\Page
 
     /**
      * Prints the page into a PDF through GTK's "Print to File" printer,
-     * which writes it to a temporary file (mygo's PrintToPDF): paper of
+     * which writes it to a temporary file: paper of
      * $width × $height inches, margins in inches; $done gets the bytes or
      * the error.
      * @param Closure(?string, ?string): void $done
@@ -939,7 +939,7 @@ final class WebView implements \MyPHP\Platform\Page
 
     /**
      * Asks $listen about WebKit's context menu $menu, opened by $event,
-     * and changes it as the page's listeners answer (mygo's linux
+     * and changes it as the page's listeners answer (the reference implementation's linux
      * contextMenu): see ContextMenus.
      * @param \Closure(\MyPHP\Menu, ?array{0: float, 1: float}): \MyPHP\ContextMenuEvent $listen
      */

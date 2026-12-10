@@ -1,5 +1,5 @@
 <?php
-// More of style_test.go (mygo's TestGrid, TestTextOptions, TestScrollBoth,
+// More of style_test.go (the reference implementation's TestGrid, TestTextOptions, TestScrollBoth,
 // TestScrollContentShrinks, TestEasingAndLoop, TestTextDecorations,
 // TestImageFitsAndGray, TestMeasureAndDrawText): grids placing, spanning
 // and aligning their cells, text that does not wrap or keeps a fixed line
@@ -176,7 +176,7 @@ foreach ([
     'underline' => [fn(Context $c) => $c->text('Hello')->underline()->decorationColor(0xff0000), fn(array $q) => count($q) >= 1 && $q[0][3] <= 2],
     'thick strikethrough' => [fn(Context $c) => $c->text('Hello')->strikethrough()->decorationColor(0xff0000)->decorationThickness(3), fn(array $q) => count($q) >= 1 && abs($q[0][3] - 3) < 0.01],
     'wavy underline' => [fn(Context $c) => $c->text('Hello world')->wavyUnderline()->decorationColor(0xff0000), fn(array $q) => count($q) >= 1],
-    'dotted underline' => [fn(Context $c) => $c->text('Hello world')->dottedUnderline()->decorationColor(0xff0000), fn(array $q) => count($q) >= 5 && $q[0][2] == $q[0][3] && abs($q[1][0] - $q[0][0] - 3) < 0.01], // square dots, three points apart (mygo's dots)
+    'dotted underline' => [fn(Context $c) => $c->text('Hello world')->dottedUnderline()->decorationColor(0xff0000), fn(array $q) => count($q) >= 5 && $q[0][2] == $q[0][3] && abs($q[1][0] - $q[0][0] - 3) < 0.01], // square dots, three points apart
     'dotted spans' => [fn(Context $c) => $c->richText([new Span('plain '), new Span('link', dottedUnderline: true, decorationColor: 0xff0000)]), fn(array $q) => count($q) >= 2 && $q[0][2] == $q[0][3]],
     'background' => [fn(Context $c) => $c->text('Hello')->textBackground(0xff0000), fn(array $q) => count($q) >= 1 && $q[0][2] >= 30],
     'spans' => [fn(Context $c) => $c->richText([new Span('plain '), new Span('found', background: 0xff0000), new Span(' typo', wavyUnderline: true, decorationColor: 0xff0000)]), fn(array $q) => count($q) >= 2],
@@ -233,7 +233,7 @@ try { $outlined->textOutline(-1, 0); } catch (\InvalidArgumentException $e) { $e
 same('an outline of a width of 0 or more', $err, 'an outline of a negative width throws');
 same(null, $outlined->textOutline(0, 0)->textStyle()->outline, 'one of no width: none');
 
-// A clip with rounded corners (mygo's clipRect): what the node holds is cut by the box inside its border, each corner's radius less the border, its corners continuous, through the list's mask; a clip mask inside takes its place.
+// A clip with rounded corners: what the node holds is cut by the box inside its border, each corner's radius less the border, its corners continuous, through the list's mask; a clip mask inside takes its place.
 $h = new Headless(function (Context $c) {
     $c->column()->size(100, 60)->radius(12)->border(2, 0x00ff00)->clip();
       $c->column()->size(100, 60)->background(0xff0000);
@@ -257,7 +257,7 @@ $err = null;
 try { $h->paint(); } catch (\LogicException $e) { $err = $e->getMessage(); }
 same(null, $err, 'a clip mask inside a rounded clip takes its place');
 
-// An input's placeholder in a color of its own (mygo's PlaceholderColor), for the frames that ask: the theme's muted text otherwise; an alpha of 0 hides it.
+// An input's placeholder in a color of its own, for the frames that ask: the theme's muted text otherwise; an alpha of 0 hides it.
 foreach ([[0xff0000, 1.0, true], [0xff0000, 0.0, false]] as [$rgb, $alpha, $shows]) {
     $st = new \MyPHP\UI\TextState('');
     $h = new Headless(function (Context $c) use ($st, $rgb, $alpha): void { $c->input($st, 'Search')->placeholderColor($rgb, $alpha); }, 300, 60);
@@ -272,7 +272,7 @@ $h = new Headless(function (Context $c) use ($st): void { $c->input($st, 'Search
 $h->frame();
 check(smQuads($h->paint(), 0xff0000) === [] && smQuads($h->paint(), \MyPHP\UI\Theme::dark()->textMuted) !== [], 'without it, the theme\'s muted text');
 
-// Context::instant (mygo's Instant): the frames disableAnimations settles, not the others.
+// Context::instant: the frames disableAnimations settles, not the others.
 $seen = [];
 $settle = true;
 $h = new Headless(function (Context $c) use (&$seen, &$settle): void {
@@ -285,7 +285,7 @@ $settle = false;
 $h->frame(1);
 same([true, false], $seen, 'instant in the frame that settles, not after');
 
-// An input's caret as wide as caretWidth() (mygo's CaretWidth), on whole pixels, none at 0; a text area's too.
+// An input's caret as wide as caretWidth(), on whole pixels, none at 0; a text area's too.
 $accent = \MyPHP\UI\Theme::dark()->accent;
 foreach ([[2.0, 2.0], [0.4, 1.0], [0.0, null]] as [$width, $want]) {
     foreach (['input', 'textarea'] as $kind) {
@@ -300,7 +300,7 @@ foreach ([[2.0, 2.0], [0.4, 1.0], [0.0, null]] as [$width, $want]) {
     }
 }
 
-// scrollbars(false) (mygo's Scrollbars): no bars while hovered.
+// scrollbars(false): no bars while hovered.
 foreach ([true, false] as $visible) {
     $h = new Headless(function (Context $c) use ($visible): void {
         $c->scroll()->size(200, 100)->scrollbars($visible);

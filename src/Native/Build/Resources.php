@@ -6,7 +6,7 @@ namespace MyPHP\Native\Build;
 use RuntimeException;
 
 /**
- * What an app ships with besides its code (mygo's resources.go): the
+ * What an app ships with besides its code: the
  * contents of the project's resources directory, installed at the same
  * paths in the bundle's Contents/Resources (App::path('resources')), with
  * those of its platform directories named after the system the app is for
@@ -26,9 +26,9 @@ use RuntimeException;
 final class Resources
 {
     public const DIR = 'resources';
-    /** The file name of the icon in Contents/Resources (mygo's bundleIcon). */
+    /** The file name of the icon in Contents/Resources. */
     public const ICON = 'AppIcon.icns';
-    /** The name of the app icon in the asset catalog, and its file name (mygo's bundleIconName, bundleCatalog). */
+    /** The name of the app icon in the asset catalog, and its file name (the reference implementation's bundleIconName, bundleCatalog). */
     public const ICON_NAME = 'AppIcon', CATALOG = 'Assets.car';
 
     // Platform directories are named after a system apps are built for, alone or with an architecture: darwin, linux-arm64, windows-amd64.
@@ -357,7 +357,7 @@ final class Resources
         return str_starts_with($name, '.');
     }
 
-    /** The files the packaging puts in Contents/Resources, which resources must not replace (mygo's reservedNames for darwin). @return list<string> */
+    /** The files the packaging puts in Contents/Resources, which resources must not replace. @return list<string> */
     public static function reserved(bool $catalog): array
     {
         return $catalog ? [self::ICON, self::CATALOG] : [self::ICON];

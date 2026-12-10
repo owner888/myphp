@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal\Vt;
 
-/** The cursor of a frame (mygo's vt.Cursor). @internal */
+/** The cursor of a frame. @internal */
 final class Cursor
 {
     public function __construct(

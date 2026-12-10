@@ -31,7 +31,7 @@ use RuntimeException;
  * it are discarded.
  *
  * What a quad is drawn through, the map from its coordinates to the
- * window (setWorld, mygo's Painter transform), is an entry of a second
+ * window (setWorld, the reference implementation's Painter transform), is an entry of a second
  * buffer, $xforms, of FLOATS_PER_TRANSFORM floats each: a b c d, x y g h
  * of an Affine, entry 0 the identity; then the mask what is drawn is cut
  * by (setMask), x y w h of where it lies in the window (w below 0 for
@@ -40,7 +40,7 @@ use RuntimeException;
  * itself is the mask); w 0 for none. The quad's
  * kind carries the entry,
  * as kind + KIND_STRIDE * entry, so that a quad drawn as it is laid out
- * costs no more floats. The opacity of what is drawn (setOpacity, mygo's
+ * costs no more floats. The opacity of what is drawn (setOpacity, the reference implementation's
  * Painter opacity) multiplies each quad's alpha.
  */
 final class DisplayList
@@ -50,7 +50,7 @@ final class DisplayList
     /** The kinds of what a shader draws (Shader\Shader): its rectangle (u: its draw among $shaders), and a glyph's mask it fills (color: its draw, and the corner of the box it fills, x y), which Metal draws with the shader's pipeline. */
     public const KIND_SHADER = 16, KIND_SHADER_GLYPH = 17;
     /**
-     * What box() fills with (mygo's scene.Paint): a color, a linear
+     * What box() fills with: a color, a linear
      * gradient of two colors mixed in sRGB or in Oklab, stripes, or a
      * gradient of stops, linear, conic or radial, each mixed in sRGB or in
      * Oklab.
@@ -59,16 +59,16 @@ final class DisplayList
         PAINT_CONIC = 6, PAINT_CONIC_OKLAB = 7, PAINT_RADIAL = 8, PAINT_RADIAL_OKLAB = 9;
     /** What a box's slot flags with its paint: its border dashed, a path's mask, its border painted with the gradient (the inside with plain color). */
     public const DASHED = 16, MASK = 32, BORDER_PAINT = 64;
-    /** How many stops a gradient takes at most (mygo's scene.MaxStops). */
+    /** How many stops a gradient takes at most. */
     public const MAX_STOPS = 32;
     private const NO_CLIP = [-1e6, -1e6, 2e6, 2e6];
     public int $n = 0;
-    /** The zoom of the content it draws (Context::setZoom, mygo's scene Zoom): its points are this many of the view's, drawn at its scale times it. Set by the window. */
+    /** The zoom of the content it draws (Context::setZoom, the reference implementation's scene Zoom): its points are this many of the view's, drawn at its scale times it. Set by the window. */
     public float $zoom = 1.0;
     /**
      * The device pixels a point of the view takes, set by the window: fills,
      * borders, shadows, clips and images then have their edges rounded to
-     * whole pixels, so that they stay crisp (mygo's Painter.snap); 0 leaves
+     * whole pixels, so that they stay crisp; 0 leaves
      * them where they are (a canvas, the headless tests).
      */
     public float $pixels = 0.0;
@@ -84,13 +84,13 @@ final class DisplayList
     public array $shaderRuns = [];
     /** @var list<array{0: int, 1: float, 2: float, 3: float, 4: float}> the opaque fills large enough to hide what is under them (cull()): their quad and the part of the window they certainly cover whole, x0 y0 x1 y1, within their clip */
     private array $occluders = [];
-    /** How many quads the last cull() left out (mygo's Builder.Culled). */
+    /** How many quads the last cull() left out. */
     public int $culled = 0;
     /** The least area of an opaque fill that cull() looks under, in points, a panel's, a sheet's or a popover's: what a smaller one hides saves the GPU less than the look costs PHP (measured on the gallery, 0.3 ms a frame for 14 quads under its cards). */
     private const OCCLUDER_AREA = 40000.0;
-    /** How many occluders cull() keeps as it goes back, the largest (mygo's cullOccluders). */
+    /** How many occluders cull() keeps as it goes back, the largest. */
     private const OCCLUDERS = 8;
-    /** @var list<array{0: int, 1: float, 2: float, 3: float, 4: float, 5: float, 6: float}> the quads drawn in a wide color (WideColor): their first float, their sRGB components and their wide ones (mygo's scene Wide) */
+    /** @var list<array{0: int, 1: float, 2: float, 3: float, 4: float, 5: float, 6: float}> the quads drawn in a wide color (WideColor): their first float, their sRGB components and their wide ones */
     public array $wide = [];
     private array $clip = self::NO_CLIP;
     private array $clips = [];
@@ -125,7 +125,7 @@ final class DisplayList
         $this->writeEntry(0, $this->world);
     }
 
-    /** Draws what follows through $m, the map from its coordinates to the window (mygo's Painter transform); clips pushed after it are its bounds. */
+    /** Draws what follows through $m, the map from its coordinates to the window; clips pushed after it are its bounds. */
     public function setWorld(Affine $m): void
     {
         if ($m === $this->given) {
@@ -235,7 +235,7 @@ final class DisplayList
 
     /**
      * Draws what $fn draws through $t, around ($ox, $oy), after what it is
-     * drawn through, as mygo's Painter.Transform.
+     * drawn through, as the reference implementation's Painter.Transform.
      */
     public function transform(Transform $t, float $ox, float $oy, \Closure $fn): void
     {
@@ -262,7 +262,7 @@ final class DisplayList
         $x[$k + 12] = $u + 4096 * $page; $x[$k + 13] = $v; $x[$k + 14] = $sw; $x[$k + 15] = $sh;
     }
 
-    /** Fills $path in $rgb (non-zero winding), or with $width > 0 strokes it that wide with round joins and caps, as mygo's FillPath and StrokePath: drawn as a glyph from a cached mask. */
+    /** Fills $path in $rgb (non-zero winding), or with $width > 0 strokes it that wide with round joins and caps, as the reference implementation's FillPath and StrokePath: drawn as a glyph from a cached mask. */
     public function path(Path $path, int $rgb, float $alpha = 1.0, float $width = 0.0): void
     {
         foreach ($this->pathQuad === null ? [] : ($this->pathQuad)($path, $width, fn(float $x, float $y, float $w, float $h): bool => !$this->clipped($x, $y, $w, $h)) as $q) {
@@ -354,7 +354,7 @@ final class DisplayList
         $this->clips[] = $c = $this->clip;
         if ($this->pixels > 0) { [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h); }
         if ($this->world->set) {
-            [$x, $y, $w, $h] = $this->world->bounds($x, $y, $w, $h); // as mygo's, the bounds of the clip as it shows
+            [$x, $y, $w, $h] = $this->world->bounds($x, $y, $w, $h); // as the reference implementation's, the bounds of the clip as it shows
         }
         $x0 = max($c[0], $x); $y0 = max($c[1], $y);
         $x1 = min($c[0] + $c[2], $x + $w); $y1 = min($c[1] + $c[3], $y + $h);
@@ -374,7 +374,7 @@ final class DisplayList
         $this->clip = array_pop($this->clips);
     }
 
-    /** The current clip, in the coordinates of what is drawn now: x, y, w, h (mygo's Painter.Visible); the bounds of it through a transform, nothing through a singular one. @return array{0: float, 1: float, 2: float, 3: float} */
+    /** The current clip, in the coordinates of what is drawn now: x, y, w, h; the bounds of it through a transform, nothing through a singular one. @return array{0: float, 1: float, 2: float, 3: float} */
     public function visible(): array
     {
         if (!$this->world->set) {
@@ -483,7 +483,7 @@ final class DisplayList
     }
 
     /**
-     * Leaves out the quads that a later opaque fill covers whole (mygo's
+     * Leaves out the quads that a later opaque fill covers whole (the reference implementation's
      * occlusion culling, planCull): going back from the last fill noted
      * (occluder()), keeping the largest few seen, a quad drawn through no
      * map whose box, a point more each way for its smoothed edge, within its
@@ -545,7 +545,7 @@ final class DisplayList
 
     /**
      * A hole through what was drawn before it, rounded by $radii, where a
-     * web view under the content shows (mygo's web view hole): what is
+     * web view under the content shows: what is
      * drawn after it shows over the page. Metal draws it clearing what is
      * there, by its coverage, so that the opacity fades the page in.
      * @param array{0: float, 1: float, 2: float, 3: float} $radii
@@ -590,7 +590,7 @@ final class DisplayList
     }
 
     /**
-     * A level of a backdrop blur (mygo's glass blurLevel): what was drawn
+     * A level of a backdrop blur: what was drawn
      * before, blurred by $sigma pixels, shown by w = clamp($a + $b t) where
      * t = clamp($t0 + $tx x + $ty y) of the quad's points (x, y) from its
      * top left: how far along the blur's mask, and how far that is into
@@ -643,7 +643,7 @@ final class DisplayList
     /**
      * Draws the quad just added, of $slots slots, in the pieces of Bands
      * planned for its shape, $outer and $holes, each a copy clipped to its
-     * piece, which the vertex shader draws within (mygo's addBands): what
+     * piece, which the vertex shader draws within: what
      * writes nothing, inside its holes and outside its outer edge, is not
      * shaded. Only an upright quad, through no map nor mask.
      * @param ?array{0: array{0: float, 1: float, 2: float, 3: float}, 1: array{0: float, 1: float, 2: float, 3: float}} $outer
@@ -693,7 +693,7 @@ final class DisplayList
     }
 
     /**
-     * A box (mygo's fill op): $radii its corners' (top left, top right,
+     * A box: $radii its corners' (top left, top right,
      * bottom right, bottom left), fitted to it as CSS does; filled with
      * $rgb at $alpha, or, by $paint, a gradient from $rgb to $rgb2 at
      * $alpha2 from ($g[0], $g[1]) to ($g[2], $g[3]), in points from its top
@@ -718,7 +718,7 @@ final class DisplayList
         if ($this->pixels > 0) {
             [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h);
             $s = $this->pixels * $this->zoom;
-            foreach ($borders as $i => $bw) { if ($bw > 0) { $borders[$i] = max(round($bw * $s), 1.0) / $s; } } // whole pixels, one at least (mygo's borders)
+            foreach ($borders as $i => $bw) { if ($bw > 0) { $borders[$i] = max(round($bw * $s), 1.0) / $s; } } // whole pixels, one at least
         }
         $n = $paint >= self::PAINT_LINEAR_STOPS ? min(count($stops), self::MAX_STOPS) : 0;
         if ($n > 0) { // u: how many stops follow the slot
@@ -733,7 +733,7 @@ final class DisplayList
         $this->slot($r, $borders, (float)($borderRgb & 0xffffff), $borderAlpha * $this->opacity, $paint + ($dashed ? self::DASHED : 0) + ($borderPaint ? self::BORDER_PAINT : 0), $g);
         $this->stops($stops, $n, $borderPaint ? 1.0 : $this->opacity); // a border's color, at the opacity, times the gradient
         if ($n === 0 && $paint === self::PAINT_COLOR && $alpha * $this->opacity <= 0.0 && max($borders) > 0) {
-            // A border alone (a focus ring, an outline, a card's border, a circle): in bands that leave out what lies inside it and outside it (mygo's addFill).
+            // A border alone (a focus ring, an outline, a card's border, a circle): in bands that leave out what lies inside it and outside it.
             [$iw, $ih] = [$w - $borders[1] - $borders[3], $h - $borders[0] - $borders[2]];
             $ir = [max($r[0] - max($borders[0], $borders[3]), 0.0), max($r[1] - max($borders[0], $borders[1]), 0.0), max($r[2] - max($borders[2], $borders[1]), 0.0), max($r[3] - max($borders[2], $borders[3]), 0.0)];
             $this->inBands(2, [[$x, $y, $w, $h], $r], $iw > 0 && $ih > 0 ? [[[$x + $borders[3], $y + $borders[0], $iw, $ih], self::fitRadii($iw, $ih, $ir)]] : []);
@@ -753,7 +753,7 @@ final class DisplayList
         }
     }
 
-    /** sRGB $rgb in the Oklab color space (mygo's scene.Oklab), as the shader mixes gradients in it. @return array{0: float, 1: float, 2: float} */
+    /** sRGB $rgb in the Oklab color space, as the shader mixes gradients in it. @return array{0: float, 1: float, 2: float} */
     public static function oklab(int $rgb): array
     {
         $lin = static function (int $c): float {
@@ -769,7 +769,7 @@ final class DisplayList
     }
 
     /**
-     * The box shadow of a rounded box (mygo's shadow op), in $rgb at
+     * The box shadow of a rounded box, in $rgb at
      * $alpha, blurred by a Gaussian of $sigma points: outside, the box
      * ($x, $y, $w, $h) with $radii, shown only outside $cut (and its
      * radii), the box casting it; $inset, inside the box, what the hole
@@ -789,7 +789,7 @@ final class DisplayList
         $this->quad($x - $e, $y - $e, $w + 2 * $e, $h + 2 * $e, $rgb, $alpha, 0.0, 15.0, $sigma, $inset ? 1.0 : 0.0, 2);
         $c = $cut[2] > 0 && $cut[3] > 0 ? self::fitRadii($cut[2], $cut[3], $cutRadii) : [0.0, 0.0, 0.0, 0.0];
         $this->slot(self::fitRadii($w, $h, $radii), $cut, $c[0], $c[1], $c[2], [$c[3], 0.0, 0.0, 0.0]);
-        if (!$inset && $cut[2] > 0 && $cut[3] > 0) { // in bands that leave out the box casting it, where it writes nothing (mygo's addShadow)
+        if (!$inset && $cut[2] > 0 && $cut[3] > 0) { // in bands that leave out the box casting it, where it writes nothing
             $this->inBands(2, null, [[[$cut[0], $cut[1], $cut[2], $cut[3]], $c]]);
         }
     }
@@ -798,7 +798,7 @@ final class DisplayList
      * Fills $path, or with $width > 0 strokes it that wide, with a gradient
      * as box() paints one by $paint: from $rgb at $alpha to $rgb2 at
      * $alpha2, or of $stops, at $g(w, h), in points from the top left of
-     * the path's bounds (mygo's FillPathGradient, StrokePathGradient,
+     * the path's bounds (the reference implementation's FillPathGradient, StrokePathGradient,
      * FillPathConicGradient): its mask from the atlas, as path() draws it,
      * painted as a box (flag MASK).
      * @param \Closure(float, float): array{0: float, 1: float, 2: float, 3: float} $line
@@ -854,7 +854,7 @@ final class DisplayList
     /** The part of an image atlas slot at (u, v), sw × sh pixels on $page (negative to mirror it), drawn into the rect, rounded by $radius at $alpha, or tinted: its colors multiplied by $tint (0xRRGGBB, not rounded); $gray in shades of gray (kind 12 instead of 2), else $pixelated sampled at the nearest pixel (kind 13). */
     public function image(float $x, float $y, float $w, float $h, int $u, int $v, int $sw, int $sh, int $page, float $alpha = 1.0, float $radius = 0.0, bool $gray = false, bool $pixelated = false, ?int $tint = null): void
     {
-        if ($this->pixels > 0 && !$this->world->set) { [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h); } // where a transform places it, not snapped: a part moving through a zoom would move in steps (mygo's)
+        if ($this->pixels > 0 && !$this->world->set) { [$x, $y, $w, $h] = $this->snap($x, $y, $w, $h); } // where a transform places it, not snapped: a part moving through a zoom would move in steps
         if ($tint !== null) {
             $radius = -1.0 - ($tint & 0xffffff); // a tinted image is not rounded: its radius carries the tint, as -1 - rgb, exact in a float32
         }

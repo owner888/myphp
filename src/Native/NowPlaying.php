@@ -13,7 +13,7 @@ use Closure;
  * one that showed it last. One for the process, as the system's is: a
  * player shows it as it changes and ends it when nothing plays, the
  * system's own (Music's) taking it back then (IINA's issue 4331).
- * MyPHP\NowPlaying shows what an app plays here too (media()), as mygo's
+ * MyPHP\NowPlaying shows what an app plays here too (media()), as the reference implementation's
  * darwin backend: the one to show it last has the commands, those it
  * handles enabled.
  *
@@ -102,7 +102,7 @@ final class NowPlaying
     }
 
     /**
-     * Shows what the app plays, for MyPHP\NowPlaying (mygo's
+     * Shows what the app plays, for MyPHP\NowPlaying (the reference implementation's
      * setNowPlaying): $info as it gives it (title, artist, album,
      * duration, position, rate, state, commands), or null to show nothing;
      * the commands it offers call $command with MediaCommand's bit and,

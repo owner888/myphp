@@ -8,7 +8,7 @@ use MyPHP\{App, L10n, MessageOptions, MessageResult, OpenDialogOptions, SaveDial
 use MyPHP\Platform;
 
 /**
- * GTK's dialogs (mygo's linux dialog.go): the file chooser through
+ * GTK's dialogs: the file chooser through
  * GtkFileChooserNative, which is the desktop portal's where there is one,
  * and messages as GtkMessageDialogs, modal to their parent window. Each
  * returns once the dialog closes, GTK's main loop turning meanwhile.
@@ -65,7 +65,7 @@ final class Dialogs implements Platform\Dialogs
         return $path;
     }
 
-    /** The folder and name a chooser starts at, and its filters (mygo's setupChooser). @param list<\MyPHP\FileFilter> $filters */
+    /** The folder and name a chooser starts at, and its filters. @param list<\MyPHP\FileFilter> $filters */
     private static function setup(CData $fc, string $defaultPath, array $filters, bool $hidden, bool $save): void
     {
         $f = Gtk::ffi();

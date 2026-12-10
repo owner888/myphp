@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Terminal\Vt;
 
 /**
- * A GhosttyKey (mygo's vt.Key): a key by its place on the keyboard, as the
+ * A GhosttyKey: a key by its place on the keyboard, as the
  * W3C's KeyboardEvent.code names them, in the order of GhosttyKey.
  *
  * @internal

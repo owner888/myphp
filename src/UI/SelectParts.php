@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** The parts of a select without a look (mygo's SelectParts): $trigger, built in until end(), its popup popup() builds, and the options item() makes in it. */
+/** The parts of a select without a look: $trigger, built in until end(), its popup popup() builds, and the options item() makes in it. */
 final class SelectParts
 {
     /** @var list<mixed> the options this frame's popup built */

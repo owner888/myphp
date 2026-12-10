@@ -1,5 +1,5 @@
 <?php
-// A collapsible and an accordion with their look (mygo's collapsible_test.go
+// A collapsible and an accordion with their look (the reference implementation's collapsible_test.go
 // TestCollapsible, TestAccordion, and TestCollapsibleAnimates' less
 // motion; its frames on the way are base_test's): a disclosure to
 // assistive technology, opening and closing by the pointer and the keys,

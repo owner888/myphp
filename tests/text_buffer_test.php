@@ -1,5 +1,5 @@
 <?php
-// A TextBuffer (mygo's text_buffer_test.go TestTextBufferRandomEditsAndSnapshots,
+// A TextBuffer (the reference implementation's text_buffer_test.go TestTextBufferRandomEditsAndSnapshots,
 // TestTextBufferNativeRangesMalformedAndZero; the tests of chunk ownership
 // and concurrent snapshots are Go's): random edits keep its text, its
 // counts and native offsets, lines and tree right, snapshots untouched;

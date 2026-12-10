@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** The vertical scroll several editors share, as the sides of a split diff (mygo's sharedScroll). */
+/** The vertical scroll several editors share, as the sides of a split diff. */
 final class SharedScroll
 {
     public float $y = 0.0;

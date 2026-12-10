@@ -1,5 +1,5 @@
 <?php
-// What assistive technology sees of a window and does in it (mygo's
+// What assistive technology sees of a window and does in it (the reference implementation's
 // access_test.go): the tree of the nodes of a frame, their roles, names,
 // states and actions, and the actions acting as the pointer and the keys.
 declare(strict_types=1);
@@ -250,7 +250,7 @@ $t = diffViewer($d, 600, 300);
 accessSend($t, ['accessOn']);
 check(accessNode($t->rt->accessTree, Role::TEXT_FIELD, 'Old text') !== null && accessNode($t->rt->accessTree, Role::TEXT_FIELD, 'New text') !== null, 'the sides of a diff viewer are named');
 
-// A row named by what is inside it takes the Label of what has one, not its texts (mygo's df5074b): "Done Write the report", not "✓ Write the report".
+// A row named by what is inside it takes the Label of what has one, not its texts: "Done Write the report", not "✓ Write the report".
 $t = new Headless(function (Context $c): void {
     $c->list(new ListState, 2, function (int $i) use ($c) {
         $c->row(8, 8);
@@ -265,7 +265,7 @@ accessSend($t, ['accessOn']);
 $labels = array_map(fn(AccessNode $n) => $n->label, array_values(array_filter($t->rt->accessTree->nodes, fn(AccessNode $n) => in_array($n->role, [Role::ROW, Role::LIST_ITEM], true))));
 same(['Done Task 0', 'Done Task 1'], $labels, 'rows named by the labels inside them, nothing of what is invisible');
 
-if (PHP_OS_FAMILY === 'Darwin') { // what an AXValue is set to may be a number, which has no UTF8String (mygo's stringOf)
+if (PHP_OS_FAMILY === 'Darwin') { // what an AXValue is set to may be a number, which has no UTF8String
     \MyPHP\Native\ObjC::boot(['Foundation', 'AppKit']);
     $O = \MyPHP\Native\ObjC::class;
     same('42', $O::textOf($O::msg('p:l', $O::cls('NSNumber'), 'numberWithLong:', 42)), 'a number set as a value: its text');
@@ -274,7 +274,7 @@ if (PHP_OS_FAMILY === 'Darwin') { // what an AXValue is set to may be a number, 
 }
 
 require_once __DIR__ . '/PrimitiveClient.php';
-// A text client of its own, without an editor (mygo's TestAccessibilityEditsCustomTextInputClient): setting its value replaces its whole text, inserting text its UTF-16 selection, and it takes the focus; disabled, neither.
+// A text client of its own, without an editor: setting its value replaces its whole text, inserting text its UTF-16 selection, and it takes the focus; disabled, neither.
 $client = new PrimitiveClient('A😀bc', new \MyPHP\UI\TextInputSelection(new \MyPHP\UI\TextInputRange(0, 0)));
 $disabled = false;
 $t = new Headless(function (Context $c) use ($client, &$disabled) {

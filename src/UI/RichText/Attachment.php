@@ -8,7 +8,7 @@ use MyPHP\UI\Image;
 use MyPHP\UI\SVG;
 
 /**
- * An object inside a Text, as an image in a note (mygo's
+ * An object inside a Text, as an image in a note (the reference implementation's
  * richtext.Attachment): one object replacement character (U+FFFC) whose
  * Attributes hold it, which the editor lays out as a box of its size
  * inside the line, on the baseline, and selects, copies and deletes as
@@ -30,7 +30,7 @@ final class Attachment
         public string $name = '',
         /** Where the attachment comes from, as a file's or an image's, which HTML and Markdown write for it. */
         public string $url = '',
-        /** Draws the attachment with a painter in its rect [x, y, w, h], instead of $image, as an app's chip for a mention or a file (mygo's Draw): the painter has the window's theme, and text. */
+        /** Draws the attachment with a painter in its rect [x, y, w, h], instead of $image, as an app's chip for a mention or a file: the painter has the window's theme, and text. */
         public ?Closure $draw = null,
         /** The app's. */
         public mixed $data = null,

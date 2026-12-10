@@ -1,5 +1,5 @@
 <?php
-// More of mygo's tests of input (paste_test.go TestOnPaste, richtext_test.go
+// More of the reference implementation's tests of input (paste_test.go TestOnPaste, richtext_test.go
 // TestMeasureTextAgain, gridview_test.go TestGridViewResizes): a paste the
 // app takes or leaves, by the keys and the menus, and what undo makes of
 // it; text measured again the same; a grid view widened, its columns and
@@ -71,7 +71,7 @@ $h->clickText('Item 13');
 $h->down();
 same(19, $s->selected, 'Down from 13 in 6 columns');
 
-// A list's rows of buttons reorder by a drag from a button, which a press that does not move clicks (mygo's dragdrop_test.go TestDragAroundControls).
+// A list's rows of buttons reorder by a drag from a button, which a press that does not move clicks.
 $items = ['a', 'b', 'c', 'd']; $moves = []; $clicked = '';
 $ls = new \MyPHP\UI\ListState();
 $ls->reorder = function (array $rows, int $to) use (&$moves): void { $moves[] = [...$rows, $to]; };
@@ -92,7 +92,7 @@ check($moves === [[1, 4]] && $clicked === '', 'b dragged from its button below d
 $h->clickText('a');
 check($clicked === 'a' && count($moves) === 1, 'a press that does not move clicks the button');
 
-// The wheel a handler leaves goes to the handlers around it (mygo's 8e7c49c): an editor scrolls under what shields its presses;
+// The wheel a handler leaves goes to the handlers around it: an editor scrolls under what shields its presses;
 // a handler around a scrolling container sees it before the container moves.
 $wheeled = []; $zoom = false;
 $h = new Headless(function (Context $c) use (&$wheeled, &$zoom): void {
@@ -126,7 +126,7 @@ $h->input->push(['scroll', $x, $y, 0, -30]); $h->frame();
 check($h->byLabel('scroller')->scroll->y > 0, 'left by it: the container scrolls');
 
 // The Edit menu's Paste, which takes Command+V before the window sees it, runs the window's Cmd+V where no field has the
-// focus, and pastes into one that does (mygo's TestPasteCommandShortcut).
+// focus, and pastes into one that does.
 $typed = new TextState(''); $pastes = 0;
 $h = new Headless(function (Context $c) use ($typed, &$pastes): void {
     $c->input($typed)->width(200)->label('field');

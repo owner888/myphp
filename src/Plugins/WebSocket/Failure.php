@@ -5,7 +5,7 @@ namespace MyPHP\Plugins\WebSocket;
 
 /**
  * Fails the connection with a close code (RFC 6455, section 7.1.7;
- * mygo's failure).
+ * the reference implementation's failure).
  *
  * @internal
  */

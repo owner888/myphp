@@ -1,6 +1,6 @@
 <?php
 // The controls say myphp's own strings in the language the app shows,
-// assistive technology's included (mygo's l10n_test.go
+// assistive technology's included (the reference implementation's l10n_test.go
 // TestControlsSayTheLanguage; its count of allocations is Go's).
 declare(strict_types=1);
 

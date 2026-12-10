@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Updater;
 
 /**
- * The release notes of the update window (mygo's updater/internal/markdown):
+ * The release notes of the update window:
  * what changelogs use, headings, paragraphs, nested lists, block quotes,
  * fenced code, rules, emphasis, code spans and links. Everything else is
  * text: raw HTML stays text, and links only go to http, https and mailto

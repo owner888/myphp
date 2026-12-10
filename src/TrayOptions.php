@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** What a Tray is created with, as mygo's TrayOptions. */
+/** What a Tray is created with, as the reference implementation's TrayOptions. */
 final class TrayOptions
 {
     public function __construct(
@@ -24,7 +24,7 @@ final class TrayOptions
         public ?Menu $menu = null,
         /**
          * Names the icon across launches, unique among the app's icons
-         * (mygo's ID): the status item's autosave name, under which macOS
+         *: the status item's autosave name, under which macOS
          * keeps where the user dragged it with ⌘ held, and puts it back
          * there. Empty, a new icon goes left of those already there.
          */

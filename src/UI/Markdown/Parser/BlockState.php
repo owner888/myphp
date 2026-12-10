@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown\Parser;
 
-/** What the parser keeps of a block while it is open (mygo's blockState). @internal */
+/** What the parser keeps of a block while it is open. @internal */
 final class BlockState
 {
     /**

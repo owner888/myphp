@@ -1,5 +1,5 @@
 <?php
-// File watches (mygo's watch_test.go): the scan against a fake backend,
+// File watches: the scan against a fake backend,
 // whose notices the tests send, then the system's (inotify on Linux,
 // FSEvents on macOS, ReadDirectoryChangesW on Windows) on a real directory;
 // ReadDirectoryChangesW's records read on every system.
@@ -10,22 +10,22 @@ namespace MyPHP\Tests;
 use MyPHP\{App, ErrWatchLimit, FileEvent, FileOp, FileWatcher, FileWatchOptions};
 use MyPHP\Native\FileWatch\{Backend, Backends, DirectoryChanges, FsError, FsEvents, Hints, Notice, Overflow, Scan, Target, Unsupported};
 
-/** A backend whose notices the test sends (mygo's fake.FileWatch). */
+/** A backend whose notices the test sends. */
 final class FakeFileWatch implements Backend
 {
     public static ?self $last = null;
     /** Whether it watches a tree with one target. */
     public static bool $subtree = false;
-    /** Whether it refuses targets that aren't directories, as every system backend does (mygo's NoFiles). */
+    /** Whether it refuses targets that aren't directories, as every system backend does. */
     public static bool $noFiles = false;
-    /** Called before each add, as mygo's FileWatchAddHook; what it throws is add's. @var ?\Closure(Target): void */
+    /** Called before each add, as the reference implementation's FileWatchAddHook; what it throws is add's. @var ?\Closure(Target): void */
     public static ?\Closure $addHook = null;
     /** @var array<int, Target> */
     public array $targets = [];
     /** @var list<Notice> */
     public array $queue = [];
     public bool $closed = false;
-    /** @var ?\Closure(Target): void this one's, as mygo's AddHook */
+    /** @var ?\Closure(Target): void this one's, as the reference implementation's AddHook */
     public ?\Closure $hook = null;
 
     public function add(Target $t): void
@@ -280,7 +280,7 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
 })();
 
 (function () {
-    // A file replaced at its path by another, as an atomic save renames a temporary file over it: a write (mygo's c0c4c42).
+    // A file replaced at its path by another, as an atomic save renames a temporary file over it: a write.
     $dir = watchDir();
     file_put_contents("$dir/doc", 'old');
     $old = ['doc' => \MyPHP\Native\FileWatch\Fs::lstat("$dir/doc")];
@@ -291,7 +291,7 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
 })();
 
 (function () use ($noDebounce) {
-    // A watched file renamed away: the batch says what it was as the watch last saw it, the file a document follows (mygo's 924b727).
+    // A watched file renamed away: the batch says what it was as the watch last saw it, the file a document follows.
     $dir = watchDir();
     file_put_contents("$dir/doc", 'x');
     $st = stat("$dir/doc");
@@ -309,7 +309,7 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
 })();
 
 (function () {
-    // A directory of many files renamed pairs them by identity, not by comparing every entry with every other (mygo's d7b4d54); a hard link stays unpaired.
+    // A directory of many files renamed pairs them by identity, not by comparing every entry with every other; a hard link stays unpaired.
     $before = ['d' => [1, 1, 0o040755, 0, 0]]; $after = ['e' => [1, 1, 0o040755, 0, 0]];
     for ($i = 0; $i < 20000; $i++) { $before["d/$i"] = $after["e/$i"] = [1, 10 + $i, 0o100644, 1, 1]; }
     $t = hrtime(true);
@@ -321,7 +321,7 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
 })();
 
 (function () {
-    // A file system such as ext4 gives a freed inode to the next file created: a directory replaced by a symlink with its inode is a removal and a creation, not a write (mygo's TestFileWatchDiffReusedInode).
+    // A file system such as ext4 gives a freed inode to the next file created: a directory replaced by a symlink with its inode is a removal and a creation, not a write.
     $before = ['a' => [1, 2, 0o040700, 0, 0], 'a/f' => [1, 3, 0o100644, 0, 0]];
     $after = ['a' => [1, 2, 0o120777, 0, 0]];
     same(watchJson([ev(FileOp::FileRemove, 'a', true), ev(FileOp::FileCreate, 'a'), ev(FileOp::FileRemove, 'a/f')]), watchJson(Scan::diff($before, $after, [])), 'a directory, then a symlink with its inode');
@@ -444,7 +444,7 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
 })();
 
 (function () use ($noDebounce) {
-    // A backend that watches files only through their directories is asked for no more files (mygo's 8cda101).
+    // A backend that watches files only through their directories is asked for no more files.
     $dir = watchDir();
     mkdir("$dir/sub");
     file_put_contents("$dir/a", 'x');
@@ -471,7 +471,7 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
 })();
 
 (function () use ($noDebounce) {
-    // HintsOnly (mygo's fileWatchHints): directories alone, and hints of where something changed.
+    // HintsOnly: directories alone, and hints of where something changed.
     $hints = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0) => new FileWatchOptions(recursive: $recursive, ignore: $ignore, debounce: -1, maxEntries: $max, hintsOnly: true);
     $hint = fn(string $p, bool $isDir = true) => ev(FileOp::FileHint, $p, $isDir);
     $rel = fn(string $dir) => array_map(fn(string $p) => $p === $dir ? '.' : substr($p, strlen($dir) + 1), watchTargets());
@@ -550,7 +550,7 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
 })();
 
 (function () {
-    // FSEvents' events as notices (mygo's fseStream.event), with no stream.
+    // FSEvents' events as notices, with no stream.
     $f = fn(string $path, int $flags, bool $subtree = true) => FsEvents::notice(7, '/w', $subtree, $path, $flags);
     $is = fn(?Notice $n, int $kind, string $name) => $n !== null && $n->target === 7 && $n->err === null && $n->kind === $kind && $n->name === $name;
     check($is($f('/w/a', FsEvents::ITEM_MODIFIED | FsEvents::ITEM_IS_FILE), Notice::WRITE, 'a'), 'fsevents: a write');
@@ -568,7 +568,7 @@ $noDebounce = fn(bool $recursive = false, ?\Closure $ignore = null, int $max = 0
 })();
 
 (function () {
-    // ReadDirectoryChangesW's FILE_NOTIFY_INFORMATION records as notices (mygo's parseDirectoryChanges).
+    // ReadDirectoryChangesW's FILE_NOTIFY_INFORMATION records as notices.
     $record = function (int $action, string $name, bool $last) {
         $n = iconv('UTF-8', 'UTF-16LE', $name);
         $size = 12 + strlen($n);

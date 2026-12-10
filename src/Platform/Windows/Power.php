@@ -8,7 +8,7 @@ use FFI;
 use MyPHP\Platform;
 
 /**
- * Power and the session on Windows (mygo's windows power): sleep and
+ * Power and the session on Windows: sleep and
  * waking come to the app's window as WM_POWERBROADCAST, locking as
  * WM_WTSSESSION_CHANGE once registered; staying awake is the thread's
  * execution state, kept while anyone asks.

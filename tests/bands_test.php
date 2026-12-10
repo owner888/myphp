@@ -1,6 +1,6 @@
 <?php
 // Rings, border-only boxes and box shadows with round corners drawn in
-// bands (mygo's TestBandsCoverWhatDraws and the split cases of
+// bands (the reference implementation's TestBandsCoverWhatDraws and the split cases of
 // TestRingSplit): the pieces of a shape never overlap, hold every point
 // where its shader may draw anything, computed a point nearer to drawing,
 // and shade less than the shape whole; other fills are drawn whole.

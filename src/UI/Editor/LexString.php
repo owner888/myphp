@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** A kind of string literal a Lexer knows (mygo's lexString). */
+/** A kind of string literal a Lexer knows. */
 final class LexString
 {
     /**

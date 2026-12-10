@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Native\FileWatch;
 
 /**
- * The system dropped changes, as when its queue overflowed (mygo's platform.ErrFileWatchOverflow); the scan looks at everything again.
+ * The system dropped changes, as when its queue overflowed; the scan looks at everything again.
  *
  * @internal
  */

@@ -1,5 +1,5 @@
 <?php
-// Ghostty's themes and the links a terminal finds in its text (mygo's
+// Ghostty's themes and the links a terminal finds in its text (the reference implementation's
 // plugins/terminal ghostty_test.go and links_test.go): no library needed.
 declare(strict_types=1);
 

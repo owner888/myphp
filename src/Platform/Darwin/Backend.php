@@ -7,11 +7,11 @@ use MyPHP\Native\{Carbon, CoreText, Metal, ObjC};
 use MyPHP\Platform;
 use MyPHP\Platform\{Accelerator, AppHandler, Menu, MenuItem, TrayHandler};
 
-/** The macOS backend: Cocoa, WebKit and Metal over the Objective-C runtime (mygo's internal/darwin). */
+/** The macOS backend: Cocoa, WebKit and Metal over the Objective-C runtime. */
 final class Backend implements Platform\Backend
 {
     private static ?Metal $metal = null;
-    /** Carbon's macOS virtual key codes of the accelerators' keys (ANSI layout), as mygo's keyCodes. */
+    /** Carbon's macOS virtual key codes of the accelerators' keys (ANSI layout), as the reference implementation's keyCodes. */
     private const KEY_CODES = [
         'a' => 0x00, 's' => 0x01, 'd' => 0x02, 'f' => 0x03, 'h' => 0x04, 'g' => 0x05, 'z' => 0x06, 'x' => 0x07,
         'c' => 0x08, 'v' => 0x09, 'b' => 0x0B, 'q' => 0x0C, 'w' => 0x0D, 'e' => 0x0E, 'r' => 0x0F, 'y' => 0x10,
@@ -175,7 +175,7 @@ final class Backend implements Platform\Backend
 
     /**
      * @internal the NSImage of a menu item's icon, made once and released
-     * with it (mygo's iconImage): AppKit draws it at 16 points, keeping its
+     * with it: AppKit draws it at 16 points, keeping its
      * aspect, from the representation fit for the display, and tints a
      * template image as the menu's text; null for what AppKit cannot read.
      */

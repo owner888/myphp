@@ -484,9 +484,9 @@ with `feed()`, as a log with colors would.
 ## The library
 
 libghostty-vt is a native library of Ghostty, built for each platform
-from the version of Ghostty the plugin binds, and published with the
-upstream framework's releases. The plugin names those builds and their
-SHA-256 in `myphp-plugin.json`, and the CLI puts the one of each platform
+from the version of Ghostty the plugin binds. The plugin pins the download
+locations and SHA-256 checksums in `myphp-plugin.json`, and the CLI puts the
+build for each platform
 into the apps it builds, among their resources, as `libghostty-vt.dylib`
 or `libghostty-vt.so`: a macOS app signs it with the app, and a universal
 app gets both architectures in one file.

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Svg;
 
 /**
- * A parsed SVG document drawn into pixels, as mygo's internal/svg Doc: it
+ * A parsed SVG document drawn into pixels, as the reference implementation's internal/svg Doc: it
  * draws paths and the basic shapes, groups, nested svg elements, use and
  * symbol elements, transforms, fills and strokes (with joins, caps and
  * dashes) of colors, currentColor and linear and radial gradients,

@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Ported to PHP from MyGo's internal/shader (stmt.go), MyGo's fork of
+// Ported to PHP from the reference implementation's internal/shader (stmt.go), the reference implementation's fork of
 // Ebitengine's (see ../LICENSE), by the MyPHP contributors.
 declare(strict_types=1);
 
@@ -685,7 +685,7 @@ trait Stmts
 
         $vartype = $pseudoBlock->vars[0]->typ;
         // The loop starts from an expression and runs to another, evaluated
-        // before each iteration, as MyGo's renderers' shading languages allow.
+        // before each iteration, as the reference implementation's renderers' shading languages allow.
         $initExpr = $ss[0]->exprs[1];
 
         [$exprs, $ts, $ss] = $this->parseExpr($pseudoBlock, $fname, $stmt->cond, true);
@@ -820,7 +820,7 @@ trait Stmts
         }
 
         // A count that is not a constant is read once, before the loop, as Go reads it: into a local of
-        // its own, which the body cannot reach (MyGo's).
+        // its own, which the body cannot reach.
         $count = [];
         if ($end === null) {
             $idx = $block->totalLocalVariableCount();

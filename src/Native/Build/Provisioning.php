@@ -16,7 +16,7 @@ use RuntimeException;
  * the app in the profiles Xcode keeps (or take ios.provisioningProfile),
  * sign with the identity in the keychain whose certificate the profile
  * names (or ios.signingIdentity), and give codesign the entitlements the
- * app needs of it. Not mygo's.
+ * app needs of it. Not the reference implementation's.
  *
  * @internal
  */

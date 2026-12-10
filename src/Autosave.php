@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** How documents save their changes (mygo's Autosave). */
+/** How documents save their changes. */
 enum Autosave
 {
     /**

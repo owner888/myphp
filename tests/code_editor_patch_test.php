@@ -1,5 +1,5 @@
 <?php
-// Patches (mygo's patch_test.go): parsing git's unified diffs, applying
+// Patches: parsing git's unified diffs, applying
 // them, and showing one in the diff viewer without its files.
 declare(strict_types=1);
 

@@ -13,13 +13,13 @@ use MyPHP\Platform\Unsupported;
 use MyPHP\UI\{Cursor, Image, Key, TextInputRange, TextInputTraits, TextState};
 
 /**
- * A top-level window of Win32 (mygo's windows window): its frame in
+ * A top-level window of Win32: its frame in
  * points, a pixel of its display's DPI over 96 a point (per monitor v2,
  * WM_DPICHANGED moving it to the size Windows suggests); its title bar
  * dark with the app's appearance (DWM); its events to the core: closing
  * asked (WM_CLOSE), closed, focus and blur (WM_ACTIVATE), moved, resized,
  * minimized and restored (WM_SIZE); the mouse and the wheel into the
- * core window's Input as Linux's window gives them (mygo's surface): Ctrl
+ * core window's Input as Linux's window gives them: Ctrl
  * as the shortcut modifier (Command), the Windows key as Control, a press's
  * clicks counted by the double-click time and rectangle, a touchpad's pinch
  * (the wheel with Ctrl, not by notches) a magnification, the side buttons
@@ -97,7 +97,7 @@ final class Window implements Platform\Window
     /** @var ?array{0: int, 1: int, 2: CData} the style, the extended one and the placement before full screen */
     private ?array $beforeFullScreen = null;
 
-    /** The menu bar's menu, the owner of its items, and their shortcuts by "virtual key:modifiers" (mygo's hmenu, owner, accels). @var array<string, int> */
+    /** The menu bar's menu, the owner of its items, and their shortcuts by "virtual key:modifiers" (the reference implementation's hmenu, owner, accels). @var array<string, int> */
     private ?CData $hmenu = null;
     /** The page the window shows, WebView2's. */
     private ?WebView $page = null;
@@ -114,7 +114,7 @@ final class Window implements Platform\Window
         $style = $o->frameless || $flyout ? self::WS_POPUP : self::WS_OVERLAPPEDWINDOW;
         if ($o->disableResize) { $style &= ~(self::WS_THICKFRAME | self::WS_MAXIMIZEBOX); }
         $ex = ($panel || $flyout ? self::WS_EX_TOOLWINDOW : 0) | ($o->alwaysOnTop ? self::WS_EX_TOPMOST : 0);
-        $this->noRedirect = $o->vibrancy !== '' && MenuDraw::build() >= 22621; // Windows 11 22H2's system backdrops (mygo's systemBackdrops)
+        $this->noRedirect = $o->vibrancy !== '' && MenuDraw::build() >= 22621; // Windows 11 22H2's system backdrops
         if ($this->noRedirect) { $ex |= self::WS_EX_NOREDIRECTIONBITMAP; }
         $parent = $w->parent()?->native();
         $this->hwnd = Win32::createWindow('MyPHPWindow', $o->title, $style | self::WS_CLIPCHILDREN, $ex, fn(int $m, int $wp, int $lp): ?int => $this->message($m, $wp, $lp),
@@ -248,7 +248,7 @@ final class Window implements Platform\Window
     }
 
     /**
-     * The mouse's messages into the core window's Input (mygo's surface's):
+     * The mouse's messages into the core window's Input (the reference implementation's surface's):
      * where in points, the modifiers held, a press's clicks; the mouse
      * captured while a button is held, so its release comes outside the
      * window too; its leaving asked for as it moves in. A right button's
@@ -346,7 +346,7 @@ final class Window implements Platform\Window
     }
 
     /**
-     * The keys' messages (mygo's surface's): a key pressed to press(),
+     * The keys' messages (the reference implementation's surface's): a key pressed to press(),
      * one let go to the Input; WM_CHAR's text typed unless its key was
      * taken, control characters coming as their keys. With Alt (the
      * WM_SYS ones) they go on to DefWindowProc after, so that Alt+F4,
@@ -463,7 +463,7 @@ final class Window implements Platform\Window
     }
 
     /**
-     * WM_IME_COMPOSITION (mygo's surface's): the text it settled on typed
+     * WM_IME_COMPOSITION (the reference implementation's surface's): the text it settled on typed
      * (GCS_RESULTSTR), then the composition, its caret, shown
      * (GCS_COMPSTR, GCS_CURSORPOS); the candidates moved to the caret.
      */
@@ -531,7 +531,7 @@ final class Window implements Platform\Window
     /**
      * The input context the window's while a node takes text with input
      * methods, none otherwise, so keys type the layout's characters
-     * (mygo's SetTextInput; one taken away completes what it composed),
+     * (the reference implementation's SetTextInput; one taken away completes what it composed),
      * nor while it is a password's, as Windows' own password fields; the
      * input scope the field asks of the touch keyboard (inputScope());
      * its composition and candidates by the caret of the node taking text,
@@ -802,7 +802,7 @@ final class Window implements Platform\Window
         [$pw, $ph] = [(int)round($w * $s), (int)round($h * $s)];
         $u = Win32::user32();
         $u->SetWindowPos($this->hwnd, 0, 0, 0, $pw + $fw, $ph + $fh, self::SWP_NOMOVE | self::SWP_NOZORDER | self::SWP_NOACTIVATE);
-        // grown by what the content still lacks (mygo's fitContent): AdjustWindowRectEx counts a menu bar of one line as the system draws it, and MenuDraw draws Windows 11's taller, as a bar too wide for its window wraps
+        // grown by what the content still lacks: AdjustWindowRectEx counts a menu bar of one line as the system draws it, and MenuDraw draws Windows 11's taller, as a bar too wide for its window wraps
         [$cw, $ch] = $this->clientPixels();
         if ($this->hmenu !== null && ($cw !== $pw || $ch !== $ph)) {
             $u->SetWindowPos($this->hwnd, 0, 0, 0, $pw + $fw + $pw - $cw, $ph + $fh + $ph - $ch, self::SWP_NOMOVE | self::SWP_NOZORDER | self::SWP_NOACTIVATE);
@@ -995,7 +995,7 @@ final class Window implements Platform\Window
         $this->requestFrame();
     }
 
-    /** Whether the material shows behind the content: it has one, and no redirection bitmap covers it (mygo's ShowsMaterial). */
+    /** Whether the material shows behind the content: it has one, and no redirection bitmap covers it. */
     public function hasVibrancy(): bool
     {
         return $this->noRedirect && $this->vibrancy !== '';
@@ -1085,13 +1085,13 @@ final class Window implements Platform\Window
         $this->requestFrame();
     }
 
-    /** Whether the window shows the application menu in its menu bar: flyouts and panels show none (mygo's hasAppMenu). */
+    /** Whether the window shows the application menu in its menu bar: flyouts and panels show none. */
     public function hasAppMenu(): bool
     {
         return $this->w->flyoutState() === null && !$this->panel;
     }
 
-    /** Shows $m as the window's menu bar, none for null (mygo's installMenu): the old one destroyed, its items forgotten. */
+    /** Shows $m as the window's menu bar, none for null: the old one destroyed, its items forgotten. */
     public function installMenu(?\MyPHP\Platform\Menu $m): void
     {
         $u = Win32::user32();
@@ -1233,7 +1233,7 @@ final class Window implements Platform\Window
     }
 
     /**
-     * Windows 11's backdrop of $material behind the window (mygo's
+     * Windows 11's backdrop of $material behind the window (the reference implementation's
      * SetVibrancy, backdropFor): Mica for a window's, Mica Alt for "tabbed",
      * Acrylic for a popover's, a menu's and the rest; the frame extended
      * over the whole client area, where it shows. It shows behind the
@@ -1279,7 +1279,7 @@ final class Window implements Platform\Window
         $u->SetForegroundWindow($this->hwnd);
     }
 
-    /** Gives the foreground to the window below this one, as mygo's Blur. */
+    /** Gives the foreground to the window below this one, as the reference implementation's Blur. */
     public function blur(): void
     {
         $next = FFI::cdef('void *GetWindow(void *hwnd, uint32_t cmd);', 'user32.dll')->GetWindow($this->hwnd, 2); // GW_HWNDNEXT
@@ -1608,7 +1608,7 @@ final class Window implements Platform\Window
         $this->typed($text);
     }
 
-    /** The menu bar's item at the end of $path, the labels along it, run as choosing it does (mygo's TestActivateMenuItem). */
+    /** The menu bar's item at the end of $path, the labels along it, run as choosing it does. */
     public function chooseMenuItem(array $path): void
     {
         if ($this->hmenu === null) {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Svg;
 
 /**
- * A drawing compiled from an element, as mygo's internal/svg node: a
+ * A drawing compiled from an element, as the reference implementation's internal/svg node: a
  * shape, or a group of nodes; $m maps its user space to its parent's.
  * $bbox is the box around its geometry in its user space (null for
  * none), for what is in objectBoundingBox units. $single is true when

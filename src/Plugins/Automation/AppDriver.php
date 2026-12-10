@@ -8,7 +8,7 @@ use MyPHP\UI\Key;
 use RuntimeException;
 
 /**
- * The app's windows, as the protocol drives them (mygo's automation.go):
+ * The app's windows, as the protocol drives them:
  * their native UI's elements, events given to the content as its view's
  * are, the application menu's items, and pages' scripts.
  *

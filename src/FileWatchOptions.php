@@ -5,7 +5,7 @@ namespace MyPHP;
 
 use Closure;
 
-/** Configures App::watchFiles() (mygo's FileWatchOptions). The defaults watch a file, or a directory without the directories in it. */
+/** Configures App::watchFiles(). The defaults watch a file, or a directory without the directories in it. */
 final class FileWatchOptions
 {
     /** @param ?Closure(string, bool): bool $ignore */

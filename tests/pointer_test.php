@@ -1,5 +1,5 @@
 <?php
-// The pointer, keys and text an app reads of a node (mygo's input.go
+// The pointer, keys and text an app reads of a node (the reference implementation's input.go
 // PointerPosition, DragVelocity, DragEnded, scope.go PressedOutside and
 // OverlayShortcut, Dismissed, SetChanged, scroll.go RowWidth and
 // ScrollWith, textlines.go, textinput.go TextRanges and SetTextSelection).

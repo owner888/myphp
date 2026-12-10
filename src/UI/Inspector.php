@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * The inspector of native UI (mygo's ui/inspector.go): the nodes of a
+ * The inspector of native UI: the nodes of a
  * window's frames in a panel docked at the right of the content, as
  * Chrome's developer tools show a page's: the tree of nodes as markup,
  * the styles, box model and properties of the one chosen in the tree or
@@ -220,7 +220,7 @@ final class Inspector
         }
     }
 
-    /** The file and line of the innermost call on the stack from outside MyPHP's UI: the app's code building a node, or "" (mygo's callSite). */
+    /** The file and line of the innermost call on the stack from outside MyPHP's UI: the app's code building a node, or "". */
     public static function callSite(): string
     {
         $ui = __DIR__ . DIRECTORY_SEPARATOR;
@@ -317,7 +317,7 @@ final class Inspector
         }
     }
 
-    /** What the tree calls a node: its role, else its kind (mygo's elementName). */
+    /** What the tree calls a node: its role, else its kind. */
     public static function name(Node $n, int $depth = 1): string
     {
         if ($n->role !== Role::AUTO && $n->role !== Role::NONE && ($r = self::roleName($n->role)) !== '') {
@@ -401,7 +401,7 @@ final class Inspector
         return number_format($ns / 1e6, 1, '.', '');
     }
 
-    /** A color as CSS writes it: hex, or oklch() for one outside the sRGB gamut, whose hex would be its nearest sRGB color and not the wide color a window drawing a wide gamut shows (mygo's colorText). */
+    /** A color as CSS writes it: hex, or oklch() for one outside the sRGB gamut, whose hex would be its nearest sRGB color and not the wide color a window drawing a wide gamut shows. */
     public static function color(int $rgb, float $alpha = 1.0): string
     {
         if (($wide = WideColor::wide($rgb)) !== null) {

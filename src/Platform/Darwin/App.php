@@ -12,7 +12,7 @@ use RuntimeException;
 
 /**
  * NSApplication: its delegate, the run loop's turns and timers, and what
- * the app is in the Dock (mygo's darwin app.go and dock.go).
+ * the app is in the Dock.
  */
 final class App implements Platform\AppController
 {
@@ -37,14 +37,14 @@ final class App implements Platform\AppController
         // The dates the app shows are in the user's time zone, as a Go app's local time, whatever zone php.ini names (the developer's own, a server's UTC).
         date_default_timezone_set(ObjC::phpStr(ObjC::msg('p:', ObjC::msg('p:', ObjC::cls('NSTimeZone'), 'localTimeZone'), 'name')));
         // AppKit's AutoFill heuristics watch every text input client for contact and password fields, in a helper process
-        // ("AutoFill (App)") and with sync calls that cost CPU and stall scrolling (mygo's 23ac61d, 2317b80): myphp draws
+        // ("AutoFill (App)") and with sync calls that cost CPU and stall scrolling (the reference implementation's 23ac61d, 2317b80): myphp draws
         // its own fields, which never take those suggestions. macOS 26 reads the first, macOS 27 only the second.
         $no = ObjC::msg('p:b', ObjC::cls('NSNumber'), 'numberWithBool:', false);
         $defaults = ObjC::msg('p:pp', ObjC::cls('NSMutableDictionary'), 'dictionaryWithObject:forKey:', $no, ObjC::str('NSAutoFillHeuristicControllerEnabled'));
         ObjC::msg('v:pp', $defaults, 'setObject:forKey:', $no, ObjC::str('NSAutoFillHeuristicsEnabled'));
         ObjC::msg('v:p', ObjC::msg('p:', ObjC::cls('NSUserDefaults'), 'standardUserDefaults'), 'registerDefaults:', $defaults);
         $this->ns = ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication');
-        Signals::quitOn($this->quit(...)); // SIGINT and SIGTERM quit as Quit does (mygo's quitOnSignals)
+        Signals::quitOn($this->quit(...)); // SIGINT and SIGTERM quit as Quit does
         ObjC::msg('b:l', $this->ns, 'setActivationPolicy:', self::policy($policy));
         $b = $this->b;
         ObjC::defineClass('MyPHPAppDelegate', 'NSObject', [
@@ -69,7 +69,7 @@ final class App implements Platform\AppController
             }],
             'applicationWillTerminate:' => ['v@:@', 'v(ppp)', fn($self, $cmd, $note) => $h->terminating()],
             'localeChanged:' => ['v@:@', 'v(ppp)', fn($self, $cmd, $note) => $h->localeChanged()],
-            'displayOptionsChanged:' => ['v@:@', 'v(ppp)', fn($self, $cmd, $note) => $h->themeChanged()], // Reduce Motion, Increase Contrast turned on or off, as mygo's preferences change
+            'displayOptionsChanged:' => ['v@:@', 'v(ppp)', fn($self, $cmd, $note) => $h->themeChanged()], // Reduce Motion, Increase Contrast turned on or off, as the reference implementation's preferences change
             'applicationDidFinishLaunching:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $note) use ($b, $h) {
                 $center = ObjC::msg('p:', ObjC::cls('NSNotificationCenter'), 'defaultCenter');
                 ObjC::msg('v:pppp', $center, 'addObserver:selector:name:object:', $self, ObjC::sel('localeChanged:'), ObjC::str('NSCurrentLocaleDidChangeNotification'), null);
@@ -244,7 +244,7 @@ final class App implements Platform\AppController
 
     private static bool $warned = false;
 
-    /** +dataStoreForIdentifier: of the session's UUID (macOS 14), else, and for an ephemeral one, +nonPersistentDataStore (mygo's darwin NewDataStore). */
+    /** +dataStoreForIdentifier: of the session's UUID (macOS 14), else, and for an ephemeral one, +nonPersistentDataStore. */
     public function newDataStore(Platform\DataStoreOptions $opts): Platform\DataStore
     {
         $cls = ObjC::cls('WKWebsiteDataStore');
@@ -297,7 +297,7 @@ final class App implements Platform\AppController
         return ContentRuleStore::compile($identifier, $rules, fn(string $name): bool => \MyPHP\ContentRules::stale($id, $identifier, $name));
     }
 
-    /** The shared document controller's, as Electron does: AppKit lists them in the Dock menu (mygo's). */
+    /** The shared document controller's, as Electron does: AppKit lists them in the Dock menu. */
     public function addRecentDocument(string $path): void
     {
         $url = ObjC::msg('p:p', ObjC::cls('NSURL'), 'fileURLWithPath:', ObjC::str($path));

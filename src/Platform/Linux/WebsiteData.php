@@ -12,7 +12,7 @@ use RuntimeException;
 use MyPHP\Native\Mem;
 
 /**
- * What pages store, over WebKitGTK (mygo's linux session.go, cookies.go
+ * What pages store, over WebKitGTK (the reference implementation's linux session.go, cookies.go
  * and content_rules.go): sessions' web contexts, the cookies of a
  * context's WebKitCookieManager as libsoup's SoupCookies, the data its
  * WebKitWebsiteDataManager clears, and content rules compiled into
@@ -26,7 +26,7 @@ final class WebsiteData
 {
     /** WEBKIT_COOKIE_PERSISTENT_STORAGE_SQLITE */
     private const SQLITE = 1;
-    /** WebKitWebsiteDataTypes by SiteData kind (mygo's websiteDataTypes); WEBKIT_WEBSITE_DATA_ALL. */
+    /** WebKitWebsiteDataTypes by SiteData kind; WEBKIT_WEBSITE_DATA_ALL. */
     private const TYPES = [SiteData::COOKIES => 1 << 8, SiteData::LOCAL_STORAGE => 1 << 3 | 1 << 4, SiteData::INDEXED_DB => 1 << 5 | 1 << 6,
         SiteData::CACHES => 1 << 0 | 1 << 1 | 1 << 2 | 1 << 13, SiteData::SERVICE_WORKERS => 1 << 12];
     private const ALL = (1 << 14) - 1;
@@ -42,7 +42,7 @@ final class WebsiteData
     /**
      * Keeps the default context's cookies in cookies.sqlite of the app's
      * user data directory, as macOS keeps its: WebKitGTK keeps them in
-     * memory unless told where (mygo's persistCookies). WebKit::ffi() calls
+     * memory unless told where. WebKit::ffi() calls
      * it once WebKitGTK loaded, before any page loads.
      */
     public static function persistCookies(): void
@@ -52,7 +52,7 @@ final class WebsiteData
             App::path(PathName::UserData) . '/cookies.sqlite', self::SQLITE);
     }
 
-    /** A web context with a website data manager of its own (mygo's linux NewDataStore), its cookies kept in its data directory. */
+    /** A web context with a website data manager of its own, its cookies kept in its data directory. */
     public static function newStore(Platform\DataStoreOptions $o): DataStore
     {
         $f = WebKit::ffi();
@@ -82,7 +82,7 @@ final class WebsiteData
         return $store instanceof DataStore ? $store->ctx : WebKit::ffi()->webkit_web_context_get_default();
     }
 
-    /** Clears the data of $types (SiteData bits) of $store's context (mygo's ClearBrowsingData). */
+    /** Clears the data of $types (SiteData bits) of $store's context. */
     public static function clear(?Platform\DataStore $store, int $types): void
     {
         $f = WebKit::ffi();
@@ -99,7 +99,7 @@ final class WebsiteData
             fn($source, $res) => self::check('clearing data', fn($err) => $f->webkit_website_data_manager_clear_finish($source, $res, $err)));
     }
 
-    /** Every cookie of $store (mygo's ListCookies). @return list<Cookie> */
+    /** Every cookie of $store. @return list<Cookie> */
     public static function cookies(?Platform\DataStore $store): array
     {
         $out = [];
@@ -139,7 +139,7 @@ final class WebsiteData
             (bool)$f->soup_cookie_get_secure($c), (bool)$f->soup_cookie_get_http_only($c), $same === false ? '' : $same);
     }
 
-    /** Adds $c, normalized, to $store's cookies (mygo's SetCookie). */
+    /** Adds $c, normalized, to $store's cookies. */
     public static function setCookie(?Platform\DataStore $store, Cookie $c): void
     {
         $f = WebKit::ffi();
@@ -164,7 +164,7 @@ final class WebsiteData
         }
     }
 
-    /** Deletes the stored cookie of the key: libsoup deletes the one of the same name, path and value, which the key lacks (mygo's DeleteCookie). */
+    /** Deletes the stored cookie of the key: libsoup deletes the one of the same name, path and value, which the key lacks. */
     public static function deleteCookie(?Platform\DataStore $store, string $name, string $domain, string $path): void
     {
         $f = WebKit::ffi();
@@ -195,7 +195,7 @@ final class WebsiteData
     /**
      * The WebKitUserContentFilter kept as $identifier, else one compiled
      * from $rules and kept, after which $id's filters of other rules go
-     * (mygo's compileContentRules): its reference kept for good, as a page
+     *: its reference kept for good, as a page
      * may apply it at any time. The store is in the app's user data
      * directory, content-rules.
      */

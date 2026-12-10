@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** Counts a text: its bytes, runes, UTF-16 units and newlines (mygo's rope.Summary). */
+/** Counts a text: its bytes, runes, UTF-16 units and newlines. */
 final class Summary
 {
     public function __construct(public readonly int $bytes = 0, public readonly int $runes = 0, public readonly int $units = 0, public readonly int $lines = 0) {}

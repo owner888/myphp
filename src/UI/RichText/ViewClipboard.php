@@ -6,7 +6,7 @@ namespace MyPHP\UI\RichText;
 use MyPHP\Transfer\{Data, Format, FormatUnavailable, Item, Representation};
 
 /**
- * Copying and pasting rich text (mygo's richtext clipboard.go): the
+ * Copying and pasting rich text: the
  * editor's own format, HTML and plain text out; the richest of those,
  * RTF, Markdown or plain text in.
  *
@@ -14,7 +14,7 @@ use MyPHP\Transfer\{Data, Format, FormatUnavailable, Item, Representation};
  */
 trait ViewClipboard
 {
-    /** $t as the clipboard takes it: in the format of the editor, as HTML and as plain text (mygo's clipboardData). */
+    /** $t as the clipboard takes it: in the format of the editor, as HTML and as plain text. */
     public static function clipboardData(Text $t): Data
     {
         return new Data(new Item(

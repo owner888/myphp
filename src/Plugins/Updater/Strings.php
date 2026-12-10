@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Updater;
 
 /**
- * The texts of the update window in one language (mygo's updater.Strings).
+ * The texts of the update window in one language.
  * The plugin has them in English, Chinese (zh-Hans, zh-Hant), Dutch,
  * French, German, Italian, Japanese, Korean, Polish, Portuguese (pt-BR),
  * Russian, Spanish, Turkish and Ukrainian, and Options::$strings changes

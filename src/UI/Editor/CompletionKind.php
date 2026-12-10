@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** What a completion is (mygo's editor.CompletionKind), which its icon shows. */
+/** What a completion is, which its icon shows. */
 enum CompletionKind: int
 {
     case CompletionText = 0;

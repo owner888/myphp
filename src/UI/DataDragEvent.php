@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 use MyPHP\Transfer\{Data, Offer, Operation};
 
 /**
- * A native drag over a window, or dropped on it (mygo's platform
+ * A native drag over a window, or dropped on it (the reference implementation's platform
  * DataDragEvent): what it offers, the key of a drag of this process and,
  * for a live one, its value and data. The content answers with the effect
  * and the formats it takes ($operation, $formats); the bytes of those are

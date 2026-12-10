@@ -1,6 +1,6 @@
 <?php
-// Mayoi is a little survivor game in native UI (mygo's examples/mayoi), a
-// fan game after the anime BanG Dream! It's MyGO!!!!!. Tomori, lost, holds
+// Mayoi is a little survivor game in native UI, a
+// fan game after the anime BanG Dream!. Tomori, lost, holds
 // out on a street at night against stage fright (static, crows and
 // shadows) for as long as she can. She sings on her own, at the nearest of
 // it; the player walks her and picks up the stones it leaves, which she
@@ -44,7 +44,7 @@ const KINDS = [
     KIND_SHADOW => ['hp' => 7, 'speed' => 30, 'radius' => 6, 'stones' => 5],
 ];
 
-// The band, after MyGO!!!!!'s: Tomori sings, Anon plays guitar, Soyo the bass, Rāna lead guitar and Taki the drums.
+// The band, after the anime's: Tomori sings, Anon plays guitar, Soyo the bass, Rāna lead guitar and Taki the drums.
 const VOCALIST = 0;
 const GUITARIST = 1;
 const BASSIST = 2;
@@ -1397,10 +1397,10 @@ function shr64(int $n, int $s): int
     return ($n >> $s) & (PHP_INT_MAX >> ($s - 1));
 }
 
-/** The street's tile at ($x, $y): paving, here and there sakura petals, a crack or a drain, where mygo's hash puts them. */
+/** The street's tile at ($x, $y): paving, here and there sakura petals, a crack or a drain, where the reference implementation's hash puts them. */
 function tileAt(int $x, int $y): int
 {
-    // mygo's constants, 0x9e3779b97f4a7c15, 0xc2b2ae3d27d4eb4f and 0xbf58476d1ce4e5b9, as the signed ints of their bits.
+    // the reference implementation's constants, 0x9e3779b97f4a7c15, 0xc2b2ae3d27d4eb4f and 0xbf58476d1ce4e5b9, as the signed ints of their bits.
     $n = mul64($x, -7046029254386353131) ^ mul64($y, -4417276706812531889);
     $n = mul64($n ^ shr64($n, 31), -4658895280553007687);
     $n ^= shr64($n, 27);
@@ -1714,7 +1714,7 @@ final class Mayoi extends Game
         center($p, $cx, $cy - 6, '迷子でもいい、前へ進め', 15, PINK);
         center($p, $cx, $cy + 18, 'Hold out against stage fright, gather stones, and find your band.', 14, MUTED);
         if ((int)($this->steps / 30) % 2 === 0) { center($p, $cx, $cy + 60, 'Click or press Space to start', 17, GOLD, 700); }
-        center($p, $cx, $r[1] + $r[3] - 34, 'A MyGO!!!!! fan game · WASD or arrows walk · Esc pauses · M music · gamepads too', 12, MUTED);
+        center($p, $cx, $r[1] + $r[3] - 34, 'A BanG Dream! fan game · WASD or arrows walk · Esc pauses · M music · gamepads too', 12, MUTED);
     }
 
     private function drawChoices(Painter $p, array $r): void

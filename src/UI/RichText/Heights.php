@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\RichText;
 
 /**
- * Sums the heights of the paragraphs of an editor (mygo's richtext
+ * Sums the heights of the paragraphs of an editor (the reference implementation's richtext
  * heights), measured as they are laid out and estimated for the others, in
  * two Fenwick trees: the heights measured, and how many are not, which the
  * estimate multiplies. The top of a paragraph, and the paragraph at a

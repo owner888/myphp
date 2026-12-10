@@ -1,5 +1,5 @@
 <?php
-// The catalogs' checks and accessors (mygo's internal/i18ngen tests): the
+// The catalogs' checks and accessors: the
 // golden catalog of an app (tests/i18n/app) loads with its warnings, its
 // keys' parameters, the PHP class it generates says its messages, the
 // TypeScript module is tests/i18n/app/locales.ts (MYPHP_UPDATE=1 rewrites

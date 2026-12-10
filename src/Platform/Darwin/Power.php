@@ -8,7 +8,7 @@ use MyPHP\Native\ObjC;
 use MyPHP\Platform;
 use MyPHP\Native\Mem;
 
-/** NSWorkspace's sleep and wake, the screen's lock, NSProcessInfo's activities and IOKit's power sources (mygo's darwin power.go). */
+/** NSWorkspace's sleep and wake, the screen's lock, NSProcessInfo's activities and IOKit's power sources. */
 final class Power implements Platform\Power
 {
     private const NOTIFICATIONS = [

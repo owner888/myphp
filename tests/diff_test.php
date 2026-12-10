@@ -1,5 +1,5 @@
 <?php
-// The line diff (mygo's internal/diff tests): hunks apply, blocks slide as
+// The line diff: hunks apply, blocks slide as
 // git's indent heuristic places them, the histogram anchors on rare lines
 // and Myers's cost limit keeps unrelated texts quick.
 declare(strict_types=1);

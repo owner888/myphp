@@ -7,7 +7,7 @@ use Closure;
 use RuntimeException;
 
 /**
- * The locale model, as mygo's locale.go: the one language the app shows,
+ * The locale model, as the reference implementation's locale.go: the one language the app shows,
  * which its own texts, MyPHP's controls and menus all follow, and the
  * regional formats, which are a setting of their own. The app's language
  * is the user's preferred languages, or the language the app chose for
@@ -125,7 +125,7 @@ final class Locales
         return self::$shown;
     }
 
-    /** The language the app saved, where the system keeps it or in the file "locale" of App::path(UserData) (mygo's savedLocale). */
+    /** The language the app saved, where the system keeps it or in the file "locale" of App::path(UserData). */
     private static function savedLocale(): string
     {
         $tag = App::backend()->app()->savedLocale();
@@ -136,7 +136,7 @@ final class Locales
         return is_file($path) ? trim((string)file_get_contents($path)) : '';
     }
 
-    /** Keeps the language the app chose, '' for none, where the system keeps it or in the file; a failure to write keeps what was saved (mygo's saveLocale, writeLocaleFile). */
+    /** Keeps the language the app chose, '' for none, where the system keeps it or in the file; a failure to write keeps what was saved (the reference implementation's saveLocale, writeLocaleFile). */
     private static function saveLocale(string $tag): void
     {
         if (App::backend()->app()->saveLocale($tag)) {

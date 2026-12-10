@@ -36,7 +36,6 @@ DisclosureGroup, as SwiftUI's: $title, and its content shown while expanded: $is
 - `public function textInputSuggestions(array $suggestions): static;` — What the field suggests as the user types, those holding what is typed, chosen with the arrows and Return, as SwiftUI's textInputSuggestions. @param list<string> $suggestions
 
 ## `MyPHP\Dialog` (`src/Dialog.php:11`)
-System dialogs, as mygo's Dialog module: open and save panels and message boxes. With a parent window they show as its sheet, otherwise app-modal; either way the call returns when the dialog closes.
 - `public static function error(string $title, string $content): void;`
 - `public static function login(?Window $window, string $prompt, string $detail, string $user, string $password): ?array;`
 - `public static function message(MessageOptions $o): MessageResult;`

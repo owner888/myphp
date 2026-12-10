@@ -1,5 +1,5 @@
 <?php
-// The size of a window that takes its page's content's (mygo's
+// The size of a window that takes its page's content's (the reference implementation's
 // TestFitContentDIPs, TestFitContentScrollbars): the content's CSS pixels
 // at the page's zoom, a fraction of a pixel taking one, within the limits,
 // the scrollbars' room where the content needs them. Windows resizing are

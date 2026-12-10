@@ -6,7 +6,7 @@ namespace MyPHP\Native;
 use MyPHP\{App, ContextMenuEvent, Menu, MenuItem};
 
 /**
- * A page's context menu (mygo's context_menu.go and darwin
+ * A page's context menu (the reference implementation's context_menu.go and darwin
  * context_menu.go): WebKit builds its NSMenu and pops it up over the web
  * view, which AppKit tells the view as -[NSView willOpenMenu:withEvent:]
  * before the menu shows. MyPHP describes the menu there as a Menu of
@@ -57,7 +57,7 @@ final class ContextMenus
     /**
      * The name of an item of WebKit's menu: MyPHP's for the items other
      * platforms have, else WebKit's identifier, else by WebKit's tag or
-     * AppKit's action; "" for an item that has none (mygo's
+     * AppKit's action; "" for an item that has none (the reference implementation's
      * contextItemName).
      */
     public static function name(string $identifier, string $action, int $tag): string
@@ -70,7 +70,7 @@ final class ContextMenus
 
     /**
      * Drops the separators of a menu shown that would start or end it, or
-     * follow another, as the items removed between them leave (mygo's
+     * follow another, as the items removed between them leave (the reference implementation's
      * TidySeparators), in its submenus too.
      * @param list<MenuItem> $items @return list<MenuItem>
      */
@@ -97,7 +97,7 @@ final class ContextMenus
     /**
      * Whether $items show the web view's items as they were ($was, by
      * number: [label, enabled, checked, accelerator, submenu numbers]), which
-     * the web view then shows itself (mygo's sameItems).
+     * the web view then shows itself.
      * @param list<MenuItem> $items @param list<int> $numbers @param array<int, array{0: string, 1: bool, 2: bool, 3: string, 4: ?list<int>}> $was
      */
     public static function same(array $items, array $numbers, array $was): bool
@@ -114,7 +114,7 @@ final class ContextMenus
         return true;
     }
 
-    /** Drops the web view's items shown already from $items and their submenus: a native item is in one place at most (mygo's onceEach). @param list<MenuItem> $items @param array<int, true> $shown @return list<MenuItem> */
+    /** Drops the web view's items shown already from $items and their submenus: a native item is in one place at most. @param list<MenuItem> $items @param array<int, true> $shown @return list<MenuItem> */
     public static function onceEach(array $items, array &$shown): array
     {
         $kept = [];
@@ -134,7 +134,7 @@ final class ContextMenus
      * viewport, is that of a menu the pointer opened at ($px, $py) points
      * of the web view, at the page's $zoom, rounded to whole ones maybe; a
      * menu the keyboard opened ($pointer false) takes the latest event
-     * (mygo's contextTarget.of).
+     *.
      */
     public static function recordOf(float $x, float $y, bool $pointer, float $px, float $py, float $zoom): bool
     {
@@ -210,7 +210,7 @@ final class ContextMenus
 
     /**
      * Fills $menu, emptied, with $items: WebKit's, as the listeners changed
-     * them, and the app's (mygo's contextFill.fill).
+     * them, and the app's.
      * @param list<MenuItem> $items @param list<mixed> $natives @param array<int, array{0: string, 1: bool, 2: bool, 3: string, 4: ?list<int>}> $was
      */
     public static function fill($menu, array $items, array $natives, array $was): void

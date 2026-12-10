@@ -1,5 +1,5 @@
 <?php
-// Farm is a little farming game in native UI (mygo's examples/farm): walk
+// Farm is a little farming game in native UI: walk
 // a farm with the keyboard, till the grass, plant seeds, water them and
 // harvest what grows, through a camera that follows you, as days turn to
 // night, with sound and music. The game plugin runs it, in fixed steps

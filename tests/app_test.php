@@ -1,5 +1,5 @@
 <?php
-// The app, its menus and its windows' state without AppKit (mygo's
+// The app, its menus and its windows' state without AppKit (the reference implementation's
 // app_test.go, menu_test.go, window_state_test.go, modules' events): the
 // quit sequence, the last window, directories, window state and its
 // store, menu items' radio groups and the zoom steps, events, the theme's
@@ -41,7 +41,7 @@ if (PHP_OS_FAMILY === 'Windows') {
 App::setPath(PathName::Downloads, '/tmp/dl');
 same('/tmp/dl', App::path(PathName::Downloads), 'setPath overrides');
 
-// Window state: as window-state.json keeps it, mygo's JSON; whether a frame shows on a display.
+// Window state: as window-state.json keeps it, the reference implementation's JSON; whether a frame shows on a display.
 $st = new WindowState(10, 20, 800, 600, maximized: true);
 same(['x' => 10, 'y' => 20, 'width' => 800, 'height' => 600, 'maximized' => true], $st->toArray(), 'the state\'s JSON');
 check(WindowState::fromArray(['x' => 1, 'y' => 2, 'w' => 3, 'h' => 4]) === null, 'the old shape is no state');
@@ -98,7 +98,7 @@ $heard = [];
 App::onNotificationClick(function (string $id) use (&$heard): void { $heard[] = "app $id"; });
 Notification::clicked('earlier-run');
 same(['app earlier-run'], $heard, 'one of an earlier run reaches the app');
-// A sender (mygo's dc7d966): copied with the options, named by the title when it has no name of its own.
+// A sender: copied with the options, named by the title when it has no name of its own.
 $sender = new \MyPHP\NotificationSender('user:ada', '', 'png');
 $opts = new \MyPHP\NotificationOptions('Ada', 'See you at noon', 'Lunch', 'message:7', group: 'conversation:3', sender: $sender);
 $n = new Notification($opts);

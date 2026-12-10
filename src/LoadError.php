@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** Why a page failed to load, given to its 'didFailLoad' listeners (mygo's LoadError): WebKit's error code and description. */
+/** Why a page failed to load, given to its 'didFailLoad' listeners: WebKit's error code and description. */
 final class LoadError extends \RuntimeException
 {
     public function __construct(

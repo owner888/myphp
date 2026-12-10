@@ -7,7 +7,7 @@ use Closure;
 use FFI\CData;
 
 /**
- * D-Bus through GDBus (mygo's linux system.go bus, dbusCall): synchronous
+ * D-Bus through GDBus (the reference implementation's linux system.go bus, dbusCall): synchronous
  * method calls on the session or system bus, their parameters written in
  * GVariant's text format, and signals subscribed to.
  */

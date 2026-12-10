@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Markdown\Parser;
 
 /**
- * Where the bytes of a block's content are in the source (mygo's
+ * Where the bytes of a block's content are in the source (the reference implementation's
  * sourceMap): content joined from lines looks an offset up by halving, so
  * that the offsets of all the inlines of a paragraph of many lines take
  * n log n time, not quadratic.

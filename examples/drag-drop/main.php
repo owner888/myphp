@@ -1,6 +1,6 @@
 <?php
 // Drag-drop exchanges notes, text, URLs and files between two native UI
-// windows and other applications (mygo's examples/drag-drop). Hold Option
+// windows and other applications. Hold Option
 // to ask for a copy, Command for a move. A note is plain text, and JSON
 // made only when a destination asks for it, which the receiver decodes:
 // so it travels to another instance of the app too. The source removes

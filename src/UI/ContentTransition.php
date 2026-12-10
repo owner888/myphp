@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * How a node's content changes (Node::contentTransition, mygo's
+ * How a node's content changes (Node::contentTransition, the reference implementation's
  * ContentTransition): its text, its icon, or its picture. By default, the
  * old content fades out as the new fades in; an icon shrinks away as the
  * new grows in, as SwiftUI's replace symbol effect. $numeric rolls the

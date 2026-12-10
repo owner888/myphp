@@ -9,7 +9,7 @@ use MyPHP\Platform;
 use MyPHP\Platform\AppHandler;
 
 /**
- * The network's state (mygo's windows network.go): the system's
+ * The network's state: the system's
  * connectivity hint, what the Network Connectivity Status Indicator found
  * out on every interface (Windows 10 2004 and later; an older Windows does
  * not tell, so the connection is taken to work, unmetered, as the browsers
@@ -43,7 +43,7 @@ final class Network implements Platform\Network
     }
 
     /**
-     * The hint as macOS and Linux report theirs (mygo's networkStatus):
+     * The hint as macOS and Linux report theirs:
      * online beyond the computer, which local access, internet access and
      * one behind a captive portal are, and an unknown level is taken to be,
      * no connectivity and a hidden network not; metered as Microsoft's

@@ -9,7 +9,7 @@ use MyPHP\Platform;
 use MyPHP\Native\Mem;
 
 /**
- * NSOpenPanel, NSSavePanel and NSAlert (mygo's darwin dialog.go): with a
+ * NSOpenPanel, NSSavePanel and NSAlert: with a
  * parent window they show as its sheet, otherwise app-modal; either way
  * the call returns when the dialog closes.
  */
@@ -125,7 +125,7 @@ final class Dialogs implements Platform\Dialogs
      * @internal an NSAlert of $buttons, retained: Return activates
      * $default's (none for -1), no other a key of its own, as Escape is
      * runAlert's; $destructive's are set apart, on macOS 11 and later
-     * (mygo's newAlert). @param string[] $buttons @param int[] $destructive
+     *. @param string[] $buttons @param int[] $destructive
      */
     public static function alert(string $type, string $message, string $detail, array $buttons, int $default, array $destructive = []): mixed
     {
@@ -148,7 +148,7 @@ final class Dialogs implements Platform\Dialogs
         return $alert;
     }
 
-    /** Runs $alert as run() does, Escape and Cmd+. activating its button $cancel (none for -1), also when it is the default, which takes Return as its key (mygo's runAlert). */
+    /** Runs $alert as run() does, Escape and Cmd+. activating its button $cancel (none for -1), also when it is the default, which takes Return as its key. */
     private static function runAlert($alert, ?Window $parent, int $cancel): int
     {
         $win = Mem::addr(ObjC::msg('p:', $alert, 'window'));
@@ -191,7 +191,7 @@ final class Dialogs implements Platform\Dialogs
     /**
      * @internal an alert with a text field, as $window's sheet (app-modal
      * without one): the text, or null when canceled. A page's prompt()
-     * (mygo's jsPrompt) is $prompt alone; IINA's quickPromptPanel has
+     * is $prompt alone; IINA's quickPromptPanel has
      * $detail under it and $check, what is wrong with the text ('' when
      * nothing), shown under the field as it is typed, OK disabled while
      * it is anything.
@@ -265,7 +265,7 @@ final class Dialogs implements Platform\Dialogs
         return $got;
     }
 
-    /** @internal a page's file input: files, folders too with $dirs, several with $multiple, as $window's sheet; null when canceled (mygo's jsFileInput) @return ?list<string> */
+    /** @internal a page's file input: files, folders too with $dirs, several with $multiple, as $window's sheet; null when canceled @return ?list<string> */
     public function chooseForPage(Window $window, bool $multiple, bool $dirs): ?array
     {
         $panel = ObjC::msg('p:', ObjC::cls('NSOpenPanel'), 'openPanel');

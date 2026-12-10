@@ -9,7 +9,7 @@ use MyPHP\Native\Mem;
 
 /**
  * A web view in native UI on macOS: the page's WKWebView in a flipped clip
- * view of the window's content view, under the native view (mygo's darwin
+ * view of the window's content view, under the native view (the reference implementation's darwin
  * surface web views).
  */
 final class WebView implements Platform\WebView
@@ -48,7 +48,7 @@ final class WebView implements Platform\WebView
         ObjC::msg('b:p', $this->host->ns, 'makeFirstResponder:', $this->page->handle());
     }
 
-    /** Through the window's key view loop (mygo's TabInto). */
+    /** Through the window's key view loop. */
     public function tabInto(bool $back): void
     {
         $content = $this->host->contentView();

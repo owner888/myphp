@@ -1,5 +1,5 @@
 <?php
-// Transitions (mygo's transition_test.go and transition_motion_test.go):
+// Transitions:
 // nodes moving and resizing from where the last frame showed them, coming
 // in and going out, their colors, springs and delays, matched nodes, and
 // what less motion and a resized window do, on a clock the test sets.
@@ -9,7 +9,7 @@ namespace MyPHP\Tests;
 
 use MyPHP\UI\{Animation, Context, Easing, ElementTransition, Node, TransitionMotion};
 
-/** A harness whose frames happen at $now, nanoseconds, that the test moves on (mygo's clockTester). */
+/** A harness whose frames happen at $now, nanoseconds, that the test moves on. */
 function clockTester(\Closure $view, ?int &$now, float $w, float $h): Headless
 {
     $now = 1_000_000 * 1_000_000_000;
@@ -329,7 +329,7 @@ $instant = false; $target = 0.0;
 later($t, $now, 10);
 check($value != 0, 'with animations again, the value moves');
 
-// A route change shows the colors of what comes at once (mygo's 1549ce9): a node coming back is not eased from the color of the one that held its place.
+// A route change shows the colors of what comes at once: a node coming back is not eased from the color of the one that held its place.
 $color = 0x3478f6;
 $t = clockTester(function (Context $c) use (&$color, $lin) {
     $c->transition($c->column()->size(100, 40)->background($color)->label('btn'), new ElementTransition(1.0, $lin, colors: true));
@@ -341,7 +341,7 @@ $t->rt->forgetColors(); // as a page comes
 $color = 0x222222; later($t, $now, 16);
 same(0x222222, $t->byLabel('btn')->color, 'after a route change: its color at once');
 
-// Siblings leaving together keep their order (mygo's de135d4): C came first, A and B before it later; all three go, their copies A, B, C.
+// Siblings leaving together keep their order: C came first, A and B before it later; all three go, their copies A, B, C.
 $rows = ['C'];
 $t = clockTester(function (Context $c) use (&$rows, $lin) {
     $c->column()->label('list');

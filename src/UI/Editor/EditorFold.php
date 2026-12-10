@@ -5,7 +5,7 @@ namespace MyPHP\UI\Editor;
 
 /**
  * Folding, as Zed falls back to without a syntax tree and VS Code does
- * (mygo's fold.go): a line ending with an opening bracket folds the lines
+ *: a line ending with an opening bracket folds the lines
  * up to the one with its closing bracket, which stays; another folds the
  * lines indented more than it after it, but blank lines at the end. A run
  * of imports, as the language's imports find them, folds as one.
@@ -48,7 +48,7 @@ trait EditorFold
      * them: the lines the language's imports match, the lines in brackets
      * of each, and the blank lines between; null unless $line starts a run
      * of more than one import. One alone, as Go's import (, folds by its
-     * brackets (mygo's importsEnd).
+     * brackets.
      */
     public function importsEnd(int $line): ?int
     {

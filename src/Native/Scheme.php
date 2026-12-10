@@ -7,7 +7,7 @@ use Closure;
 use MyPHP\{App, Logger, Protocol, ProtocolRequest, ProtocolResponse};
 
 /**
- * Serving the requests of custom schemes (mygo's protocol.go): the
+ * Serving the requests of custom schemes: the
  * handler's response to the WebKit task, its body in chunks (a string cut
  * in 256 KiB pieces, an iterable's chunks a run loop turn apart), the CORS
  * headers that let the app's own pages read other schemes, files with

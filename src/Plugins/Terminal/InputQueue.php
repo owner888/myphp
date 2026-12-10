@@ -7,7 +7,7 @@ use Closure;
 use MyPHP\Plugins\Terminal\Pty\Pty;
 
 /**
- * Writes what is typed to the program in order (mygo's inputQueue), as
+ * Writes what is typed to the program in order, as
  * much as it takes at each turn of the poll: a program that does not read
  * its input must not block the terminal, which answers its queries.
  *

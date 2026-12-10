@@ -1,5 +1,5 @@
 <?php
-// The code editor as a user drives it (mygo's editor_test.go): typing,
+// The code editor as a user drives it: typing,
 // brackets, indentation, carets and selections, lines, undo, the
 // clipboard, input methods, finding, folding and words.
 declare(strict_types=1);
@@ -94,7 +94,7 @@ $ed = (fn() => $this->ed)->call($ct->st);
 check($ed->scrollX > 0, 'dragging the horizontal scroll bar scrolls');
 $ct->want('|' . str_repeat('x', 200), 'and selects nothing');
 
-// The scroll bar's thumb shows while the pointer is over the editor, as a scroll container's does, and not otherwise, and over no track (mygo's TestCodeEditorScrollbarOnHover).
+// The scroll bar's thumb shows while the pointer is over the editor, as a scroll container's does, and not otherwise, and over no track.
 $ct = $editor('go', "|package main\n\nfunc main() {}\n");
 $x = 600 - Editor::SCROLLBAR_WIDTH / 2;
 $thumb = fn(): bool => $ct->pixel($x, 5) !== $ct->pixel($x - Editor::SCROLLBAR_WIDTH, 5);
@@ -308,7 +308,7 @@ $h->type('¡');
 same('¡hello world', (string)$buf, 'typed in one editor');
 same([8, 13], [$b->selection()->start(), $b->selection()->end()], 'the other editor\'s selection moves with the text');
 
-// A run of imports folds as one, as the language writes them; one alone by its brackets; not in strings or comments (mygo's TestCodeEditorFoldImports).
+// A run of imports folds as one, as the language writes them; one alone by its brackets; not in strings or comments.
 foreach ([
     ['go', "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n)\n\nfunc main() {}", [[2, 4]]],
     ['go', "package main\n\nimport \"fmt\"\nimport (\n\t\"os\"\n)\n\nfunc main() {}", [[2, 5]]],
@@ -329,7 +329,7 @@ foreach ([
 $ct = new EditorTest('javascript', "import a from 'a'\nimport b from 'b'\nimport c from 'c'\n\nf(a, b, c)");
 same([true, false], (fn() => [$this->ed->foldable(0), $this->ed->foldable(1)])->call($ct->st), "the gutter marks a run of imports' first line alone");
 
-// Text backgrounds fill their bytes where the editor lays them out, across wrapped rows, and nothing past the text (mygo's TestTextBackgrounds).
+// Text backgrounds fill their bytes where the editor lays them out, across wrapped rows, and nothing past the text.
 $blueQuads = function (\MyPHP\UI\DisplayList $l): array {
     $out = [];
     for ($i = 0; $i < $l->n; $i++) {
@@ -359,7 +359,7 @@ $ct->st->textBackgrounds = [new \MyPHP\UI\Editor\TextBackground(140, 400, [0x000
 $ct->h->frame();
 check(count($blueQuads($ct->h->paint())) === 2, 'textBackgrounds: a range past the text cut to it (the end of the long line, z), one beyond it nothing');
 
-// The scroll in points, and where lines start (mygo's ScrollY, SetScrollY, LineTop).
+// The scroll in points, and where lines start (the reference implementation's ScrollY, SetScrollY, LineTop).
 $ct = new EditorTest('', str_repeat("line\n", 300));
 $lh = $edOf($ct->st)->view->lineHeight;
 same([0.0, 10 * $lh, 300 * $lh], [$ct->st->lineTop(0), $ct->st->lineTop(10), $ct->st->lineTop(300)], 'lineTop: the lines one under the other');
@@ -367,7 +367,7 @@ $ct->st->setScrollY(20 * $lh);
 $ct->h->frame();
 same(20 * $lh, $ct->st->scrollY(), 'setScrollY scrolls the lines');
 
-// An editor as high as its lines, in a scroll view, shows its caret as it takes the focus, not its first line (mygo's TestFitContentFocusRevealsCaret).
+// An editor as high as its lines, in a scroll view, shows its caret as it takes the focus, not its first line.
 $st = new \MyPHP\UI\Editor\State(new \MyPHP\UI\Editor\Buffer(str_repeat("line\n", 300)));
 $st->fitContent = true;
 $sv = null; $edNode = null;
@@ -387,7 +387,7 @@ $top = 400 + $st->lineTop(200);
 $y = $sv->scroll->y;
 check($st->focused() && $y <= $top && $y + 400 >= $top + $edOf($st)->view->lineHeight, "focused, the view scrolled to $y, showing the caret at $top");
 
-// Tokens whose style is bold or italic paint, measure and are hit in those faces (mygo's TestCodeEditorTokenFaces): carets and hits find the same places across the runs of faces, on one row and on a line wrapped into rows measured before they are painted.
+// Tokens whose style is bold or italic paint, measure and are hit in those faces: carets and hits find the same places across the runs of faces, on one row and on a line wrapped into rows measured before they are painted.
 (function () {
     $line = 'plain **strong** and *emph* téxt';
     $ct = new EditorTest('markdown', $line);

@@ -1,5 +1,5 @@
 <?php
-// Draggable nodes (mygo's draggable_test.go): following the pointer past a
+// Draggable nodes: following the pointer past a
 // few points, no click then; thrown to the nearest snap point at the
 // pointer's velocity; held by bounds, rubber-banded or rigid; caught
 // moving; at rest at once with less motion; in a transformed parent; with

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown\Parser;
 
-/** An inline while the inline parser builds the tree (mygo's inode). @internal */
+/** An inline while the inline parser builds the tree. @internal */
 final class InlineNode
 {
     public string $dest = '', $title = '';

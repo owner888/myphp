@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Loading;
 
-/** The order of blocks's blocks (mygo's loading.Sweep). */
+/** The order of blocks's blocks. */
 enum Sweep
 {
     /** From the top left corner to the bottom right one. */

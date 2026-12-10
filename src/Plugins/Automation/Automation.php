@@ -6,7 +6,7 @@ namespace MyPHP\Plugins\Automation;
 use MyPHP\{App, Plugin};
 
 /**
- * The automation plugin (mygo's plugins/automation): another process, an
+ * The automation plugin: another process, an
  * end-to-end test runner or an agent, drives the running app. It lists
  * its windows, reads what their native UI shows as the elements
  * assistive technology sees, acts on them, sends pointer, wheel, key and
@@ -31,7 +31,7 @@ final class Automation
     /** How often the socket is looked at for connections and requests, in seconds, and idle's windows. */
     public const POLL = 0.005;
 
-    /** The plugin (mygo's automation package, imported). */
+    /** The plugin (the reference implementation's automation package, imported). */
     public static function plugin(): Plugin
     {
         return new Plugin('automation', null, self::setup(...));

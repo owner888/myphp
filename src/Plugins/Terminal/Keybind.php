@@ -5,7 +5,7 @@ namespace MyPHP\Plugins\Terminal;
 
 /**
  * Binds a key, with exactly $mods held (Key::COMMAND…), to an action, as a
- * line of Ghostty's keybind option (mygo's terminal.Keybind): the view does
+ * line of Ghostty's keybind option: the view does
  * the action instead of sending the key to the program. Performable, as
  * Ghostty's performable: prefix, takes the key only when the action does
  * something; a key the action leaves goes on as if unbound.

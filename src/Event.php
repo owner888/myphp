@@ -6,7 +6,7 @@ namespace MyPHP;
 use InvalidArgumentException;
 
 /**
- * An event PHP sends to pages (mygo's Event): declare it once, with the PHP
+ * An event PHP sends to pages: declare it once, with the PHP
  * type of its payload, which the TypeScript client types
  * (`events.progress.on(p => ...)`):
  *
@@ -32,13 +32,13 @@ final class Event
         self::$declared[$name] = $payloadType;
     }
 
-    /** The event's name (mygo's Name). */
+    /** The event's name. */
     public function name(): string
     {
         return $this->name;
     }
 
-    /** Sends the event to the page of $w, or to the pages of its web views for a window showing native UI but untrusted ones (PageOptions::$untrusted; mygo's Emit). */
+    /** Sends the event to the page of $w, or to the pages of its web views for a window showing native UI but untrusted ones (PageOptions::$untrusted; the reference implementation's Emit). */
     public function emit(Window $w, mixed $payload = null): void
     {
         if ($w->isDestroyed()) {
@@ -49,7 +49,7 @@ final class Event
         }
     }
 
-    /** Sends the event to one page: a window's, or a web view's (mygo's EmitPage). */
+    /** Sends the event to one page: a window's, or a web view's. */
     public function emitPage(Page $p, mixed $payload = null): void
     {
         if ($p->isDestroyed()) {
@@ -58,7 +58,7 @@ final class Event
         $p->event($this->name, $payload);
     }
 
-    /** Sends the event to every window's page, and the web views' (mygo's Broadcast). */
+    /** Sends the event to every window's page, and the web views'. */
     public function broadcast(mixed $payload = null): void
     {
         foreach (Window::all() as $w) {

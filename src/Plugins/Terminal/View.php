@@ -10,7 +10,7 @@ use MyPHP\Transfer\Format;
 use MyPHP\UI\{Context, Menu, MenuItem, Node, Painter, Role, Runtime, TextInputClient, TextInputRange, TextInputSelection, TextState};
 
 /**
- * What a frame of the terminal needs from frame to frame (mygo's view):
+ * What a frame of the terminal needs from frame to frame:
  * the grid, the rows drawn, the encoders of keys and the mouse, an input
  * method's composition and the pointer's gestures. The terminal keeps it.
  *
@@ -64,7 +64,7 @@ final class View implements TextInputClient
     /** @var array{0: float, 1: float} the node's size in points, as the last paint had it */
     public array $size = [0.0, 0.0];
     /**
-     * The scroll bar (mygo's): the primary button drags it, held $barGrab
+     * The scroll bar: the primary button drags it, held $barGrab
      * points below the thumb's top; the pointer is over the bar, as of its
      * last move ($overBar) and of the last build ($barHover); the pointer
      * was over the terminal ($inView), which shows the bar.
@@ -94,7 +94,7 @@ final class View implements TextInputClient
     public array $caretCell = [0, 0];
     /** The primary button selects; a press went to the program, which gets the release too. */
     public bool $selecting = false, $reporting = false;
-    /** A Shift-click extends the selection there was, from its anchor, as it drags (mygo's extending). */
+    /** A Shift-click extends the selection there was, from its anchor, as it drags. */
     public bool $extending = false;
     /** @var array{0: float, 1: float} */
     public array $pointer = [0.0, 0.0];
@@ -133,7 +133,7 @@ final class View implements TextInputClient
         $this->blinkStart = hrtime(true);
     }
 
-    /** The view of $t as a frame builds it (mygo's View). */
+    /** The view of $t as a frame builds it. */
     public static function build(Context $c, Terminal $t): Node
     {
         $v = $t->v ??= new self($t);
@@ -161,7 +161,7 @@ final class View implements TextInputClient
     }
 
     /**
-     * The pointer over the grid, as Ghostty shows it (mygo's pointerShape):
+     * The pointer over the grid, as Ghostty shows it:
      * the shape the program asked for (OSC 22), the I-beam until it asks;
      * the arrow once it takes the mouse, and the I-beam again once it
      * leaves it, until it asks for another; and the I-beam while Shift is
@@ -180,7 +180,7 @@ final class View implements TextInputClient
         return self::cursorOf($asked === $this->modeOsc ? $this->modeShape : $asked);
     }
 
-    /** The pointer for a Ghostty pointer shape, as OSC 22 names them: the nearest one the system has, or the arrow (mygo's cursorOf). */
+    /** The pointer for a Ghostty pointer shape, as OSC 22 names them: the nearest one the system has, or the arrow. */
     private static function cursorOf(int $shape): \MyPHP\UI\Cursor
     {
         static $shapes = null;
@@ -263,7 +263,7 @@ final class View implements TextInputClient
 
     /**
      * Answers the programs' reads of the clipboard as the frame builds, in
-     * order, as an OSC 52 reply does not tell which read it answers (mygo's
+     * order, as an OSC 52 reply does not tell which read it answers (the reference implementation's
      * answerReads): those allowed served from the clipboard; one the app is
      * asked about, through Options::$onClipboardRequest or the terminal's
      * own prompt, holds back those after it.
@@ -313,7 +313,7 @@ final class View implements TextInputClient
         return true;
     }
 
-    /** Answers $r with what the clipboard holds of what the program asked for, the text too, as an OSC 52 read asks for it alone, or with its refusal (mygo's finishRead). */
+    /** Answers $r with what the clipboard holds of what the program asked for, the text too, as an OSC 52 read asks for it alone, or with its refusal. */
     private function finishRead(VtTerminal $term, ClipboardRequest $r, bool $allow): void
     {
         if (!$allow || $this->services === null) {
@@ -365,7 +365,7 @@ final class View implements TextInputClient
         $this->services?->changed();
     }
 
-    /** Writes $s to the clipboard, and tells Options::$onCopy, by what copied it (mygo's copied). */
+    /** Writes $s to the clipboard, and tells Options::$onCopy, by what copied it. */
     private function writeClipboard(string $s, CopySource $by): void
     {
         if ($this->services !== null) { ($this->services->writeClipboard)($s); }
@@ -414,7 +414,7 @@ final class View implements TextInputClient
         return [$this->ox / $this->scale + $this->caretCell[0] * $cw, $this->oy / $this->scale + $this->caretCell[1] * $ch, $cw, $ch];
     }
 
-    // The terminal as the client of the system's input methods: the text is the composition alone, at the cursor; what they commit goes to the program as typed (mygo's TextCaret, InputText and InputCompose).
+    // The terminal as the client of the system's input methods: the text is the composition alone, at the cursor; what they commit goes to the program as typed (the reference implementation's TextCaret, InputText and InputCompose).
 
     private static function units(string $s): int { return TextState::utf16Index($s, strlen($s)); }
 

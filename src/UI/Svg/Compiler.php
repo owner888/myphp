@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Svg;
 
 /**
- * Compiles a document's elements into nodes, as mygo's internal/svg
+ * Compiles a document's elements into nodes, as the reference implementation's internal/svg
  * compiler: shapes with their paints resolved, groups, nested svg, use
  * and symbol elements, gradients, clip paths and masks.
  */

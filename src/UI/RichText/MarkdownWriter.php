@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\RichText;
 
 /**
- * Writes a Text as Markdown (mygo's richtext markdown.go), for
+ * Writes a Text as Markdown, for
  * Text::markdown().
  *
  * @internal

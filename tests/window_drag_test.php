@@ -1,5 +1,5 @@
 <?php
-// A drag region's press moves the window (Native\WindowDrag, mygo's
+// A drag region's press moves the window (Native\WindowDrag, the reference implementation's
 // window_drag_test.go): the window server when the pointer has not moved
 // yet, myphp itself after a quick press and drag or when the window server
 // did not begin, and never both.

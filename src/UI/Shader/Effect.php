@@ -5,7 +5,7 @@ namespace MyPHP\UI\Shader;
 
 use MyPHP\UI\{Image, Painter};
 
-/** A shader drawing an element in place of the element as it is (Node::effect), as Shader::effect returns (mygo's Effect). */
+/** A shader drawing an element in place of the element as it is (Node::effect), as Shader::effect returns. */
 final class Effect
 {
     /** @internal Shader::effect makes it */

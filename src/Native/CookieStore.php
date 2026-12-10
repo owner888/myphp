@@ -8,7 +8,7 @@ use MyPHP\{App, Cookie};
 use RuntimeException;
 
 /**
- * The cookies of a website data store, a session's (mygo's darwin
+ * The cookies of a website data store, a session's (the reference implementation's darwin
  * cookies.go and session.go):
  * WKHTTPCookieStore, whose completion handlers come on the main thread;
  * each call turns the run loop until its handler ran (App::wait).
@@ -32,7 +32,7 @@ final class CookieStore
 
     /**
      * Removes the data of $types (SiteData bits) from WKWebsiteDataStore
-     * $data, whatever its age, and waits until WebKit is done (mygo's
+     * $data, whatever its age, and waits until WebKit is done (the reference implementation's
      * removeData): the WKWebsiteDataTypes of each kind this WebKit has.
      */
     public static function removeData($data, int $types): void

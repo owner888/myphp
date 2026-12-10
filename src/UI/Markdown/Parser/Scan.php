@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Markdown\Parser;
 
 /**
- * The scanners of Markdown's syntax (mygo's parser/scan.go), and the
+ * The scanners of Markdown's syntax, and the
  * character classes the parsers share: offsets are bytes, as the source's.
  */
 final class Scan
@@ -510,7 +510,7 @@ final class Scan
     /**
      * The entity or numeric character reference at $i, as &amp; or &#35;:
      * its length and the text it stands for, or [0, ''] when none that
-     * Markdown reads starts there (mygo's Entity and scanEntity).
+     * Markdown reads starts there.
      *
      * @return array{0: int, 1: string}
      */

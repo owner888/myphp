@@ -1,5 +1,5 @@
 <?php
-// Timelines (mygo's timeline_test.go): tweens along one playhead, placed
+// Timelines: tweens along one playhead, placed
 // after, with and at one another, paused, sought, reversed, repeated, and
 // at rest at once with less motion, on a clock the test sets.
 declare(strict_types=1);
@@ -8,7 +8,7 @@ namespace MyPHP\Tests;
 
 use MyPHP\UI\{Context, Easing, KeyframeOptions, Placement, TimelineOptions, Tween};
 
-/** A harness whose frames happen at $now, nanoseconds, that the test moves on; settled, as mygo's timelineTester. */
+/** A harness whose frames happen at $now, nanoseconds, that the test moves on; settled, as the reference implementation's timelineTester. */
 function timelineTester(\Closure $view, ?int &$now): Headless
 {
     $now = 2000 * 1_000_000_000;
@@ -21,14 +21,14 @@ function timelineTester(\Closure $view, ?int &$now): Headless
     return $t;
 }
 
-/** Moves the clock on by $ms and draws the frame that follows (mygo's step). */
+/** Moves the clock on by $ms and draws the frame that follows. */
 function step(Headless $t, int &$now, float $ms): void
 {
     $now += (int)round($ms * 1_000_000);
     $t->frame(1);
 }
 
-/** That nothing asks for another frame (mygo's resting). */
+/** That nothing asks for another frame. */
 function resting(Headless $t, string $what): void
 {
     check(!$t->rt->needsFrame, "$what: kept asking for frames");

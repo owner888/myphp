@@ -1,5 +1,5 @@
 <?php
-// The update window in native UI (mygo's plugins/updater/native tests):
+// The update window in native UI:
 // what it shows of a session's view, its answers, the size it asks for,
 // its layout from right to left.
 declare(strict_types=1);
@@ -10,7 +10,7 @@ use MyPHP\Plugins\Updater\{Checker, Markdown, Options, Session, Strings, Text};
 use MyPHP\Plugins\Updater\Native\{Notes, UpdateWindow};
 use MyPHP\UI\{Context, Image, Node};
 
-/** A window over a session whose view the test sets, recording its answers and the sizes it asks for (mygo's fake session). */
+/** A window over a session whose view the test sets, recording its answers and the sizes it asks for. */
 final class UpdNative
 {
     public Session $s;
@@ -152,7 +152,7 @@ $v['detail'] = str_repeat('dial tcp: lookup updates.example.com: no such host ',
 $u->set($v);
 $long = $u->fit();
 check($long[1] > $short[1], 'an error asks for ' . json_encode($long) . ', a short status for ' . json_encode($short));
-$v['detail'] = str_repeat('dial tcp: lookup updates.example.com: no such host ', 12); // all of a long error shows: the window grows for it (mygo's 002a1ea)
+$v['detail'] = str_repeat('dial tcp: lookup updates.example.com: no such host ', 12); // all of a long error shows: the window grows for it
 $u->set($v);
 $longer = $u->fit();
 check($longer[1] > $long[1], 'a longer error asks for more yet, not cut to two lines: ' . json_encode($longer));
@@ -205,7 +205,7 @@ same([0xececec, 0xffffff, 0x007aff], [$t->background, $t->surface, $t->accent], 
 $t = UpdateWindow::theme(\MyPHP\UI\Theme::dark());
 same([0x1e1e1e, 0x5b5b5f, 0x0a84ff], [$t->background, $t->surface, $t->accent], 'dark');
 
-// Reverse (mygo's): a row from the right, a column from the bottom.
+// Reverse: a row from the right, a column from the bottom.
 $h = new Headless(function (Context $c): void {
     $c->row()->reverse(); $c->box(10, 10, 0); $c->box(20, 10, 0); $c->end();
     $c->column(0, 0, 0)->reverse()->size(50, 100); $c->box(10, 10, 0); $c->box(10, 30, 0); $c->end();

@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 use MyPHP\Text\Boundaries;
 
 /**
- * Selecting and copying text that is not edited (mygo's textselection.go):
+ * Selecting and copying text that is not edited:
  * the paragraphs of a Selectable container share one selection, from a
  * rune of one to a rune of another in the order they were built, which the
  * pointer drags, double and triple clicks take by words and lines, Shift
@@ -19,7 +19,7 @@ use MyPHP\Text\Boundaries;
 trait RuntimeSelection
 {
     private TextSelection $selection;
-    /** @var list<Node> the paragraphs in a selection's container, of last frame, in build order (mygo's texts) */
+    /** @var list<Node> the paragraphs in a selection's container, of last frame, in build order */
     private array $texts = [];
     /** @var array<int, int> each paragraph's index in $texts, by id */
     private array $textIndex = [];
@@ -31,10 +31,10 @@ trait RuntimeSelection
     private array $selectedRunes = [];
     /** @var array<int, string> the texts of the paragraphs the selection holds, when it was made, to see them change */
     private array $selectedSources = [];
-    /** Whether the window is the key window, where a selection shows (mygo's windowFocus); the window sets it. */
+    /** Whether the window is the key window, where a selection shows; the window sets it. */
     public bool $windowFocus = true;
 
-    /** The scope of node $n's text for a selection, 0 for none: its own when Selectable alone, its container's, or none for text a control owns or Unselectable text (mygo's prepareSelectable). */
+    /** The scope of node $n's text for a selection, 0 for none: its own when Selectable alone, its container's, or none for text a control owns or Unselectable text. */
     private static function textScope(Node $n, ?Node $parent): int
     {
         if (($n->kind !== Node::TEXT && $n->kind !== Node::RICH) || $parent?->kind === Node::RICH || $n->unselectable || $n->focusable || $n->url !== null || $n->isDisabled()) {
@@ -43,7 +43,7 @@ trait RuntimeSelection
         return $n->scope !== 0 ? $n->scope : ($n->selectable ? $n->id : 0);
     }
 
-    /** Notes a node of the frame that a selection may span: a paragraph, a Selectable container, or an Unselectable node (mygo's collectSelectable). */
+    /** Notes a node of the frame that a selection may span: a paragraph, a Selectable container, or an Unselectable node. */
     private function recordSelectable(Node $n, ?Node $parent): void
     {
         if ($n->kind === Node::CONTAINER && $n->selectable) {
@@ -88,7 +88,7 @@ trait RuntimeSelection
         return $i !== $j ? $i - $j : $a[1] - $b[1];
     }
 
-    /** The selection's endpoints in order, and whether it holds anything; null when it has none in this frame's paragraphs (mygo's textSelectionBounds). @return ?array{0: array{0: int, 1: int}, 1: array{0: int, 1: int}, 2: bool} */
+    /** The selection's endpoints in order, and whether it holds anything; null when it has none in this frame's paragraphs. @return ?array{0: array{0: int, 1: int}, 1: array{0: int, 1: int}, 2: bool} */
     private function selectionBounds(): ?array
     {
         $t = $this->selection;
@@ -122,7 +122,7 @@ trait RuntimeSelection
         return $out;
     }
 
-    /** Whether a selection in paragraph $n shows: the window is key and the focus is in its container (mygo's textSelectionVisible). */
+    /** Whether a selection in paragraph $n shows: the window is key and the focus is in its container. */
     private function selectionVisible(Node $n): bool
     {
         if (!$this->windowFocus || $n->isDisabled()) {
@@ -138,7 +138,7 @@ trait RuntimeSelection
         return $this->selectedRunes[$id] ?? null;
     }
 
-    /** Projects the selection on this frame's paragraphs, clearing it when an endpoint went or the text it holds changed (mygo's syncTextSelection). */
+    /** Projects the selection on this frame's paragraphs, clearing it when an endpoint went or the text it holds changed. */
     private function syncTextSelection(): void
     {
         $this->selectedRunes = [];
@@ -176,7 +176,7 @@ trait RuntimeSelection
         $this->selectedRunes = []; $this->selectedSources = [];
     }
 
-    /** The point of paragraph $n nearest to (x, y): above its text its start, below its end (mygo's textHit). @return array{0: int, 1: int} */
+    /** The point of paragraph $n nearest to (x, y): above its text its start, below its end. @return array{0: int, 1: int} */
     private function textHit(Node $n, float $x, float $y): array
     {
         [$lx, $ly] = $this->toLocal($n->id, $x, $y) ?? [0.0, 0.0];
@@ -191,7 +191,7 @@ trait RuntimeSelection
         return [$n->id, $l->indexAt($lx, $ly)];
     }
 
-    /** The point of the paragraph of container $scope under (x, y), or of the nearest one's line that shows (mygo's textSelectionAt); null when none shows. @return ?array{0: int, 1: int} */
+    /** The point of the paragraph of container $scope under (x, y), or of the nearest one's line that shows; null when none shows. @return ?array{0: int, 1: int} */
     private function textSelectionAt(int $scope, float $x, float $y): ?array
     {
         $top = null;
@@ -225,7 +225,7 @@ trait RuntimeSelection
         return $nearest === null ? null : $this->textHit($nearest, $x, $y);
     }
 
-    /** The edges of the word ($unit 2) or line (3) around rune $at of paragraph $id, or $at (mygo's textUnit). @return array{0: int, 1: int} */
+    /** The edges of the word ($unit 2) or line (3) around rune $at of paragraph $id, or $at. @return array{0: int, 1: int} */
     private function textUnit(int $id, int $at, int $unit): array
     {
         $n = $this->texts[$this->textIndex[$id]];
@@ -254,7 +254,7 @@ trait RuntimeSelection
      * A press at (x, y), $clicks of them, starts a selection: on a
      * selectable paragraph, or in its container around them, but not on a
      * control, which keeps its press, nor on Unselectable nodes; with Shift
-     * it extends the selection there is (mygo's pressTextSelection). The
+     * it extends the selection there is. The
      * paragraph pressed takes the focus.
      */
     private function pressTextSelection(float $x, float $y, int $mods, int $clicks): bool
@@ -303,7 +303,7 @@ trait RuntimeSelection
         return true;
     }
 
-    /** The pointer dragging a selection to (x, y): its caret there, by the unit it started with (mygo's moveTextSelection). */
+    /** The pointer dragging a selection to (x, y): its caret there, by the unit it started with. */
     private function moveTextSelection(float $x, float $y): void
     {
         $t = $this->selection;
@@ -326,7 +326,7 @@ trait RuntimeSelection
         }
     }
 
-    /** A drag near the top or bottom of a scrolling container around the paragraph it is in scrolls it (mygo's scrollTextSelection). */
+    /** A drag near the top or bottom of a scrolling container around the paragraph it is in scrolls it. */
     private function scrollTextSelection(): void
     {
         $t = $this->selection;
@@ -354,7 +354,7 @@ trait RuntimeSelection
         }
     }
 
-    /** Copy and Select All on the focused paragraph; other editing commands do nothing to text that is not edited (mygo's textSelectionCommand). Whether the focus is a paragraph's. */
+    /** Copy and Select All on the focused paragraph; other editing commands do nothing to text that is not edited. Whether the focus is a paragraph's. */
     private function textSelectionCommand(string $name, ?Node $s = null): bool
     {
         $s ??= $this->focusedText();
@@ -406,7 +406,7 @@ trait RuntimeSelection
 
     /**
      * The parts of the paragraphs that the selection of container $scope
-     * holds, in the order they were built, as of the last frame (mygo's
+     * holds, in the order they were built, as of the last frame (the reference implementation's
      * selectedTexts).
      * @return list<SelectedText>
      */
@@ -438,7 +438,7 @@ trait RuntimeSelection
      * The text system's commands of a key on the focused paragraph: Shift
      * with the arrows, Home and End extends the selection, across the
      * paragraphs of its container; the keys without Shift are left to
-     * scroll (mygo's textSelectionKey with its read-only editor's keys).
+     * scroll (the reference implementation's textSelectionKey with its read-only editor's keys).
      * Whether it took the command.
      */
     private function textSelectionKey(string $selector): bool
@@ -467,7 +467,7 @@ trait RuntimeSelection
         $n = count($l->runes);
         switch ($base) {
             case 'moveToBeginningOfDocument:': case 'moveToEndOfDocument:':
-                if (in_array($this->keys[array_key_last($this->keys) ?? 0][1] ?? -1, [Key::HOME, Key::END], true)) { // Home and End: the line's edges, as mygo's keys; Cmd and the arrows the container's
+                if (in_array($this->keys[array_key_last($this->keys) ?? 0][1] ?? -1, [Key::HOME, Key::END], true)) { // Home and End: the line's edges, as the reference implementation's keys; Cmd and the arrows the container's
                     $line = $l->lines === [] ? null : $l->lines[$l->lineAt($at)];
                     $t->caret = [$s->id, $base === 'moveToEndOfDocument:' ? ($line?->end ?? $n) : ($line?->start ?? 0)]; $t->desiredX = null;
                     return true;
@@ -496,7 +496,7 @@ trait RuntimeSelection
                 return true;
         }
         $t->desiredX = null;
-        if ($base === 'moveLeft:' || $base === 'moveRight:') { // along the line as it shows, the other way through right-to-left runs (mygo's visualNext)
+        if ($base === 'moveLeft:' || $base === 'moveRight:') { // along the line as it shows, the other way through right-to-left runs
             $dir = $base === 'moveLeft:' ? -1 : 1;
             $aff = $t->affinity !== null && $t->affinity[0] === $t->caret ? $t->affinity[1] : \MyPHP\Text\Layout::DOWNSTREAM;
             [$to, $toAff] = $l->moveCaret($at, $aff, $dir);

@@ -8,11 +8,11 @@ use FFI\CData;
 use MyPHP\Native\{Com, Mem};
 
 /**
- * The windows' taskbar buttons (mygo's taskbar.go): their progress, through
+ * The windows' taskbar buttons: their progress, through
  * the shell's ITaskbarList3, which Explorer takes once it has made a
  * window's button (TaskbarButtonCreated, again when it restarts), so a
  * window keeps its state and puts it then; their flashing; the app's icon
- * (mygo's SetDockIcon), each window's, a new one's too.
+ *, each window's, a new one's too.
  *
  * @internal Platform\Windows
  */
@@ -68,7 +68,7 @@ final class Taskbar
         return self::$list === false ? null : self::$list;
     }
 
-    /** Puts progress $state ('' none, 'normal', 'indeterminate', 'paused', 'error') at $value, 0 to 1, on $hwnd's button (mygo's applyTaskbar). */
+    /** Puts progress $state ('' none, 'normal', 'indeterminate', 'paused', 'error') at $value, 0 to 1, on $hwnd's button. */
     public static function progress(CData $hwnd, string $state, float $value): void
     {
         if (($l = self::list()) === null) {

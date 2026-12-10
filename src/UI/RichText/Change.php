@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\RichText;
 
 /**
- * A change of a document (mygo's richtext change): the runes from $start
+ * A change of a document: the runes from $start
  * to $oldEnd became those from $start to $newEnd, at $version.
  *
  * @internal
@@ -18,7 +18,7 @@ final class Change
         public int $newEnd = 0,
     ) {}
 
-    /** The change $a then $b make together (mygo's composeChanges). */
+    /** The change $a then $b make together. */
     public static function compose(Change $a, Change $b): Change
     {
         // Map a's new end through b, and b's old end back through a.
@@ -39,7 +39,7 @@ final class Change
 
     /**
      * Where $p goes as the runes from $start to $start + $removed become
-     * $inserted others (mygo's mapPosition), as AttributedString tracks
+     * $inserted others, as AttributedString tracks
      * indices: a caret or the start of a range where text is inserted goes
      * after it, the end of a range does not grow, and what was replaced
      * collapses to its edges.

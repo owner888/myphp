@@ -7,7 +7,7 @@ use InvalidArgumentException;
 use MyPHP\Native\Bundle;
 
 /**
- * The secrets of a service in the system's credential store (mygo's
+ * The secrets of a service in the system's credential store (the reference implementation's
  * SecretsModule): Secrets has the app's, Secrets::service() another's.
  */
 final class SecretsModule

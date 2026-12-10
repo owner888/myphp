@@ -5,7 +5,7 @@ namespace MyPHP\UI;
 
 /**
  * The history of the pages of a window, or of a part of one, as a browser
- * keeps it for a tab (mygo's Router): the page shown, those before it that
+ * keeps it for a tab: the page shown, those before it that
  * back() returns to, and those after it that forward() goes to again. A
  * page is a path, as "/notes/42?tab=info", and view() builds the one shown.
  * Make a router once, in the app's state, and build its pages in the view
@@ -252,7 +252,7 @@ final class Router
     /** The title of the page shown, as its Route set it in the last frame. */
     public function title(): string { return $this->current()->title; }
 
-    /** The title of the page before the one shown, which back() shows, as its Route set it while it showed; '' with no page before, or no title (a navigationBar's "Back"). Not mygo's. */
+    /** The title of the page before the one shown, which back() shows, as its Route set it while it showed; '' with no page before, or no title (a navigationBar's "Back"). Not the reference implementation's. */
     public function previousTitle(): string { return $this->at > 0 ? $this->entries[$this->at - 1]->title : ''; }
 
     /** Asks for a frame showing the page now current: another pass of the frame being built, or a frame. */
@@ -455,7 +455,7 @@ final class Router
 
     /**
      * The page with UIKit's interactive pop gesture, on a touch screen with a
-     * page to go back to (not mygo's, which has no phones): a finger on the
+     * page to go back to (not the reference implementation's, which has no phones): a finger on the
      * 20 points at the page's start edge drags the page sideways, the page
      * before it showing under it as the slide transition shows it, dimmed and
      * moving a third; let go past a third of the width (or thrown) it goes
@@ -553,7 +553,7 @@ final class Router
             $v->focusing = false; $v->announcing = true;
         }
         $v->leaving = null; $v->dir = 0;
-        $rt->forgetColors(); // the page that comes shows its colors at once (mygo's 1549ce9): a node coming back may have been painted for the one that took its place meanwhile, whose color it is not
+        $rt->forgetColors(); // the page that comes shows its colors at once: a node coming back may have been painted for the one that took its place meanwhile, whose color it is not
         if ($this->transition === self::NONE || $rt->instant()) {
             return;
         }

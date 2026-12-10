@@ -1,5 +1,5 @@
 <?php
-// Now Playing and the media keys (mygo's nowplaying_test.go): what it
+// Now Playing and the media keys: what it
 // shows, by a backend of the test's; the commands, toggled, offered or
 // not, with where playback is; Control driving a player and hearing its
 // end; on macOS, MPNowPlayingInfoCenter and MPRemoteCommandCenter.

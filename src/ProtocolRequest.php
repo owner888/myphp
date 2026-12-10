@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** A request a page made to a scheme Protocol serves (mygo's *http.Request of a Protocol handler). */
+/** A request a page made to a scheme Protocol serves (the reference implementation's *http.Request of a Protocol handler). */
 final class ProtocolRequest
 {
     /** @var array<string, string> the headers by their lowercase names */
@@ -19,9 +19,9 @@ final class ProtocolRequest
         public readonly array $headers = [],
         /** The body, of a POST say. */
         public readonly string $body = '',
-        /** The window whose page asked, null for one that is gone (mygo's RemoteAddr "mygo:<id>"). */
+        /** The window whose page asked, null for one that is gone (the reference implementation's RemoteAddr "the reference implementation:<id>"). */
         public readonly ?Window $window = null,
-        /** The page that asked, a window's or a web view's (mygo's CallerPage of the request's context): how a page, untrusted ones too (PageOptions::$untrusted), speaks to the app. */
+        /** The page that asked, a window's or a web view's (the reference implementation's CallerPage of the request's context): how a page, untrusted ones too (PageOptions::$untrusted), speaks to the app. */
         public readonly ?Page $page = null,
     ) {
         foreach ($headers as $k => $v) {

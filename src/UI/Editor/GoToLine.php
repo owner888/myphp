@@ -8,7 +8,7 @@ use MyPHP\UI\TextState;
 /**
  * The bar going to a line: line[:column], or +n and -n lines from the
  * caret, as Zed's go to line, which shows the line as it is typed and
- * goes back where it was on Escape (mygo's goToLine).
+ * goes back where it was on Escape.
  */
 final class GoToLine
 {

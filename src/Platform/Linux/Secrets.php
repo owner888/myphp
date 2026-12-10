@@ -13,7 +13,7 @@ use RuntimeException;
 /**
  * Secrets in the Secret Service (GNOME Keyring, KWallet, KeePassXC…)
  * through libsecret, with keytar's schema, the generic one whose
- * attributes are the service and the account (mygo's linux secrets.go).
+ * attributes are the service and the account.
  * Without a store (no libsecret, no session bus, no Secret Service on it)
  * each call throws Unsupported.
  */
@@ -95,7 +95,7 @@ final class Secrets implements Platform\Secrets
         self::check($error);
     }
 
-    /** Throws the error of a call, if it failed: Unsupported where there is no Secret Service (mygo's gErr). */
+    /** Throws the error of a call, if it failed: Unsupported where there is no Secret Service. */
     private static function check(CData $error): void
     {
         $e = $error[0];

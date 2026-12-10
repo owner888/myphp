@@ -10,7 +10,7 @@ use MyPHP\Native\ContextMenus as Shared;
 use MyPHP\Native\Mem;
 
 /**
- * A page's context menu on Linux (mygo's linux context_menu.go): the web
+ * A page's context menu on Linux: the web
  * view's context-menu signal hands over the WebKitContextMenu it is about
  * to show, which MyPHP describes as a Menu of MenuItems, lets the page's
  * 'contextMenu' listeners change, and changes in place. WebKit's items
@@ -27,10 +27,10 @@ final class ContextMenus
     private static ?CData $onActivate = null;
     /** The GEnumClass of WebKitContextMenuAction, kept: the type is static. */
     private static ?CData $actions = null;
-    /** The editing roles WebKit does itself in its page (mygo's editCommands). */
+    /** The editing roles WebKit does itself in its page. */
     private const EDIT_COMMANDS = ['undo' => 'Undo', 'redo' => 'Redo', 'cut' => 'Cut', 'copy' => 'Copy', 'paste' => 'Paste',
         'pasteAndMatchStyle' => 'PasteAsPlainText', 'delete' => 'Delete', 'selectAll' => 'SelectAll'];
-    /** MyPHP's names of WebKitContextMenuAction's values other platforms have (mygo's contextActionName); the others are their nicks. */
+    /** MyPHP's names of WebKitContextMenuAction's values other platforms have; the others are their nicks. */
     private const NAMES = [1 => 'openLink', 2 => 'openLinkInNewWindow', 3 => 'downloadLink', 4 => 'copyLink', 5 => 'openImageInNewWindow',
         6 => 'downloadImage', 7 => 'copyImage', 8 => 'copyImageURL', 9 => 'openFrameInNewWindow', 10 => 'back', 11 => 'forward', 13 => 'reload',
         18 => 'selectAll', 21 => 'spellingGuess', 31 => 'inspect', 32 => 'openMediaInNewWindow', 33 => 'openMediaInNewWindow',
@@ -76,7 +76,7 @@ final class ContextMenus
     /**
      * WebKit's items of $menu and its submenus as MenuItems, each numbered
      * and referenced in $natives while the menus are emptied and filled
-     * again, $was what each was (mygo's describeContextMenu).
+     * again, $was what each was.
      * @param list<CData> $natives @param array<int, array{0: string, 1: bool, 2: bool, 3: string, 4: ?list<int>}> $was
      * @return array{0: list<MenuItem>, 1: list<int>}
      */
@@ -129,7 +129,7 @@ final class ContextMenus
         return [$label, $enabled, $checked];
     }
 
-    /** Empties $menu and fills it with $items: WebKit's, as the listeners changed them, and the app's (mygo's fillContextMenu). @param list<MenuItem> $items */
+    /** Empties $menu and fills it with $items: WebKit's, as the listeners changed them, and the app's. @param list<MenuItem> $items */
     private static function fill(WebView $view, CData $menu, array $items, array $natives, array $was): void
     {
         $f = WebKit::ffi();
@@ -141,7 +141,7 @@ final class ContextMenus
         }
     }
 
-    /** WebKit's item with the label, the state and the submenu the listeners gave it, or one of the same stock action in its place: WebKitGTK renames none (mygo's nativeContextItem). */
+    /** WebKit's item with the label, the state and the submenu the listeners gave it, or one of the same stock action in its place: WebKitGTK renames none. */
     private static function native(WebView $view, CData $item, MenuItem $it, array $natives, array $was): CData
     {
         $f = WebKit::ffi();
@@ -169,7 +169,7 @@ final class ContextMenus
         return $item;
     }
 
-    /** An item of the app's: a separator, a submenu, or an item of a GAction of its own, a check box's stateful (mygo's appContextItem). */
+    /** An item of the app's: a separator, a submenu, or an item of a GAction of its own, a check box's stateful. */
     private static function app(WebView $view, MenuItem $it, array $natives, array $was): CData
     {
         $f = WebKit::ffi();
@@ -213,7 +213,7 @@ final class ContextMenus
         return $item;
     }
 
-    /** MyPHP's name of a stock action, else its nick ("spelling-guess"), "" for none (mygo's contextActionName). */
+    /** MyPHP's name of a stock action, else its nick ("spelling-guess"), "" for none. */
     private static function name(int $action): string
     {
         if ($action === self::NO_ACTION || $action === self::CUSTOM) {

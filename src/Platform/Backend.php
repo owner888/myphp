@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform;
 
 /**
- * What every native backend implements (mygo's platform.Backend): the
+ * What every native backend implements: the
  * contract between the public API and Cocoa, GTK or Win32. Unless a
  * method says otherwise it is called on the main thread, and every
  * handler callback runs on it.

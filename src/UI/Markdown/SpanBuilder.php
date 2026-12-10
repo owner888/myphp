@@ -7,7 +7,7 @@ use Closure;
 use MyPHP\UI\Markdown\Parser\{Document, Inline, Scan};
 use MyPHP\UI\Span;
 
-/** Makes the spans of a paragraph, a heading or a table cell from its inlines (mygo's spanBuilder). */
+/** Makes the spans of a paragraph, a heading or a table cell from its inlines. */
 final class SpanBuilder
 {
     public Document $d;
@@ -29,7 +29,7 @@ final class SpanBuilder
     /** @var ?Closure(string, float): ?InlineObject makes math within text objects (Options::$inlineMath) */
     public ?Closure $math = null;
 
-    /** Makes $p the paragraph of block $this->block, of base style $base (mygo's build). */
+    /** Makes $p the paragraph of block $this->block, of base style $base. */
     public function build(Para $p, SpanStyle $base): void
     {
         $p->pieces = []; $p->marks = []; $p->objects = []; $p->runes = 0; $p->fading = false; $p->width = 0; $p->measured = false;
@@ -73,7 +73,7 @@ final class SpanBuilder
         $this->addSpan($text, $src, $end, $exact, $s, $link, $this->fade !== null ? ($this->fade)($src) : 1.0);
     }
 
-    /** Adds text that comes from the source's [$src, $end) written with escapes or entities: as many runs as are its bytes, and each escape or entity of its own, so that copying maps its runes to the source's (mygo's addAligned). */
+    /** Adds text that comes from the source's [$src, $end) written with escapes or entities: as many runs as are its bytes, and each escape or entity of its own, so that copying maps its runes to the source's. */
     private function addAligned(string $text, int $src, int $end, SpanStyle $s, int $link): void
     {
         $source = substr($this->d->source(), $src, $end - $src);
@@ -237,7 +237,7 @@ final class SpanBuilder
         }
     }
 
-    /** Adds math $n, within text of style $s, as the object Options::$inlineMath makes of it, and reports whether it made one (mygo's mathObject). */
+    /** Adds math $n, within text of style $s, as the object Options::$inlineMath makes of it, and reports whether it made one. */
     private function mathObject(Inline $n, SpanStyle $s, int $link): bool
     {
         if ($this->math === null) {
@@ -260,7 +260,7 @@ final class SpanBuilder
         return true;
     }
 
-    /** Where a code span's text starts in the source (mygo's codeStart). */
+    /** Where a code span's text starts in the source. */
     public static function codeStart(string $src, Inline $n): int
     {
         $i = $n->start;
@@ -275,7 +275,7 @@ final class SpanBuilder
         return $i;
     }
 
-    /** Applies the inline HTML tags of formatting language models write, <b>, <i>, <code>, <br> and the like, and reports whether $tag was one: others show as text (mygo's inlineHTML). */
+    /** Applies the inline HTML tags of formatting language models write, <b>, <i>, <code>, <br> and the like, and reports whether $tag was one: others show as text. */
     private function inlineHTML(string $tag): bool
     {
         $t = strtolower(trim($tag, "<>/ \t\n"));
@@ -303,7 +303,7 @@ final class SpanBuilder
         return true;
     }
 
-    /** $s with the inline HTML tags open applied (mygo's htmlStyle). */
+    /** $s with the inline HTML tags open applied. */
     private function htmlStyle(SpanStyle $s): SpanStyle
     {
         if ($this->html === []) {

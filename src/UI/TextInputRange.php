@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** A half-open range of UTF-16 code units (mygo's TextInputRange): the units of native text services, converted at the storage boundary. */
+/** A half-open range of UTF-16 code units: the units of native text services, converted at the storage boundary. */
 final class TextInputRange
 {
     public function __construct(public int $start = 0, public int $end = 0) {}

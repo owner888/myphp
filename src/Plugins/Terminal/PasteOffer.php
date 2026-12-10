@@ -5,7 +5,7 @@ namespace MyPHP\Plugins\Terminal;
 
 use MyPHP\Transfer\{Data, Format, FormatUnavailable};
 
-/** What a paste offered a program that reads the clipboard itself (mygo's pasteOffer). @internal */
+/** What a paste offered a program that reads the clipboard itself. @internal */
 final class PasteOffer
 {
     /** @var list<string> the MIME types offered */
@@ -18,7 +18,7 @@ final class PasteOffer
         }
     }
 
-    /** The MIME type a paste offers $format as, or '' for a format the protocol does not carry: one of MyGo's own, or no MIME type (mygo's offerMIME). */
+    /** The MIME type a paste offers $format as, or '' for a format the protocol does not carry: one of the reference implementation's own, or no MIME type. */
     public static function mime(string $format): string
     {
         if ($format === Format::FILE_LIST) {
@@ -36,7 +36,7 @@ final class PasteOffer
         return in_array($mime, $this->mimes, true) ? self::readFormat($this->data, $mime) : '';
     }
 
-    /** What $d holds of a MIME type, as the protocols carry it: a file list answers text/uri-list; '' for nothing (mygo's readFormat). */
+    /** What $d holds of a MIME type, as the protocols carry it: a file list answers text/uri-list; '' for nothing. */
     public static function readFormat(Data $d, string $mime): string
     {
         try {

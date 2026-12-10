@@ -6,7 +6,7 @@ namespace MyPHP\Native\Update;
 use RuntimeException;
 
 /**
- * Feeds of updates (mygo's github.go). Updates published as GitHub
+ * Feeds of updates. Updates published as GitHub
  * releases in a repository whose latest release may be another's, such as
  * a CLI's beside the app, have a feed that names the manifest in the
  * release of a version,
@@ -50,7 +50,7 @@ final class Feed
     }
 
     /**
-     * resolve() for apps that take prereleases too (mygo's
+     * resolve() for apps that take prereleases too (the reference implementation's
      * ResolvePrereleaseFeed): for a feed of GitHub releases, of the latest
      * release or tagged, the manifest of the release of the highest
      * version (Format::compare) that is not a draft, a prerelease or not,
@@ -91,7 +91,7 @@ final class Feed
      * one holding the newest release that is no prerelease, the one
      * latestTagged() finds; those listed after it are taken as not newer,
      * so that a repository of many releases still costs a request a check
-     * (mygo's highestTagged).
+     *.
      */
     private static function highestTagged(\Closure $get, string $repo, string $prefix): string
     {

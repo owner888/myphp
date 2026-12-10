@@ -1,5 +1,5 @@
 <?php
-// The app's smaller services (mygo's recent_docs, login, network,
+// The app's smaller services (the reference implementation's recent_docs, login, network,
 // clipboard and secrets tests), as far as they run without macOS: the
 // recent documents' list and file, the checks of secrets' keys and sizes,
 // the clipboard's guard against providers, the network's listeners, the
@@ -92,13 +92,13 @@ try { App::setOpenAtLogin(true); } catch (\RuntimeException $e) { $threw = $e->g
 check(str_contains($threw, 'needs an app bundle'), "starting at login needs a bundle: $threw");
 check(!App::openAtLogin(), 'without one, it does not');
 
-// A tray icon's right-clicks: the right button's, and the primary's with Control held, as a Control-click is a secondary click across macOS (mygo's TestSecondaryClick).
+// A tray icon's right-clicks: the right button's, and the primary's with Control held, as a Control-click is a secondary click across macOS.
 [$leftUp, $rightUp] = [2, 4];
 [$shift, $control, $option, $command] = [1 << 17, 1 << 18, 1 << 19, 1 << 20];
 same([false, false, false, false, true, true, true, true], array_map(fn(array $c) => \MyPHP\Platform\Darwin\Tray::secondaryClick(...$c),
     [[$leftUp, 0], [$leftUp, $shift], [$leftUp, $option], [$leftUp, $command], [$leftUp, $control], [$leftUp, $control | $shift], [$rightUp, 0], [$rightUp, $control]]), 'a Control-click is a right-click');
 
-// The copy of a menu bar item a click hit, from the pointer's place on screen and the click's in the item's window: here on an external display, far from the window (mygo's TestClickedCopy);
+// The copy of a menu bar item a click hit, from the pointer's place on screen and the click's in the item's window: here on an external display, far from the window;
 // kept while the window keeps the frame it had at the click, the window's without a click or once it moved (TestItemFrame).
 same([2221.0, 1410.0, 54.0, 24.0], \MyPHP\Platform\Darwin\Tray::clickedCopy([2251.0, 1422.0], [30.0, 12.0], [54.0, 24.0]), 'the copy of the icon clicked');
 $window = [159.0, 1050.0, 54.0, 24.0]; $clicked = [2221.0, 1410.0, 54.0, 24.0]; $moved = [119.0, 1050.0, 54.0, 24.0];

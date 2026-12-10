@@ -6,7 +6,7 @@ namespace MyPHP\UI\Editor;
 use MyPHP\UI\{Context, Key, Node, Painter, Path};
 
 /**
- * A separator of a diff, as DiffState::$renderSeparator builds it (mygo's
+ * A separator of a diff, as DiffState::$renderSeparator builds it (the reference implementation's
  * DiffSeparator): unchanged lines collapsed between changes, which it
  * expands, or the header of a patch's hunk. The viewer places it, a
  * column as wide as the viewer, less the room of the scroll bar's track
@@ -39,7 +39,7 @@ final class DiffSeparator
     public function theme(): Theme { return $this->theme; }
 
     /**
-     * Builds the viewer's own separator into $sep, as Pierre's (mygo's
+     * Builds the viewer's own separator into $sep, as Pierre's (the reference implementation's
      * DefaultSeparator): a bar with chevrons expanding the lines up and
      * down, or all of them when they are few, and "N unmodified lines",
      * which expands them all; or a hunk's header. Shift expands all the

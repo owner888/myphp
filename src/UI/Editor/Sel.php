@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Editor;
 
 /**
- * A selection as the editor keeps it (mygo's editor.sel): with the x the
+ * A selection as the editor keeps it: with the x the
  * caret keeps going up and down, and an id ordering selections by when
  * they were made: the newest is the primary one, which input methods and
  * scrolling follow.

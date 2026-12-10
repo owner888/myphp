@@ -1,12 +1,12 @@
 <?php
-// Helpers of the list tests (list_behaviour_test.php, list_sections_test.php), as mygo's list_test.go has them.
+// Helpers of the list tests (list_behaviour_test.php, list_sections_test.php), as the reference implementation's list_test.go has them.
 declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
 use MyPHP\UI\{Context, ListState, Node};
 
-/** The height of row $i of lists of rows of varied heights (mygo's varied). */
+/** The height of row $i of lists of rows of varied heights. */
 function lbVaried(int $i): float { return (float)(20 + $i * 7 % 45); }
 
 /** The box of row $i, labeled "r$i", or null when not built. @return ?array{0: float, 1: float, 2: float, 3: float} */
@@ -16,7 +16,7 @@ function lbRow(Headless $h, int $i): ?array
     return $n === null ? null : $h->rect($n);
 }
 
-/** The first and last rows in a view from $top to $bottom (mygo's Visible). @return array{0: int, 1: int} */
+/** The first and last rows in a view from $top to $bottom. @return array{0: int, 1: int} */
 function lbVisible(Headless $h, ListState $s, float $top = 0, float $bottom = 400): array
 {
     $first = -1; $last = -2;
@@ -26,7 +26,7 @@ function lbVisible(Headless $h, ListState $s, float $top = 0, float $bottom = 40
     return [$first, $last];
 }
 
-/** Whether the rows in view follow each other $gap apart and cover the view from $top to $bottom (mygo's checkRows). */
+/** Whether the rows in view follow each other $gap apart and cover the view from $top to $bottom. */
 function lbRowsOk(Headless $h, ListState $s, float $gap = 0, float $top = 0, float $bottom = 400): bool
 {
     [$first, $last] = lbVisible($h, $s, $top, $bottom);
@@ -41,7 +41,7 @@ function lbRowsOk(Headless $h, ListState $s, float $gap = 0, float $top = 0, flo
     return $last === $s->count - 1 || $prev[1] + $prev[3] + $gap >= $bottom - 0.01;
 }
 
-/** The wheel at (100, 100) moving the content $dy down (mygo's Scroll's dy). */
+/** The wheel at (100, 100) moving the content $dy down (the reference implementation's Scroll's dy). */
 function lbWheel(Headless $h, float $dy): void
 {
     $h->input->mouse(100, 100);

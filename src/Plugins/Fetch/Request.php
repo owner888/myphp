@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Fetch;
 
-/** A request a page makes, as Options::$allow sees it before it goes (mygo's *http.Request). */
+/** A request a page makes, as Options::$allow sees it before it goes (the reference implementation's *http.Request). */
 final class Request
 {
     /** @param list<array{0: string, 1: string}> $headers the headers as the page set them, names and values */

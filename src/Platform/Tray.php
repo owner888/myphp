@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform;
 
-/** A status bar or notification area icon (mygo's platform.Tray). */
+/** A status bar or notification area icon. */
 interface Tray
 {
     /** Names the icon across launches (macOS's autosave name). */

@@ -12,7 +12,7 @@ use RuntimeException;
 use MyPHP\Native\Mem;
 
 /**
- * A window of the macOS backend (mygo's darwin window.go and surface.go):
+ * A window of the macOS backend:
  * an NSWindow, an NSPanel of a panel or a flyout, or a flyout's NSPopover;
  * its content view holding the page's web view or the MTKView native UI
  * draws in, with what goes under it (the web views of native UI, the
@@ -26,7 +26,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     private const NORMAL_LEVEL = 0, FLOATING_LEVEL = 3, POP_UP_MENU_LEVEL = 101;
     private const FULL_SCREEN_PRIMARY = 1 << 7, FULL_SCREEN_AUXILIARY = 1 << 8, FULL_SCREEN_NONE = 1 << 9, CAN_JOIN_ALL_SPACES = 1 << 0, TRANSIENT = 1 << 3, IGNORES_CYCLE = 1 << 6;
     private const BACKING_BUFFERED = 2;
-    /** The NSVisualEffectView materials of WindowOptions::$vibrancy, as mygo's (Windows 11's backdrops as their nearest), and Node::systemMaterial's. */
+    /** The NSVisualEffectView materials of WindowOptions::$vibrancy, as the reference implementation's (Windows 11's backdrops as their nearest), and Node::systemMaterial's. */
     public const MATERIALS = [
         'titlebar' => 3, 'selection' => 4, 'menu' => 5, 'popover' => 6, 'sidebar' => 7, 'header' => 10,
         'sheet' => 11, 'window' => 12, 'hud' => 13, 'fullscreen-ui' => 15, 'tooltip' => 17, 'content' => 18,
@@ -46,7 +46,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     public $ns = null;
     /** @internal the view of the content: the page's web view, or the MTKView native UI draws in */
     public $view = null;
-    /** @internal the window's content view, which holds the page or the native view, and the material behind it (setVibrancy), as mygo's: AppKit draws a broken title bar for a web inspector docked in the window's frame view */
+    /** @internal the window's content view, which holds the page or the native view, and the material behind it (setVibrancy), as the reference implementation's: AppKit draws a broken title bar for a web inspector docked in the window's frame view */
     public $container = null;
     private $effect = null;
     private $toolbar = null;
@@ -105,7 +105,7 @@ final class Window implements Platform\Window, Platform\NativeTips
         return $ns === null ? null : (self::$open[Mem::addr($ns)] ?? null)?->w;
     }
 
-    /** @internal the window that has the keyboard (mygo's FocusedWindow) */
+    /** @internal the window that has the keyboard */
     public static function keyWindow(): ?\MyPHP\Window
     {
         return self::core(ObjC::msg('p:', ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'), 'keyWindow'));
@@ -117,7 +117,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     }
 
     /**
-     * Shows the page's web view $view in the window (mygo's window with a
+     * Shows the page's web view $view in the window (the reference implementation's window with a
      * webview): the content view holds it.
      */
     public function setContent(Platform\Page $page, \MyPHP\WindowOptions $o): void
@@ -127,7 +127,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     }
 
     /**
-     * Makes the MTKView native UI draws in (mygo's NewSurface), each frame
+     * Makes the MTKView native UI draws in, each frame
      * drawn by $frame($list, $width, $height) of the view's bounds in
      * points; the layer under the materials draws after it.
      * @param \Closure(DisplayList, float, float): void $frame
@@ -201,7 +201,7 @@ final class Window implements Platform\Window, Platform\NativeTips
         });
     }
 
-    /** Puts the window where a state key left it when a display shows it, else at its size, as far as the primary display's work area allows, centered (mygo's restoreWindowState). */
+    /** Puts the window where a state key left it when a display shows it, else at its size, as far as the primary display's work area allows, centered. */
     public function restoreFrame(Rectangle $r, bool $onDisplay): void
     {
         if ($onDisplay) {
@@ -239,7 +239,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     /**
      * Shows the web views, videos and materials where the frame placed
      * them, and the layer under the materials once the frame painted some
-     * there (mygo's PlaceWebViews).
+     * there.
      */
     public function placeWebViews(): void
     {
@@ -270,7 +270,7 @@ final class Window implements Platform\Window, Platform\NativeTips
         $this->placeVideoViews(ObjC::msg('r:', $this->view, 'bounds')->h);
     }
 
-    /** A web view of native UI showing $page, under the native view (mygo's Surface.NewWebView). */
+    /** A web view of native UI showing $page, under the native view. */
     public function newWebView(Platform\Page $page, bool $scrollToContainer, bool $transparent): Platform\WebView
     {
         return new WebView($this, $page, $scrollToContainer, $transparent);
@@ -294,7 +294,7 @@ final class Window implements Platform\Window, Platform\NativeTips
                 }
                 if ($event === 'resize') {
                     $win->layoutTrafficLights();
-                    if ($win->w->page() === null) { ObjC::msg('v:', $win->view, 'draw'); } // a frame at the new size now, before this step of the resize is committed, as mygo's setFrameSize: asks: asked for later, it would come a step late and the layer would stretch the last one meanwhile
+                    if ($win->w->page() === null) { ObjC::msg('v:', $win->view, 'draw'); } // a frame at the new size now, before this step of the resize is committed, as the reference implementation's setFrameSize: asks: asked for later, it would come a step late and the layer would stretch the last one meanwhile
                 }
                 if ($event === 'enterFullScreen' || $event === 'leaveFullScreen') {
                     if ($win->toolbar !== null) {
@@ -490,7 +490,7 @@ final class Window implements Platform\Window, Platform\NativeTips
         }
     }
 
-    /** Destroys the window without asking (mygo's Close): a popover at once, without its animation, which tells the core it closed; else AppKit's close, whose windowWillClose: does. */
+    /** Destroys the window without asking: a popover at once, without its animation, which tells the core it closed; else AppKit's close, whose windowWillClose: does. */
     public function close(): void
     {
         if ($this->popover !== null) {
@@ -584,7 +584,7 @@ final class Window implements Platform\Window, Platform\NativeTips
         return $this->effect !== null || $this->popover !== null;
     }
 
-    /** Asks the native view for a frame, every $every refreshes of the display, painting again alone when $repaint (mygo's RequestFrame). */
+    /** Asks the native view for a frame, every $every refreshes of the display, painting again alone when $repaint. */
     public function requestFrame(int $every = 1, bool $repaint = false): void
     {
         Metal::requestFrame($this->view, $every, $repaint);
@@ -708,7 +708,7 @@ final class Window implements Platform\Window, Platform\NativeTips
         ObjC::msg('v:p', $this->view, 'insertText:', ObjC::str($text));
     }
 
-    /** The main menu's item, performed by its titles (mygo's darwin TestPerformMenuItem): the menu bar is the app's, whatever the window. */
+    /** The main menu's item, performed by its titles: the menu bar is the app's, whatever the window. */
     public function chooseMenuItem(array $path): void
     {
         $menu = ObjC::msg('p:', ObjC::msg('p:', ObjC::cls('NSApplication'), 'sharedApplication'), 'mainMenu');
@@ -780,7 +780,7 @@ final class Window implements Platform\Window, Platform\NativeTips
         return false;
     }
 
-    /** A native drag of $src's data, from ($x, $y), or the press for negative ones (mygo's startDataDrag). */
+    /** A native drag of $src's data, from ($x, $y), or the press for negative ones. */
     public function startDrag(array $o): void
     {
         Drag::start($this->view, View::lastDown($this->view), $o);
@@ -810,7 +810,7 @@ final class Window implements Platform\Window, Platform\NativeTips
         $this->ns = ObjC::msg('p:rLLb', ObjC::alloc($this->panel ? 'MyPHPPanel' : 'MyPHPWindow'), 'initWithContentRect:styleMask:backing:defer:', $content, $style, self::BACKING_BUFFERED, false);
         ObjC::msg('v:b', $this->ns, 'setReleasedWhenClosed:', false);
         ObjC::msg('v:l', $this->ns, 'setTabbingMode:', 2); // NSWindowTabbingModeDisallowed
-        if ($hidden || $o->frameless) { // as mygo's: the bar transparent and untitled, the traffic lights left; hiddenInset lowers them with an empty toolbar
+        if ($hidden || $o->frameless) { // as the reference implementation's: the bar transparent and untitled, the traffic lights left; hiddenInset lowers them with an empty toolbar
             ObjC::msg('v:b', $this->ns, 'setTitlebarAppearsTransparent:', true);
             ObjC::msg('v:l', $this->ns, 'setTitleVisibility:', 1); // NSWindowTitleHidden
         }
@@ -839,7 +839,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     }
 
     /**
-     * The panel of a flyout (mygo's createFlyout): borderless and
+     * The panel of a flyout: borderless and
      * nonactivating, so that it never activates the app; the key window
      * only when it is focusable, while its parent stays the main window.
      */
@@ -861,7 +861,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     }
 
     /**
-     * Cuts a flyout's content view, and the material in it, to corners of $radius points (mygo's roundFlyout): the
+     * Cuts a flyout's content view, and the material in it, to corners of $radius points: the
      * window is clear, so its shadow, made of what it draws, follows them.
      */
     private function roundFlyout(int $radius): void
@@ -879,7 +879,7 @@ final class Window implements Platform\Window, Platform\NativeTips
 
     /**
      * The room the window controls take in a window with a hidden title
-     * bar (WindowOptions::$titleBarStyle), as mygo's Context.TitleBar:
+     * bar (WindowOptions::$titleBarStyle), as the reference implementation's Context.TitleBar:
      * height, left (to the right edge of the zoom button) and right, in
      * points; all zero in other windows, in full screen, where the
      * controls hide, and with WindowOptions::$hideWindowButtons. The view keeps clear of them and drags the window by
@@ -920,7 +920,7 @@ final class Window implements Platform\Window, Platform\NativeTips
      * Puts the top-left corner of the close button where
      * WindowOptions::$trafficLightPosition says, and the other buttons
      * after it, in a title bar that leaves as much room below them as
-     * above, as mygo's layoutTrafficLights. AppKit lays the title bar out
+     * above, as the reference implementation's layoutTrafficLights. AppKit lays the title bar out
      * again when the window resizes, its title changes or the appearance
      * changes, so this runs after each of them.
      */
@@ -950,7 +950,7 @@ final class Window implements Platform\Window, Platform\NativeTips
         return $close === null ? null : ObjC::msg('p:', ObjC::msg('p:', $close, 'superview'), 'superview');
     }
 
-    /** Moves the window with the mouse from the press on a drag handle (mygo's StartDrag), or on a double click zooms or minimizes it as macOS is set to. */
+    /** Moves the window with the mouse from the press on a drag handle, or on a double click zooms or minimizes it as macOS is set to. */
     public function dragWindow(int $clicks): void
     {
         if ($clicks === 2) { // AppleActionOnDoubleClick: Maximize (the default), Minimize or None
@@ -972,7 +972,7 @@ final class Window implements Platform\Window, Platform\NativeTips
         return $hz > 0 ? (float)$hz : 60.0;
     }
 
-    /** The pointer over the content (mygo's nsCursor): AppKit's cursor of each shape; the diagonal resize cursors macOS 15's frame resize cursors, else AppKit's older ones; the columns' and rows' macOS 15's, else the two-way arrows; none a cursor of a transparent image, which hides the pointer over the view alone. */
+    /** The pointer over the content: AppKit's cursor of each shape; the diagonal resize cursors macOS 15's frame resize cursors, else AppKit's older ones; the columns' and rows' macOS 15's, else the two-way arrows; none a cursor of a transparent image, which hides the pointer over the view alone. */
     public function showCursor(\MyPHP\UI\Cursor $cursor): void
     {
         if ($cursor === \MyPHP\UI\Cursor::None) {
@@ -1024,7 +1024,7 @@ final class Window implements Platform\Window, Platform\NativeTips
             \MyPHP\UI\Cursor::ResizeColumn => $responds('columnResizeCursor') ? 'columnResizeCursor' : 'resizeLeftRightCursor', // macOS 15
             \MyPHP\UI\Cursor::ResizeRow => $responds('rowResizeCursor') ? 'rowResizeCursor' : 'resizeUpDownCursor',
             \MyPHP\UI\Cursor::VerticalText => 'IBeamCursorForVerticalLayout', \MyPHP\UI\Cursor::Copy => 'dragCopyCursor', \MyPHP\UI\Cursor::Alias => 'dragLinkCursor', \MyPHP\UI\Cursor::ContextMenu => 'contextualMenuCursor',
-            \MyPHP\UI\Cursor::ResizeNWSE, \MyPHP\UI\Cursor::ResizeNESW => 'arrowCursor', // neither cursor AppKit has (before macOS 15, without its private ones): as mygo's
+            \MyPHP\UI\Cursor::ResizeNWSE, \MyPHP\UI\Cursor::ResizeNESW => 'arrowCursor', // neither cursor AppKit has (before macOS 15, without its private ones): as the reference implementation's
         };
         return ObjC::msg('p:', $cls, $name);
     }
@@ -1041,7 +1041,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     }
 
     /**
-     * Puts a translucent, blurred material behind the content (mygo's
+     * Puts a translucent, blurred material behind the content (the reference implementation's
      * SetVibrancy), '' for none: it shows behind a page that draws no
      * background, and behind native UI where it draws none, as the root
      * does once its background is taken away (Context::vibrancy says it
@@ -1594,7 +1594,7 @@ final class Window implements Platform\Window, Platform\NativeTips
 
     /**
      * Shows the web views where the frame showed them, in its paint order
-     * under the native view, and hides the others (mygo's placeWebViews);
+     * under the native view, and hides the others;
      * the native view lets them show through its holes, and a web view's
      * node the focus went to gives its page the keyboard.
      */
@@ -1826,7 +1826,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     /**
      * Puts the materials and the clip views of the web views shown in the
      * order the frame painted them, right under the native view, unless
-     * they are (mygo's stackWebViews, the materials with them: a sidebar's
+     * they are (the reference implementation's stackWebViews, the materials with them: a sidebar's
      * page over its material, the material over an overlay's page under
      * it); $added: a video's or a material's view was put under the native
      * view, over them. @param list<array{0: int, 1: mixed}> $shown the web
@@ -1978,7 +1978,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     }
 
     /**
-     * The NSPopover of a flyout with FlyoutOptions::$popover (mygo's
+     * The NSPopover of a flyout with FlyoutOptions::$popover (the reference implementation's
      * createPopover): it draws the system's material and an arrow, and
      * animates; a focusable flyout's is transient, closing on a click
      * elsewhere once popoverShouldClose: lets it.
@@ -2039,7 +2039,7 @@ final class Window implements Platform\Window, Platform\NativeTips
         ObjC::msg('v:z', $this->popover, 'setContentSize:', $this->flyoutSize());
         ObjC::msg('v:rpL', $this->popover, 'showRelativeToRect:ofView:preferredEdge:', $r, $view, $edge);
         $this->ns = ObjC::msg('p:', $this->container, 'window'); // the window the popover shows in is the flyout's
-        $this->w->flyoutState()['tray']?->highlight(true); // as AppKit's status items are while their menus show (mygo's e529e1a)
+        $this->w->flyoutState()['tray']?->highlight(true); // as AppKit's status items are while their menus show
         if ($this->ns !== null) {
             ObjC::msg('b:p', $this->ns, 'makeFirstResponder:', $this->view);
         }
@@ -2085,7 +2085,7 @@ final class Window implements Platform\Window, Platform\NativeTips
         ObjC::msg('v:', $this->popoverController, 'release');
     }
 
-    /** The pixels of a drag's image, premultiplied BGRA (mygo's dragImage): none for none. @return array{0: ?string, 1: int, 2: int} */
+    /** The pixels of a drag's image, premultiplied BGRA: none for none. @return array{0: ?string, 1: int, 2: int} */
     private static function dragImage(?Image $image): array
     {
         if ($image === null) {
@@ -2101,7 +2101,7 @@ final class Window implements Platform\Window, Platform\NativeTips
         return [$p, $image->w, $image->h];
     }
 
-    /** The last frame's ($x, $y) and the $w by $h points from there, at one pixel a point (the runtime's snapshot, for mygo's dataPreview). */
+    /** The last frame's ($x, $y) and the $w by $h points from there, at one pixel a point (the runtime's snapshot, for the reference implementation's dataPreview). */
     public function snapshot(float $x, float $y, int $w, int $h): Image
     {
         $window = ObjC::msg('p:', $this->view, 'window');
@@ -2132,7 +2132,7 @@ final class Window implements Platform\Window, Platform\NativeTips
             return;
         }
         self::$panelsDefined = true;
-        // WebKit moves the keyboard out of a page past its ends through the window's key view loop: a web view in native UI gives it back to the content (mygo's tabOut).
+        // WebKit moves the keyboard out of a page past its ends through the window's key view loop: a web view in native UI gives it back to the content.
         $keyView = fn(string $class, bool $back) => function ($self, $cmd, $view) use ($class, $back): void {
             if ((self::$open[Mem::addr($self)] ?? null)?->tabOut($view, $back)) {
                 return;

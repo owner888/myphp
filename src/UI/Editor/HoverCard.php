@@ -5,7 +5,7 @@ namespace MyPHP\UI\Editor;
 
 use MyPHP\UI\{Context, Node, Span};
 
-/** What an editor shows of the text under the pointer, as State::$renderHover builds it (mygo's HoverCard): the diagnostics there, and what the app gave showHover. */
+/** What an editor shows of the text under the pointer, as State::$renderHover builds it: the diagnostics there, and what the app gave showHover. */
 final class HoverCard
 {
     public function __construct(private Context $c, private Editor $ed) {}
@@ -29,7 +29,7 @@ final class HoverCard
     public function fontStyle(): int { return $this->ed->view->style; }
     public function theme(): Theme { return $this->ed->theme; }
 
-    /** Builds the editor's own hover into $panel, as Zed's (mygo's DefaultHover): the diagnostics with bars of their severity's color, then the text in the editor's font and what the app builds. */
+    /** Builds the editor's own hover into $panel, as Zed's: the diagnostics with bars of their severity's color, then the text in the editor's font and what the app builds. */
     public static function default(Context $c, Node $panel, HoverCard $h): void
     {
         $t = $c->theme;

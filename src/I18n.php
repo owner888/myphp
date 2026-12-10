@@ -14,8 +14,8 @@ use MyPHP\Native\CldrTables;
 require_once __DIR__ . '/Native/LocalePolyfill.php';
 
 /**
- * Languages and regional formats, as mygo's package i18n, over ICU
- * (ext-intl) and CLDR's tables of mygo: tags normalized and matched, their
+ * Languages and regional formats, as the reference implementation's package i18n, over ICU
+ * (ext-intl) and CLDR's tables of the reference implementation: tags normalized and matched, their
  * parents and the direction they are written in, dates, numbers, names of
  * months, weekdays and day periods written in a locale, plural categories,
  * and the pseudo locales. Formatters are kept by locale and options: the
@@ -45,7 +45,7 @@ final class I18n
      * A BCP 47 tag in canonical form, as "zh-Hans-CN" or "en-GB", from a
      * tag or a POSIX locale ("zh_CN.UTF-8", "en_US@rg=gbzzzz" loses its
      * keywords), or '' for one that names no language. Kept by tag, as
-     * formatting a message asks for it every time (mygo's normalized).
+     * formatting a message asks for it every time.
      */
     public static function normalize(string $tag): string
     {
@@ -88,7 +88,7 @@ final class I18n
     /**
      * The language of $supported that best suits a reader of $preferred,
      * the languages they read, most preferred first, or '' when none suits
-     * them; the tag as $supported spells it (mygo's Match). A supported
+     * them; the tag as $supported spells it. A supported
      * language suits a reader when it is close to one they read, by CLDR's
      * parents: the same tag, an ancestor of it (es-419 for es-MX), a
      * sibling under the same parent (en-GB for en-AU, both en-001's), or
@@ -171,7 +171,7 @@ final class I18n
     /** @internal a normalized tag without its extensions and private use subtags, as "-u-ca-buddhist". */
     public static function stripExtensions(string $tag): string
     {
-        // The first one-letter subtag, "-x-" or "-x" at the end, scanned for rather than split (mygo's 14a1455).
+        // The first one-letter subtag, "-x-" or "-x" at the end, scanned for rather than split.
         return preg_match('/-[^-](?=-|$)/', $tag, $m, PREG_OFFSET_CAPTURE) === 1 ? substr($tag, 0, $m[0][1]) : $tag;
     }
 
@@ -257,7 +257,7 @@ final class I18n
         $fkey = $locale . '/' . $o->date->name . '/' . $o->time->name . "/$o->skeleton/$o->hourCycle";
         $key = $fkey . '/' . $t->getTimestamp() . '/' . $t->getTimezone()->getName();
         if (isset(self::$formatted[$key])) { return self::$formatted[$key]; }
-        if (count(self::$formatted) >= 1024) { self::$formatted = []; } // the controls write the same dates frame after frame; a bounded cache, as mygo's fmtCache
+        if (count(self::$formatted) >= 1024) { self::$formatted = []; } // the controls write the same dates frame after frame; a bounded cache, as the reference implementation's fmtCache
         if (count(self::$dates) > 512) { self::$dates = []; }
         return self::$formatted[$key] = (self::$dates[$fkey] ??= new DateFormatter($locale, $o))->format($t);
     }
@@ -347,7 +347,7 @@ final class I18n
     }
 
     /**
-     * Adds an app's catalog to those the app ships (mygo's Register), which
+     * Adds an app's catalog to those the app ships, which
      * the class `myphp generate` writes for it does: its languages become
      * the app's (languages(), App::languages when the app set none), and
      * its keys "<namespace>.<key>" change the messages of libraries, as

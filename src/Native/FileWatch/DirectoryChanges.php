@@ -10,7 +10,7 @@ use MyPHP\Platform\Windows\Win32;
 use RuntimeException;
 
 /**
- * Windows's backend (mygo's windows watch.go): ReadDirectoryChangesW on
+ * Windows's backend: ReadDirectoryChangesW on
  * each directory, their I/O completing on one completion port, which
  * poll() waits on. A subtree target watches a whole tree with one handle:
  * Windows doesn't let a directory be renamed while a handle is open on
@@ -90,7 +90,7 @@ final class DirectoryChanges implements Backend
 
     /**
      * Checks that $h is the directory the scan saw and not a link to one
-     * (mygo's sameDirectory): a directory to lstat, which a junction, a
+     *: a directory to lstat, which a junction, a
      * symlink or a mount point is not, while a placeholder of cloud files
      * (OneDrive) is, the handle being that of the reparse point, which
      * fetches nothing; the same file index as the scan's lstat gave.
@@ -224,7 +224,7 @@ final class DirectoryChanges implements Backend
     }
 
     /**
-     * The FILE_NOTIFY_INFORMATION records in $data (mygo's
+     * The FILE_NOTIFY_INFORMATION records in $data (the reference implementation's
      * parseDirectoryChanges); names below a subtree's directory are paths,
      * which it separates with slashes. Throws for a record that is not one.
      * @return list<Notice>

@@ -1,5 +1,5 @@
 <?php
-// Flyout placement and Escapes (mygo's platform flyout_test.go, the
+// Flyout placement and Escapes (the reference implementation's platform flyout_test.go, the
 // placement checks of flyout_test.go and ui's TestUnhandledEscape): where a
 // flyout goes from its anchor, flipping, sliding and shrinking into the work
 // area; the display it goes to; the Escapes nothing took reaching the window.
@@ -46,7 +46,7 @@ foreach ([[$R(100, 100, 50, 20), 0], [$R(1900, 100, 50, 20), 1], [$R(1880, 100, 
 same($displays[0]['workArea'], Flyout::primaryWorkArea($displays), 'the primary work area');
 check(Flyout::centered(300, 2000, $work) == $R(350, 25, 300, 700), 'without an anchor, in the middle, as large as it fits');
 
-// mygo's flyout_test placements: a flyout of a window at 100, 100 whose content starts 28 lower.
+// the reference implementation's flyout_test placements: a flyout of a window at 100, 100 whose content starts 28 lower.
 $content = fn(Rectangle $a, int $px, int $py) => $R($a->x + $px, $a->y + $py, $a->width, $a->height);
 $fake = [['bounds' => $R(0, 0, 1440, 900), 'workArea' => $R(0, 25, 1440, 875), 'primary' => true]];
 [$side, $align] = Flyout::PLACEMENTS[FlyoutOptions::RIGHT_END];

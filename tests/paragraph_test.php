@@ -1,5 +1,5 @@
 <?php
-// Paragraphs the shared layout breaks itself (mygo's internal/text
+// Paragraphs the shared layout breaks itself (the reference implementation's internal/text
 // paragraph_test.go and ui text_layout_test.go, a8f25ed): soft hyphens
 // showing as hyphens where lines break at them and as nothing elsewhere;
 // the first line indented; lines justified; spans shifted off the
@@ -10,7 +10,7 @@ namespace MyPHP\Tests;
 
 use MyPHP\Text\{Engine, Font, Glyph, Layout, Params, Span, Style, System};
 
-/** Breaks lines greedily after spaces and soft hyphens, as the system's engines do, leaving no room for the hyphen of a line broken at a soft hyphen. Every rune is 10 points wide but soft hyphens, which are $shy wide; a word wider than a line breaks between its runes (mygo's breakEngine). */
+/** Breaks lines greedily after spaces and soft hyphens, as the system's engines do, leaving no room for the hyphen of a line broken at a soft hyphen. Every rune is 10 points wide but soft hyphens, which are $shy wide; a word wider than a line breaks between its runes. */
 final class BreakEngine implements Engine
 {
     public int $shaped = 0;
@@ -155,7 +155,7 @@ $d = ($under($flat, 1) - $flat->lines[0]->baseline) - ($under($l, 1) - $line->ba
 check($d >= 6 && $d <= 8, "the superscript's underline goes up with it: $d");
 check($s->layout(new Params("a\u{FFFC}", $big, spans: [new Span(1), new Span(2, objectWidth: 5, objectHeight: 30, baselineShift: 10)]))->lines[0]->ascent >= 40, 'a raised object too');
 
-// A layout's lines (mygo's TextLayout.Lines), justified and indented through the UI's shaping.
+// A layout's lines, justified and indented through the UI's shaping.
 $sys = new System(new BreakEngine());
 $tl = \MyPHP\UI\TextLayout::shape($sys, [new \MyPHP\UI\Span("aaa bbb ccc ddd\nee")], new \MyPHP\UI\TextStyle(), 10, 100, justify: true, indent: 10);
 $lines = $tl->lines();
@@ -167,7 +167,7 @@ $ol = \MyPHP\UI\TextLayout::shape($sys, [new \MyPHP\UI\Span('a'), new \MyPHP\UI\
 $o = $ol->objects()[0][1];
 same([$ol->lines()[0]->baseline - 14, 12.0], [$o[1], $o[3]], 'a shifted object\'s box goes up with it');
 
-// The system's engine (mygo's TestSoftHyphensOfEngine, and its indent and justify): soft hyphens as hyphens where lines break at them, nothing elsewhere, lines fitting their width.
+// The system's engine (the reference implementation's TestSoftHyphensOfEngine, and its indent and justify): soft hyphens as hyphens where lines break at them, nothing elsewhere, lines fitting their width.
 if (PHP_OS_FAMILY === 'Darwin') {
     \MyPHP\Native\ObjC::boot(['Foundation', 'AppKit']);
     $mac = new System(new \MyPHP\Native\TextEngine(new \MyPHP\Native\CoreText(2.0)));

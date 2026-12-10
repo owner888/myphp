@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** A kind of device a page captures with the web's camera and microphone APIs, getUserMedia() and getDisplayMedia() (mygo's CaptureKind). */
+/** A kind of device a page captures with the web's camera and microphone APIs, getUserMedia() and getDisplayMedia(). */
 enum CaptureKind: int
 {
     case Camera = 0;

@@ -1,6 +1,6 @@
 <?php
 // Three rolling waveforms of 15,000 samples each, 1,000 new samples a
-// second (mygo's examples/chart-streaming), as Swift Charts' vectorized
+// second, as Swift Charts' vectorized
 // LinePlot in a TimelineView: every frame takes in the samples that came
 // since the last, and each plot paints only the extremes of each pixel
 // column.

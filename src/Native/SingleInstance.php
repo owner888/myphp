@@ -8,7 +8,7 @@ use MyPHP\App;
 use MyPHP\Logger;
 
 /**
- * One instance of the app (mygo's single_instance.go): the first takes a
+ * One instance of the app: the first takes a
  * Unix socket of the user's, named after the app, and later ones hand it
  * their command line and working directory there, which onSecondInstance
  * and the deep links get; they then exit. The socket is polled on the run

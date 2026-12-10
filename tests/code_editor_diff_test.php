@@ -1,5 +1,5 @@
 <?php
-// The diff viewer (mygo's diffview_test.go): the model follows edits of the
+// The diff viewer: the model follows edits of the
 // new text, reverts and keeps changes; the viewer collapses unchanged
 // lines, aligns its sides, selects lines by their numbers, and acts in the
 // side that has the keyboard.
@@ -189,7 +189,7 @@ foreach ([[0, -1, false], [1, 0, true], [2, 0, false], [3, 1, true], [4, 1, fals
     same([$hunk, $inside], $d->currentHunk(), "the current hunk on new line $line");
 }
 
-// A deletion bar's stripes keep to the content: those of lines whose height is no multiple of 4 continue one another's, and scrolling moves them with the lines (mygo's TestBarStripes).
+// A deletion bar's stripes keep to the content: those of lines whose height is no multiple of 4 continue one another's, and scrolling moves them with the lines.
 (function () {
     $spans = function (float $top, float $screenY, float ...$hs): array {
         $out = []; $y = $screenY;
@@ -214,7 +214,7 @@ foreach ([[0, -1, false], [1, 0, true], [2, 0, false], [3, 1, true], [4, 1, fals
     same($want(13.25, 13.25 + 54), $spans(13.25, 10, 18, 18, 18), 'bar stripes: scrolled, they move with the lines');
 })();
 
-// A filler's stripes are those in sight, however high it is, at -45° every 8 points from its bottom-left corner, which they keep to as it scrolls (mygo's TestFillerStripes).
+// A filler's stripes are those in sight, however high it is, at -45° every 8 points from its bottom-left corner, which they keep to as it scrolls.
 (function () {
     $v = [100.0, 0.0, 600.0, 800.0];
     $pieces = function (array $v, float $bottom): array {

@@ -1,5 +1,5 @@
 <?php
-// A phone's settings reaching the theme (not mygo's, which has no phones):
+// A phone's settings reaching the theme (not the reference implementation's, which has no phones):
 // Android's configuration event carries night mode, the font scale and
 // animations removed, which Platform\Android\Theme answers as isDark()
 // and the preferences the theme follows; a theme following a larger font

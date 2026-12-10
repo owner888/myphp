@@ -7,7 +7,7 @@ use Closure;
 use RuntimeException;
 
 /**
- * The disk image of a macOS app (mygo's dmg.go): compressed and read-only,
+ * The disk image of a macOS app: compressed and read-only,
  * opening to the app next to a link to /Applications, the Finder layout
  * from a generated .DS_Store (DsStore), the app's icon as the volume's;
  * signed with a real identity, notarized and stapled when the
@@ -20,7 +20,7 @@ final class Dmg
     /** The Finder flag of folders with a custom icon. */
     private const HAS_CUSTOM_ICON = 0x0400;
 
-    /** $s usable as a file name on every platform (mygo's fsName). */
+    /** $s usable as a file name on every platform. */
     public static function fsName(string $s): string
     {
         return (string)preg_replace('/[\x00-\x1f\/\\\\:*?"<>|]/u', '-', trim($s));
@@ -100,7 +100,7 @@ final class Dmg
 
     /**
      * The command that writes the writable image $rw as the compressed,
-     * read-only $dmg (mygo's convertDMG): macOS 27 fails "hdiutil convert"
+     * read-only $dmg: macOS 27 fails "hdiutil convert"
      * with "Resource temporarily unavailable" and asks for "diskutil image
      * create from", which overwrites $dmg as -ov does; older systems, whose
      * diskutil has no image verb, use hdiutil.

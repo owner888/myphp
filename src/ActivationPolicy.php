@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** How the app shows in the Dock and the app switcher (mygo's ActivationPolicy), for App::setActivationPolicy. */
+/** How the app shows in the Dock and the app switcher, for App::setActivationPolicy. */
 enum ActivationPolicy: string
 {
     /** An ordinary app, with a Dock icon and the menu bar. */

@@ -8,7 +8,7 @@ use MyPHP\Native\Frontend;
 use RuntimeException;
 
 /**
- * The web page a window shows (mygo's Page): what it loads, the scripts it
+ * The web page a window shows: what it loads, the scripts it
  * runs, its developer tools and its events; Window::page() returns it, null
  * for a window showing native UI.
  *
@@ -30,7 +30,7 @@ use RuntimeException;
  * DownloadProgress snapshot, native id/status/bytes), themeColorChanged (themeColor()'s, null for
  * none), audibleChanged (isAudible()'s), captureStateChanged (a
  * CaptureKind and its CaptureState), contextMenu (a ContextMenuEvent,
- * as the page's context menu is about to open, mygo's OnContextMenu: what
+ * as the page's context menu is about to open, the reference implementation's OnContextMenu: what
  * was right-clicked, and the web view's menu to change or replace), and
  * message (a name and a JSON value the page posted to the app,
  * webkit.messageHandlers.myphp.postMessage(JSON.stringify({t: "post", n:
@@ -57,9 +57,9 @@ use RuntimeException;
 final class Page
 {
     public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'faviconChanged', 'newTabRequested', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'downloadProgress', 'themeColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message'];
-    /** How many events wait for a page that never gets ready, as an image (mygo's maxHeldEvents). */
+    /** How many events wait for a page that never gets ready, as an image. */
     private const MAX_HELD = 1024;
-    /** The forms Page::eval tries, an expression first: one that does not compile is no expression (mygo's evalExpr, evalBody). */
+    /** The forms Page::eval tries, an expression first: one that does not compile is no expression (the reference implementation's evalExpr, evalBody). */
     private const EVAL_EXPR = "try{return JSON.stringify({ok:true,v:await(\n%s\n)})}catch(e){return JSON.stringify({ok:false,e:String(e&&e.message||e)})}";
     private const EVAL_BODY = "try{return JSON.stringify({ok:true,v:await(async()=>{\n%s\n})()})}catch(e){return JSON.stringify({ok:false,e:String(e&&e.message||e)})}";
 
@@ -97,7 +97,7 @@ final class Page
     private ?array $contextTarget = null;
     /**
      * The script that moves the page's video into picture in picture, or the
-     * one out back (mygo's platform.TogglePictureInPicture): the video
+     * one out back: the video
      * playing, else the largest that loaded, of the page's document, run as
      * a user's gesture, which requestPictureInPicture() needs.
      */
@@ -105,7 +105,7 @@ final class Page
         . ' let video, most = -1; for (const v of document.querySelectorAll("video")) { if (v.disablePictureInPicture || v.readyState === 0) continue;'
         . ' const r = v.getBoundingClientRect(), score = (v.paused ? 0 : 1e9) + r.width * r.height; if (score > most) { video = v; most = score; } }'
         . ' if (video) video.requestPictureInPicture().catch(() => {}); })()';
-    /** The largest message an untrusted page may post: what the bridge posts in pages that call no PHP method is much smaller (mygo's maxUntrustedMessage). */
+    /** The largest message an untrusted page may post: what the bridge posts in pages that call no PHP method is much smaller. */
     private const MAX_UNTRUSTED_MESSAGE = 4 << 10;
     private string $preload;
     private bool $preloadAllFrames = false;
@@ -146,13 +146,13 @@ final class Page
         $this->wire();
     }
 
-    /** The window that shows the page: for a web view's, the window it is in (mygo's Window). */
+    /** The window that shows the page: for a web view's, the window it is in. */
     public function window(): Window
     {
         return $this->window;
     }
 
-    /** The web view whose page this is, null for a window's (mygo's WebView). */
+    /** The web view whose page this is, null for a window's. */
     public function webView(): ?WebView
     {
         return $this->webView;
@@ -197,7 +197,7 @@ final class Page
     // Loading.
 
     /**
-     * Navigates the page to $url (mygo's LoadURL). A URL without a scheme,
+     * Navigates the page to $url. A URL without a scheme,
      * "/" or "/settings?tab=1", is a page of the app's frontend
      * (App::setFrontend): the dev server at devUrl during `myphp dev`, the
      * frontend's files otherwise. Besides http(s) and file: URLs, the
@@ -208,7 +208,7 @@ final class Page
      * fields WebKit saved, which PageOptions::$sessionState brings back in
      * a new window or web view: at the next launch, as browsers bring back
      * their windows, or after the app closed a page it was not showing
-     * (mygo's SessionState). WebKit saves them as it goes: the scroll
+     *. WebKit saves them as it goes: the scroll
      * position of the page it shows a moment after the user stops
      * scrolling, its form fields as it goes out of view, the other
      * entries' as the page leaves them. Bytes for the app to keep: the
@@ -224,7 +224,7 @@ final class Page
 
     /**
      * The page's theme color, [0xRRGGBB, alpha], null when it has none
-     * (mygo's ThemeColor): the content of the first <meta
+     *: the content of the first <meta
      * name="theme-color"> in its head whose media is absent or matches and
      * whose content is a CSS color, as browsers pick it, so that a page
      * with one for light and one for dark appearance has the app's
@@ -259,7 +259,7 @@ final class Page
     /**
      * Whether the page makes sound: a video or audio element playing, Web
      * Audio, from any of its frames, as a browser tab's speaker shows; it
-     * can stay true while the page is muted (mygo's IsAudible). WebKit's
+     * can stay true while the page is muted. WebKit's
      * private _isPlayingAudio, false where it does not answer it, and once
      * the page closed. audibleChanged tells its changes.
      */
@@ -272,7 +272,7 @@ final class Page
      * Mutes all the page's sound, or lets it play again, as a browser mutes
      * a tab: its own media elements, Web Audio and its frames of other
      * sites, without the page seeing its elements muted; it lasts as the
-     * page navigates (mygo's SetAudioMuted). WebKit's private
+     * page navigates. WebKit's private
      * _setPageMuted:, nothing where it does not answer it. WebKit's mute of
      * the page's sound mutes the camera and the microphone together, so
      * while only one of them is muted (setCaptureState), it mutes the
@@ -283,7 +283,7 @@ final class Page
         if (!$this->destroyed) { $this->web->setAudioMuted($muted); }
     }
 
-    /** Whether the page is muted (setAudioMuted): false where WebKit cannot mute, and once the page closed (mygo's IsAudioMuted). */
+    /** Whether the page is muted (setAudioMuted): false where WebKit cannot mute, and once the page closed. */
     public function isAudioMuted(): bool
     {
         return !$this->destroyed && $this->web->isAudioMuted();
@@ -292,7 +292,7 @@ final class Page
     /**
      * Whether the page captures the camera, the microphone or the display,
      * from any of its frames, and whether it is muted, as Safari's
-     * recording indicators show (mygo's CaptureState). The page asks for
+     * recording indicators show. The page asks for
      * the devices first, which setPermissionHandler decides. WKWebView's
      * cameraCaptureState and microphoneCaptureState, and WebKit's private
      * _displayCaptureState (macOS 13); None where WebKit does not answer
@@ -311,7 +311,7 @@ final class Page
      * page cannot unmute it itself: asking for the device again goes to
      * setPermissionHandler. Nothing while the page captures no such
      * device. The change shows in captureState() a moment later, once the
-     * page took it (mygo's SetCaptureState).
+     * page took it.
      */
     public function setCaptureState(CaptureKind $kind, CaptureState $state): void
     {
@@ -320,7 +320,7 @@ final class Page
 
     /**
      * Answers the HTTP sign-in challenges (Basic, Digest, NTLM, Negotiate)
-     * of the page and of what it loads, the server's or a proxy's (mygo's
+     * of the page and of what it loads, the server's or a proxy's (the reference implementation's
      * SetAuthHandler): $fn returns the credentials, or an empty
      * AuthResponse to cancel, on the main thread while the load waits. A
      * server that refuses them asks again; WebKit keeps those it accepts
@@ -360,7 +360,7 @@ final class Page
 
     /**
      * Decides about the server certificates that do not verify, for the
-     * page and what it loads (mygo's SetCertificateErrorHandler): $fn
+     * page and what it loads: $fn
      * returns true to load them anyway, as for a dev server with a
      * self-signed certificate, on the main thread while the load waits. By
      * default, and whenever $fn returns false, the load fails as in a
@@ -384,13 +384,13 @@ final class Page
         $this->web->onCertificate = $fn === null ? null : static fn(string $url, string $host, string $error, string $der): bool => $fn(new CertificateError($url, $host, $error, $der)) === true;
     }
 
-    /** The ID of the page's web content process (WebKit's com.apple.WebKit.WebContent), 0 when WebKit does not tell it or runs none yet, or the page closed (mygo's ProcessID). WebKit may give a page another as it goes to another site or after its process crashed: ask again rather than keep it. */
+    /** The ID of the page's web content process (WebKit's com.apple.WebKit.WebContent), 0 when WebKit does not tell it or runs none yet, or the page closed. WebKit may give a page another as it goes to another site or after its process crashed: ask again rather than keep it. */
     public function processID(): int
     {
         return $this->destroyed ? 0 : $this->web->processID();
     }
 
-    /** Loads the first page of a new window or web view: the one of $state (PageOptions::$sessionState), else $url (mygo's loadPage). @internal */
+    /** Loads the first page of a new window or web view: the one of $state (PageOptions::$sessionState), else $url. @internal */
     public function loadFirst(?string $state, string $url): void
     {
         if ($state !== null && ($s = self::decodeSessionState($state)) !== null) {
@@ -401,7 +401,7 @@ final class Page
         if ($url !== '') { $this->loadURL($url); }
     }
 
-    /** Session states, as mygo's version 1: the magic, the version byte, the system that saved it and the URL each ended by a NUL, then WebKit's own. */
+    /** Session states, as the reference implementation's version 1: the magic, the version byte, the system that saved it and the URL each ended by a NUL, then WebKit's own. */
     private const SESSION_MAGIC = 'myphp-session', SESSION_VERSION = 1;
 
     /** @internal */
@@ -426,7 +426,7 @@ final class Page
     }
 
     /**
-     * Loads a local HTML file (mygo's LoadFile): a relative path is
+     * Loads a local HTML file: a relative path is
      * resolved against the working directory, then the directory of the
      * script the app runs, then the bundle's Resources. Throws when none
      * has it. The page reads the files of its folder, or of $readAccess
@@ -440,7 +440,7 @@ final class Page
         $this->web->loadFile($abs, $readAccess !== '' ? $readAccess : dirname($abs));
     }
 
-    /** Loads $html, whose relative URLs resolve against $baseURL; the page is at $baseURL, or about:blank. Reloading it, by reload() or from the page, loads $html again (mygo's LoadHTML). */
+    /** Loads $html, whose relative URLs resolve against $baseURL; the page is at $baseURL, or about:blank. Reloading it, by reload() or from the page, loads $html again. */
     public function loadHTML(string $html, string $baseURL = ''): void
     {
         $this->html = [$html, $baseURL, false];
@@ -448,9 +448,9 @@ final class Page
     }
 
     public function reload(): void { $this->web->reload(false); }
-    /** Reloads the page, the cache bypassed (mygo's ReloadIgnoringCache). */
+    /** Reloads the page, the cache bypassed. */
     public function reloadIgnoringCache(): void { $this->web->reload(true); }
-    /** Stops loading (mygo's Stop). */
+    /** Stops loading. */
     public function stop(): void { $this->web->stop(); }
 
     /** Chromium native download control by DownloadProgress::$id. */
@@ -470,7 +470,7 @@ final class Page
     public function url(): string { return $this->web->url(); }
     public function isLoading(): bool { return $this->web->isLoading(); }
 
-    /** Zooms the page; 1 is its own size (mygo's SetZoomFactor). The title bar's room follows, in the page's pixels. */
+    /** Zooms the page; 1 is its own size. The title bar's room follows, in the page's pixels. */
     public function setZoomFactor(float $f): void
     {
         if ($f <= 0) {
@@ -498,14 +498,14 @@ final class Page
         if ($this->web instanceof Plugins\Chromium\LocalPage) { $this->web->zoomStep($direction); }
         else { $this->setZoomFactor($direction === 0 ? 1.0 : Menu::nextZoom($this->zoomFactor(), $direction)); }
     }
-    /** Overrides the user agent; '' restores WebKit's (mygo's SetUserAgent). */
+    /** Overrides the user agent; '' restores WebKit's. */
     public function setUserAgent(string $ua): void { $this->web->setUserAgent($ua); }
     public function userAgent(): string { return $this->web->userAgent(); }
 
     /**
      * Replaces the content rules the page applies, which
      * PageOptions::$contentRules set, with $rules; none removes them
-     * (mygo's SetContentRules). Loads from then on go through them: a page
+     *. Loads from then on go through them: a page
      * loaded already keeps what it loaded and hid until it reloads. Nulls
      * are ignored.
      */
@@ -516,7 +516,7 @@ final class Page
 
     // Developer tools.
 
-    /** Opens the web inspector, docked in the window (mygo's OpenDevTools); nothing unless PageOptions::$devTools turns it on. */
+    /** Opens the web inspector, docked in the window; nothing unless PageOptions::$devTools turns it on. */
     public function openDevTools(): void { $this->web->openDevTools(); }
     public function closeDevTools(): void { $this->web->closeDevTools(); }
     public function isDevToolsOpened(): bool { return $this->web->isDevToolsOpened(); }
@@ -530,7 +530,7 @@ final class Page
 
     /**
      * Evaluates JavaScript in the page and returns its result, decoded from
-     * JSON (mygo's Eval): an expression's value, promises awaited; code
+     * JSON: an expression's value, promises awaited; code
      * that is no expression runs as the body of an async function, which
      * returns its value with return:
      *
@@ -582,7 +582,7 @@ final class Page
 
     /**
      * Decides what window.open() and links with target="_blank" open
-     * (mygo's SetWindowOpenHandler): $fn gets a WindowOpenRequest and
+     *: $fn gets a WindowOpenRequest and
      * returns the options of the window to open the page in, or null to
      * deny it. Without a handler, http(s) URLs open in the browser and
      * the rest is denied. The new page keeps its opener (window.opener).
@@ -596,7 +596,7 @@ final class Page
 
     /**
      * Decides what the page may use, as the camera and the microphone
-     * (mygo's SetPermissionHandler): return bool or PermissionDecision.
+     *: return bool or PermissionDecision.
      * System defaults remain trusted-only; Chromium opts in to explicit
      * same-origin prompts, never implicitly grants a new permission.
      * Dismiss is distinct from Deny on Chromium prompts. Existing native
@@ -629,7 +629,7 @@ final class Page
     /**
      * Highlights the occurrences of $text in the page, scrolls to the
      * active one and says how many there are, as a browser's find bar
-     * (mygo's FindInPage): call it as the user types, and with findNext to
+     *: call it as the user types, and with findNext to
      * go to the next match. Text split by markup, as "my<b>go</b>", is not
      * found.
      */
@@ -679,7 +679,7 @@ final class Page
         $this->web->clearSiteData($url, $completion);
     }
 
-    /** Shows the print panel for the page, as a sheet of its window (mygo's Print). */
+    /** Shows the print panel for the page, as a sheet of its window. */
     public function print(): void
     {
         $this->web->print($this->window->nativeHandle());
@@ -687,7 +687,7 @@ final class Page
 
     /**
      * The page as a PDF document, laid out for printing (its print style
-     * sheets apply) on pages of the size $opts gives (mygo's PrintToPDF):
+     * sheets apply) on pages of the size $opts gives:
      * the PDF's bytes.
      *
      *     $pdf = $win->page()->printToPDF(new PDFOptions(PageSize::a4(), background: true));
@@ -706,7 +706,7 @@ final class Page
         return $result[0] ?? throw new RuntimeException($result[1]);
     }
 
-    /** A PNG of the page as it shows (mygo's CapturePage of a page). */
+    /** A PNG of the page as it shows. */
     public function capture(): string
     {
         $result = null;
@@ -721,7 +721,7 @@ final class Page
     // Trust.
 
     /**
-     * Whether the page may call the app's bound methods (mygo's trusted
+     * Whether the page may call the app's bound methods (the reference implementation's trusted
      * pages): the app's own (WindowOptions' html, file:, the frontend and
      * the schemes Protocol serves), the dev server under `myphp dev`, and
      * PageOptions::$trustedOrigins. Documents tell these pages their
@@ -741,7 +741,7 @@ final class Page
     /**
      * Moves a video of the page into picture in picture, or the one out
      * back into the page, as the button of a video's controls does, for a
-     * menu item or a shortcut of the app; the page needs no click (mygo's
+     * menu item or a shortcut of the app; the page needs no click (the reference implementation's
      * TogglePictureInPicture). WebKit's private _togglePictureInPicture
      * moves the video WebKit picks for its media controls, where it can (a
      * Mac with a Touch Bar); elsewhere the page's script moves the video
@@ -755,7 +755,7 @@ final class Page
         }
     }
 
-    /** Whether a video of the page is in picture in picture, whoever put it there: togglePictureInPicture, the video's controls or the page's script (mygo's IsPictureInPictureActive). */
+    /** Whether a video of the page is in picture in picture, whoever put it there: togglePictureInPicture, the video's controls or the page's script. */
     public function isPictureInPictureActive(): bool
     {
         return !$this->destroyed && ($this->web->pictureInPictureActive() || $this->pip && $this->pipActive);
@@ -767,7 +767,7 @@ final class Page
         return $this->untrusted;
     }
 
-    /** @internal the origin of a page at $url, as scheme://host[:port], lower-case; that of the page that made it for a blob: URL (mygo's pageOrigin) */
+    /** @internal the origin of a page at $url, as scheme://host[:port], lower-case; that of the page that made it for a blob: URL */
     public static function origin(string $url): string
     {
         if (strncasecmp($url, 'blob:', 5) === 0) {
@@ -782,7 +782,7 @@ final class Page
 
     // The bridge.
 
-    /** @internal sends an event to the page, held until its DOM is ready (mygo's enqueue) */
+    /** @internal sends an event to the page, held until its DOM is ready */
     public function event(string $name, mixed $payload): void
     {
         if (!$this->bridgeEnabled) { return; } // the restricted alternate backend has no document bridge
@@ -852,7 +852,7 @@ final class Page
         }
     }
 
-    /** @internal the room of the window controls changed (mygo's sendTitleBar) */
+    /** @internal the room of the window controls changed */
     public function sendTitleBar(): void
     {
         if ($this->webView === null && $this->window->hasHiddenTitleBar()) {
@@ -860,7 +860,7 @@ final class Page
         }
     }
 
-    /** @internal files dropped on the page, where (mygo's filesDropped): its trusted page hears of them too @param list<string> $paths */
+    /** @internal files dropped on the page, where: its trusted page hears of them too @param list<string> $paths */
     public function filesDropped(array $paths, float $x, float $y): void
     {
         if ($this->isTrusted()) { // local paths are none of other pages' business
@@ -868,7 +868,7 @@ final class Page
         }
     }
 
-    /** The scripts pages get at document start: the bridge, the preferences, the room of the title bar, the preload script (mygo's pageScripts). @return list<string> */
+    /** The scripts pages get at document start: the bridge, the preferences, the room of the title bar, the preload script. @return list<string> */
     private function scripts(): array
     {
         $config = ['platform' => self::jsPlatform(), 'windowId' => $this->window->id, 'version' => App::VERSION, 'secret' => $this->secret] + self::locale();
@@ -897,7 +897,7 @@ final class Page
         }
     }
 
-    /** The room of the window controls in the page's CSS pixels (mygo's NewTitleBar). @return array{height: float, left: float, right: float} */
+    /** The room of the window controls in the page's CSS pixels. @return array{height: float, left: float, right: float} */
     private function titleBar(): array
     {
         $zoom = $this->zoomNow();
@@ -917,13 +917,13 @@ final class Page
         return $this->webView === null ? $this->window->fitContent() : null;
     }
 
-    /** The system the page tells it runs on, in Node.js' process.platform names (mygo's jsPlatform). */
+    /** The system the page tells it runs on, in Node.js' process.platform names. */
     private static function jsPlatform(): string
     {
         return PHP_OS_FAMILY === 'Windows' ? 'win32' : self::goos();
     }
 
-    /** The system as Go's GOOS names it, which session states carry (mygo's runtime.GOOS): darwin, linux, windows. */
+    /** The system as Go's GOOS names it, which session states carry: darwin, linux, windows. */
     private static function goos(): string
     {
         return strtolower(PHP_OS_FAMILY);
@@ -1178,7 +1178,7 @@ final class Page
         };
     }
 
-    /** alert(), confirm(), prompt() and file inputs, as sheets of the window (mygo's jsAlert, jsConfirm, jsPrompt, jsFileInput). */
+    /** alert(), confirm(), prompt() and file inputs, as sheets of the window (the reference implementation's jsAlert, jsConfirm, jsPrompt, jsFileInput). */
     private function panel(string $kind, mixed ...$args): mixed
     {
         $t = L10n::in(App::locale());
@@ -1195,7 +1195,7 @@ final class Page
         }
     }
 
-    /** $path, absolute, or found relative to the working directory, the script's directory or the bundle's Resources (mygo's resolveFile). */
+    /** $path, absolute, or found relative to the working directory, the script's directory or the bundle's Resources. */
     private static function resolveFile(string $path): string
     {
         if (\MyPHP\Native\Paths::isAbsolute($path)) {

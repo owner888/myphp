@@ -1,6 +1,6 @@
 <?php
 // Chat-glow is an assistant's window, lit as Apple Intelligence lights its
-// own (mygo's examples/chat-glow): while the assistant works, the window's
+// own: while the assistant works, the window's
 // edges glow in flowing colors, the field to write in glows in its ring,
 // and "Thinking…" shimmers; the assistant's orb, a glass sphere of
 // drifting light, quickens as it thinks.

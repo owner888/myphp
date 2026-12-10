@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** The size of a sheet of paper in inches, portrait (mygo's PageSize, and its PageLetter… as static methods). */
+/** The size of a sheet of paper in inches, portrait (the reference implementation's PageSize, and its PageLetter… as static methods). */
 final class PageSize
 {
     public function __construct(

@@ -1,4 +1,4 @@
-// Picture in picture in the runtime (bridge.js; mygo's pipScript): a page that allows it tells whether its document has a video out, as
+// Picture in picture in the runtime (bridge.js; the reference implementation's pipScript): a page that allows it tells whether its document has a video out, as
 // the page shows and as one goes in or out; others tell nothing. bun test, here.
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";

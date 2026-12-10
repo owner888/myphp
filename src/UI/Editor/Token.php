@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Editor;
 
 /**
- * The kinds of tokens of code, which the editor's theme colors (mygo's
+ * The kinds of tokens of code, which the editor's theme colors (the reference implementation's
  * TokenKind), and the tokens themselves: a token is [end, kind], a run
  * of a line of one kind from the end of the token before it, or the
  * start of the line, to $end, a byte offset in the line.
@@ -21,7 +21,7 @@ final class Token
         CODE = 21, // code in prose, as Markdown's
         INSERTED = 22, DELETED = 23, INVALID = 24, KINDS = 25;
 
-    /** Appends a token ending at $end of kind $k to $toks, joining it with the last when of the same kind, and dropping it when it ends no later (mygo's lexOut.add and appendTok). @param list<array{0: int, 1: int}> $toks */
+    /** Appends a token ending at $end of kind $k to $toks, joining it with the last when of the same kind, and dropping it when it ends no later. @param list<array{0: int, 1: int}> $toks */
     public static function add(array &$toks, int $end, int $k): void
     {
         $n = count($toks);

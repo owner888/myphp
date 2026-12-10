@@ -6,7 +6,7 @@ namespace MyPHP\Plugins\WebSocket;
 use RuntimeException;
 
 /**
- * A WebSocket connection (RFC 6455; mygo's conn), of a client unless
+ * A WebSocket connection (RFC 6455; the reference implementation's conn), of a client unless
  * $server is set (the tests' server). Nothing blocks: pump() reads what
  * arrived and writes what it can, readMessage() returns a message once a
  * whole one arrived, and frames written wait in a buffer until the

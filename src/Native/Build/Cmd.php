@@ -7,7 +7,7 @@ use RuntimeException;
 
 /**
  * The tools packaging runs (codesign, hdiutil, xcrun, gh, curl), as
- * mygo's command and exec.Command(...).CombinedOutput().
+ * the reference implementation's command and exec.Command(...).CombinedOutput().
  *
  * @internal
  */
@@ -33,7 +33,7 @@ final class Cmd
         return [$code, $out];
     }
 
-    /** Runs $cmd, failing with its output unless it succeeds (mygo's command). @param list<string> $cmd */
+    /** Runs $cmd, failing with its output unless it succeeds. @param list<string> $cmd */
     public static function run(array $cmd, ?string $cwd = null): string
     {
         [$code, $out] = self::output($cmd, $cwd);

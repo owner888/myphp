@@ -5,7 +5,7 @@ namespace MyPHP;
 
 use Closure;
 
-/** The lifetime of a clipboard write (mygo's ClipboardOptions). */
+/** The lifetime of a clipboard write. */
 final class ClipboardOptions
 {
     public function __construct(

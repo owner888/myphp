@@ -6,7 +6,7 @@ namespace MyPHP\UI\Svg;
 /**
  * Affine transforms as arrays of six floats, mapping (x, y) to (m[0]x +
  * m[2]y + m[4], m[1]x + m[3]y + m[5]) as SVG's matrix(a, b, c, d, e, f)
- * does; points are [x, y] and boxes [x, y, w, h], in user units. mygo's
+ * does; points are [x, y] and boxes [x, y, w, h], in user units. the reference implementation's
  * internal/svg geom.go, the matrix and box half.
  */
 final class Matrix

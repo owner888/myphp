@@ -7,7 +7,7 @@ use FFI;
 
 /**
  * SIGINT and SIGTERM quit the app like Quit, so the quit listeners run and
- * can cancel; a second signal exits right away (mygo's quitOnSignals).
+ * can cancel; a second signal exits right away.
  * `myphp dev` stops the app it runs with SIGTERM. The signals are taken
  * from their default action and delivered by a dispatch source on the
  * main queue, which the run loop drains: the handler is PHP on the main

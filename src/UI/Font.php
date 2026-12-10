@@ -67,13 +67,13 @@ final class Font
         return [$size * $scale, $weight];
     }
 
-    /** Adds a TrueType or OpenType font, or collection, that text uses with fontFamily(): under $family, or its own family name for '' (mygo's RegisterFont). Throws what is not a font. */
+    /** Adds a TrueType or OpenType font, or collection, that text uses with fontFamily(): under $family, or its own family name for ''. Throws what is not a font. */
     public static function register(string $data, string $family = ''): void
     {
         \MyPHP\App::text()->textSystem()->registerFont($data, $family);
     }
 
-    /** The font families text can use, as a font setting offers them: the app's registered ones first, then the system's, each once, sorted without regard to case; the system's asked for once (mygo's FontFamilies). @return list<FontFamily> */
+    /** The font families text can use, as a font setting offers them: the app's registered ones first, then the system's, each once, sorted without regard to case; the system's asked for once. @return list<FontFamily> */
     public static function families(): array
     {
         return \MyPHP\App::text()->textSystem()->fontFamilies();

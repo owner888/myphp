@@ -1,5 +1,5 @@
 <?php
-// What v1.14 added to text fields from mygo's textarea_test.go and
+// What v1.14 added to text fields from the reference implementation's textarea_test.go and
 // editor_input_test.go: a password shows bullets in the frames that ask
 // for it, copies nothing, and tells assistive technology only that it is
 // one; a text area is never one. And the Control keys of macOS text
@@ -76,7 +76,7 @@ same(false, $d['open'], 'Escape closes it');
 $h->shortcut('n', Key::COMMAND);
 same(2, $d['behind'], 'and the window has its shortcuts again');
 
-// The Control keys of macOS text fields, as the text system sends them (mygo's ui_test.go TestEmacsKeys): Control-K deletes to the paragraph's end, at its end joining the next.
+// The Control keys of macOS text fields, as the text system sends them: Control-K deletes to the paragraph's end, at its end joining the next.
 $text = new TextState("one two\nthree");
 $h = new Headless(function (Context $c) use ($text) { $c->column(10, 0, 1); $c->textarea($text)->autoFocus(); $c->end(); }, 300, 200);
 $h->frame();

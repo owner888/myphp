@@ -1,5 +1,5 @@
 <?php
-// The watch plugin (mygo's plugins/watch watch_test.go): what pages may
+// The watch plugin: what pages may
 // watch, by the roots' names, the parts streamed, failures as codes that
 // never say a path, and the quotas.
 declare(strict_types=1);
@@ -10,7 +10,7 @@ use MyPHP\{CallContext, ChannelWait, ErrWatchLimit, FileEvent, FileOp, FileWatch
 use MyPHP\Plugins\Watch\{Options, Request, Root, Service, Watch};
 
 
-/** A watcher whose batches the test gives (mygo's fakeWatcher). */
+/** A watcher whose batches the test gives. */
 final class FakeWatcher
 {
     public bool $closed = false;

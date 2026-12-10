@@ -8,7 +8,7 @@ use MyPHP\SecretNotFound;
 use RuntimeException;
 
 /**
- * Secrets as generic passwords of the login Keychain (mygo's darwin
+ * Secrets as generic passwords of the login Keychain (the reference implementation's darwin
  * secrets.go), the service and account as keytar does, through the
  * Security framework's SecItem functions over CoreFoundation dictionaries:
  * no Objective-C, so that it works before App::run. It uses the file-based

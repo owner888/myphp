@@ -11,7 +11,7 @@ use MyPHP\UI\Key;
  * Win32's keys as the view on macOS gives them to Input, as Linux's Keys
  * gives GDK's: the macOS virtual key code of a key by its place on the
  * keyboard (its scancode, set 1, of an ANSI keyboard) or, for the keys
- * that type nothing, its virtual key (mygo's vkKey); the characters it
+ * that type nothing, its virtual key; the characters it
  * types on the layout now (ToUnicodeEx, leaving the layout's dead keys as
  * they are), AppKit's private-use characters for the function keys. The
  * Edit menu's commands and the text system's commands of the keys are

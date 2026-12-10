@@ -20,7 +20,7 @@ use RuntimeException;
 final class Metal
 {
     private const PIXEL_FORMAT_BGRA8 = 80, PIXEL_FORMAT_RGBA16F = 115; // RGBA16Float: the drawables of a wide gamut, in extended sRGB
-    /** How long a view goes on drawing a wide gamut after its last frame with a wide color, so that a blinking caret or a color in transition does not switch its drawables back and forth (mygo's wideHold), in seconds. */
+    /** How long a view goes on drawing a wide gamut after its last frame with a wide color, so that a blinking caret or a color in transition does not switch its drawables back and forth, in seconds. */
     private const WIDE_HOLD = 2.0;
     private const DISPLAY_GAMUT_P3 = 2; // NSDisplayGamutP3
     private const BLEND_ZERO = 0, BLEND_ONE = 1, BLEND_SRC_ALPHA = 4, BLEND_ONE_MINUS_SRC_ALPHA = 5;
@@ -86,7 +86,7 @@ final class Metal
         return o;
     }
 
-    // Liquid Glass, as mygo's plugins/glass draws it (after macOS 26's NSGlassEffectView):
+    // Liquid Glass, as the reference implementation's plugins/glass draws it (after macOS 26's NSGlassEffectView):
     // the blurred backdrop, bent near the edge as through the rim of a lens, toned, tinted, lit along the rim.
     float sdRoundRect(float2 p, float4 rect, float r) {
         float2 h = rect.zw * 0.5;
@@ -122,8 +122,8 @@ final class Metal
         float k = (tone.y - tone.x) * tone.w;
         return clamp(t + (c - l) * k, 0.0, 1.0);
     }
-    float cover(float d, float scale) { return saturate(0.5 - d * scale); }   // coverage of a pixel whose center is d points inside (negative) or outside an edge, as mygo's shader: in pixels
-    // Continuous corners, Core Animation's, as macOS draws rounded rects and mygo's shader does there (its contCorner, contDist, contInset left
+    float cover(float d, float scale) { return saturate(0.5 - d * scale); }   // coverage of a pixel whose center is d points inside (negative) or outside an edge, as the reference implementation's shader: in pixels
+    // Continuous corners, Core Animation's, as macOS draws rounded rects and the reference implementation's shader does there (its contCorner, contDist, contInset left
     // out, contValue, contCoverage): a corner of radius r whose curve leaves the edges e from it, blended toward a quarter circle by cx along its
     // horizontal edge and cy along its vertical one, its curve's box ending at eff as clamped. All in device pixels.
     constant float contExtent = 1.528665;
@@ -202,10 +202,10 @@ final class Metal
         float dy = contValue(p + float2(0.0, h), rect, c, ignored);
         return saturate(0.5 - d * h / max(abs(dx - d) + abs(dy - d), 1e-6));
     }
-    float shapeCover(float2 p, float2 size, float4 radii, float scale) {   // how much of the pixel at p (points from the box's top left) a box of size, its corners of radii, covers, as macOS draws it (mygo's rectCoverage)
+    float shapeCover(float2 p, float2 size, float4 radii, float scale) {   // how much of the pixel at p (points from the box's top left) a box of size, its corners of radii, covers, as macOS draws it
         return contCoverage(p * scale, float4(0.0, 0.0, size * scale), max(radii, float4(0.0)) * scale);
     }
-    float imageValue(float2 p, float2 size, float radius) {   // the value of an image's rounded rect at p, its corners continuous: about the signed distance to its edge, in its own units, which a transform may zoom (mygo's localValue)
+    float imageValue(float2 p, float2 size, float radius) {   // the value of an image's rounded rect at p, its corners continuous: about the signed distance to its edge, in its own units, which a transform may zoom
         ContCorner c[4] = { contCorner(radius, radius, radius, size.x, size.y), contCorner(radius, radius, radius, size.x, size.y),
                             contCorner(radius, radius, radius, size.x, size.y), contCorner(radius, radius, radius, size.x, size.y) };
         bool curved;
@@ -241,7 +241,7 @@ final class Metal
         }
         return float4(c, cover(sd, u.scale));
     }
-    // Boxes (14) and box shadows (15), as mygo's shader paints its fills and shadows: p from the box's top left, in points; coverage in pixels.
+    // Boxes (14) and box shadows (15), as the reference implementation's shader paints its fills and shadows: p from the box's top left, in points; coverage in pixels.
     float4 fitRadii(float2 size, float4 r) {   // as CSS, scaled down together where two of a side's overlap
         float f = 1.0;
         if (r.x + r.y > size.x) { f = min(f, size.x / (r.x + r.y)); }
@@ -276,7 +276,7 @@ final class Metal
                              -0.0041960863 * lms.x - 0.7034186147 * lms.y + 1.7076147010 * lms.z));
     }
     float4 premul(float4 c) { return float4(c.rgb * c.a, c.a); }
-    // The color at t of the gradient of the n stops from in[at] on (DisplayList::stops: the color, straight, in rect; its place and its color in Oklab in color), premultiplied: the first's before it, the last's after it, between two both mixed in sRGB or in Oklab (mygo's stopsAt).
+    // The color at t of the gradient of the n stops from in[at] on (DisplayList::stops: the color, straight, in rect; its place and its color in Oklab in color), premultiplied: the first's before it, the last's after it, between two both mixed in sRGB or in Oklab.
     float4 stopsAt(const device Inst* in, uint at, int n, float t, bool lab) {
         if (n <= 0) { return float4(0.0); }
         Inst a = in[at], last = in[at + uint(n) - 1];
@@ -353,7 +353,7 @@ final class Metal
         return s - s / (x * x);
     }
     float gaussian(float x, float sigma) { return exp(-(x * x) / (2.0 * sigma * sigma)) / (2.50662827463 * sigma); }
-    float shadowX(float x, float y, float sigma, float corner, float2 h, ContCorner cc) {   // cc: the continuous corner, as mygo's on darwin
+    float shadowX(float x, float y, float sigma, float corner, float2 h, ContCorner cc) {   // cc: the continuous corner, as the reference implementation's on darwin
         float v = h.y - abs(y);
         float curved = corner > 0.0 && v < cc.e ? h.x - contInset(cc, v) : h.x;
         float2 integral = 0.5 + 0.5 * erf2((x + float2(-curved, curved)) * (sqrt(0.5) / sigma));
@@ -436,7 +436,7 @@ final class Metal
         if (v.mrect.z != 0.0) {
             float2 t = (v.pos.xy / u.scale - v.mrect.xy) / float2(abs(v.mrect.z), v.mrect.w);
             float m = 0.0;
-            if (v.mslot.z < 0.5) {   // no image: the rect itself, its corners' radii where the slot would be (the bottom right one -1 less it in the slot's width), continuous, as mygo's rounded clips
+            if (v.mslot.z < 0.5) {   // no image: the rect itself, its corners' radii where the slot would be (the bottom right one -1 less it in the slot's width), continuous, as the reference implementation's rounded clips
                 float4 r = float4(v.mslot.x, v.mslot.y, v.mslot.z < -0.5 ? -1.0 - v.mslot.z : 0.0, v.mslot.w);
                 m = contCoverage(v.pos.xy, float4(v.mrect.xy, abs(v.mrect.z), v.mrect.w) * u.scale, r * u.scale);
             } else if (t.x >= 0.0 && t.y >= 0.0 && t.x <= 1.0 && t.y <= 1.0) {
@@ -631,7 +631,7 @@ final class Metal
     /** @var array<int, bool> the views drawing a frame now, true once a frame was asked for meanwhile */
     private static array $drawing = [];
     /**
-     * How each view paces its frames (mygo's surface): its display link
+     * How each view paces its frames: its display link
      * (macOS 14), which runs while frames follow each other, and whether its
      * next tick draws one; without a link, whether a delayed draw is due;
      * when its last frame began.
@@ -748,7 +748,7 @@ final class Metal
 
     /**
      * Whether $view draws its next frame in a wide gamut, switching it
-     * (mygo's useWide): when a frame within WIDE_HOLD has a wide color and
+     *: when a frame within WIDE_HOLD has a wide color and
      * its screen shows Display P3, its drawables hold float16 components
      * in extended sRGB; otherwise BGRA8 in its layer's own color space, as
      * ever. Frames of sRGB colors draw the same in either.
@@ -781,7 +781,7 @@ final class Metal
         return $want;
     }
 
-    /** Whether the screen of $view's window shows Display P3, more than sRGB, as recent Macs' do (mygo's WideGamut). */
+    /** Whether the screen of $view's window shows Display P3, more than sRGB, as recent Macs' do. */
     private static function screenWide($view): bool
     {
         $window = ObjC::msg('p:', $view, 'window');
@@ -891,7 +891,7 @@ final class Metal
     }
 
     /**
-     * Asks a view for a frame at the display's next refresh (mygo's
+     * Asks a view for a frame at the display's next refresh (the reference implementation's
      * RequestFrame): after a pause it draws at once, on the next turn of the
      * run loop; frames that follow each other draw at the refreshes of the
      * view's display link, which runs while they come, or, before macOS 14,
@@ -915,13 +915,13 @@ final class Metal
         }
         $p = &self::$pace[$key];
         $p ??= ['link' => self::linkOf($view), 'running' => false, 'due' => false, 'timing' => false, 'last' => 0.0, 'every' => 1, 'rate' => 0.0, 'repaint' => null];
-        // Whether the frame only paints the last one's nodes again (mygo's redraw): while every ask since the last frame said so; an event's, or anything else's, builds the view anew.
+        // Whether the frame only paints the last one's nodes again: while every ask since the last frame said so; an event's, or anything else's, builds the view anew.
         $p['repaint'] = $repaint && ($p['repaint'] ?? true);
         $refresh = self::refresh($view);
         $p['every'] = $p['due'] || $p['timing'] ? min($p['every'], $every) : $every; // asked at the display's rate too (an event): the next refresh
         $rate = $p['every'] > 1 ? 1 / ($refresh * $p['every']) : 0.0;
         if ($p['link'] !== null && $rate !== $p['rate']) {
-            // A ProMotion display refreshes as often while nothing else on it asks for more (mygo's SetFrameRate); 0 is the display's rate.
+            // A ProMotion display refreshes as often while nothing else on it asks for more; 0 is the display's rate.
             $p['rate'] = $rate;
             $r = ObjC::$c->new('CAFrameRateRange');
             $r->minimum = $r->maximum = $r->preferred = $rate;
@@ -935,7 +935,7 @@ final class Metal
             } elseif (microtime(true) - $p['last'] > 2 * $refresh && ($p['last'] == 0.0 || self::visible($view))) {
                 self::drawLater($view, 0.0); // the first frame too, which a window waits for before it shows (readyToShow): a link of a window not on screen yet never ticks; the window holds the frames of one out of sight (Window::showing)
                 $p['asked'][1] = $p['asked'][1] ?: 'at the next turn of the run loop';
-            } else { // frames that follow each other, at the display's refreshes; or a window out of sight, whose frame waits for the link, which ticks once some of it shows (mygo's RequestFrame): what an app changes meanwhile draws then
+            } else { // frames that follow each other, at the display's refreshes; or a window out of sight, whose frame waits for the link, which ticks once some of it shows: what an app changes meanwhile draws then
 
                 $p['due'] = $p['running'] = true;
                 ObjC::msg('v:b', $p['link'], 'setPaused:', false);
@@ -1045,7 +1045,7 @@ final class Metal
         ObjC::msg('v:', $view, 'draw');
     }
 
-    /** Whether a frame of $view was asked for and has not been drawn yet (mygo's frameAsked): the automation plugin's idle waits for none. @internal */
+    /** Whether a frame of $view was asked for and has not been drawn yet: the automation plugin's idle waits for none. @internal */
     public static function framePending($view): bool
     {
         $key = Mem::addr($view);
@@ -1061,13 +1061,13 @@ final class Metal
         return self::$repaints[Mem::addr($view)] ?? false;
     }
 
-    /** How many times a second the view's display refreshes (mygo's RefreshRate). @internal Window */
+    /** How many times a second the view's display refreshes. @internal Window */
     public static function refreshRate($view): float
     {
         return 1 / self::refresh($view);
     }
 
-    /** The time between two refreshes of the view's display, as ProMotion screens vary it (mygo's refresh). */
+    /** The time between two refreshes of the view's display, as ProMotion screens vary it. */
     private static function refresh($view): float
     {
         $window = ObjC::msg('p:', $view, 'window');
@@ -1090,7 +1090,7 @@ final class Metal
 
     private function present($view, DisplayList $list): void
     {
-        // A frame for a new size presents with the Core Animation transaction, as mygo's: the window's new frame and the
+        // A frame for a new size presents with the Core Animation transaction, as the reference implementation's: the window's new frame and the
         // view's content show together, or the layer would stretch the last frame while the window zooms or resizes.
         // Others present as soon as the GPU has them, sparing a commit of the transaction for each. The view is told
         // (MTKView sets its layer from its own property) before it hands out the drawable, which presents as set then.
@@ -1109,7 +1109,7 @@ final class Metal
         $canvases = $this->imagesTexture !== null ? CanvasAtlas::take() : [];
         $pages = false;
         foreach ($this->images?->pages ?? [] as $page) { $pages = $pages || $page->dirty; }
-        // What changed since the last frame (FrameDamage, mygo's scene.Differ): nothing, and it draws nothing, taking no
+        // What changed since the last frame (FrameDamage, the reference implementation's scene.Differ): nothing, and it draws nothing, taking no
         // drawable; else the drawable gets what changed since it was drawn, cleared and drawn again there, the rest kept.
         // Glass reads what is below it, canvases, images and shaders (their uniforms) changed pixels the quads do not tell: drawn whole.
         $cc = ObjC::msg('k:', $view, 'clearColor');
@@ -1156,7 +1156,7 @@ final class Metal
             unset(self::$held[$key][$gone]);
         });
         $rects = $part !== null && FrameDamage::worth($part, (int)$ds->w, (int)$ds->h) && $list->n + count($part) <= $list->capacity ? $part : null;
-        self::$redrew[$key] = ($rects === null ? 'whole' : count($rects) . ' rectangles') . ($list->culled > 0 ? ", {$list->culled} quads hidden left out" : ''); // and what cull() left out, as mygo's frame stats count
+        self::$redrew[$key] = ($rects === null ? 'whole' : count($rects) . ' rectangles') . ($list->culled > 0 ? ", {$list->culled} quads hidden left out" : ''); // and what cull() left out, as the reference implementation's frame stats count
         // One pass draws everything; a glass quad splits it: what is below it is drawn, copied and
         // blurred into the backdrop, and the pass goes on from the glass, which reads the blur.
         $this->drawList($cb, $pass, $texture, $list, [$this->buffers[$this->frame % self::RING], $this->xformBuffers[$this->frame % self::RING]], $rects, $cc);
@@ -1213,7 +1213,7 @@ final class Metal
      * The uniforms of $view drawing $list: the viewport, in the list's
      * points, and how many pixels one is: the window's backing scale, times
      * the content's zoom (DisplayList::$zoom), its points that many of the
-     * view's (mygo's scene Zoom).
+     * view's.
      */
     private function viewUniforms($view, DisplayList $list): void
     {
@@ -1427,7 +1427,7 @@ final class Metal
      * The pipeline of $code drawing to the target being drawn, built the
      * first time: its library, the shader's code and its tail, compiled by
      * Metal, which keeps what it compiled on disk for the app's next
-     * launches (mygo's PrecompileShader starts it ahead, on a goroutine;
+     * launches (the reference implementation's PrecompileShader starts it ahead, on a goroutine;
      * PHP has none, so the first frame drawing a shader waits for it).
      */
     private function shaderPipeline(Code $code)

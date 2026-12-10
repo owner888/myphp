@@ -7,7 +7,7 @@ use Closure;
 use DateTimeImmutable;
 
 /**
- * Maps times from $from to $to onto the plot (mygo's chart.Time), as d3's
+ * Maps times from $from to $to onto the plot, as d3's
  * scaleTime and Swift Charts' scales of dates. Its ticks fall on round
  * times of the times' time zone, a second, a quarter of an hour, a day,
  * the first of a month, chosen for the span: midnights for a week, months

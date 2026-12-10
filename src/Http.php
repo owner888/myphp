@@ -9,7 +9,7 @@ use Closure;
 use RuntimeException;
 
 /**
- * HTTP requests from PHP, for native UI and services (a mygo app makes
+ * HTTP requests from PHP, for native UI and services (a the reference implementation app makes
  * them with Go's net/http in a goroutine; MyPHP's own): libcurl's, the
  * system's, driven by the run loop as their sockets are ready
  * (Native\CurlLoop), redirects followed, what the server compresses

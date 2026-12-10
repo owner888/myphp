@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Loading;
 
-/** The settings of an indicator, each meaning loading.dev's default when left as it is (mygo's loading.Options). */
+/** The settings of an indicator, each meaning loading.dev's default when left as it is. */
 final class Options
 {
     public function __construct(

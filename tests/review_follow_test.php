@@ -1,5 +1,5 @@
 <?php
-// A list following its end as it glides, in the cases mygo's review found
+// A list following its end as it glides, in the cases the reference implementation's review found
 // (review_follow_test.go): the list getting shorter, the last row shrinking
 // back or going while it glides, lists that cannot glide, a stream of rows
 // growing and coming, the window shorter, the user scrolling toward the

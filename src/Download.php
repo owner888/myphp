@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** A download that ended, given to a page's 'downloadDone' listeners (mygo's Download): $error is why it failed, null when it did not. */
+/** A download that ended, given to a page's 'downloadDone' listeners: $error is why it failed, null when it did not. */
 final class Download
 {
     public function __construct(
@@ -12,7 +12,7 @@ final class Download
         public readonly ?string $error = null,
     ) {}
 
-    /** @internal the file name a download suggests, without directories (mygo's DownloadStarted) */
+    /** @internal the file name a download suggests, without directories */
     public static function fileName(string $suggested): string
     {
         $name = basename('/' . str_replace('\\', '/', $suggested));
@@ -24,7 +24,7 @@ final class Download
         return $name === '' ? 'download' : $name;
     }
 
-    /** @internal $path, or numbered as "name (2).ext" when a file has its name (mygo's uniquePath) */
+    /** @internal $path, or numbered as "name (2).ext" when a file has its name */
     public static function uniquePath(string $path): string
     {
         if (!file_exists($path) && !is_link($path)) {

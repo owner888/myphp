@@ -12,7 +12,7 @@ use RuntimeException;
  */
 final class Menu
 {
-    /** role => [the key of its label in MyPHP's strings (L10n), accelerator] (mygo's roleDefaults on macOS) */
+    /** role => [the key of its label in MyPHP's strings (L10n), accelerator] */
     public const ROLES = [
         'undo' => ['menuUndo', 'CmdOrCtrl+Z'],
         'redo' => ['menuRedo', 'CmdOrCtrl+Shift+Z'],
@@ -57,7 +57,7 @@ final class Menu
         'revert' => ['menuRevertToSaved', ''],
     ];
 
-    /** The roles' defaults off macOS where they differ from ROLES' (mygo's roleDefaults): role => [label key, accelerator] */
+    /** The roles' defaults off macOS where they differ from ROLES': role => [label key, accelerator] */
     private const OTHER_ROLES = [
         'togglefullscreen' => ['menuToggleFullScreen', 'F11'],
         'toggleDevTools' => ['menuToggleDevTools', 'Ctrl+Shift+I'],
@@ -70,13 +70,13 @@ final class Menu
         'alignRight' => ['menuAlignRight', 'Ctrl+R'],
     ];
 
-    /** The roles only macOS has, whose items are hidden elsewhere (mygo's macOnlyRoles). */
+    /** The roles only macOS has, whose items are hidden elsewhere. */
     private const MAC_ONLY_ROLES = ['about', 'hide', 'hideOthers', 'unhide', 'front', 'services', 'startSpeaking', 'stopSpeaking', 'appMenu', 'pasteAndMatchStyle', 'window', 'help'];
 
-    /** The page's zoom steps the zoom roles go through (mygo's zoomSteps). */
+    /** The page's zoom steps the zoom roles go through. */
     private const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
 
-    /** @var array<int, \WeakReference<MenuItem>> the items snapshotted, by uid, which clicks find (mygo's menuItems) */
+    /** @var array<int, \WeakReference<MenuItem>> the items snapshotted, by uid, which clicks find */
     private static array $byUid = [];
 
     /** @internal the menu of a ContextMenuEvent, which shows once as it is when the listeners return: changing it re-installs no menus */
@@ -93,13 +93,13 @@ final class Menu
         }
     }
 
-    /** The menu's items (mygo's Items). @return list<MenuItem> */
+    /** The menu's items. @return list<MenuItem> */
     public function items(): array
     {
         return array_values($this->items);
     }
 
-    /** Adds items at the end of the menu, which the menu bar and the Dock show at once (mygo's Append). */
+    /** Adds items at the end of the menu, which the menu bar and the Dock show at once. */
     public function append(MenuItem ...$items): void
     {
         foreach ($items as $it) {
@@ -109,7 +109,7 @@ final class Menu
         $this->refresh();
     }
 
-    /** Adds $item at $pos, kept within the menu (mygo's Insert). */
+    /** Adds $item at $pos, kept within the menu. */
     public function insert(int $pos, MenuItem $item): void
     {
         $item->parent = $this;
@@ -121,7 +121,7 @@ final class Menu
 
     /**
      * Removes the items with these ids from the menu and its submenus, as
-     * the web view's items of a page's context menu (mygo's Remove):
+     * the web view's items of a page's context menu:
      *
      *     $e->menu->remove(ContextMenuEvent::RELOAD, ContextMenuEvent::INSPECT);
      */
@@ -170,7 +170,7 @@ final class Menu
     }
 
     /**
-     * The menu bar installed when the app sets none (mygo's defaultMenu):
+     * The menu bar installed when the app sets none:
      * on macOS the app, File, Edit, View and Window menus, which host the
      * standard shortcuts; elsewhere File and Edit for an app with
      * documents, whose File menu saves them, and none otherwise.
@@ -194,7 +194,7 @@ final class Menu
 
     /**
      * @internal the snapshot of the menu the backend builds its native menu
-     * of (mygo's snapshot): roles expanded into their labels, in the
+     * of: roles expanded into their labels, in the
      * language the app shows, so that relabelMenus says them again, their
      * accelerators and their standard submenus.
      */
@@ -203,7 +203,7 @@ final class Menu
         return new Platform\Menu(array_map(self::snapshotItem(...), array_values($this->items)), $rightToLeft);
     }
 
-    /** @internal the snapshot of $it (mygo's snapshotLocked), its role expanded; without $deep, of its own state alone, as updateMenuItem takes it, its submenu left as it is */
+    /** @internal the snapshot of $it, its role expanded; without $deep, of its own state alone, as updateMenuItem takes it, its submenu left as it is */
     public static function snapshotItem(MenuItem $it, bool $deep = true): Platform\MenuItem
     {
         self::$byUid[$it->uid] = \WeakReference::create($it);
@@ -264,7 +264,7 @@ final class Menu
         };
     }
 
-    /** @internal the item of $uid a menu showed, null once it is gone (mygo's lookupMenuItem) */
+    /** @internal the item of $uid a menu showed, null once it is gone */
     public static function lookup(int $uid): ?MenuItem
     {
         return (self::$byUid[$uid] ?? null)?->get();
@@ -272,7 +272,7 @@ final class Menu
 
     /**
      * @internal the backend reports a click on the item of $uid, in the
-     * window that has the keyboard (mygo's menuItemClicked): a checkbox
+     * window that has the keyboard: a checkbox
      * toggles, a radio item checks, then its role and its click run.
      */
     public static function clicked(int $uid, ?Window $w): void
@@ -303,7 +303,7 @@ final class Menu
     }
 
     /**
-     * Performs a role the backend leaves to PHP for the window $w (mygo's
+     * Performs a role the backend leaves to PHP for the window $w (the reference implementation's
      * performRole): the documents' roles, the page's reload and zoom, the
      * developer tools, the Format menu's on the selection of a rich text
      * editor of native UI, and the window's own where the backend reports
@@ -348,7 +348,7 @@ final class Menu
         };
     }
 
-    /** The zoom step after $cur, up ($dir 1) or down (mygo's nextZoom). */
+    /** The zoom step after $cur, up ($dir 1) or down. */
     public static function nextZoom(float $cur, int $dir): float
     {
         if ($dir > 0) {
@@ -363,13 +363,13 @@ final class Menu
         return (float)self::ZOOM_STEPS[0];
     }
 
-    /** Shows the menu as a context menu with its top left at ($x, $y), points from the top-left corner of the window's content (mygo's PopupAt); right to left ($rtl), its top right, its items from the right and its submenus opening to the left. */
+    /** Shows the menu as a context menu with its top left at ($x, $y), points from the top-left corner of the window's content; right to left ($rtl), its top right, its items from the right and its submenus opening to the left. */
     public function popupAt(Window $window, float $x, float $y, bool $rtl = false): void
     {
         App::backend()->popupMenu($this->snapshot($rtl), $window, [$x, $y]);
     }
 
-    /** Shows the menu as a context menu at the pointer over $window (mygo's Popup). */
+    /** Shows the menu as a context menu at the pointer over $window. */
     public function popup(Window $window): void
     {
         App::backend()->popupMenu($this->snapshot(), $window, null);

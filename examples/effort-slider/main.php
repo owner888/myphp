@@ -1,5 +1,5 @@
 <?php
-// Effort-slider redraws ozzy's "galaxy brain effort slider" demo (mygo's
+// Effort-slider redraws ozzy's "galaxy brain effort slider" demo (the reference implementation's
 // examples/effort-slider) in native UI: a card whose slider steps from Low
 // to Max with a brain for a thumb, and past Max into Galaxy, where the
 // brain bursts, the card shakes, the track fills with twinkling pixels and

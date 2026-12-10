@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown;
 
-/** The style inlines set as the span builder descends (mygo's spanStyle); a value, compared with key(). */
+/** The style inlines set as the span builder descends; a value, compared with key(). */
 final class SpanStyle
 {
     public function __construct(

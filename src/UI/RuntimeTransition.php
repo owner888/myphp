@@ -5,10 +5,10 @@ namespace MyPHP\UI;
 
 /**
  * Nodes given an ElementTransition (Context::transition) move from where
- * the last frame showed them to where the layout put them (mygo's
+ * the last frame showed them to where the layout put them (the reference implementation's
  * transition.go): after the layout of a frame, before it is recorded,
  * parents first, as one resizing lays out its children anew, which then
- * move themselves. Boxes are relative to the parent's, as mygo's are; the
+ * move themselves. Boxes are relative to the parent's, as the reference implementation's are; the
  * layout here places nodes in the window, so a node moves with its
  * children (shiftTree) and resizes by laying them out at the size it shows
  * (Layout::arrange).
@@ -53,7 +53,7 @@ trait RuntimeTransition
             if ($p === null) {
                 continue; // the root's, or a node not in the frame
             }
-            if ($e->gone) { // hidden: no box to animate to or from (mygo's Hidden)
+            if ($e->gone) { // hidden: no box to animate to or from
                 unset($this->trans[$e->id]);
                 continue;
             }
@@ -171,7 +171,7 @@ trait RuntimeTransition
      */
     private function animateExits(array $byId, int $now, bool $still, bool $resized): void
     {
-        // The copies go under their parents in the order the nodes had among their siblings, as they leave together (mygo's de135d4), not the order their transitions began in.
+        // The copies go under their parents in the order the nodes had among their siblings, as they leave together, not the order their transitions began in.
         $going = array_filter($this->trans, fn(TransitionState $r): bool => $r->built !== $this->frameNumber);
         uksort($going, fn(int $a, int $b): int => [$going[$a]->index, $a] <=> [$going[$b]->index, $b]);
         foreach ($going as $id => $r) {
@@ -289,7 +289,7 @@ trait RuntimeTransition
         Layout::arrange($e, $b[0], $b[1], $b[2], $b[3]);
     }
 
-    /** @internal Router: every node shows its colors at once the next time it paints, as one painted after a gap does: a node coming back with a page is not eased from the color of the node that held its place (mygo's forgetColors). */
+    /** @internal Router: every node shows its colors at once the next time it paints, as one painted after a gap does: a node coming back with a page is not eased from the color of the node that held its place. */
     public function forgetColors(): void
     {
         foreach ($this->trans as $r) { $r->colorSet = false; }
@@ -337,7 +337,7 @@ trait RuntimeTransition
         }
     }
 
-    /** Whether node $id's transition was moving it, or changing its colors, or its pose was moving it, in the frame before: false once it is where it goes (mygo's Transitioning). */
+    /** Whether node $id's transition was moving it, or changing its colors, or its pose was moving it, in the frame before: false once it is where it goes. */
     public function transitioning(int $id): bool
     {
         $p = $this->poses[$id] ?? null;
@@ -366,7 +366,7 @@ trait RuntimeTransition
         return false;
     }
 
-    /** Heads $n's pose for the one the view asked for, as the frame is recorded, and sets where it shows (mygo's samplePose and showPose). */
+    /** Heads $n's pose for the one the view asked for, as the frame is recorded, and sets where it shows. */
     private function samplePose(Node $n): void
     {
         $now = $this->now;
@@ -406,7 +406,7 @@ trait RuntimeTransition
     /**
      * Notes what $n shows now, from ($x, $y), in $color, as it paints, and
      * returns its record, how far its content changed, and whether it is
-     * changing (mygo's contentStep); while it changes, frames keep coming.
+     * changing; while it changes, frames keep coming.
      * @return array{0: ContentState, 1: float, 2: bool}
      */
     public function contentStep(Node $n, float $x, float $y, int $color): array

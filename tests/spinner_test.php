@@ -1,6 +1,6 @@
 <?php
 // A spinner paints in the theme's muted color, or in its own text color,
-// as one on a chosen row needs (mygo's indicators_test.go TestSpinnerColor).
+// as one on a chosen row needs.
 declare(strict_types=1);
 
 namespace MyPHP\Tests;

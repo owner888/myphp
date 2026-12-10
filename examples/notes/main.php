@@ -1,5 +1,5 @@
 <?php
-// Notes is a notes app in native UI (mygo's examples/notes): notes in a
+// Notes is a notes app in native UI: notes in a
 // sidebar, each edited as rich text (MyPHP\UI\RichText), with a toolbar of
 // its formats, the Format menu, links, Markdown shortcuts and export, and
 // the notes saved as JSON in the app's folder of user data. The search

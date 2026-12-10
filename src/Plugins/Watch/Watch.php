@@ -15,14 +15,14 @@ use MyPHP\Plugin;
  */
 final class Watch
 {
-    /** The plugin without roots, which lets pages watch nothing (mygo's watch.Plugin). */
+    /** The plugin without roots, which lets pages watch nothing. */
     public static function plugin(): Plugin
     {
         return self::new(new Options);
     }
 
     /**
-     * The plugin with $opts (mygo's watch.New). App::use() throws when a
+     * The plugin with $opts. App::use() throws when a
      * root is not an absolute path to a directory or a file, after
      * resolving its symlinks, as macOS's /tmp is one.
      */

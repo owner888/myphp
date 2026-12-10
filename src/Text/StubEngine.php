@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Text;
 
 /**
- * Lays out text without fonts (mygo's stubEngine): every rune takes half
+ * Lays out text without fonts: every rune takes half
  * an em, lines are an em high, ascent 0.8 of it, and nothing draws; lines
  * break after spaces where a width wraps them. A glyph's id is its rune;
  * the outlines of g, j, p, q and y are a bar from the x-height down to

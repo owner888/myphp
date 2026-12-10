@@ -7,7 +7,7 @@ use Closure;
 
 /**
  * What an indicator is: how long its cycle is in seconds, how wide it is
- * for its height, and how it draws (mygo's loading spec).
+ * for its height, and how it draws.
  *
  * @internal Loading
  */

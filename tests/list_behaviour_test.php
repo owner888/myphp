@@ -1,5 +1,5 @@
 <?php
-// How a list scrolls and keeps its place (mygo's list_test.go
+// How a list scrolls and keeps its place (the reference implementation's list_test.go
 // TestListVariableHeights, TestListFillsTheFirstFrame,
 // TestListHugeScrollsByFractions, TestListScrollTo,
 // TestListKeepsPlaceAsRowsAboveChange, TestListFollowEnd,

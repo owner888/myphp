@@ -5,7 +5,7 @@ namespace MyPHP\Transfer;
 
 use Closure;
 
-/** How a native drag source drags (mygo's transfer.DragOptions). */
+/** How a native drag source drags. */
 final class DragOptions
 {
     public function __construct(

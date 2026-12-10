@@ -11,7 +11,7 @@ use MyPHP\Native\Curl;
 use RuntimeException;
 
 /**
- * The fetch plugin's service (mygo's fetch service), bound as
+ * The fetch plugin's service, bound as
  * "plugin:fetch": fetch() makes the request with libcurl and streams the
  * response through the page's channel, its head first, then chunks of its
  * body, each at most 64 KiB, base64 as JSON carries Go's []byte.

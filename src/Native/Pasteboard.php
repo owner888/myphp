@@ -7,7 +7,7 @@ use MyPHP\Transfer\{Data, Format, Item, Representation};
 
 /**
  * The general pasteboard: plain text, and data in several formats
- * (mygo's darwin clipboard.go WriteData), each item an NSPasteboardItem
+ *, each item an NSPasteboardItem
  * whose formats a provider gives when an app pastes one.
  */
 final class Pasteboard
@@ -16,7 +16,7 @@ final class Pasteboard
     private const URL = 'public.url', FILE_URL = 'public.file-url', FILE_LIST = 'dev.myphp.file-list';
 
     private static bool $defined = false;
-    /** The data on the pasteboard that providers give, while it is: its provider object, the pasteboard's change count after writing it, its items by their pasteboard item's address, and what runs once it is let go (mygo's macClipboardSource). @var ?array{obj: mixed, change: int, items: array<int, Item>, data: Data, onRelease: ?\Closure} */
+    /** The data on the pasteboard that providers give, while it is: its provider object, the pasteboard's change count after writing it, its items by their pasteboard item's address, and what runs once it is let go. @var ?array{obj: mixed, change: int, items: array<int, Item>, data: Data, onRelease: ?\Closure} */
     private static ?array $source = null;
 
     public static function text(): string
@@ -34,7 +34,7 @@ final class Pasteboard
         return $s === null ? '' : ObjC::phpStr($s);
     }
 
-    /** The image on the pasteboard as PNG, a TIFF converted, or '' (mygo's ReadImage). */
+    /** The image on the pasteboard as PNG, a TIFF converted, or ''. */
     public static function image(): string
     {
         $pb = ObjC::msg('p:', ObjC::cls('NSPasteboard'), 'generalPasteboard');
@@ -60,14 +60,14 @@ final class Pasteboard
         return true;
     }
 
-    /** Empties the pasteboard, letting go of the app's providers (mygo's Clear). */
+    /** Empties the pasteboard, letting go of the app's providers. */
     public static function clear(): void
     {
         ObjC::msg('l:', ObjC::msg('p:', ObjC::cls('NSPasteboard'), 'generalPasteboard'), 'clearContents');
         self::release();
     }
 
-    /** The pasteboard's types, as the system names them (mygo's AvailableFormats). @return list<string> */
+    /** The pasteboard's types, as the system names them. @return list<string> */
     public static function systemTypes(): array
     {
         $types = ObjC::msg('p:', ObjC::msg('p:', ObjC::cls('NSPasteboard'), 'generalPasteboard'), 'types');
@@ -82,7 +82,7 @@ final class Pasteboard
         ObjC::msg('b:pp', $pb, 'setString:forType:', ObjC::str($text), ObjC::str(self::STRING_TYPE));
     }
 
-    /** Puts $data on the pasteboard, each representation of its items in the system's types, given when asked (mygo's WriteData); data of no formats clears it. $onRelease runs once its providers are no longer needed. */
+    /** Puts $data on the pasteboard, each representation of its items in the system's types, given when asked; data of no formats clears it. $onRelease runs once its providers are no longer needed. */
     public static function writeData(Data $data, ?\Closure $onRelease = null): void
     {
         self::define();
@@ -122,7 +122,7 @@ final class Pasteboard
 
     /**
      * The representations of $formats on the pasteboard, of each of its
-     * items, read in the system's types (mygo's ReadData): data of no items
+     * items, read in the system's types: data of no items
      * when it holds none of them.
      */
     public static function readData(string ...$formats): Data
@@ -135,7 +135,7 @@ final class Pasteboard
                 $d = ObjC::msg('p:p', $pb, 'dataForType:', ObjC::str(Drag::macType($f)));
                 if ($d !== null) {
                     $reps[] = Representation::bytes($f, Drag::bytes($d));
-                } elseif ($f === Format::PNG && ($tiff = ObjC::msg('p:p', $pb, 'dataForType:', ObjC::str('public.tiff'))) !== null) { // a TIFF, converted (mygo's)
+                } elseif ($f === Format::PNG && ($tiff = ObjC::msg('p:p', $pb, 'dataForType:', ObjC::str('public.tiff'))) !== null) { // a TIFF, converted
                     $rep = ObjC::msg('p:p', ObjC::cls('NSBitmapImageRep'), 'imageRepWithData:', $tiff) ?? throw new \RuntimeException('myphp: cannot convert the clipboard\'s image');
                     $png = ObjC::msg('p:Lp', $rep, 'representationUsingType:properties:', 4, ObjC::msg('p:', ObjC::cls('NSDictionary'), 'dictionary')) ?? throw new \RuntimeException('myphp: cannot convert the clipboard\'s image'); // NSBitmapImageFileTypePNG
                     $reps[] = Representation::bytes($f, Drag::bytes($png));
@@ -146,7 +146,7 @@ final class Pasteboard
         return new Data(...$items);
     }
 
-    /** The formats on the pasteboard, without reading them (mygo's clipboard Formats): those of the data written last while it is there, else those its types name. @return list<string> */
+    /** The formats on the pasteboard, without reading them: those of the data written last while it is there, else those its types name. @return list<string> */
     public static function formats(): array
     {
         $board = ObjC::msg('p:', ObjC::cls('NSPasteboard'), 'generalPasteboard');
@@ -172,7 +172,7 @@ final class Pasteboard
         return $out;
     }
 
-    /** The system's types of an item's formats (mygo's macClipboardTypes). @return list<string> */
+    /** The system's types of an item's formats. @return list<string> */
     private static function types(Item $item): array
     {
         $types = [];
@@ -184,7 +184,7 @@ final class Pasteboard
         return $types;
     }
 
-    /** The format of a system type the pasteboard asks for (mygo's macClipboardFormat). */
+    /** The format of a system type the pasteboard asks for. */
     private static function format(string $type): string
     {
         if ($type === 'public.utf16-plain-text' || $type === 'public.utf16-external-plain-text') {
@@ -194,12 +194,12 @@ final class Pasteboard
             return Format::FILE_LIST;
         }
         if ($type === 'public.tiff') {
-            return Format::PNG; // an image copied as TIFF, as screenshots and many apps copy them, read as a PNG (mygo's)
+            return Format::PNG; // an image copied as TIFF, as screenshots and many apps copy them, read as a PNG
         }
         return Drag::macFormat($type);
     }
 
-    /** Lets go of the data written last: its provider gives nothing more, and its onRelease runs after the callback it may be in (mygo's release). */
+    /** Lets go of the data written last: its provider gives nothing more, and its onRelease runs after the callback it may be in. */
     private static function release(): void
     {
         if (self::$source === null) {
@@ -222,7 +222,7 @@ final class Pasteboard
     /**
      * Gives the pasteboard every representation of the data written last,
      * so that it stays once the app quits, and lets go of its providers
-     * (mygo's Flush); it does nothing to another app's data. A provider's
+     *; it does nothing to another app's data. A provider's
      * error leaves it as it was.
      */
     public static function flush(): void

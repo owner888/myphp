@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP;
 
 /**
- * What the backend reports the app's events to (mygo's appHandler): each
+ * What the backend reports the app's events to: each
  * goes to the module that hears it, then the plain state properties its
  * listeners changed redraw the views that read them (Observer::sync), as after a
  * timer or a fiber.

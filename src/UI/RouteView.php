@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * The state of a view of the pages at a level (mygo's routeView): the
+ * The state of a view of the pages at a level: the
  * entry it showed last, and the one going away since the change, toward
  * deeper pages ($dir 1), back up (-1) or across (0); $focusing moves the
  * focus into the page shown, $announcing tells screen readers its title,

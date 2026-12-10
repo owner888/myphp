@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * Builds the inspector's panel (mygo's inspector_panel.go) with the
+ * Builds the inspector's panel with the
  * view's nodes, at the root after them: its toolbar (the picker, the tabs,
  * the right-to-left toggle, the issues and Close), the Elements tab (the
  * tree of nodes as markup with its find bar and breadcrumbs, and the

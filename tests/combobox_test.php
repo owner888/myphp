@@ -1,5 +1,5 @@
 <?php
-// Comboboxes and the fields around them (mygo's combobox_test.go): what a
+// Comboboxes and the fields around them: what a
 // click, typing and the keys show and choose, what assistive technology
 // reads, a search field's Escape, a token field's chips, and popups
 // scrolling to what the keys highlight.
@@ -16,7 +16,7 @@ function cbNode(AccessTree $tree, int $role, string $label): AccessNode
     throw new \RuntimeException("no $label");
 }
 
-/** Whether the frame shows a text containing $s (mygo's HasText). */
+/** Whether the frame shows a text containing $s. */
 function cbHas(Headless $h, string $s): bool
 {
     foreach ($h->texts() as $t) { if (str_contains($t, $s)) { return true; } }
@@ -230,7 +230,7 @@ $h->end();
 $r = $h->rect($h->byText('Size 39'));
 check($r[1] >= $top[1] - 20 && $r[1] + $r[3] <= $top[1] - 20 + 120, 'End highlights Size 39, in view: ' . json_encode([$r, $top]));
 
-// A field's box gives autoFocus() to its input, and shows its placeholder (mygo's 8006903, f27a125): typing reaches it at once.
+// A field's box gives autoFocus() to its input, and shows its placeholder (the reference implementation's 8006903, f27a125): typing reaches it at once.
 $picked = ''; $tags = [];
 $h = new Headless(function (Context $c) use (&$picked, &$tags): void {
     $c->column(8, 8);

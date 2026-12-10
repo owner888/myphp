@@ -75,7 +75,7 @@ final class AndroidTextEngine implements Engine
      * $runes in lines of at most $width points (Engine::shape), broken
      * where a line may break: after spaces and hyphens, beside CJK
      * characters, or inside a word too long for a line unless
-     * $wholeWords; each line shaped whole by TextRunShaper. Not mygo's.
+     * $wholeWords; each line shaped whole by TextRunShaper. Not the reference implementation's.
      */
     public function shape(array $runes, Style $style, array $spans, float $width, bool $rtl, bool $wholeWords): array
     {

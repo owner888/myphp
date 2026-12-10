@@ -5,7 +5,7 @@ namespace MyPHP;
 
 /**
  * A web page inside a window's native UI, which the window's view places
- * with Context::webView (mygo's WebView): a document the web engine
+ * with Context::webView: a document the web engine
  * renders beside native controls, a page per tab, a preview of HTML the
  * app makes.
  *
@@ -57,19 +57,19 @@ final class WebView
 
     public function engine(): WebEngine { return $this->engine; }
 
-    /** The web view's page (mygo's Page). */
+    /** The web view's page. */
     public function page(): Page
     {
         return $this->page;
     }
 
-    /** The window the web view is in (mygo's Window). */
+    /** The window the web view is in. */
     public function window(): Window
     {
         return $this->host;
     }
 
-    /** Gives the web view the keyboard, once it shows (mygo's Focus). */
+    /** Gives the web view the keyboard, once it shows. */
     public function focus(): void
     {
         if (!$this->destroyed) {
@@ -77,7 +77,7 @@ final class WebView
         }
     }
 
-    /** @internal Tab onto the web view's node: its page takes the keyboard at its first element, or its last for $back (mygo's TabInto) */
+    /** @internal Tab onto the web view's node: its page takes the keyboard at its first element, or its last for $back */
     public function tabInto(bool $back): void
     {
         if (!$this->destroyed) {
@@ -91,7 +91,7 @@ final class WebView
         return $this->native->holds($view);
     }
 
-    /** Sets the color filling the web view until its page paints, as WebViewOptions::$backgroundColor says it; one of light-dark() follows the appearance (mygo's SetBackgroundColor). */
+    /** Sets the color filling the web view until its page paints, as WebViewOptions::$backgroundColor says it; one of light-dark() follows the appearance. */
     public function setBackgroundColor(string $color): void
     {
         $this->background = Background::parse($color);
@@ -107,13 +107,13 @@ final class WebView
         $this->native->setBackgroundColor($this->background->for(App::theme()->dark));
     }
 
-    /** A PNG of the web view's page (mygo's CapturePage). */
+    /** A PNG of the web view's page. */
     public function capturePage(): string
     {
         return $this->page->capture();
     }
 
-    /** Closes the web view and its page; its window no longer shows it where the view still places it (mygo's Destroy). */
+    /** Closes the web view and its page; its window no longer shows it where the view still places it. */
     public function destroy(): void
     {
         if ($this->destroyed) {
@@ -125,7 +125,7 @@ final class WebView
         $this->host->forgetWebView($this);
     }
 
-    /** Whether the web view was destroyed, or its window closed (mygo's IsDestroyed). */
+    /** Whether the web view was destroyed, or its window closed. */
     public function isDestroyed(): bool
     {
         return $this->destroyed;
@@ -134,7 +134,7 @@ final class WebView
     /**
      * @internal shows the web view at $frame, of which $clip shows, in the
      * points of the window's flipped native view of height $height; null
-     * hides it (mygo's PlaceWebViews)
+     * hides it
      * @param ?array{0: float, 1: float, 2: float, 3: float} $frame
      * @param ?array{0: float, 1: float, 2: float, 3: float} $clip
      */

@@ -6,12 +6,12 @@ namespace MyPHP\UI\Editor;
 use MyPHP\UI\{DisplayList, Font, TextPainter};
 
 /**
- * Shows the lines of a Buffer (mygo's editor view): it keeps the display
+ * Shows the lines of a Buffer: it keeps the display
  * model in step with the text, lays out the lines in view a row at a
  * time, and paints them with the colors of their tokens. An editor has
  * one; a diff one per side. Rows are shaped by the text engine, which
  * keeps each row's layout while frames draw it (Text's line cache, as
- * mygo's shapeCache keeps two frames'); long rows are pieces of at most
+ * the reference implementation's shapeCache keeps two frames'); long rows are pieces of at most
  * PIECE_BYTES placed by their widths.
  */
 final class View
@@ -158,7 +158,7 @@ final class View
         return $out;
     }
 
-    /** Sets the theme, laying out lines anew when the faces of tokens change (mygo's setTheme). */
+    /** Sets the theme, laying out lines anew when the faces of tokens change. */
     public function setTheme(Theme $ct): void
     {
         $this->theme = $ct;
@@ -173,7 +173,7 @@ final class View
         }
     }
 
-    /** The faces of $l's tokens, by displayed bytes, with inlays regular: [end, face] runs, none when all are regular (mygo's facesOf). @return list<array{0: int, 1: int}> */
+    /** The faces of $l's tokens, by displayed bytes, with inlays regular: [end, face] runs, none when all are regular. @return list<array{0: int, 1: int}> */
     private function facesOf(LineLayout $l): array
     {
         $runs = []; $styled = false;
@@ -570,7 +570,7 @@ final class View
             return true;
         };
         // Those around near first, so what shows is right at once.
-        // Within 64 KB each way, and the clock read every 64 KB as well as every 256 lines (mygo's 9965d50): lines of 250 KB were measured in one frame.
+        // Within 64 KB each way, and the clock read every 64 KB as well as every 256 lines: lines of 250 KB were measured in one frame.
         $a = $this->text->lineStart(max(0, min($near, $n - 1)));
         $this->text->eachLine(max($near - 200, $this->text->lineOf(max(0, $a - (64 << 10)))), min($near + 200, $this->text->lineOf(min($a + (64 << 10), $this->text->len())) + 1), $measure);
         $count = 0; $bytes = 0;

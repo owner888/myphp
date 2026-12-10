@@ -8,7 +8,7 @@ use FFI\CData;
 use MyPHP\Native\{Com, Wic};
 use MyPHP\Platform;
 
-/** The desktop of Windows (mygo's windows shell): ShellExecute opens, Explorer shows, the Recycle Bin takes. */
+/** The desktop of Windows: ShellExecute opens, Explorer shows, the Recycle Bin takes. */
 final class Shell implements Platform\Shell
 {
     public function openExternal(string $url): void
@@ -31,7 +31,7 @@ final class Shell implements Platform\Shell
         self::execute('explorer.exe', '/select,"' . str_replace('/', '\\', $path) . '"');
     }
 
-    /** Moves $path to the Recycle Bin (SHFileOperation with FOF_ALLOWUNDO, as mygo's trash.go does without asking). */
+    /** Moves $path to the Recycle Bin (SHFileOperation with FOF_ALLOWUNDO, as the reference implementation's trash.go does without asking). */
     public function trashItem(string $path): void
     {
         $s = Win32::shell32();
@@ -57,7 +57,7 @@ final class Shell implements Platform\Shell
      * The icon Explorer shows for a file, a folder or an application, or a
      * shell item such as shell:AppsFolder\<AppUserModelID>, as Windows draws
      * it at $size pixels (IShellItemImageFactory's GetImage, icons only, no
-     * thumbnails; mygo's FileIcon): its DIB section's pixels, BGRA of straight
+     * thumbnails; the reference implementation's FileIcon): its DIB section's pixels, BGRA of straight
      * alpha, as a PNG.
      */
     public function fileIcon(string $path, int $size): string
@@ -118,7 +118,7 @@ final class Shell implements Platform\Shell
 
     /**
      * The apps of the Start menu's All apps list, the shell's Applications
-     * folder (FOLDERID_AppsFolder; mygo's Applications): desktop apps by their
+     * folder (FOLDERID_AppsFolder; the reference implementation's Applications): desktop apps by their
      * shortcuts and packaged apps alike, each its AppUserModelID, or its path
      * under a known folder for a desktop app without one; its path the shell
      * item shell:AppsFolder\<ID>, which fileIcon draws and openApplication

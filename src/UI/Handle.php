@@ -5,7 +5,7 @@ namespace MyPHP\UI;
 
 /**
  * A control's identity across builds, bound to its node in each pass
- * (Node::bind), in each window apart (mygo's Handle): asks for the focus
+ * (Node::bind), in each window apart: asks for the focus
  * from anywhere, waiting while the control is not built, and reads the
  * focus and the box the last frame committed, whatever the order of the
  * build.
@@ -43,7 +43,7 @@ final class Handle
         return $this->bindings[$rt];
     }
 
-    /** Asks for the focus, waiting while the control is not built; $c selects the window, which a handle bound in several needs (mygo's Focus). */
+    /** Asks for the focus, waiting while the control is not built; $c selects the window, which a handle bound in several needs. */
     public function focus(?Context $c = null): void
     {
         $rt = $c?->runtime; $b = null;
@@ -65,13 +65,13 @@ final class Handle
         }
     }
 
-    /** As focus() (mygo's RequestFocus). */
+    /** As focus(). */
     public function requestFocus(?Context $c = null): void
     {
         $this->focus($c);
     }
 
-    /** Takes back a focus asked for in $c's window, or in every one (mygo's CancelFocus). */
+    /** Takes back a focus asked for in $c's window, or in every one. */
     public function cancelFocus(?Context $c = null): void
     {
         if ($c !== null) {
@@ -103,14 +103,14 @@ final class Handle
         return ($b === null || $b->id === 0 ? null : $c->runtime->rectOf($b->id)) ?? [0.0, 0.0, 0.0, 0.0];
     }
 
-    /** The node bound in this pass of $c's window, or null (mygo's Resolve). */
+    /** The node bound in this pass of $c's window, or null. */
     public function resolve(Context $c): ?Node
     {
         $b = $this->binding($c->runtime, false);
         return $b !== null && $b->frame === $c->runtime->frameNumber && $b->pass === $c->runtime->pass ? $b->node : null;
     }
 
-    /** Runs $fn when $key with exactly $mods is pressed while the control bound in this pass, or one inside it, has the focus; bound before or after (mygo's Handle.OnShortcut). */
+    /** Runs $fn when $key with exactly $mods is pressed while the control bound in this pass, or one inside it, has the focus; bound before or after. */
     public function onShortcut(Context $c, int|string $key, int $mods, \Closure $fn): void
     {
         $c->runtime?->addAction(null, 'shortcut', $fn, $key, $mods, $this);

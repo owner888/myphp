@@ -7,7 +7,7 @@ use Closure;
 use MyPHP\UI\{Painter, Transform};
 
 /**
- * A camera looking at a 2D world (mygo's game.Camera): the world's point
+ * A camera looking at a 2D world: the world's point
  * ($x, $y) shows at the middle of the view, $zoom times as large (0 is 1),
  * turned $rotation degrees, as raylib's Camera2D. World units are points at
  * a zoom of 1. Rects are [x, y, w, h].

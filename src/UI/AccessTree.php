@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** The content of a window for assistive technology, such as screen readers: the elements a user can perceive and act on (mygo's platform.AccessTree). */
+/** The content of a window for assistive technology, such as screen readers: the elements a user can perceive and act on. */
 final class AccessTree
 {
     /** @var list<AccessNode> the elements in tree order: a parent before its children */

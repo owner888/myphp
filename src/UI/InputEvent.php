@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * Input an element takes as it comes (mygo's InputEvent, Node::handleInput):
+ * Input an element takes as it comes (the reference implementation's InputEvent, Node::handleInput):
  * keys, text and edit commands while the element has the keyboard focus,
  * the pointer pressed on it, moving over it or scrolling over it.
  */
@@ -26,9 +26,9 @@ final class InputEvent
     public const POINTER_MOVE = 8;
     /** Scrolls by dx, dy points at x, y; $precise marks touchpads, which scroll by pixels rather than by lines, and $momentum what a touchpad sends on its own once the fingers left it. */
     public const SCROLL = 9;
-    /** A pinch of a touchpad at x, y, to the node under the pointer that takes input (mygo's InputZoom): $scale is how much it grew the content since the last, 1.25 a quarter larger; no node zooms of its own. */
+    /** A pinch of a touchpad at x, y, to the node under the pointer that takes input: $scale is how much it grew the content since the last, 1.25 a quarter larger; no node zooms of its own. */
     public const ZOOM = 10;
-    /** Assistive technology selecting characters $start to $end of the text a node taking its input as it comes shows, as a rich text editor (mygo's InputSelect). */
+    /** Assistive technology selecting characters $start to $end of the text a node taking its input as it comes shows, as a rich text editor. */
     public const SELECT = 11;
 
     public function __construct(

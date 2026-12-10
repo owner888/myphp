@@ -1,5 +1,5 @@
 <?php
-// A part of the window in another theme (mygo's themed_test.go): a light
+// A part of the window in another theme: a light
 // Context::themed() column in a dark window builds and paints with the
 // light theme, its text and widgets, what it opens over the window too;
 // the root and what follows keep the window's; themes nest; a null theme

@@ -7,7 +7,7 @@ use FFI;
 use RuntimeException;
 
 /**
- * Linux's backend (mygo's internal/linux watch), where the tests run: an
+ * Linux's backend, where the tests run: an
  * inotify instance per watch, through libc, read without blocking. Its
  * targets are directories, and files are watched through their directory,
  * which names them.

@@ -5,7 +5,7 @@ namespace MyPHP\UI\Markdown;
 
 use Closure;
 
-/** How much of the source a view shows, and since when what it shows came in (mygo's revealState). Times are hrtime nanoseconds. */
+/** How much of the source a view shows, and since when what it shows came in. Times are hrtime nanoseconds. */
 final class RevealState
 {
     /** A stream being revealed, or done with text left to reveal. */
@@ -14,11 +14,11 @@ final class RevealState
     public int $shown = 0;
     public float $carry = 0;
     public int $last = 0;
-    /** @var list<array{0: int, 1: int}> that the source from an offset on showed at a time (mygo's revealMark) */
+    /** @var list<array{0: int, 1: int}> that the source from an offset on showed at a time */
     public array $marks = [];
     public float $fade = 0;
 
-    /** How much of $src shows this frame, at time $now, and whether more is to come in (mygo's step). @return array{0: int, 1: bool} */
+    /** How much of $src shows this frame, at time $now, and whether more is to come in. @return array{0: int, 1: bool} */
     public function step(int $now, string $src, bool $streaming, ?Reveal $r): array
     {
         $r ??= new Reveal();
@@ -67,11 +67,11 @@ final class RevealState
         return [$this->shown, $this->shown < strlen($src)];
     }
 
-    /** Offset $i of $src moved forward to the end of the unit it is in (mygo's snap). */
+    /** Offset $i of $src moved forward to the end of the unit it is in. */
     public static function snap(string $src, int $i, int $target, RevealUnit $u): int
     {
         switch ($u) {
-            case RevealUnit::ByWord: // up to a space, or to an ideograph or a kana, each a word: past the one $i is at or inside, else up to the next (mygo's 5a134b4)
+            case RevealUnit::ByWord: // up to a space, or to an ideograph or a kana, each a word: past the one $i is at or inside, else up to the next
                 $at = $i;
                 while ($i > 0 && $i < strlen($src) && (ord($src[$i]) & 0xC0) === 0x80) { $i--; }
                 while ($i < $target && $src[$i] !== ' ' && $src[$i] !== "\n") {
@@ -94,7 +94,7 @@ final class RevealState
         return $i;
     }
 
-    /** Where the first sentence, line or paragraph of $src ending after $i and by $limit ends, or -1 (mygo's unitEnd). */
+    /** Where the first sentence, line or paragraph of $src ending after $i and by $limit ends, or -1. */
     public static function unitEnd(string $src, int $i, int $limit, RevealUnit $u): int
     {
         switch ($u) {
@@ -127,7 +127,7 @@ final class RevealState
         return -1;
     }
 
-    /** The opacity of text at a source offset as it fades in at time $now, or null when nothing fades (mygo's fadeAt). @return ?Closure(int): float */
+    /** The opacity of text at a source offset as it fades in at time $now, or null when nothing fades. @return ?Closure(int): float */
     public function fadeAt(int $now, bool $reduceMotion, ?Reveal $r): ?Closure
     {
         $r ??= new Reveal();

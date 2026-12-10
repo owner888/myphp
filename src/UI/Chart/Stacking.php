@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Chart;
 
-/** How Chart::stack piles series up (mygo's chart.Stacking), as Swift Charts' stacking methods. */
+/** How Chart::stack piles series up, as Swift Charts' stacking methods. */
 enum Stacking
 {
     /** Values piled up from 0, and negative values down from it. */

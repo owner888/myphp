@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Markdown\Parser;
 
 /**
- * The block parser (mygo's blockParser), following cmark's (blocks.c),
+ * The block parser, following cmark's (blocks.c),
  * line by line with a stack of open blocks, over flat blocks with byte
  * offsets: a block is open while lines may still go into it, and only
  * the last child of an open block can be open. Blocks go in document
@@ -41,7 +41,7 @@ final class BlockParser
 
     private function b(int $i): Block { return $this->d->blocks[$i]; }
 
-    /** Parses from $off, a line's start, to the end of the source given (mygo's Document.parse); whether it met the blocks parsed before ($resync). */
+    /** Parses from $off, a line's start, to the end of the source given; whether it met the blocks parsed before ($resync). */
     public function run(int $off): bool
     {
         $d = $this->d;

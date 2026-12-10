@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * What a node is to assistive technology, such as screen readers (mygo's
+ * What a node is to assistive technology, such as screen readers (the reference implementation's
  * Role and platform.AccessRole): widgets set their own (Node::role); other
  * nodes get one from what they do: one that is clicked and takes the
  * focus is a button, a text is a text, a scroll container a scroll area,
@@ -45,7 +45,7 @@ final class Role
         return $r === self::SLIDER || $r === self::PROGRESS || $r === self::METER || $r === self::STEPPER;
     }
 
-    /** Whether nodes of a role take the text inside them as their name, rather than showing it as nodes of its own (mygo's leafRole). */
+    /** Whether nodes of a role take the text inside them as their name, rather than showing it as nodes of its own. */
     public static function leaf(int $r): bool
     {
         return !in_array($r, [self::GROUP, self::LIST, self::SCROLL, self::DIALOG, self::ALERT_DIALOG, self::POPUP, self::STATUS, self::TAB_LIST, self::TABLE,

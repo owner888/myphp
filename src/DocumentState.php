@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** Describes a document, as Document::state() returns it and pages of its window get it (mygo's DocumentState). */
+/** Describes a document, as Document::state() returns it and pages of its window get it. */
 final class DocumentState
 {
     public function __construct(

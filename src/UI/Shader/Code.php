@@ -9,7 +9,7 @@ use MyPHP\UI\Shader\Hlsl\Hlsl;
 use MyPHP\UI\Shader\Msl\Msl;
 
 /**
- * A compiled shader as the renderer draws it (mygo's scene.Effect with its
+ * A compiled shader as the renderer draws it (the reference implementation's scene.Effect with its
  * Metal or GL code and ShaderLayout): the library's source, the shader's
  * code then, for Metal, the renderer's tail, which draws its rectangles and
  * fills glyphs' masks with it; and where its uniforms' words go in the
@@ -38,7 +38,7 @@ final class Code
 
     /** Whether the source is GLSL, the OpenGL renderer's (off macOS and Windows), not MSL. */
     public readonly bool $glsl;
-    /** Whether the source is HLSL, the Direct3D 11 renderer's (on Windows): its uniforms the cbuffer in b2, its images in t6 to t9, as mygo's. */
+    /** Whether the source is HLSL, the Direct3D 11 renderer's (on Windows): its uniforms the cbuffer in b2, its images in t6 to t9, as the reference implementation's. */
     public readonly bool $hlsl;
 
     public function __construct(Program $p, public readonly bool $backdrop)
@@ -93,7 +93,7 @@ final class Code
     }
 
     /**
-     * The renderer's tail of a shader's library (mygo's shadereffect.metal,
+     * The renderer's tail of a shader's library (the reference implementation's shadereffect.metal,
      * for myphp's quads): its own vertex stage, which places the quads as
      * quad_vertex does (Metal::SHADER), and the fragment stage that colors
      * a rectangle (kind 16) or a glyph's mask (17) with the shader:

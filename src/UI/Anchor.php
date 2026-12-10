@@ -5,7 +5,7 @@ namespace MyPHP\UI;
 
 /**
  * A point of a box, which Node::attach and Node::attachTo put one box's
- * on another's (mygo's Anchor): its corners, the middles of its sides and
+ * on another's: its corners, the middles of its sides and
  * its center; Start and End are the left and the right, or the reverse in
  * a node laid out right to left.
  */

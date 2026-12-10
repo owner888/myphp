@@ -1,5 +1,5 @@
 <?php
-// A mouse wheel's notches glide, as browsers scroll them (mygo's wheel_test.go,
+// A mouse wheel's notches glide, as browsers scroll them (the reference implementation's wheel_test.go,
 // 2549f24 and 9fd99c0): notches add up, stop at the end, an app scrolling the
 // container takes over; a touchpad scrolls at once; less motion, at once; a
 // container at its end passes the wheel to the one around it.
@@ -67,7 +67,7 @@ $l->scrollTo(0, false);
 $advance(1000);
 same([0, 0.0], [$l->row, $l->offset], 'scrolled back to its top by the app during a notch: it stays there');
 
-// A pinch reaches the node under the pointer taking input as ZOOM (mygo's InputZoom); a scroll's momentum is told (mygo's 9c69cf8).
+// A pinch reaches the node under the pointer taking input as ZOOM; a scroll's momentum is told.
 $got = [];
 $h = new Headless(function (Context $c) use (&$got) {
     $c->box(200, 200, 0)->handleInput(function (\MyPHP\UI\InputEvent $ev) use (&$got): bool { $got[] = [$ev->kind, round($ev->scale, 3), $ev->momentum]; return true; });

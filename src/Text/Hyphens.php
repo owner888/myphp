@@ -5,7 +5,7 @@ namespace MyPHP\Text;
 
 /**
  * The hyphens that soft hyphens (U+00AD) show as where lines break, in the
- * style of each, shaped once a paragraph (mygo's text hyphens): a soft
+ * style of each, shaped once a paragraph: a soft
  * hyphen is a place a line may break at, which shows as a hyphen there and
  * as nothing elsewhere, whatever the engine makes of it.
  *
@@ -146,7 +146,7 @@ final class Hyphens
         return $out;
     }
 
-    /** The soft hyphen shaped line $l of paragraph $text breaks after, or -1 when it ends otherwise (mygo's softBreak). @param list<int> $text */
+    /** The soft hyphen shaped line $l of paragraph $text breaks after, or -1 when it ends otherwise. @param list<int> $text */
     public static function softBreak(array $l, array $text): int
     {
         return $l['end'] > $l['start'] && $l['end'] < count($text) && $text[$l['end'] - 1] === self::SOFT ? $l['end'] - 1 : -1;

@@ -1,6 +1,6 @@
 <?php
 // Orca's view of a window of native UI on Linux (Platform\Linux\Access,
-// mygo's surface_access.go): the area's accessible has the content's
+// the reference implementation's surface_access.go): the area's accessible has the content's
 // nodes below it, with ATK's roles, names and states, a field's text, and
 // a button pressed through ATK's action runs it, the tree after it telling
 // the new count. Run in an app of its own, on the display or an Xvfb.

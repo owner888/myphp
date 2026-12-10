@@ -7,7 +7,7 @@ use MyPHP\Rectangle;
 use MyPHP\UI\{DisplayList, Image};
 
 /**
- * A native window (mygo's platform.Window and, for native UI, its
+ * A native window (the reference implementation's platform.Window and, for native UI, its
  * Surface): the core window (\MyPHP\Window) does what the app asks
  * through it, and hears what happens to it. myphp's carries what a
  * player's window needs besides (the legacy full screen, fitting a film,
@@ -78,7 +78,7 @@ interface Window
 
     public function displayRate(): float;
 
-    /** Shows progress on the Dock icon or taskbar button: a ProgressBar state, $value 0 to 1 (mygo's SetProgressBar). */
+    /** Shows progress on the Dock icon or taskbar button: a ProgressBar state, $value 0 to 1. */
     public function setProgressBar(string $state, float $value): void;
 
     /** How the last frame was drawn, for FrameStats. */
@@ -225,13 +225,13 @@ interface Window
 
     public function snapshot(float $x, float $y, int $w, int $h): Image;
 
-    /** Whether native UI asked for a frame it has not drawn (mygo's frameAsked, which plugins/automation's idle reads). */
+    /** Whether native UI asked for a frame it has not drawn (the reference implementation's frameAsked, which plugins/automation's idle reads). */
     public function framePending(): bool;
 
     /**
      * A key of the automation plugin pressed ($down) or released, as the
      * keyboard's go to native UI but typing nothing: its text comes in
-     * automatedText (mygo's key events, whose text comes in text events).
+     * automatedText (the reference implementation's key events, whose text comes in text events).
      * $code is the macOS key code, $plain the characters without Shift,
      * $mods UI\Key's.
      */
@@ -242,7 +242,7 @@ interface Window
 
     /**
      * Chooses the item of the application menu at the end of $path, the
-     * titles along it, as the menu bar does (mygo's TestPerformMenuItem,
+     * titles along it, as the menu bar does (the reference implementation's TestPerformMenuItem,
      * TestActivateMenuItem); throws a RuntimeException when there is none.
      * @param list<string> $path
      */

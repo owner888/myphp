@@ -7,7 +7,7 @@ use Closure;
 use MyPHP\Logger;
 
 /**
- * Frame statistics (mygo's frameStats): with MYPHP_FRAME_STATS set, a
+ * Frame statistics: with MYPHP_FRAME_STATS set, a
  * window logs each frame slower than a threshold, with how long each part
  * took, how many passes built it, what the process came to hold
  * meanwhile, the text layouts made and whether PHP's collector ran.
@@ -32,7 +32,7 @@ final class FrameStats
 
     /**
      * The threshold MYPHP_FRAME_STATS sets, in seconds, and whether it is
-     * set (mygo's frameStatsSetting): 1 (or true, on, yes) logs frames over
+     * set: 1 (or true, on, yes) logs frames over
      * 8 ms, another number those over that many milliseconds, all every
      * frame; anything else logs those over 8 ms, saying so.
      * @return array{0: float, 1: bool}

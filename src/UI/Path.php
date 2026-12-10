@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * A path of lines and curves in points, as mygo's Path: moveTo, lineTo,
+ * A path of lines and curves in points, as the reference implementation's Path: moveTo, lineTo,
  * quadTo, cubeTo, close and circle build it, DisplayList::path fills or
  * strokes it. Points are absolute, in the window.
  */
@@ -15,9 +15,9 @@ final class Path
     public array $cmds = [];
     /** How long the part trim() kept is, in points; null for a path not trimmed. */
     public ?float $kept = null;
-    /** How a stroke ends where its subpath or a dash of it does (mygo's LineCap): a half disc (the default), square where its line ends, or square half its width past it. */
+    /** How a stroke ends where its subpath or a dash of it does: a half disc (the default), square where its line ends, or square half its width past it. */
     public const CAP_ROUND = 0, CAP_BUTT = 1, CAP_SQUARE = 2;
-    /** How a stroke turns at a corner (mygo's LineJoin): in an arc (the default), in a point where its sides meet, bevelled past the miter limit, or cut straight across. */
+    /** How a stroke turns at a corner: in an arc (the default), in a point where its sides meet, bevelled past the miter limit, or cut straight across. */
     public const JOIN_ROUND = 0, JOIN_MITER = 1, JOIN_BEVEL = 2;
     /** How the path is stroked (cap(), join(), miterLimit(), dash()): none set strokes it as before, round and whole. */
     public int $cap = self::CAP_ROUND, $join = self::JOIN_ROUND;
@@ -27,13 +27,13 @@ final class Path
     /** @var ?list<float> @internal where each subpath trim() kept starts on the subpath it was cut from, in points: its dashes stay where they are on the path */
     public ?array $phases = null;
 
-    /** Sets how the stroke ends at the ends of open subpaths and of dashes, as SVG's stroke-linecap (mygo's Cap), and returns the path. */
+    /** Sets how the stroke ends at the ends of open subpaths and of dashes, as SVG's stroke-linecap, and returns the path. */
     public function cap(int $cap): static { $this->cap = $cap; return $this; }
 
-    /** Sets how the stroke turns at the path's corners, as SVG's stroke-linejoin (mygo's Join), and returns the path. */
+    /** Sets how the stroke turns at the path's corners, as SVG's stroke-linejoin, and returns the path. */
     public function join(int $join): static { $this->join = $join; return $this; }
 
-    /** Sets how far the point of a miter join may reach from its corner, in half the stroke's width, as SVG's stroke-miterlimit (mygo's MiterLimit): 4 by default, which bevels corners sharper than about 29 degrees, and at least 1. */
+    /** Sets how far the point of a miter join may reach from its corner, in half the stroke's width, as SVG's stroke-miterlimit: 4 by default, which bevels corners sharper than about 29 degrees, and at least 1. */
     public function miterLimit(float $limit): static
     {
         Motion::finite('miter limit', $limit);
@@ -43,7 +43,7 @@ final class Path
 
     /**
      * Strokes the path in dashes, as SVG's stroke-dasharray and
-     * stroke-dashoffset (mygo's Dash), and returns the path: $lengths are
+     * stroke-dashoffset, and returns the path: $lengths are
      * those of the dashes and the gaps between them in turn, in points,
      * repeated along it, twice over when there is an odd number of them;
      * each subpath starts them anew, $offset points into them. A dash of no
@@ -69,7 +69,7 @@ final class Path
         return $hw * max($this->join === self::JOIN_MITER ? $this->miter : 1.0, $this->cap === self::CAP_SQUARE ? M_SQRT2 : 1.0);
     }
 
-    /** Empties the path and removes its trim, keeping how it is stroked (mygo's Reset), and returns it. */
+    /** Empties the path and removes its trim, keeping how it is stroked, and returns it. */
     public function reset(): static
     {
         $this->cmds = [];
@@ -109,7 +109,7 @@ final class Path
             ->lineTo($x, $y + $r)->cubeTo($x, $y + $r - $k, $x + $r - $k, $y, $x + $r, $y)->close();
     }
 
-    /** A circle of radius $r around ($cx, $cy), as mygo's: four cubic arcs. */
+    /** A circle of radius $r around ($cx, $cy), as the reference implementation's: four cubic arcs. */
     public function circle(float $cx, float $cy, float $r): static
     {
         $k = 0.5522847498 * $r;
@@ -125,7 +125,7 @@ final class Path
      * Keeps of the path the part of its length from $from to $to, as
      * fractions of it, its subpaths one after another, and returns the
      * path: 0 to 0.5 keeps its first half, and a check mark draws itself
-     * as $to animates from 0 to 1 (mygo's Trim, SwiftUI's trim(from:to:)).
+     * as $to animates from 0 to 1 (the reference implementation's Trim, SwiftUI's trim(from:to:)).
      * Trimmed, closed subpaths are open, and its curves are lines a
      * quarter of a point long at most; a stroke trimmed shorter than its
      * width fades with its length (Painter::strokePath), rather than its

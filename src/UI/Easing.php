@@ -9,7 +9,7 @@ use InvalidArgumentException;
 /**
  * Easings map the time an animation has run, from 0 to 1 of its
  * duration, to how far its value has gone, as CSS's timing functions do
- * (mygo's Easing): closures of a float to a float. linear, easeIn, easeOut
+ *: closures of a float to a float. linear, easeIn, easeOut
  * and easeInOut are easings, as first-class callables
  * (Easing::easeOut(...)); bounce and cubicBezier make more.
  */

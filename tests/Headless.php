@@ -138,16 +138,16 @@ final class Headless
         $this->rt->snapshot = fn(float $x, float $y, int $w, int $h) => Image::fromPixels($w, $h, str_repeat("\0", $w * $h * 4));
     }
 
-    /** The menu the runtime showed and the user has not closed: its items (MyPHP\MenuItem), where it showed, and what takes the choice (mygo's headless menu). @var ?array{items: list<\MyPHP\MenuItem>, at: array{0: float, 1: float}, rtl: bool, chosen: Closure} */
+    /** The menu the runtime showed and the user has not closed: its items (MyPHP\MenuItem), where it showed, and what takes the choice. @var ?array{items: list<\MyPHP\MenuItem>, at: array{0: float, 1: float}, rtl: bool, chosen: Closure} */
     public ?array $menu = null;
 
-    /** The labels of the menu showing, "-" for a separator, "# label" for a header, or null for none (mygo's Tester.Menu). @return ?list<string> */
+    /** The labels of the menu showing, "-" for a separator, "# label" for a header, or null for none. @return ?list<string> */
     public function menuLabels(): ?array
     {
         return $this->menu === null ? null : array_map(fn(\MyPHP\MenuItem $it) => match ($it->type) { \MyPHP\MenuItem::SEPARATOR => '-', \MyPHP\MenuItem::HEADER => "# $it->label", default => $it->label }, $this->menu['items']);
     }
 
-    /** Chooses the item at $path (a label, then a submenu's) of the menu showing, which closes, and runs a frame; false when there is no such item, or it is disabled (mygo's ChooseMenuItem). */
+    /** Chooses the item at $path (a label, then a submenu's) of the menu showing, which closes, and runs a frame; false when there is no such item, or it is disabled. */
     public function chooseMenuItem(string ...$path): bool
     {
         $items = $this->menu['items'] ?? [];
@@ -178,12 +178,12 @@ final class Headless
         return $this->frame();
     }
 
-    /** The native drag the host was asked to start (mygo's headless host): its data as the drag snapshots it, its local value, options and where it started; null when none is on. */
+    /** The native drag the host was asked to start: its data as the drag snapshots it, its local value, options and where it started; null when none is on. */
     public ?array $dataDrag = null;
     /** @var list<string> the formats the view was told to take */
     public array $dropFormats = [];
 
-    /** Ends the native drag on, as the system would, telling its source $r (mygo's finishDataDrag). */
+    /** Ends the native drag on, as the system would, telling its source $r. */
     public function finishDataDrag(\MyPHP\Transfer\Result $r): void
     {
         $d = $this->dataDrag;
@@ -207,7 +207,7 @@ final class Headless
         return $took;
     }
 
-    /** @var list<string> what the trees for assistive technology announced (mygo's told) */
+    /** @var list<string> what the trees for assistive technology announced */
     public array $told = [];
 
     /** Whether each frame is painted too, as a window paints it: for what works out its state as it paints, as a code editor. */
@@ -268,10 +268,10 @@ final class Headless
         return $this->list;
     }
 
-    /** Frames that only paint again paint the window whole, never in parts: to compare (mygo's noParts). */
+    /** Frames that only paint again paint the window whole, never in parts: to compare. */
     public bool $noParts = false;
 
-    /** Paints everything, skipping nothing whose ink shows nowhere (mygo's noCull), to compare. */
+    /** Paints everything, skipping nothing whose ink shows nowhere, to compare. */
     public bool $noCull = false;
 
     /** Paints the root into a display list over an FFI buffer of $capacity quads, clipped to the window as the Window does, and returns the list (its ->n is the quad count). */
@@ -365,7 +365,7 @@ final class Headless
         return $this->frame();
     }
 
-    /** A key pressed and held, as a game takes it (mygo's Tester.KeyDown): its release comes with keyUp(). */
+    /** A key pressed and held, as a game takes it: its release comes with keyUp(). */
     public function keyDown(int $code): Node
     {
         $this->input->push(['key', '', $code, 0]);
@@ -382,7 +382,7 @@ final class Headless
      * A shortcut's key with modifiers (Cmd+G), as the window sends it: the key event with the code of the key that
      * types $char on a US keyboard, so that shortcut(Key::G, …) and shortcut('g', …) both take it; Command and one of
      * the Edit menu's keys (A, C, X, V, Z, Y) its command instead, as the Edit menu and the Linux window send them, which
-     * a focused field takes (Cmd+A selects its text) and the rest turn back into the key (mygo's Tester.Key).
+     * a focused field takes (Cmd+A selects its text) and the rest turn back into the key.
      */
     public function shortcut(string $char, int $mods): Node
     {
@@ -448,7 +448,7 @@ final class Headless
     /** Backspace, which deletes back: the Mac's Delete key (Key::DELETE). */
     public function backspace(): Node { return $this->key(Key::DELETE, 'deleteBackward:', 0, "\x7f"); }
 
-    /** The rect node $n had last frame: x, y, w, h, in the window's points (zoomed, Context::setZoom: the content's times the zoom, as mygo's Tester.Find). */
+    /** The rect node $n had last frame: x, y, w, h, in the window's points (zoomed, Context::setZoom: the content's times the zoom, as the reference implementation's Tester.Find). */
     public function rect(Node $n): array { return $this->rt->windowRect($this->rt->rectOf($n->id) ?? throw new \RuntimeException('no rect for ' . self::label($n))); }
 
     /** The middle of node $n's last-frame rect. */
@@ -524,7 +524,7 @@ final class Headless
 
     /**
      * The first node, in the order of the tree, labeled $label for assistive technology or showing it, or null
-     * (mygo's Tester.Find): its label(), else the name its field gives it (a control in field() is named by the
+     *: its label(), else the name its field gives it (a control in field() is named by the
      * label, which comes before it), else its text. Under $from, what is inside it only.
      */
     public function byLabel(string $label, ?Node $from = null): ?Node
@@ -851,13 +851,13 @@ function same(mixed $want, mixed $got, string $what): void
     check($want === $got, "$what: expected " . json_encode($want) . ", got " . json_encode($got));
 }
 
-/** Fails unless $got is within 1e-3 of $want (mygo's closeFloat). */
+/** Fails unless $got is within 1e-3 of $want. */
 function closeFloat(float $want, float $got, string $what): void
 {
     check(abs($got - $want) <= 1e-3 * max(1.0, abs($want)), "$what: expected $want, got $got");
 }
 
-/** A harness whose frames happen at $now, nanoseconds (mygo's clockTester). */
+/** A harness whose frames happen at $now, nanoseconds. */
 function poseTester(\Closure $view, ?int &$now, float $w, float $h): Headless
 {
     $now = 1_000_000 * 1_000_000_000;

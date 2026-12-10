@@ -7,7 +7,7 @@ use RuntimeException;
 
 /**
  * The .DS_Store file that lays out the Finder window of a disk image
- * (window bounds, icon size, icon positions), as mygo's dsstore.go writes
+ * (window bounds, icon size, icon positions), as the reference implementation's dsstore.go writes
  * it: Finder reads it when the image is opened, so building the image needs
  * no AppleScript and no Finder automation permission. The layout matches
  * the ds_store Python package that dmgbuild uses: the output is byte for

@@ -3,10 +3,10 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal\Vt;
 
-/** A cell of a row (mygo's vt.Cell). @internal */
+/** A cell of a row. @internal */
 final class Cell
 {
-    /** How wide a cell's character is (mygo's vt.Wide): WIDE takes this cell and the next, a SPACER_TAIL; SPACER_HEAD ends a soft-wrapped row before a wide character that did not fit. */
+    /** How wide a cell's character is: WIDE takes this cell and the next, a SPACER_TAIL; SPACER_HEAD ends a soft-wrapped row before a wide character that did not fit. */
     public const NARROW = 0, WIDE = 1, SPACER_TAIL = 2, SPACER_HEAD = 3;
 
     public function __construct(

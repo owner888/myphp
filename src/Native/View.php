@@ -23,12 +23,12 @@ use MyPHP\UI\{TextInputRange, Input, Key, TextState};
  */
 final class View
 {
-    /** The selectors of the editing roles, by the names the runtime takes them by (mygo's contextSelectors). */
+    /** The selectors of the editing roles, by the names the runtime takes them by. */
     /** NSEventTypeKeyDown */
     private const KEY_DOWN = 10;
     private const EDIT_SELECTORS = ['cut:' => 'cut', 'copy:' => 'copy', 'paste:' => 'paste', 'pasteAsPlainText:' => 'pasteAndMatchStyle',
         'delete:' => 'delete', 'selectAll:' => 'selectAll', 'undo:' => 'undo', 'redo:' => 'redo'];
-    private const TRACKING = 0x01 | 0x02 | 0x40 | 0x200; // enter/exit, moved, while the app is active, visible rect: as mygo's surface tracks, an inactive app's hover staying where the last event left it
+    private const TRACKING = 0x01 | 0x02 | 0x40 | 0x200; // enter/exit, moved, while the app is active, visible rect: as the reference implementation's surface tracks, an inactive app's hover staying where the last event left it
     private const NOT_FOUND = PHP_INT_MAX; // NSNotFound
     /** @var array<int, Input> by view address */
     private static array $inputs = [];
@@ -80,7 +80,7 @@ final class View
     /**
      * @internal hands the wheel or touchpad event $event to $view, a content
      * view, at the pointer's place in it: over the view, or over a web view
-     * giving its wheel to the native UI around it (mygo's scrollWheel).
+     * giving its wheel to the native UI around it.
      */
     public static function scrollWheel($view, $event): void
     {
@@ -119,7 +119,7 @@ final class View
                 $button = ObjC::msg('l:', $event, 'buttonNumber');
                 $mods = ObjC::msg('L:', $event, 'modifierFlags');
                 if ($button === 0 && $kind === 'down') {
-                    self::$ctrlClick[Mem::addr($self)] = ($mods & Key::CONTROL) !== 0; // a Control-click is a secondary click, until its release (mygo's ctrlClick)
+                    self::$ctrlClick[Mem::addr($self)] = ($mods & Key::CONTROL) !== 0; // a Control-click is a secondary click, until its release
                 }
                 $secondary = $button === 0 && (self::$ctrlClick[Mem::addr($self)] ?? false);
                 if ($kind === 'up' && $button === 0) {
@@ -131,7 +131,7 @@ final class View
         };
         ObjC::defineClass('MyPHPView', 'MTKView', [
             'isFlipped' => ['B@:', 'b(pp)', fn($self, $cmd) => true],
-            // Where a web view under the content takes the pointer, the view is not hit: AppKit looks under it, at the web view (mygo's surface hitTest:).
+            // Where a web view under the content takes the pointer, the view is not hit: AppKit looks under it, at the web view.
             'hitTest:' => ['@@:{CGPoint=dd}', 'p(ppq)', function ($self, $cmd, $point) {
                 $pass = self::$passThrough[Mem::addr($self)] ?? null;
                 if ($pass !== null) {
@@ -146,7 +146,7 @@ final class View
             'acceptsFirstMouse:' => ['B@:@', 'b(ppp)', fn($self, $cmd, $event) => self::$firstMouse[Mem::addr($self)] ?? true], // a click on the window behind clicks too, unless its content says not (setAcceptsFirstMouse)
             // A press in the title bar region of a hidden title bar reaches the view, not AppKit's window move and double-click zoom: Node::dragWindow handles do those.
             'mouseDownCanMoveWindow' => ['B@:', 'b(pp)', fn($self, $cmd) => false],
-            // The layer's changes are not animated, as layers do by default (mygo's fit): a resize would show the last frame stretched to the new size, catching up over the animation.
+            // The layer's changes are not animated, as layers do by default: a resize would show the last frame stretched to the new size, catching up over the animation.
             'actionForLayer:forKey:' => ['@@:@@', 'p(pppp)', fn($self, $cmd, $layer, $key) => ObjC::msg('p:', ObjC::cls('NSNull'), 'null')],
             'mouseDown:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $event) use ($mouse) {
                 $key = Mem::addr($self);
@@ -159,7 +159,7 @@ final class View
             'rightMouseDown:' => ['v@:@', 'v(ppp)', $mouse('down')],
             'rightMouseUp:' => ['v@:@', 'v(ppp)', $mouse('up')],
             'mouseMoved:' => ['v@:@', 'v(ppp)', $mouse('move')],
-            // A mouse's back and forward buttons (3 and 4) are keys, as mygo's KeyBack and KeyForward: a router goes back and forward on them.
+            // A mouse's back and forward buttons (3 and 4) are keys, as the reference implementation's KeyBack and KeyForward: a router goes back and forward on them.
             // The middle button (2) presses and clicks as the others do.
             'otherMouseUp:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $event) use ($mouse) {
                 if (ObjC::msg('l:', $event, 'buttonNumber') === 2) { $mouse('up')($self, $cmd, $event); }
@@ -170,7 +170,7 @@ final class View
                 self::$inputs[Mem::addr($self)]->push(['magnify', $x, $y, ObjC::msg('d:', $event, 'magnification'), ObjC::msg('L:', $event, 'phase')]);
                 Metal::requestFrame($self);
             }],
-            // A swipe goes back and forward, as the side buttons do: the buttons of mice whose makers' software sends swipes for them (Logi Options+), and touchpads set to swipe between pages; deltaX positive, a swipe to the left, goes back, as Safari reads it (mygo's 4b839bc).
+            // A swipe goes back and forward, as the side buttons do: the buttons of mice whose makers' software sends swipes for them (Logi Options+), and touchpads set to swipe between pages; deltaX positive, a swipe to the left, goes back, as Safari reads it.
             'swipeWithEvent:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $event) {
                 $dx = ObjC::msg('d:', $event, 'deltaX');
                 if ($dx != 0) {
@@ -218,7 +218,7 @@ final class View
                 self::keyDown($self, $event, true);
                 return true;
             }],
-            // The release of a key, for a node taking its input as it comes (mygo's KeyReleased) and the frame's (Context::keysReleased).
+            // The release of a key, for a node taking its input as it comes and the frame's (Context::keysReleased).
             'keyUp:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $event) {
                 $input = self::$inputs[Mem::addr($self)];
                 $mods = ObjC::msg('L:', $event, 'modifierFlags');
@@ -227,12 +227,12 @@ final class View
                 $input->push(['keyup', ObjC::phpStr(ObjC::msg('p:', $event, 'characters')), ObjC::msg('S:', $event, 'keyCode'), $mods, $plain === null ? '' : ObjC::phpStr($plain)]);
                 Metal::requestFrame($self); // a node taking it as it comes, or Context::keysReleased
             }],
-            // The modifiers held, as Context::modifiers() reports them with the pointer still (mygo's ModifiersChanged).
+            // The modifiers held, as Context::modifiers() reports them with the pointer still.
             'flagsChanged:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $event) {
                 self::$inputs[Mem::addr($self)]->mods = ObjC::msg('L:', $event, 'modifierFlags') & Key::MODIFIERS;
                 Metal::requestFrame($self);
             }],
-            // Edit menu roles reach the first responder: as commands, the node taking its input, else the focused field or the selectable text (mygo's SurfaceCommand).
+            // Edit menu roles reach the first responder: as commands, the node taking its input, else the focused field or the selectable text.
             'copy:' => ['v@:@', 'v(ppp)', fn($self, $cmd, $sender) => self::command($self, 'copy')],
             'cut:' => ['v@:@', 'v(ppp)', fn($self, $cmd, $sender) => self::command($self, 'cut')],
             'paste:' => ['v@:@', 'v(ppp)', fn($self, $cmd, $sender) => self::command($self, 'paste')],
@@ -243,7 +243,7 @@ final class View
             // A frame some time from now (caret blink): see wake().
             'wake:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $sender) { Metal::requestFrame($self, 1, self::$wakeRepaints[Mem::addr($self)] ?? false); }],
             'selectAll:' => ['v@:@', 'v(ppp)', fn($self, $cmd, $sender) => self::command($self, 'selectAll')],
-            // An editing role's item is enabled while the focus would act on it (mygo's SurfaceCommandEnabled); native UI does not speak.
+            // An editing role's item is enabled while the focus would act on it; native UI does not speak.
             'validateMenuItem:' => ['B@:@', 'b(ppp)', function ($self, $cmd, $item): bool {
                 $action = ObjC::selName(ObjC::msg('p:', $item, 'action'));
                 if ($action === 'startSpeaking:' || $action === 'stopSpeaking:') { return false; }
@@ -272,7 +272,7 @@ final class View
                 if ($f === null || $f->marked === null) {
                     return ObjC::range(self::NOT_FOUND, 0);
                 }
-                // A password's composition is all the input method knows of it (mygo's MarkedRange).
+                // A password's composition is all the input method knows of it.
                 return ObjC::range($f->password ? 0 : TextState::utf16Index($f->text, $f->cursor), TextState::utf16Index($f->marked, strlen($f->marked)));
             }],
             'selectedRange' => ['{_NSRange=QQ}@:', 'n(pp)', function ($self, $cmd) {
@@ -362,7 +362,7 @@ final class View
             }],
             'doCommandBySelector:' => ['v@::', 'v(ppp)', function ($self, $cmd, $selector) {
                 $input = self::$inputs[Mem::addr($self)];
-                if ($input->client !== null) { return; } // the keys go to the node taking its input, as mygo's surface leaves them
+                if ($input->client !== null) { return; } // the keys go to the node taking its input, as the reference implementation's surface leaves them
                 $name = ObjC::selName($selector);
                 if ($input->focus === null || !$input->focus->command($name)) {
                     $input->push(['command', $name]);
@@ -390,14 +390,14 @@ final class View
         ObjC::msg('v:ppd', $view, 'performSelector:withObject:afterDelay:', ObjC::sel('wake:'), null, $seconds);
     }
 
-    /** A command of a menu role (Copy, Paste, Undo…, or the Format menu's for a rich text editor) to the runtime: the node taking the view's input, else the focused field or the selectable text with the focus (mygo's SurfaceCommand and contentCommand). */
+    /** A command of a menu role (Copy, Paste, Undo…, or the Format menu's for a rich text editor) to the runtime: the node taking the view's input, else the focused field or the selectable text with the focus. */
     public static function command($view, string $command): void
     {
         self::$inputs[Mem::addr($view)]->push(['edit', $command]);
         Metal::requestFrame($view);
     }
 
-    /** A selector of the text system for the content, as Tab leaving a web view's page moves the focus on (mygo's WebViewTabOut). */
+    /** A selector of the text system for the content, as Tab leaving a web view's page moves the focus on. */
     public static function keyCommand($view, string $selector): void
     {
         self::$inputs[Mem::addr($view)]->push(['command', $selector]);
@@ -451,7 +451,7 @@ final class View
         return $chars !== '' && ord($chars[0]) >= 0x20 && ord($chars[0]) !== 0x7f && preg_match('/[\x{F700}-\x{F8FF}]/u', $chars) !== 1;
     }
 
-    /** @internal the automation plugin's keys: as the keyboard's, but typing nothing (mygo's key events, whose text comes in text events). */
+    /** @internal the automation plugin's keys: as the keyboard's, but typing nothing (the reference implementation's key events, whose text comes in text events). */
     public static function automatedKey($view, $event): void
     {
         self::keyDown($view, $event, false);

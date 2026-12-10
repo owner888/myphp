@@ -1,5 +1,5 @@
 <?php
-// Outlines and outline tables (mygo's outline.go), step sliders and toggle
+// Outlines and outline tables, step sliders and toggle
 // groups (widgets.go, toggle.go), toasts with actions (toast.go), actions
 // run after the build (actions.go), handles (ref.go) and OpenURLThen.
 declare(strict_types=1);

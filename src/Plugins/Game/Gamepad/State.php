@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Game\Gamepad;
 
-/** What a pad's controls read at one time (mygo's gamepad.State). */
+/** What a pad's controls read at one time. */
 final class State
 {
     /** How far an analog trigger must go to be pressed. */

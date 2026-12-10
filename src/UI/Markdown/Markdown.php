@@ -6,7 +6,7 @@ namespace MyPHP\UI\Markdown;
 use MyPHP\UI\{Context, Direction, Image, Node, Role, SVG};
 
 /**
- * Markdown views (mygo's ui/markdown): view() shows finished Markdown,
+ * Markdown views: view() shows finished Markdown,
  * stream() Markdown still being written, as a language model's reply.
  */
 final class Markdown
@@ -17,7 +17,7 @@ final class Markdown
      * the last frame. Its text is selectable, copied as text, as HTML, which
      * keeps its formatting where it is pasted, and as Markdown, or, with the
      * context menu's Copy as Markdown (Shift+Cmd+C), as Markdown's text.
-     * $o may be null (mygo's View).
+     * $o may be null.
      *
      *     Markdown::view($c, $app->readme, $app->md);
      */
@@ -32,7 +32,7 @@ final class Markdown
      * its half-written syntax will most likely become, and text comes in as
      * Options::$reveal says, smoothly, fading in. Show the message with
      * view() once it is complete, in the same place, so that its parse
-     * carries on (mygo's Stream).
+     * carries on.
      *
      *     $msg->done ? Markdown::view($c, $msg->text, $app->md) : Markdown::stream($c, $msg->text, $app->md);
      */
@@ -41,7 +41,7 @@ final class Markdown
         return ViewState::build($c, $src, $o, true);
     }
 
-    /** Builds a code block as views do without hooks: a box with the language and a copy button above the highlighted code (mygo's DefaultCodeBlock). */
+    /** Builds a code block as views do without hooks: a box with the language and a copy button above the highlighted code. */
     public static function defaultCodeBlock(Context $c, CodeBlockView $b): Node
     {
         $th = $b->state()->th;
@@ -58,7 +58,7 @@ final class Markdown
         return $box;
     }
 
-    /** The anchor of a heading of $text, as GitHub makes it: in lower case, spaces as hyphens, without punctuation (mygo's Slug). */
+    /** The anchor of a heading of $text, as GitHub makes it: in lower case, spaces as hyphens, without punctuation. */
     public static function slug(string $text): string
     {
         $out = '';
@@ -75,7 +75,7 @@ final class Markdown
     /**
      * A loader of Options::$loadImage for the files of directory $dir, which
      * paths without a scheme are relative to: PNG, JPEG, GIF, WebP, BMP and
-     * SVG; other addresses do not load (mygo's FileImages).
+     * SVG; other addresses do not load.
      * @return \Closure(string): (Image|SVG|null)
      */
     public static function fileImages(string $dir): \Closure

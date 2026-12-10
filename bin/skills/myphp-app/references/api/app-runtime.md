@@ -3,27 +3,28 @@
 Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## `MyPHP\App` (`src/App.php:15`)
-- `public static function activationPolicy(): ActivationPolicy;` — How the app shows in the Dock and the app switcher: Regular unless setActivationPolicy() changed it (mygo's ActivationPolicy).
+The application: one per process. run() starts the native event loop on the main thread and blocks; windows are created from whenReady() callbacks, which run once the app has finished launching.
+- `public static function activationPolicy(): ActivationPolicy;` — How the app shows in the Dock and the app switcher: Regular unless setActivationPolicy() changed it.
 - `public static function addRecentDocument(string $path): void;`
-- `public static function after(float $seconds, Closure $fn): void;` — Runs $fn once, $seconds from now, on the main thread (mygo's After).
+- `public static function after(float $seconds, Closure $fn): void;` — Runs $fn once, $seconds from now, on the main thread.
 - `public static function clearBrowsingData(): void;`
-- `public static function clearRecentDocuments(): void;` — Empties recentDocuments() and the app's recent documents of the system (mygo's ClearRecentDocuments).
-- `public static function exit(int $code): never;` — Ends the process with $code at once, without the quit events or asking the windows (mygo's Exit); the windows' state is saved.
-- `public static function focus(): void;` — Brings the app to the front, as a click on its Dock icon does (mygo's Focus).
+- `public static function clearRecentDocuments(): void;` — Empties recentDocuments() and the app's recent documents of the system.
+- `public static function exit(int $code): never;` — Ends the process with $code at once, without the quit events or asking the windows; the windows' state is saved.
+- `public static function focus(): void;` — Brings the app to the front, as a click on its Dock icon does.
 - `public static function go(Closure $fn): void;`
-- `public static function hide(): void;` — Hides the app's windows, as Cmd+H does (mygo's Hide).
-- `public static function isActive(): bool;` — Whether the app is the active one, in front (mygo's IsActive).
+- `public static function hide(): void;` — Hides the app's windows, as Cmd+H does.
+- `public static function isActive(): bool;` — Whether the app is the active one, in front.
 - `public static function isAndroid(): bool;`
 - `public static function isApple(): bool;` — Whether the current OS is any Apple platform (iOS, iPadOS, macOS, tvOS, visionOS).
 - `public static function isDev(): bool;`
-- `public static function isHidden(): bool;` — Whether the app is hidden (mygo's IsHidden).
+- `public static function isHidden(): bool;` — Whether the app is hidden.
 - `public static function isIOS(): bool;`
 - `public static function isIdleTimerDisabled(): bool;` — Whether the app has requested disabling its idle timer, not other power requests or system settings.
 - `public static function isMacOS(): bool;`
-- `public static function isPackaged(): bool;` — Whether the app runs from an app bundle that `myphp build` made, rather than from its project (mygo's IsPackaged).
+- `public static function isPackaged(): bool;` — Whether the app runs from an app bundle that `myphp build` made, rather than from its project.
 - `public static function isReady(): bool;`
 - `public static function isTvOS(): bool;`
-- `public static function isURLSchemeRegistered(string $scheme): bool;` — Whether the system opens URLs of $scheme with this app (mygo's IsURLSchemeRegistered).
+- `public static function isURLSchemeRegistered(string $scheme): bool;` — Whether the system opens URLs of $scheme with this app.
 - `public static function isVisionOS(): bool;`
 - `public static function languages(): array;`
 - `public static function later(Closure $fn): void;` — Runs $fn on the next turn of the run loop, after the current event; events in between are handled first.
@@ -33,36 +34,36 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public static function notificationClicked(string $id): void;`
 - `public static function onActivate(Closure $fn): Closure;`
 - `public static function onBeforeQuit(Closure $fn): Closure;`
-- `public static function onDidBecomeActive(Closure $fn): Closure;` — Calls $fn when the app becomes the active one (mygo's OnDidBecomeActive). Returns a function that removes it.
-- `public static function onDidResignActive(Closure $fn): Closure;` — Calls $fn when the app stops being the active one (mygo's OnDidResignActive). Returns a function that removes it.
+- `public static function onDidBecomeActive(Closure $fn): Closure;` — Calls $fn when the app becomes the active one. Returns a function that removes it.
+- `public static function onDidResignActive(Closure $fn): Closure;` — Calls $fn when the app stops being the active one. Returns a function that removes it.
 - `public static function onLocaleChanged(Closure $fn): Closure;`
 - `public static function onNotificationClick(Closure $fn): void;` — Calls $fn with the notification's id when the user clicks one, also one shown by an earlier run.
 - `public static function onOpenFile(Closure $fn): Closure;`
 - `public static function onOpenURL(Closure $fn): Closure;`
-- `public static function onQuit(Closure $fn): Closure;` — Calls $fn as the app quits, after its windows' state is saved (mygo's OnQuit). Returns a function that removes it.
-- `public static function onReady(Closure $fn): Closure;` — Calls $fn once the app finished launching (mygo's OnReady), before the whenReady() callbacks, in a fiber of its own as they are. Returns a function that removes it.
+- `public static function onQuit(Closure $fn): Closure;` — Calls $fn as the app quits, after its windows' state is saved. Returns a function that removes it.
+- `public static function onReady(Closure $fn): Closure;` — Calls $fn once the app finished launching, before the whenReady() callbacks, in a fiber of its own as they are. Returns a function that removes it.
 - `public static function onRegionChanged(Closure $fn): Closure;`
 - `public static function onSecondInstance(Closure $fn): Closure;`
-- `public static function onWillQuit(Closure $fn): Closure;` — Calls $fn(QuitEvent) once the windows closed as the app quits, right before it does (mygo's OnWillQuit): QuitEvent::cancel() keeps it running. Returns a function that removes it.
+- `public static function onWillQuit(Closure $fn): Closure;` — Calls $fn(QuitEvent) once the windows closed as the app quits, right before it does: QuitEvent::cancel() keeps it running. Returns a function that removes it.
 - `public static function onWindowAllClosed(Closure $fn): Closure;`
-- `public static function onWindowCreated(Closure $fn): Closure;` — Calls $fn(Window) for every new window (mygo's OnWindowCreated). Returns a function that removes it.
-- `public static function openAtLogin(): bool;` — Whether the app starts when the user logs in (mygo's OpenAtLogin).
+- `public static function onWindowCreated(Closure $fn): Closure;` — Calls $fn(Window) for every new window. Returns a function that removes it.
+- `public static function openAtLogin(): bool;` — Whether the app starts when the user logs in.
 - `public static function path(PathName $name): string;`
-- `public static function preferences(): UI\Preferences;` — The settings of the desktop that controls follow (mygo's Preferences): the accent color, Reduce Motion, Increase Contrast; read once until they change.
+- `public static function preferences(): UI\Preferences;` — The settings of the desktop that controls follow: the accent color, Reduce Motion, Increase Contrast; read once until they change.
 - `public static function preferredLanguages(): array;` — The languages the user reads, most preferred first (Locales::preferredLanguages). @return list<string>
 - `public static function quit(): void;`
 - `public static function recentDocuments(): array;`
-- `public static function reduceMotion(): bool;` — Whether the desktop asks for less motion (System Settings' Reduce Motion, mygo's Preferences.ReduceMotion): what animates goes to its target at once (Context::animateTo).
+- `public static function reduceMotion(): bool;`
 - `public static function region(): Region;` — The user's regional formats (Locales::region).
 - `public static function registerURLScheme(string $scheme): void;`
 - `public static function relabelMenus(): void;` — Installs the menu bar again: its roles' labels in the language the app shows, its Open Recent menus' documents as they are now.
 - `public static function relaunch(): void;`
 - `public static function requestSingleInstanceLock(): bool;`
 - `public static function rescale(): void;`
-- `public static function run(): void;`
+- `public static function run(): void;` — Starts the event loop and blocks until the app quits. With MYPHP_GENERATE set to a path, writes the TypeScript client for the bound services there instead and returns.
 - `public static function scale(): float;` — The display's backing scale text is rasterized at.
-- `public static function setActivationPolicy(ActivationPolicy $p): void;` — Changes how the app shows in the Dock and the app switcher (mygo's SetActivationPolicy); before run() too, which starts it so. Regular brings it to the front.
-- `public static function setBadgeCount(int $n): void;` — Shows $n on the app's icon; 0 clears it (mygo's SetBadgeCount).
+- `public static function setActivationPolicy(ActivationPolicy $p): void;` — Changes how the app shows in the Dock and the app switcher; before run() too, which starts it so. Regular brings it to the front.
+- `public static function setBadgeCount(int $n): void;` — Shows $n on the app's icon; 0 clears it.
 - `public static function setColorScheme(?bool $dark): void;`
 - `public static function setFrontend(?string $dir): void;`
 - `public static function setIdleTimerDisabled(bool $disabled): void;` — As UIApplication.isIdleTimerDisabled: keep the display awake until enabled again or the app quits. Call when ready.
@@ -71,24 +72,24 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public static function setMenu(Menu $menu): void;`
 - `public static function setName(string $name): void;` — Overrides the application name; call it before run().
 - `public static function setOpenAtLogin(bool $open): void;`
-- `public static function setPath(PathName $name, string $path): void;` — Overrides a directory path() returns (mygo's SetPath).
+- `public static function setPath(PathName $name, string $path): void;` — Overrides a directory path() returns.
 - `public static function setTextScale(?float $scale): void;` — Makes the app's text $scale times its usual size whatever the system's text size, or null to follow it again, as SwiftUI's dynamicTypeSize (DynamicTypeSize::scale).
 - `public static function setTheme(?Theme $theme): void;` — Fixes the theme; null returns to following the system.
-- `public static function setVersion(string $version): void;` — Overrides the version of the app (mygo's SetVersion).
+- `public static function setVersion(string $version): void;` — Overrides the version of the app.
 - `public static function setWindowStateStore(?WindowStateStore $store): void;`
-- `public static function show(): void;` — Shows the app's windows again after hide() (mygo's Show).
-- `public static function showAboutPanel(AboutPanelOptions $opts = new AboutPanelOptions): void;` — Shows the standard about panel, with what $opts says in place of the bundle's (mygo's ShowAboutPanel).
+- `public static function show(): void;` — Shows the app's windows again after hide().
+- `public static function showAboutPanel(AboutPanelOptions $opts = new AboutPanelOptions): void;` — Shows the standard about panel, with what $opts says in place of the bundle's.
 - `public static function sleep(float $seconds): void;`
 - `public static function text(): Text;` — The text engine every window measures and paints with, rasterizing at the main display's scale to begin with.
 - `public static function theme(): Theme;` — The theme windows draw with: light or dark after the system's appearance, with its accent color, unless setTheme() fixed one.
 - `public static function undoManager(): UndoManager;`
-- `public static function unregisterURLScheme(string $scheme): void;` — Undoes registerURLScheme() (mygo's UnregisterURLScheme): not on macOS, where the scheme belongs to the bundle; it throws.
+- `public static function unregisterURLScheme(string $scheme): void;` — Undoes registerURLScheme(): not on macOS, where the scheme belongs to the bundle; it throws.
 - `public static function use(Plugin ...$plugins): void;`
-- `public static function version(): string;`
+- `public static function version(): string;` — The version of the app: that of the bundle it runs from (myphp.json's "version", which `myphp build` writes in Info.plist), or what setVersion() set; "" when neither says.
 - `public static function wait(Closure $until): void;` — Runs the event loop until $until() is true, for a call that must return a result an asynchronous API delivers later (a sheet's completion handler). Events keep flowing meanwhile.
-- `public static function wasOpenedAtLogin(): bool;` — Whether the system started the app because the user logged in (mygo's WasOpenedAtLogin), as to start it in the background.
+- `public static function wasOpenedAtLogin(): bool;` — Whether the system started the app because the user logged in, as to start it in the background.
 - `public static function watchFiles(string $path, FileWatchOptions $opts = new FileWatchOptions): FileWatcher;`
-- `public static function webViewAvailable(): bool;` — Whether windows can show web pages (mygo's WebViewAvailable): WKWebView is part of macOS, so wherever the app runs.
+- `public static function webViewAvailable(): bool;` — Whether windows can show web pages: WKWebView is part of macOS, so wherever the app runs.
 - `public static function whenReady(Closure $fn): void;`
 
 ## `MyPHP\Window` (`src/Window.php:21`)
@@ -97,9 +98,9 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function back(): void;`
 - `public function blur(): void;` — Sends the window behind the others.
 - `public function bounds(): Rectangle;` — Where the window is, and its size.
-- `public static function byId(int $id): ?Window;` — The open window with id $id, or null (mygo's WindowByID).
-- `public function cancelDataDrag(): void;` — Cancels the native drag this window sources, if any (mygo's CancelDataDrag); its source is told.
-- `public function capturePage(): string;` — A PNG of what the window shows (mygo's CapturePage): its page as it shows, or its native UI as it is.
+- `public static function byId(int $id): ?Window;` — The open window with id $id, or null.
+- `public function cancelDataDrag(): void;` — Cancels the native drag this window sources, if any; its source is told.
+- `public function capturePage(): string;` — A PNG of what the window shows: its page as it shows, or its native UI as it is.
 - `public function center(): void;` — Moves the window to the center of its screen.
 - `public function close(): void;` — Closes the window as a click on its close button would: 'close' listeners can keep it open (CloseEvent::cancel).
 - `public function contentBounds(): Rectangle;` — Where the window's content is, and its size.
@@ -108,11 +109,11 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function flashFrame(bool $flash): void;` — Draws the user's attention to the window, or stops: the Dock icon bounces while the app is not active.
 - `public static function flyout(FlyoutOptions $o): Window;`
 - `public function focus(): void;` — Gives the window the keyboard, and the app with it; a panel takes it without activating the app, a flyout shows (the keyboard only when focusable).
-- `public static function focused(): ?Window;` — The window that has the keyboard, or null (mygo's FocusedWindow).
+- `public static function focused(): ?Window;` — The window that has the keyboard, or null.
 - `public function hasShadow(): bool;`
 - `public function hide(): void;`
-- `public function id(): int;` — The window's id, unique in the app; the page sees it as window.myphp.windowId (mygo's ID).
-- `public function invalidate(): void;` — Asks for a frame after state changed outside the view function (native UI, mygo's Invalidate).
+- `public function id(): int;` — The window's id, unique in the app; the page sees it as window.myphp.windowId.
+- `public function invalidate(): void;` — Asks for a frame after state changed outside the view function (native UI).
 - `public function isAlwaysOnTop(): bool;`
 - `public function isClosable(): bool;`
 - `public function isDestroyed(): bool;` — Whether the window was closed.
@@ -130,11 +131,11 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function isVisible(): bool;`
 - `public function maximize(): void;` — Zooms the window to fill the screen (macOS's maximize).
 - `public function minimize(): void;`
-- `public function nativeHandle();` — The native window (NSWindow), for native code that needs it (mygo's NativeHandle).
-- `public function newWebView(WebViewOptions $o = new WebViewOptions): WebView;`
+- `public function nativeHandle();` — The native window (NSWindow), for native code that needs it.
+- `public function newWebView(WebViewOptions $o = new WebViewOptions): WebView;` — Creates a web view for the window's native UI, which shows it where its view places it with Context::webView; it closes with the window. Throws for a window showing a page.
 - `public function on(string $event, \Closure $fn): \Closure;`
 - `public function opacity(): float;`
-- `public function page(): ?Page;` — The web page the window shows, or null for a window showing native UI (mygo's Page).
+- `public function page(): ?Page;` — The web page the window shows, or null for a window showing native UI.
 - `public function parent(): ?Window;` — The parent window (WindowOptions::$parent), or null.
 - `public function position(): array;` — The window's top-left corner. @return array{0: int, 1: int}
 - `public function representedFile(): string;`
@@ -179,8 +180,8 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function toggleFullScreen(): void;`
 - `public function toggleMaximize(): void;`
 - `public function unmaximize(): void;`
-- `public function update(\Closure $fn): void;` — Runs $fn, which changes the state the view shows, and asks for a frame that shows it (mygo's Update).
+- `public function update(\Closure $fn): void;` — Runs $fn, which changes the state the view shows, and asks for a frame that shows it.
 
 ## `MyPHP\WindowOptions` (`src/WindowOptions.php:9`)
-What a window is created with: mygo's WindowOptions (Linux's and Windows' own options have no place here); Window::flyout() takes FlyoutOptions.
+Cross-platform window creation options;  Window::flyout() takes FlyoutOptions.
 - `public function __construct(  public ?string $title = null,  public int $width = 800, public int $height = 600, public bool $useContentSize = false,  public int $x = 0, public int $y = 0,  public int $minWidth = 0, public int $minHeight = 0, public int $maxWidth = 0, public int $maxHeight = 0,  public bool $hidden = false,  public bool $frameless = false, public bool $disableResize = false, public bool $disableMove = false, public bool $disableMinimize = false, public bool $disableMaximize = false, public bool $disableClose = false, public bool $disableFullScreen = false, public bool $disableShadow = false, public bool $alwaysOnTop = false, public bool $fullScreen = false,  public bool $maximized = false,  public bool $transparent = false,  public string $backgroundColor = '',  public string $vibrancy = '',  public float $opacity = 1.0,  public ?Window $parent = null, public bool $modal = false,  public bool $panel = false,  public ?Content $content = null,  public ?string $html = null, public ?string $url = null,  public PageOptions $page = new PageOptions(),  public bool $fitContent = false,  public string $stateKey = '',  public string $titleBarStyle = 'default',  public ?array $trafficLightPosition = null,  public bool $hideWindowButtons = false, );`

@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Ported to PHP from MyGo's internal/shaderir/glsl, MyGo's fork of
+// Ported to PHP from the reference implementation's internal/shaderir/glsl, the reference implementation's fork of
 // Ebitengine's (see ../LICENSE), by the MyPHP contributors.
 declare(strict_types=1);
 
@@ -30,7 +30,7 @@ use MyPHP\UI\Shader\Ir\{BasicType, Block, BuiltinFunc, Constant, Expr, ExprType,
  * An instance is a compilation's state (Go's compileContext). glsl.go,
  * type.go, uniform.go and fragment.go, in that order.
  *
- * mygo's glsl.Compile (a whole program with its entry points, its
+ * the reference implementation's glsl.Compile (a whole program with its entry points, its
  * preludes, the old GLSL's modInt, adjustProgram and the projection
  * matrix's flips) is left out: a library has no entry points of its own,
  * so its variables are all functions' (l0, l1, ...), and GLSL ES 3.00 has
@@ -48,7 +48,7 @@ final class Glsl
      * $flipY is the renderer's expression telling that its window y counts
      * up, which negates dFdy, or ""; $flipRows the ivec4 uniform telling,
      * for each texture, the height of an image whose rows go up, which
-     * texel reads flip, or 0 (mygo's), or "".
+     * texel reads flip, or 0, or "".
      */
     private function __construct(private readonly string $flipY = '', private readonly string $flipRows = '') {}
 
@@ -464,7 +464,7 @@ final class Glsl
      * columns of matrices, elements of arrays), its offset in bytes in the
      * std140 uniform block of fragment(), and the block's size, a multiple
      * of 16: a vector of 3 takes the room of 4, and an array's elements and
-     * a matrix's columns are 16 bytes apart at least (mygo's
+     * a matrix's columns are 16 bytes apart at least (the reference implementation's
      * glsl.UniformLanes).
      * @return array{0: list<int>, 1: int}
      */
@@ -535,12 +535,12 @@ final class Glsl
      * $p's fragment entry point as a function named $name of GLSL 3.30 and
      * GLSL ES 3.00, for a renderer's fragment shader to call, after the
      * uniforms (U0, U1, ...), the textures (sampler2D T0, T1, ...) and the
-     * functions it reaches (mygo's glsl.Fragment):
+     * functions it reaches:
      *
      *     vec4 name(vec4 position, ...varyings)
      *
      * The position counts its y from the top of the target, as the renderer
-     * passes it. $options (mygo's glsl.Options), each "" where unset:
+     * passes it. $options, each "" where unset:
      * 'flipY', a boolean expression of the renderer's, true where GL's
      * window y counts up, as the position's does not, which negates dFdy;
      * 'block', the name of a uniform block, laid out as std140

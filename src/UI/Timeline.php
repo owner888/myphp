@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 use InvalidArgumentException;
 
 /**
- * Several tweens along one playhead (mygo's Timeline), so that motion that
+ * Several tweens along one playhead, so that motion that
  * belongs together is written, controlled and tested together: a card
  * arriving while its title fades in, rows following one another, a small
  * bounce after the card lands. A tween returns the value it shows in this

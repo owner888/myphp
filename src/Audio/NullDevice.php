@@ -7,7 +7,7 @@ use MyPHP\App;
 
 /**
  * Plays nothing, on time, so that players still end when they would
- * have (mygo's nullDevice): every 10 ms it mixes what played meanwhile.
+ * have: every 10 ms it mixes what played meanwhile.
  * One standing in for a device that failed to open tries the device again
  * after two seconds. Without a running app, tests drive it with tick().
  * @internal

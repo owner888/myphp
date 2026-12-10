@@ -5,7 +5,7 @@ namespace MyPHP\Native\Build;
 
 /**
  * SHA256SUMS, the SHA-256 of the files a build publishes in the format of
- * sha256sum (mygo's checksums.go), which install.ps1 checks the Windows
+ * sha256sum, which install.ps1 checks the Windows
  * installer against and people their downloads with:
  *
  *     sha256sum -c --ignore-missing SHA256SUMS

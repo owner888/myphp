@@ -1,5 +1,5 @@
 <?php
-// Cookies and downloads (mygo's cookies_test.go and downloads_test.go):
+// Cookies and downloads:
 // what Cookies::set() takes and how it fills a cookie in, which cookies a
 // request to a URL sends, a download's file name and its numbered path.
 declare(strict_types=1);

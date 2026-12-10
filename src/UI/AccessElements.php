@@ -15,7 +15,7 @@ namespace MyPHP\UI;
  * What is nameless and inactive, or of no size, is left out; what a list
  * built beyond its edges stays, OFFSCREEN, which the screen reader scrolls
  * into view as it reaches it (SCROLL_INTO_VIEW), as it does UIKit's cells. The elements go as JSON, for the launchers'
- * Objective-C and Java, and only when they changed (encode). Not mygo's.
+ * Objective-C and Java, and only when they changed (encode). Not the reference implementation's.
  */
 final class AccessElements
 {

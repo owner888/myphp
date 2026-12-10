@@ -1,12 +1,12 @@
 <?php
-// A text input client of the tests' own (mygo's primitiveClient), for text_input_client_test and transform_test.
+// A text input client of the tests' own, for text_input_client_test and transform_test.
 declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
 use MyPHP\UI\{TextInputClient, TextInputRange, TextInputSelection, TextState};
 
-/** A document of the test's, as mygo's primitiveClient: UTF-16 ranges over $text. */
+/** A document of the test's, as the reference implementation's primitiveClient: UTF-16 ranges over $text. */
 final class PrimitiveClient implements TextInputClient
 {
     public ?TextInputRange $mark = null;

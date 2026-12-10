@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** The kind of a FileEvent (mygo's FileOp). */
+/** The kind of a FileEvent. */
 enum FileOp: string
 {
     /** A file or directory that appeared. */

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform;
 
 /**
- * The system's icons by name (myphp's: mygo draws none of the system's),
+ * The system's icons by name (myphp's: the reference implementation draws none of the system's),
  * which UI\Image::symbol draws: SF Symbols on macOS, the GTK icon theme's
  * symbolic icons on Linux (Linux\Symbols maps the SF names to them).
  */

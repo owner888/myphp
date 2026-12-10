@@ -1,5 +1,5 @@
 <?php
-// A code editor with a highlighter of its own, as a parser's (mygo's
+// A code editor with a highlighter of its own, as a parser's (the reference implementation's
 // highlighter_test.go): its tokens, and the structure it knows, which
 // Select Larger, brackets, folds and indentation take.
 declare(strict_types=1);

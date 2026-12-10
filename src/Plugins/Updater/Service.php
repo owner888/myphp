@@ -8,7 +8,7 @@ use MyPHP\{CallContext, Channel};
 use RuntimeException;
 
 /**
- * What the update window's page calls (mygo's updater service), bound as
+ * What the update window's page calls, bound as
  * "plugin:updater". Only the window of the session under way may call it.
  *
  * @internal

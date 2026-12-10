@@ -5715,7 +5715,7 @@
   },
   "desktopShortcut": "Create a desktop shortcut",
   "@desktopShortcut": {
-    "description": "The finish page of the Windows installer: whether it makes a desktop shortcut of the app (mygo's desktopShortcut)."
+    "description": "The finish page of the Windows installer: whether it makes a desktop shortcut of the app."
   },
   "updateApp": "Update {app}",
   "@updateApp": {

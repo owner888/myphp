@@ -7,12 +7,12 @@ use Closure;
 
 /**
  * Assistive technology, such as screen readers, sees the nodes of each
- * frame as a tree once it asks for the window (mygo's access.go): widgets,
+ * frame as a tree once it asks for the window: widgets,
  * texts, and the nodes that take the focus or have a label, with their
  * states. It acts on them as the keyboard and the pointer would: pressing
  * clicks, setting a text field's value edits it.
  *
- * A list's rows are nodes of the tree of their own, as mygo builds each in
+ * A list's rows are nodes of the tree of their own, as the reference implementation builds each in
  * a box, around what the app built for them: here their nodes are the
  * list's children, so the tree makes a node for each row (rowNodeId) over
  * them.
@@ -27,7 +27,7 @@ trait RuntimeAccess
     public ?Closure $onAccess = null;
     /** @var list<string> texts for assistive technology to read out, of this frame (Context::announce) */
     private array $announcements = [];
-    /** @var array<int, true> the nodes asked whether they were clicked this frame (Context::clicked, mygo's flagClickable) */
+    /** @var array<int, true> the nodes asked whether they were clicked this frame (Context::clicked, the reference implementation's flagClickable) */
     private array $clickable = [];
     /** @internal @var array<int, list<string>> this frame's rows swiped for actions (Context::swipeActions), by the node swiped: their actions' names, which assistive technology offers as the row's own */
     public array $swipeActionsOf = [];
@@ -62,13 +62,13 @@ trait RuntimeAccess
         return $e;
     }
 
-    /** Asks screen readers to read $text out once, after what they are reading (mygo's Announce): news the focus does not bring. */
+    /** Asks screen readers to read $text out once, after what they are reading: news the focus does not bring. */
     public function announce(string $text): void
     {
         if ($text !== '') { $this->announcements[] = $text; }
     }
 
-    /** Starts describing frames for assistive technology, with the last one at once (mygo's accessibilityOn). */
+    /** Starts describing frames for assistive technology, with the last one at once. */
     public function accessibilityOn(): void
     {
         if (!$this->access) {
@@ -81,7 +81,7 @@ trait RuntimeAccess
     /**
      * The last frame's tree, described now whether or not assistive
      * technology reads the window, and the keys Context::key gave its
-     * nodes, by id (mygo's AutomationTree): the automation plugin's. The
+     * nodes, by id: the automation plugin's. The
      * actions of assistive technology (the ['access', ...] events) reach
      * its nodes. @internal
      * @return array{0: AccessTree, 1: array<int, string|int>}
@@ -137,7 +137,7 @@ trait RuntimeAccess
         return $t;
     }
 
-    /** Tells the node of a web view's page from its node's (mygo's pageNodeID, 0x9e3779b97f4a7c15 as PHP's signed ints have it). */
+    /** Tells the node of a web view's page from its node's (the reference implementation's pageNodeID, 0x9e3779b97f4a7c15 as PHP's signed ints have it). */
     private const PAGE_NODE = -0x61C8864680B583EB;
 
     /** The node of the tree for row $i of the list of node $list, whose first node is $first. */
@@ -152,7 +152,7 @@ trait RuntimeAccess
         return $n->kind === Node::BUTTON || $n->kind === Node::INPUT || $n->kind === Node::TEXTAREA || $n->focusable;
     }
 
-    /** The node's role, or null for nodes assistive technology does not see (mygo's accessRole). */
+    /** The node's role, or null for nodes assistive technology does not see. */
     public function roleOf(Node $n): ?int
     {
         if ($n->role === Role::NONE) { return null; }
@@ -168,7 +168,7 @@ trait RuntimeAccess
         };
     }
 
-    /** The texts of a node and those inside it, joined by spaces: a widget's own text, as a button's (mygo's innerText). */
+    /** The texts of a node and those inside it, joined by spaces: a widget's own text, as a button's. */
     public static function innerText(Node $n): string
     {
         if ($n->invisible) { return ''; }
@@ -182,7 +182,7 @@ trait RuntimeAccess
         return implode(' ', $out);
     }
 
-    /** What a node inside one named by its content gives the name (mygo's df5074b): its label in place of its texts, as a name from content takes a descendant's aria-label on the web; a row reads "Done Write the report", not "✓ Write the report". */
+    /** What a node inside one named by its content gives the name: its label in place of its texts, as a name from content takes a descendant's aria-label on the web; a row reads "Done Write the report", not "✓ Write the report". */
     private static function contentOf(Node $k): string
     {
         return $k->invisible || $k->accessHidden ? '' : ($k->label !== '' ? $k->label : self::innerText($k));
@@ -191,7 +191,7 @@ trait RuntimeAccess
     /**
      * Adds the nodes of $n and those inside it, below node $parent;
      * $clip is the box of the scroll containers around it, and $focused
-     * gets the node with the keyboard focus (mygo's accessElement).
+     * gets the node with the keyboard focus.
      */
     private function accessNode(AccessTree $t, Node $n, int $parent, ?array $clip, ?Node &$focused, int $parentId): void
     {
@@ -213,7 +213,7 @@ trait RuntimeAccess
         if ($role !== null && $this->reachable($n->id)) {
             $node = new AccessNode($n->id, $parent, $role);
             $node->label = $n->label;
-            $node->bounds = $n->world->bounds($n->x, $n->y, $n->w, $n->h); // as it shows, through its transform (mygo's accessBounds)
+            $node->bounds = $n->world->bounds($n->x, $n->y, $n->w, $n->h); // as it shows, through its transform
             if ($clip !== null) { $node->actions |= AccessNode::ACTION_SCROLL_INTO_VIEW; }
             if ($swipes !== null) { $node->customActions = $swipes; $this->customOf[$n->id] = $n->id; } // a row of its own, in no list
             $this->accessDetails($n, $node, $clip);
@@ -222,7 +222,7 @@ trait RuntimeAccess
             if ($n->kind === Node::RICH) { $this->accessInline($t, $n, $parent, $clip, $focused); }
             if (Role::leaf($role)) { return; }
         }
-        if ($n->webView !== null) { // its page first, as it paints, in a node of its own that the system's elements of the page are inside (mygo's)
+        if ($n->webView !== null) { // its page first, as it paints, in a node of its own that the system's elements of the page are inside
             $page = new AccessNode($n->id ^ self::PAGE_NODE, $parent, Role::GROUP);
             $page->webView = $n->webView;
             $page->bounds = $n->world->bounds($n->x + $n->padL(), $n->y + $n->padT(), max(0.0, $n->w - $n->padL() - $n->padR()), max(0.0, $n->h - $n->padT() - $n->padB())); // its content box
@@ -250,7 +250,7 @@ trait RuntimeAccess
     /**
      * Adds the nodes inside paragraph $e that are more than text to
      * assistive technology, as links, below node $parent, their words' box
-     * as their bounds: the paragraph's text already reads theirs (mygo's
+     * as their bounds: the paragraph's text already reads theirs (the reference implementation's
      * accessInline).
      */
     private function accessInline(AccessTree $t, Node $e, int $parent, ?array $clip, ?Node &$focused): void
@@ -329,7 +329,7 @@ trait RuntimeAccess
         return [$x, $y, max(0.0, min($a[0] + $a[2], $b[0] + $b[2]) - $x), max(0.0, min($a[1] + $a[3], $b[1] + $b[3]) - $y)];
     }
 
-    /** Fills in the name, value, states and actions of node $node of $n (mygo's accessDetails). */
+    /** Fills in the name, value, states and actions of node $node of $n. */
     private function accessDetails(Node $n, AccessNode $node, ?array $clip): void
     {
         if ($n->segment) { $node->states |= AccessNode::SEGMENT; }
@@ -339,7 +339,7 @@ trait RuntimeAccess
         $node->states |= match ($n->sort) { 1 => AccessNode::SORT_ASCENDING, 2 => AccessNode::SORT_DESCENDING, default => 0 };
         $node->description = $n->description ?? $n->tooltip ?? '';
         if (($f = $n->nameFrom) !== null) {
-            $name = $f->label !== '' ? $f->label : match ($f->kind) { Node::TEXT => (string)$f->text, Node::RICH => $f->plainText(), default => '' }; // its label, or the text it is (mygo's nameOf)
+            $name = $f->label !== '' ? $f->label : match ($f->kind) { Node::TEXT => (string)$f->text, Node::RICH => $f->plainText(), default => '' }; // its label, or the text it is
             if ($node->label === '') { $node->label = $name; } elseif ($n->nameJoin && $name !== '') { $node->label = $name . ' ' . $node->label; }
         }
         if ($n->setSize > 0) { $node->posInSet = $n->setPos; $node->setSize = $n->setSize; }
@@ -376,7 +376,7 @@ trait RuntimeAccess
         if ($n->kind === Node::BUTTON || isset($this->clickable[$n->id])) { $node->actions |= AccessNode::ACTION_PRESS; }
         if (($node->role === Role::SLIDER || $node->role === Role::STEPPER) && $keys) { $node->actions |= AccessNode::ACTION_INCREMENT | AccessNode::ACTION_DECREMENT; }
         if ($n->expandable) { $node->actions |= AccessNode::ACTION_EXPAND; }
-        if (self::clientOnly($n) && !$n->ignoresInput() && !$n->isDisabled()) { $node->actions |= AccessNode::ACTION_SET_VALUE; } // a text client of its own, without an editor (mygo's)
+        if (self::clientOnly($n) && !$n->ignoresInput() && !$n->isDisabled()) { $node->actions |= AccessNode::ACTION_SET_VALUE; } // a text client of its own, without an editor
         if (($e = $n->edit) !== null && ($n->kind === Node::INPUT || $n->kind === Node::TEXTAREA)) {
             if ($e->readOnly) { $node->states |= AccessNode::READ_ONLY; } else { $node->actions |= AccessNode::ACTION_SET_VALUE; }
             if ($e->multiline) { $node->states |= AccessNode::MULTILINE; }
@@ -397,7 +397,7 @@ trait RuntimeAccess
 
     /**
      * Performs an action of assistive technology on node $id of the last
-     * frame, as the keyboard or the pointer would (mygo's accessAction):
+     * frame, as the keyboard or the pointer would:
      * an AccessNode action, with the text set or the characters $from to
      * $to selected.
      */
@@ -463,7 +463,7 @@ trait RuntimeAccess
                 if (($e = $n?->edit) !== null) {
                     $e->anchor = self::byteOf($e->text, $from);
                     $e->cursor = self::byteOf($e->text, $to);
-                } elseif (isset($this->inputs[$id])) { // a node taking its input as it comes, as a rich text editor, selects it itself (mygo's InputSelect)
+                } elseif (isset($this->inputs[$id])) { // a node taking its input as it comes, as a rich text editor, selects it itself
                     ($this->inputs[$id])(new InputEvent(InputEvent::SELECT, start: $from, end: $to));
                 }
                 break;
@@ -494,7 +494,7 @@ trait RuntimeAccess
         }
     }
 
-    /** Whether $n takes text through a text client of its own (Node::handleTextInput) and no editor, as an input or a text area has: assistive technology sets and inserts its text through the client (mygo's). */
+    /** Whether $n takes text through a text client of its own (Node::handleTextInput) and no editor, as an input or a text area has: assistive technology sets and inserts its text through the client. */
     private static function clientOnly(Node $n): bool
     {
         return $n->textClient !== null && ($n->edit === null || ($n->kind !== Node::INPUT && $n->kind !== Node::TEXTAREA));
@@ -506,7 +506,7 @@ trait RuntimeAccess
         return strlen(mb_substr($s, 0, max(0, $i), 'UTF-8'));
     }
 
-    /** Gives node $id the keyboard focus, as Tab would (mygo's focusOn), if it takes it and does not ignore input. */
+    /** Gives node $id the keyboard focus, as Tab would, if it takes it and does not ignore input. */
     private function accessFocus(int $id): void
     {
         $n = $this->nodeOf[$id] ?? null;

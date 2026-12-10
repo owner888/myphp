@@ -1,6 +1,10 @@
 # Architecture notes
 
-Companion to AGENTS.md: the reasoning behind its rules, with the numbers.
+Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Historical comparisons refer to the reference implementation used in early development; the current public design is in [Native architecture](native-architecture.md).
+
+## Current framework identity
+
+Keep the project's own name in source-facing documentation, examples, CLI output and diagnostics. `App::use()` reserves only `myphp`; a valid ordinary plugin name has no historical restriction. The shader compiler's internal-symbol conflict message uses MyPHP, including the exact expected diagnostic in its compressed oracle. The branding test checks tracked files and shader fixtures, while leaving legal attribution intact.
 
 ## Project creation and a persistent development workflow
 
@@ -203,7 +207,7 @@ Inline HTML and HTTPS navigation, keyboard input and background/resume were veri
 - **Trap: `Presentation` sheet inherited outer `NavigationStack` env**: `Presentation::render()` passed the outer `$env` (carrying `stack`, `route`, `title`, `toolbar`, `backdrop`) into `sheet`/`fullScreen` content; a `Form()`/`ListView()` inside a sheet registered itself as the underlying `NavigationStack`'s `largeTitle`, fading the background navigation bar title to `opacity = 0`. Sheets now render with a cleared navigation env (`stack`, `route`, `title`, `titleMode`, `toolbar`, `toolbarTaken`, `backdrop` reset).
 - **Trap: `Runtime::invalidate()` did not invoke `$this->requestFrame` outside a build**: reactive updates (`Observer::sync()`, `State<T>`, Property Hooks) call `Scope::invalidate()` → `Runtime::invalidate()`, which previously only set `$this->needsFrame = true` without calling `($this->requestFrame)()`. While a window sat idle with no pointer/key events, async fiber, timer, HTTP `$onData` stream, and native `ObjC` callbacks updated state silently until the next user input triggered a frame. `Runtime::invalidate()` now invokes `($this->requestFrame)()` when not building, and streaming `Http` `$onData` plus `Audio\SpeechRecognizer` callbacks call `Observer::sync()`.
 
-mygo calls Cocoa, GTK and Win32 through `purego` (dlopen + typed calls +
+the reference implementation calls Cocoa, GTK and Win32 through `purego` (dlopen + typed calls +
 callbacks) so that it stays pure Go. `ext-ffi` is the same tool in PHP:
 `dlopen`, typed calls through `FFI::cast` to function-pointer types, and PHP
 closures as C callbacks (libffi closures). No C of our own to build or ship.
@@ -221,7 +225,7 @@ The FFI boundary is never the frame budget's problem.
 
 ## Why immediate mode survives in PHP
 
-mygo rebuilds the element tree, lays it out and paints every frame it needs
+the reference implementation rebuilds the element tree, lays it out and paints every frame it needs
 (`ui/runtime.go: runFrame`), with a cheaper `repaintFrame` when only
 animated drawings moved. The worry for PHP was per-frame object churn.
 Measured in `examples/inbox` on an M-series Mac, NSTimer at 60 Hz:
@@ -302,13 +306,13 @@ current buffer's `contents` cast to `float[]`; `present` encodes one
 instanced triangle-strip draw (4 vertices × n instances) and commits. The
 viewport size goes in through `setVertexBytes:` as two floats, in points,
 so coordinates are in points on any backing scale. A frame for a new
-drawable size presents with the Core Animation transaction, as mygo's
+drawable size presents with the Core Animation transaction, as the reference implementation's
 renderer does (`setPresentsWithTransaction:` on the MTKView before it
 hands out the drawable, then commit, `waitUntilScheduled`, `present` and
 `CATransaction flush`), so the window's new size and the content drawn
 for it reach the screen together; other frames present as soon as the
 GPU has them. The window draws that frame at once from `windowDidResize:`
-(as mygo's `setFrameSize:` asks for it), inside the same step of a live
+(as the reference implementation's `setFrameSize:` asks for it), inside the same step of a live
 resize or a zoom's animation, before AppKit commits the step — asked for
 later, it would land in the next step's commit and the layer would
 stretch the last frame meanwhile.
@@ -333,8 +337,8 @@ gradient between two colors across or down the quad (the color picker).
 `Node::draw`
 hands a node's face to a closure given the list, the laid-out node and
 the theme, painted over the node's own face and under its children
-(mygo's Draw): the search field's magnifying glass is a ring and a line
-drawn that way, at mygo's MingCute proportions.
+(the reference implementation's Draw): the search field's magnifying glass is a ring and a line
+drawn that way, at the reference implementation's MingCute proportions.
 
 ### 3D RenderPass (Metal and D3D11)
 
@@ -342,10 +346,10 @@ Native 3D rendering (`Plugins\Scene`: `Mesh`, `Entity`, `Material`, `Camera3D`, 
 
 ### Transforms and opacity
 
-A node's visual transform is mygo's transform.go: `Transform` composes
+A node's visual transform is the reference implementation's transform.go: `Transform` composes
 translation, scaling, rotation, skewing and, in 3D, `rotationX`,
 `rotationY` and `perspective`, flattened into its parent's plane as an
-`Affine` (mygo's `scene.Affine`: an affine map, or a projective one, with
+`Affine` (the reference implementation's `scene.Affine`: an affine map, or a projective one, with
 `g` and `h`, in perspective); `Node::transform`, `translate`, `scale`,
 `rotate` (an icon's artwork turns, any other node turns as a whole),
 `skew`, `rotateX`, `rotateY`, `perspective`, around `transformOrigin`
@@ -356,7 +360,7 @@ the inverse of its world (a singular one, as a scale of zero, takes none,
 nor does a face turned away), its input is in its layout's coordinates,
 and assistive technology and `inView` see its bounds as it shows.
 `Context::layoutBounds`, `bounds`, `localToWindow` and `windowToLocal`
-are mygo's.
+are the reference implementation's.
 
 The GPU draws each quad through a map, from a second buffer of eight
 floats an entry (`DisplayList::$xforms`, entry 0 the identity): the quad's
@@ -368,20 +372,20 @@ perspective-correct; a transformed shape's quad grows by a point, for its
 smoothed edge. `Painter` sets the node's world before it paints it
 (`DisplayList::setWorld`, an entry written once a frame for each map) and
 `DisplayList::transform($t, $ox, $oy, $fn)` draws through more, around a
-point, for a draw closure (mygo's Painter.Transform). A clip pushed through
-a transform is its bounds, as mygo's, and `visible()` is the clip in the
+point, for a draw closure. A clip pushed through
+a transform is its bounds, as the reference implementation's, and `visible()` is the clip in the
 coordinates of what is drawn. `Node::opacity` makes a node and its
 children translucent: each quad's alpha times the opacity in effect
 (`DisplayList::setOpacity`); a node that is transparent paints nothing.
 
 ## Liquid Glass
 
-A material (`UI\Material`, mygo's) fills a container in place of a
+A material (`UI\Material`, the reference implementation's) fills a container in place of a
 background color: `->material()` takes it, shaped by `->radius()`, and the
 tree painter calls its `paintMaterial()` with a `Painter` over the node's
 box; a `MaterialBuilder` builds the material it paints as the node is
 built (`Node::material` reaches the node's context), as interactive glass
-follows the press. `Plugins\Glass` is mygo's `plugins/glass` (itself
+follows the press. `Plugins\Glass` is the reference implementation's `plugins/glass` (itself
 measured from macOS 26's NSGlassEffectView): `Glass`, `Blur` and
 `ScrollEdge` paint through the painter's `glass()`, `blurLevel()`,
 `hardBlur()` and `fillGradient()`, the renderer's effects, whose shaders
@@ -396,7 +400,7 @@ fullscreen triangle), and the quads from the glass on, with the backdrop
 as texture 2 and the render pass's load action switched to Load. Frames
 without glass take the single pass they always did.
 
-The fragment (`glass()` in the shader) is mygo's effect: `t`, the
+The fragment (`glass()` in the shader) is the reference implementation's effect: `t`, the
 distance inside the edge; within the bezel (36 points, at most half the
 pane) the sample point moves toward the middle by
 `refraction·glassLens(t)` along the smoothed edge normal (`glassNormal`,
@@ -412,7 +416,7 @@ out of the flow and places it from its parent's top left, painted in
 child order.
 
 `Blur` and `ScrollEdge` ride the same backdrop (kinds 7 and 8). A blur
-is mygo's levels: varying along its mask (a `LinearGradient`'s alpha,
+is the reference implementation's levels: varying along its mask (a `LinearGradient`'s alpha,
 at any angle), it paints several quads, each blurring what is drawn
 before it (the levels before included) by `√(hi² − lo²)` pixels, the
 levels' `hi`s halving from the most down to 2 pixels, so that variances
@@ -427,7 +431,7 @@ a pass a level (about log₂ of its radius in pixels). The hard scroll edge
 saturates the sample by 1.25 and lifts it 0.03 in the shader, under the
 theme's background toned (0.947 saturation, +0.03) at 82.45 %, with a
 half-point hairline along the other edge; the soft one is only the
-background's gradient, 85 % to nothing, as measured from macOS 27 by mygo.
+background's gradient, 85 % to nothing, as measured from macOS 27 by the reference implementation.
 
 ## Text path
 
@@ -452,7 +456,7 @@ symbolic traits with `CTFontCreateCopyWithSymbolicTraits` (a font without
 the variant keeps the base); fonts and shaped lines are keyed by size and
 style.
 
-Rich text has a text system of its own, mygo's internal/text ported as
+Rich text has a text system of its own, the reference implementation's internal/text ported as
 `MyPHP\Text`: `System::layout(Params)` lays out a text in a `Style`
 (family, size, weight, italics, line height, letter spacing, OpenType
 features, language) with `Span`s styling runs of it, wrapped at a width,
@@ -471,7 +475,7 @@ tracking and features as attributes; `StubEngine` (half an em a rune) is
 the tests'. Glyphs rasterize into the same atlas, keyed by the CTFont
 `CoreText::adopt` registers.
 
-Text styles are mygo's: `Node::fontSize`, `fontWeight`/`bold`, `italic`,
+Text styles are the reference implementation's: `Node::fontSize`, `fontWeight`/`bold`, `italic`,
 `font`, `textColor`, `lineHeight`/`fixedLineHeight`, `textAlign`,
 `underline`/`wavyUnderline`, `decorationColor`/`Thickness`,
 `textBackground`, `strikethrough`, `letterSpacing`, `fontFeatures`,
@@ -481,15 +485,15 @@ over the theme's, and `text()` and `richText()` take it as they are built.
 `text()` still measures with `TextMetrics::measure` (size, color, Font
 bits, an underline); a style that needs more (`TextStyle::needsLayout`),
 `maxLines()` or `noWrap()` makes it a rich text of one span
-(`Node::toRich`). `Context::richText` lays its spans (`UI\Span`, mygo's: font,
+(`Node::toRich`). `Context::richText` lays its spans (`UI\Span`, the reference implementation's: font,
 size, weight, italics, color, underline, wavy underline, strikethrough,
 decoration color and thickness, background with a radius, letter
 spacing, features, language, inline objects) over the node's style;
 `Layout::measure` lays it out once a frame (`Node::textLayout`) and the
-painter draws mygo's textLayout: line and span backgrounds, glyphs in
+painter draws the reference implementation's textLayout: line and span backgrounds, glyphs in
 their spans' colors, then underlines and strikethroughs where the fonts
 place them (`System::decorate`; an underline skips descenders, v1.32).
-`Node::children` on a rich text is mygo's Children on one: the text
+`Node::children` on a rich text is the reference implementation's Children on one: the text
 built inside it (`Context::within` pushes the node while the closure
 runs) continues its paragraph, each node's style a span over the paragraph's
 (`Node::inlineSpans`); after arranging, `Layout::placeInline` gives each
@@ -508,8 +512,8 @@ another frame when this frame's room differs, so a resize reflows one
 frame late. The container's room, not the node's own width, is what to
 wrap at: a node's width follows its lines, so wrapping at it never
 narrows. A table cell's text wraps at the cell this way; `Node::min(w,
-h)` is mygo's MinWidth/MinHeight, and a table row is at least Space(8)
-high and as high as its tallest cell. `Node::basis(b)` is mygo's Basis:
+h)` is the reference implementation's MinWidth/MinHeight, and a table row is at least Space(8)
+high and as high as its tallest cell. `Node::basis(b)` is the reference implementation's Basis:
 along the parent's axis the node counts as $b wide (or high) before the
 room left is shared by grow, instead of its content's size — so children
 of basis 0 and grow 1 share a row equally whatever they hold, and their
@@ -518,22 +522,22 @@ at the window's width the first frame, widened their column for good and
 the grid could never narrow (the file manager's grid ran under the
 window's right edge).
 
-Buttons follow mygo's styleButton: `button()` is plain — a surface face
+Buttons follow the reference implementation's styleButton: `button()` is plain — a surface face
 with a one-point border (`Node::border()`), the text color, shaded on
 hover and press — and `primaryButton()` is the accent without a border,
 for the main action; both pad Space(1.5) by Space(3.5).
 
 `toggle(&$on, $label)` is a button kept pressed (`surfacePressed`) while
-on, mygo's Toggle; `toolbar($fn)` is mygo's Toolbar: a centered row, gap
+on, the reference implementation's Toggle; `toolbar($fn)` is the reference implementation's Toolbar: a centered row, gap
 and padding Space(1), whose buttons and toggles take no face until
 hovered (padding Space(1.5) by Space(2.5), no border). Controls that do
 not fit the toolbar's last-frame width go, from the last, into a menu
-under a » button at its end (mygo's layoutToolbar: the controls are
+under a » button at its end (the reference implementation's layoutToolbar: the controls are
 built and measured, then dropped from the row); choosing one calls
 `Runtime::press($id)`, which makes `clicked()` report it in the next
 frame's build, so the control's own code runs.
 
-`Node::focusGroup($orientation, $selects)` is mygo's FocusGroup:
+`Node::focusGroup($orientation, $selects)` is the reference implementation's FocusGroup:
 `Runtime::record` notes each focusable's group (groups inside a group
 are part of it) and the member that is on; `moveFocus` treats a group
 as one stop of Tab at its first member's place and enters it at the
@@ -543,23 +547,23 @@ ends, and with `$selects` the move activates the member, so a segmented
 control or a tab list chooses as a radio group does. Toolbars are
 horizontal groups; segmented controls and tabs select.
 
-Every control's numbers are mygo's (AGENTS.md rule 9); `Node::padding(y,
-x)` is mygo's Padding(y, x) where the two differ (`row()`/`column()`'s
+Every control's numbers are the reference implementation's (AGENTS.md rule 9); `Node::padding(y,
+x)` is the reference implementation's Padding(y, x) where the two differ (`row()`/`column()`'s
 one value is both). Fields pad Space(1.5) by Space(2.5) on the surface
 (`Runtime::FIELD_INSET`, `FIELD_INSET_Y`); checkbox and radio are a
 Space(4) box or disc with a Space(0.5) check or Space(1.5) dot; a
 switch is Space(9) by Space(5) with a Space(0.5) inset knob; tabs pad
 Space(2) by Space(3), Space(1) apart, underlined Space(0.5) high and
 Space(1.5) in; a select is a plain button at least Space(35) wide with
-mygo's chevron (a Space(2.5) box stroked 1.5); a tooltip pads Space(1.25)
+the reference implementation's chevron (a Space(2.5) box stroked 1.5); a tooltip pads Space(1.25)
 by Space(2), radius Space(1.25), in the inverse colors, Space(1.5) above
 its anchor (below when there is no room); the focus ring is 2 points
 wide a point outside the node, as `Painter.FocusRing`.
 
-`Node::singleLine()` is mygo's SingleLine: the painter cuts what no longer
+`Node::singleLine()` is the reference implementation's SingleLine: the painter cuts what no longer
 fits at `indexForX` and ends it in "…"; in a column one is clamped to
 the column's width. A row that overflows shrinks its children as CSS
-flexbox and mygo's resolveFlexible do (`Layout::shrink`, every child's
+flexbox and the reference implementation's resolveFlexible do (`Layout::shrink`, every child's
 shrink factor 1): each gives up width in proportion to its own, none
 below its least width — `Node::$minMw`, the min-content width `measure`
 works out: a single-line text's minW (0 unless `min()` set one), a
@@ -579,14 +583,14 @@ Controls write straight into the app's variables, by reference:
 press steps once and keeps stepping while held, as AppKit's; `Runtime::stepper`
 gives the frame's steps from the hold and the arrow keys),
 `segmented($options, &$index)`, `tabs($labels, &$index)`,
-`collapsible($label, &$open, $fn)` (mygo's Collapsible: $fn builds the
+`collapsible($label, &$open, $fn)` (the reference implementation's Collapsible: $fn builds the
 panel, which grows into view as the arrow turns);
-`Context::changed($node)` says whether this frame changed it (mygo's
+`Context::changed($node)` says whether this frame changed it (the reference implementation's
 Changed). The toggles are focusable nodes whose click flips the value;
 the slider is set from `Runtime`, which records presses and drags inside
 slider rects as a share of their width (`slid`) and Left/Right on a
 focused slider as steps (`stepped`); the select opens a popup of its
-options in the window, as mygo's (`selectBase`, v1.19).
+options in the window, as the reference implementation's (`selectBase`, v1.19).
 
 `link()` is accent text with an underline whose click calls
 `Runtime::$openURL` (Shell::openExternal → `NSWorkspace openURL:`); while it is
@@ -604,26 +608,26 @@ Any node can take the keyboard focus with `->focusable()`: `Runtime`
 lists it with the buttons and fields (Tab order, the innermost under a
 press), marks it focused in `record`, and Enter or Space on it counts as
 a click, as for a button. The ring shows only while the focus came from
-the keyboard (mygo's `focusVisible`: Tab, the arrows, Enter, Space set
+the keyboard (the reference implementation's `focusVisible`: Tab, the arrows, Enter, Space set
 it; a press that moves the focus clears it), so a click leaves no ring
 but Tabbing to a control shows one; `Node::$focusVisible` is what the
 painter rings by, while fields keep their focused look either way.
 
-`Context::modal(&$open, $fn)` is mygo's Modal: an absolute column over
+`Context::modal(&$open, $fn)` is the reference implementation's Modal: an absolute column over
 the window, black at 0.4, centering a panel `$fn` fills; it is a
 blocking node (`Node::block()`): `Runtime::record` numbers nodes in
 order and remembers the number of the last blocker, and `hovered`,
 `clicked`, `doubleClicked`, a press, the wheel, a thumb grab, a drag and
 Tab reach only nodes numbered from the blocker on — what was built
-before it is inert, as mygo's overlays make it, and a focus left behind
+before it is inert, as the reference implementation's overlays make it, and a focus left behind
 is dropped so Tab goes into the modal. Escape or a click on the backdrop
 outside the panel sets `$open` false (`changed()`). `Node::shadow()` is a
 soft shadow under a colored container, which the panel and toasts use.
 
-`Context::sidebar(&$selected, $fn, $width)` is mygo's Sidebar: a
+`Context::sidebar(&$selected, $fn, $width)` is the reference implementation's Sidebar: a
 focusable scrolling surface column (its `ScrollState` and the item ids
 it built last frame live in `Runtime::local`, state a composite keeps by
-its node's id, as mygo's local state); `sidebarSection($title, &$open,
+its node's id, as the reference implementation's local state); `sidebarSection($title, &$open,
 $fn)` is a muted bold title whose click shows and hides its items, with
 the arrow showing under the pointer; `sidebarItem($id, $label, $icon,
 $trailing)` is a keyed row, the accent while chosen in a focused sidebar
@@ -633,7 +637,7 @@ among last frame's items while it has the focus. Not ported: typing the
 first letters of an item.
 
 `Context::tree($fn)` and `treeItem($label, &$open, $children, $selected)`
-are mygo's Tree: items are focusable rows Space(7) high, indented
+are the reference implementation's Tree: items are focusable rows Space(7) high, indented
 Space(1 + 4·depth), with an arrow box Space(4) square whose click opens
 or closes a branch (the click is taken there, so `clicked()` on the item
 reports a click elsewhere on it); last frame's item ids and parents
@@ -641,39 +645,39 @@ live in `Runtime::local`, and the focused item moves the focus with Up
 and Down, opens with Right (or goes to its first child), closes with
 Left (or goes to its parent). `$selected` paints it the accent.
 
-`meter($value, $lo, $hi, $levels)` is mygo's Meter (`MeterLevels`): a
+`meter($value, $lo, $hi, $levels)` is the reference implementation's Meter (`MeterLevels`): a
 PROGRESS node Space(2) thick (the painter takes the thickness from the
 node's own height now) filled with the success color, or warning and
 danger past the levels, low ones bad when critical is below warning.
-`numberInput(&$value, $lo, $hi, $step)` is mygo's NumberInput: a
+`numberInput(&$value, $lo, $hi, $step)` is the reference implementation's NumberInput: a
 Space(20) field over a `TextState` in `Runtime::local`, − and + beside
 it; typing applies once numeric and in range, Up and Down step while it
 has the focus (a focused single-line field leaves Up and Down to
 `shortcut`, a text area only Escape), and the text shows the value
 rounded to the step's decimals once the focus leaves.
-`decimalInput(&$value, $lo, $hi, $step)` is mygo's DecimalInput, the
+`decimalInput(&$value, $lo, $hi, $step)` is the reference implementation's DecimalInput, the
 same row for amounts of money: `$value`, `$lo` and `$hi` are strings
 written with exactly the step's decimals (`"1234.50"`, `""` for no
 limit), held in `DecimalInput` (`Runtime::local`) as integers of units of
 the step's last decimal in digit strings, added and compared digit by
-digit (mygo's `math/big`; bcmath and gmp are not required), so no
+digit (the reference implementation's `math/big`; bcmath and gmp are not required), so no
 amount is a float. Text with more decimals than the step's (not zeros),
 out of range or not a number leaves the value and marks the field
 (`Node::$invalid`, its message the description, the border the danger
 color), and the enclosing `field()` shows the message below the control
-(mygo's fieldError), until the text is corrected; the − and + are
+(the reference implementation's fieldError), until the text is corrected; the − and + are
 padded Space(1) by Space(2) and disabled at the bounds.
 
-`accordion($fn)` / `accordionItem($title, &$open, $fn)` are mygo's
+`accordion($fn)` / `accordionItem($title, &$open, $fn)` are the reference implementation's
 Accordion: a bordered box, headers padded Space(2.5) by Space(3) with
 the disclosure arrow pointing down (up while open), a line above all
 but the first, the panel padded Space(3) at the sides and bottom; the
 box is a vertical focus group, so Up and Down move between headers.
-`rating(&$value, $max)` is mygo's Rating: stars fontSize × 1.25,
+`rating(&$value, $max)` is the reference implementation's Rating: stars fontSize × 1.25,
 Space(0.5) apart, a click sets or clears, the arrows and Home and End
 move while it has the focus, the pointer previews at 0.6; the star is
-the font's ★/☆ glyph rather than mygo's path, there being no polygon
-fill. `rangeSlider(&$low, &$high, $lo, $hi, $step)` is mygo's
+the font's ★/☆ glyph rather than the reference implementation's path, there being no polygon
+fill. `rangeSlider(&$low, &$high, $lo, $hi, $step)` is the reference implementation's
 RangeSlider: Space(5) high, at least Space(25) wide, padded kw/2, two
 focusable knob boxes placed over the drawn knobs (`Node::$ownRing`
 keeps the painter's generic ring off them; `Painter::knob` draws them,
@@ -682,7 +686,7 @@ knob nearest, the arrows moving the one focused by the step (a
 hundredth of the range when 0).
 
 `combobox(&$selected, $options)`, `autocomplete($state, $suggestions)`
-and `tokenField(&$tokens, $suggestions)` share mygo's `comboboxBase`
+and `tokenField(&$tokens, $suggestions)` share the reference implementation's `comboboxBase`
 (`Context::comboPopup`): a per-field object in `Runtime::local` holds
 open, typed, highlight and the values shown, and the options are a
 column built at the root under the field's last-frame rect, at most
@@ -691,11 +695,11 @@ highlight in the accent; typing opens them filtered (`matching`: prefix
 matches first, then containing), Down and Up open or move, Enter with a
 highlight chooses (`TextState::$submitted` is left for the caller
 otherwise), Escape closes, the focus leaving closes. The combobox and
-token field are mygo's `field`: a bordered surface row padded Space(1.5)
+token field are the reference implementation's `field`: a bordered surface row padded Space(1.5)
 by Space(2.5), gap Space(1.5), holding an unframed `Node::INPUT` (no
 `bordered`, insets of −FIELD_INSET, the text's own height) and, for the
 combobox, a Space(2.5) chevron that toggles the options; the row's
-`Node::$borderColor` is mygo's `inputBorder` (accent focused, border
+`Node::$borderColor` is the reference implementation's `inputBorder` (accent focused, border
 mixed a quarter toward the text under the pointer). A click in the text
 opening the options selects the choice, so the next key replaces it; a
 chosen option becomes the text, selected; text matching no option goes
@@ -709,7 +713,7 @@ wraps (`Node::wrap($width)`, below), Enter or a comma adds what was
 typed, Backspace in an empty input takes out the last token
 (`TextState::$leaveEmptyBackspace` leaves the key to `shortcut`).
 
-`Node::wrap($width)` is mygo's Wrap for a row: `Layout::lines` breaks
+`Node::wrap($width)` is the reference implementation's Wrap for a row: `Layout::lines` breaks
 the children where one would overflow `$width`, the width the row had
 last frame (`Runtime::rectOf`); `measure` sizes the row by its lines and
 `arrange` lays each line as a row of its own (growers share the line's
@@ -726,8 +730,8 @@ node built before it, so a click on an option does not reach the field
 under the popup.
 
 `dateInput(&$date)`, `calendar(&$date)` and `timeInput(&$time)` take a
-`DateTimeImmutable` and port mygo's `date.go` and `timeinput.go`,
-writing the user's regional formats where mygo asks its i18n package
+`DateTimeImmutable` and port the reference implementation's `date.go` and `timeinput.go`,
+writing the user's regional formats where the reference implementation asks its i18n package
 (`Context::formats`, below: 1/5/2026 or 05/01/2026, the language's
 month and weekday names, weeks from the region's first day, the hour
 cycle of the region with the language's names of the halves of the day,
@@ -736,7 +740,7 @@ input is a plain button's face (a bordered surface row padded Space(1.5)
 by Space(3.5), at least Space(32.5) wide, focusable, shaded as a button
 under the pointer) holding the date and a Space(3.5) calendar-page icon
 at its ends; a click opens a `popover` holding `calendarGrid`, which
-takes the focus as it opens (mygo's AutoFocus) and gives it back to the
+takes the focus as it opens and gives it back to the
 button when a day is chosen. The grid is a focusable column, gap
 Space(0.5), ringing itself (`ownRing`, `Painter::focusRing` in its
 `draw`): a header row (‹ and › plain buttons padded Space(0.5) by
@@ -759,14 +763,14 @@ before the third. Up and Down step the segment focused (the hours round
 their half of the day), Left and Right move the focus (`Runtime::focusOn`
 with the ring), and digits typed — `Runtime::typed($id)`, what the text
 system inserted while a control that is no field had the focus, taken
-once — set it as mygo's rules do: a second digit makes two, or starts
+once — set it as the reference implementation's rules do: a second digit makes two, or starts
 anew past the top, and two digits (or one that can't begin two) move
 on to the minutes; A or P at the third segment chooses the half.
 
 `colorPicker(&$rgb, &$alpha)` and `colorWell(&$rgb, &$alpha)` port
-mygo's `colorpicker.go` on an int rgb and a float alpha, the color kept
+the reference implementation's `colorpicker.go` on an int rgb and a float alpha, the color kept
 as hue, saturation and value in `Runtime::local` (a gray has no hue of
-its own; `toHSV`/`fromHSV`/`hexOf`/`parseHex` are mygo's functions).
+its own; `toHSV`/`fromHSV`/`hexOf`/`parseHex` are the reference implementation's functions).
 The picker is a Space(60)-wide column, gap Space(2.5): a Space(40)-high
 focusable square (white→hue across, transparent→black down, the choice
 ringed white 2 at Space(3.5) and black 0.3 outside, a crosshair cursor;
@@ -789,9 +793,9 @@ with the picker. Gradients are quad kinds 10 (across) and 11 (down),
 packed into u (exact in a float's 24-bit mantissa) and its alpha in v.
 `checkers` is rects, Space(1.5) or Space(1.25) squares.
 
-`findBar(&$open, $query, $matches, &$current)` is mygo's FindBar: a
+`findBar(&$open, $query, $matches, &$current)` is the reference implementation's FindBar: a
 keyed surface row padded Space(1.5) by Space(3), gap Space(2), a 1-point
-border below (its `draw`), holding mygo's `field` with a magnifier and an
+border below (its `draw`), holding the reference implementation's `field` with a magnifier and an
 unframed input grown to at most Space(90) (the bar's width last frame
 caps it), a status at least Space(18) wide ("3 of 12", "No matches"),
 previous and next (`buttonFace` padded Space(1.5) by Space(2) around a
@@ -807,25 +811,25 @@ under the pointer and while pressed, focusable — for buttons holding
 more than a label (the date input, these).
 
 `form($fn)`, `field($label, $fn, $description, $error)` and
-`fieldset($legend, $fn)` are mygo's form.go: a form is a column, gap
+`fieldset($legend, $fn)` are the reference implementation's form.go: a form is a column, gap
 Space(3), whose fields are rows (gap Space(3), aligned at the start) of
 a right-justified label box and a column of the control and its texts;
 the boxes are made as wide as the widest label as the form ends (labels
 are measured as built), and each as high as its control was last frame
-(mygo levels the label with the control's first line by baselines; this
+(the reference implementation levels the label with the control's first line by baselines; this
 centers it on the control). Outside a form a field is a column, gap
-Space(1.5), the label bold (mygo's weight 500: bold is the one weight
+Space(1.5), the label bold (the reference implementation's weight 500: bold is the one weight
 besides regular). The control is the first focusable or focus group
 inside; a click on the label focuses it (`focusIn`: in a group, the
 member on, else the first), and presses a check box, switch or radio
-(`Runtime::press`, mygo's clickLater). The description shows muted at
+(`Runtime::press`, the reference implementation's clickLater). The description shows muted at
 fontSize − 1, the error in the danger color, which an input then
 borders in. A fieldset is a column, gap Space(3), under a bold legend,
 Space(3) below what is above it.
 
 `checkboxGroup($label, $fn)`, `breadcrumbs($items, &$chosen)` and
 `alertDialog(&$open, $title, $message, ...$buttons)` are the rest of
-mygo's feedback.go. The group is a column, gap Space(2): a check box
+the reference implementation's feedback.go. The group is a column, gap Space(2): a check box
 head (`Node::$mixed` paints a 2-point bar in place of the check while
 some but not all are checked) over the boxes $fn builds, padded
 Space(6) at the start; `checkbox()` appends a reference to its value to
@@ -836,7 +840,7 @@ Space(0.5) by Space(1.5) at the radius, at least Space(6) wide, marked
 (`Layout` now stops a single-line shrink at the node's min width),
 Space(3) chevrons stroked 1.2 between them; the items but the last are
 focusable links, muted, surfaceHover under the pointer; the last is
-bold (mygo's weight 500). The alert is a `block`ing backdrop at 0.4
+bold. The alert is a `block`ing backdrop at 0.4
 holding a Space(75) panel (the window less Space(10) at most) padded
 Space(5), gap Space(3), radius Space(2.5), shadow (10, 30, 0.3): the
 title bold at fontSize + 1, the message muted, a Space(2) margin and
@@ -845,14 +849,14 @@ focused as the alert opens; it returns the button's index the frame it
 is clicked, `ALERT_DISMISSED` (−2) the frame Escape closes it, −1
 otherwise, and a click outside does nothing.
 
-`gridView($s, $n, $minWidth, $height, $item)` is mygo's GridView on a
+`gridView($s, $n, $minWidth, $height, $item)` is the reference implementation's GridView on a
 `GridState` (a `ListState` of rows, `selects`, `selected`, `label`, the
 columns): the columns are as many as fit items at least $minWidth wide
 in the list node's width last frame (`Context::nextId` gives the id
 before the node is built; the window's width the first frame), Space(2)
 apart; the rows go through `list`, so only those in view are built, each
 a row padded gap/2 above and below with the cells sharing the width
-(grow 1, basis 0, as mygo's Grow(1).Basis(0).MinWidth(0); spacers fill
+(grow 1, basis 0, as the reference implementation's Grow(1).Basis(0).MinWidth(0); spacers fill
 the last row's empty places so its items are as wide) at $height,
 padded 2 for a border that shows only chosen (accent 2 on the accent
 mixed to a fifth over the background while the grid has the focus, the
@@ -863,7 +867,7 @@ the shorter last lands on the last item), Home and End, Enter and
 Space submit (`rows->submitted()`), and letters typed choose the next
 item whose label starts with them — `Runtime::typed`, which adds up
 within a second and takes Space as a letter then instead of a press
-(mygo's typePause). Columns changing keep the first row in view on the
+(the reference implementation's typePause). Columns changing keep the first row in view on the
 same items; Cmd and Shift choose several (`GridState::$selection`) and
 items drag to reorder (`$reorder`). `examples/photos` is on it: only the
 cells built want thumbnails. An `icon()` is a box with no face of its own whose draw paints the SVG's
@@ -877,14 +881,14 @@ view; the folder's entries are read once per change (open, sort, query)
 and kept, and the chosen ones are found by the choice's keys through an
 index by path, not a pass over the entries each frame.
 
-`Context::grid($cols, $gap, $rows)` / `Node::grid()` is mygo's Grid
-(grid.go): `Layout::gridPlace` is mygo's gridPlace, placing the children
+`Context::grid($cols, $gap, $rows)` / `Node::grid()` is the reference implementation's Grid
+(grid.go): `Layout::gridPlace` is the reference implementation's gridPlace, placing the children
 as CSS does — those given both a column and a row (`Node::columnStart`,
 `rowStart`, from 1) first, then those given a row, then the rest in
 order with a cursor going row by row past the cells taken, each
 spanning `columnSpan` / `rowSpan` cells (negative: to the last line; a
 span past the columns set widens the grid). `Track::fixed`, `fr` and
-`fit` size the columns and the rows set (`Layout::sizeTracks`, mygo's
+`fit` size the columns and the rows set (`Layout::sizeTracks`, the reference implementation's
 sizeTracks with an item's min and max content the one size our nodes
 have: fixed tracks their points, fit tracks what the items spanning one
 alone ask, then items spanning several fit tracks and no fr spreading
@@ -896,10 +900,10 @@ across its area, or placed down it as its `alignSelf` says. The color
 picker's swatches are such a grid of six fr columns. `justifyItems()` on
 the grid and `justifySelf()` on a child place a child in its cell across
 (START, CENTER, END; STRETCH the default) as `alignSelf` does down —
-mygo's gridJustify; a text counts as having no size of its own, so it
+the reference implementation's gridJustify; a text counts as having no size of its own, so it
 stretches too. Not ported: automatic margins.
 
-Paths and icons follow mygo's path.go and svg.go: `UI\Path` holds
+Paths and icons follow the reference implementation's path.go and svg.go: `UI\Path` holds
 moveTo/lineTo/quadTo/cubeTo/close (and `circle`, four cubic arcs) in
 points; `DisplayList::path($path, $rgb, $alpha, $width)` fills it (non-
 zero winding) or strokes it $width wide with round joins and caps, drawn
@@ -909,8 +913,8 @@ keyed by the shape relative to the pixel grid in quarters of a pixel
 (a path looks the same wherever it is) and by the stroke's half width;
 `Svg\Mask` rasterizes the mask in PHP with the SVG renderer's
 rasterizer and stroker (below), so a path looks the same on every
-platform and CoreGraphics is not needed. `UI\SVG` is mygo's SVG over
-`Svg\Doc`, a port of mygo's internal/svg in `src/UI/Svg/`: `Elem`
+platform and CoreGraphics is not needed. `UI\SVG` is the reference implementation's SVG over
+`Svg\Doc`, a port of the reference implementation's internal/svg in `src/UI/Svg/`: `Elem`
 parses the XML (XMLReader, non-strict) and cascades the style sheets
 (type, class and id selectors, by specificity, then the style
 attribute); `Style` computes each element's properties (fill, stroke,
@@ -925,7 +929,7 @@ H V C S Q T A Z, arcs as cubics, up to the first error) and the basic
 shapes, with bounds and `flatten` (lines within a tenth of a pixel);
 `Matrix` the transforms; `Stroker` outlines polylines (miter, round,
 bevel joins; butt, round, square caps; dashes) as same-winding
-polygons; `Rasterizer` is mygo's vec, font-rs's signed-area
+polygons; `Rasterizer` is the reference implementation's vec, font-rs's signed-area
 accumulation into coverage (non-zero or even-odd); `Renderer` paints
 coverage with colors and gradients (a LUT of 256) into `Layer`s of
 premultiplied RGBA ints, groups with opacity, clips and masks through
@@ -933,7 +937,7 @@ layers of their own. `Doc::pixels($w, $h, $current, $stretch)` fits the
 viewBox as preserveAspectRatio says; `rotated()` turns it in a larger
 canvas. Text, embedded images, patterns, markers and filters are not
 drawn (convert text to paths). `Context::icon($svg, $size, $color)` is
-mygo's Icon, a box as high as the font size keeping the SVG's aspect
+the reference implementation's Icon, a box as high as the font size keeping the SVG's aspect
 ratio, painted as one glyph from the coverage of the whole SVG (its
 alpha, whatever its colors) that `Text::iconQuad` keeps in the atlas by
 SVG, pixel size and turn — `->rotate($degrees)` turns the artwork
@@ -943,10 +947,10 @@ shapes again; `Context::image($svg, $w, $h)` shows it in its own colors
 (currentColor the text color) as a picture `Text::svgSlot` draws at the
 node's pixel size into an `Image` (`Image::fromPixels`) kept in the
 image atlas while frames draw it, and forgotten 30 frames after the
-last (mygo's pictures). On PHP 8.3 the renderer draws a 24-point icon's
+last. On PHP 8.3 the renderer draws a 24-point icon's
 mask at 2× in 0.2 ms, at 96 px in 1 ms, a 256-px picture with a
 gradient, a clip and a dashed stroke in ~65 ms — once, then cached.
-`Node::fit()` is mygo's Fit for images and SVGs alike —
+`Node::fit()` is the reference implementation's Fit for images and SVGs alike —
 CONTAIN (the default: letterboxed, keeping the aspect ratio), COVER
 (cropped to fill), FILL_BOX (stretched), SCALE_DOWN (its own size, or
 contain when larger), NATURAL_SIZE (its own size, centered and cropped) —
@@ -956,29 +960,29 @@ fitted size, then cropped); `->grayscale()` draws an image through quad
 kind 12, the image kind whose shader takes the BT.709 luminance, and an
 icon in the gray of its color's luminance (`Theme::luminance`).
 A bitmap shown at least twice smaller than its pixels is drawn from a
-halving of it (`Image::smaller`, mygo's levels: each pixel the average
+halving of it (`Image::smaller`, the reference implementation's levels: each pixel the average
 of the 2 × 2 it covers, made once and kept), so it samples smooth
 instead of aliasing; the painter picks the level from how far the part
-shown shrinks. `avatar($name, $image)` is mygo's Avatar: 2.25 × fontSize round, the
+shown shrinks. `avatar($name, $image)` is the reference implementation's Avatar: 2.25 × fontSize round, the
 image cropped to it (fit COVER) or the initials (first letters of the first and
 last words) at 0.4 × size, bold, white on the hue of the name's FNV-1a
 hash at saturation 0.45 and lightness 0.55 (`Context::hsl`).
 
-`WindowOptions::$titleBarStyle` 'hidden' and 'hiddenInset' are mygo's
+`WindowOptions::$titleBarStyle` 'hidden' and 'hiddenInset' are the reference implementation's
 TitleBarStyle: the window gets NSWindowStyleMaskFullSizeContentView, a
 transparent title bar and a hidden title (hiddenInset also an empty
-NSToolbar, which lowers the traffic lights as mygo does).
+NSToolbar, which lowers the traffic lights as the reference implementation does).
 `Window::titleBar()`, handed to the Context each frame
-(`Context::titleBar()`), is mygo's: the title bar's height (the frame
+(`Context::titleBar()`), is the reference implementation's: the title bar's height (the frame
 less the contentLayoutRect) and the right edge of the zoom button, zero
-in other windows and in full screen. `Node::dragWindow()` is mygo's
+in other windows and in full screen. `Node::dragWindow()` is the reference implementation's
 DragWindow: the runtime records such handles, and a press on one that
 lands on no focusable, slider, scrolling container or link inside it
 goes to the window instead of the view — `performWindowDragWithEvent:`
 with the window's current event, or on a double click the zoom or
-minimize macOS's AppleActionOnDoubleClick asks for (mygo's StartDrag and
+minimize macOS's AppleActionOnDoubleClick asks for (the reference implementation's StartDrag and
 TitleBarDoubleClicked). `WindowOptions::$trafficLightPosition` [x, y]
-is mygo's TrafficLightPosition: `Window::layoutTrafficLights` puts the
+is the reference implementation's TrafficLightPosition: `Window::layoutTrafficLights` puts the
 close button's top-left corner there and the other two after it at
 AppKit's own gap, in a title-bar container (the button's
 superview's superview) as high as the button plus twice y, so the bar
@@ -990,53 +994,53 @@ observes the container's `NSViewFrameDidChangeNotification`, besides
 container's frame only when AppKit moved it. `titleBar()` then reports
 height = button + 2y and left = x + the zoom button's right edge. The
 view answers `mouseDownCanMoveWindow` with NO and `acceptsFirstMouse:`
-with YES, as mygo's surface view: a press in the title bar's region over
+with YES, as the reference implementation's surface view: a press in the title bar's region over
 a control reaches the control, not AppKit's window move and double-click
 zoom. `examples/titlebar [style] [x,y]` draws such a bar.
 
-`UI\Selection` is mygo's Selection for a list, table or grid that lets
+`UI\Selection` is the reference implementation's Selection for a list, table or grid that lets
 the user choose several rows (`ListState::$selection`,
 `GridState::$selection`): the keys of the items chosen
 (`ListState::$key` / `GridState::$key` give a row its key; the index
 without), with the pivot Shift extends from and the span it last
-extended, as mygo's macOS rule: Shift chooses from the pivot to the row
+extended, as the reference implementation's macOS rule: Shift chooses from the pivot to the row
 in place of those it last chose, Cmd-click adds a row or takes it out
 (the pivot moves there), a plain click or the keys choose alone, Cmd+A
 all; `$selected` stays the row the keys move from. Mouse events carry
 the modifier flags, `Runtime::$clickMods` is the modifiers of the click
-`clicked()` last took (mygo's ClickModifiers), and the list's keys read
+`clicked()` last took, and the list's keys read
 the AppKit selectors with `AndModifySelection:` for Shift and
 `selectAll:` for Cmd+A; the grid takes Shift with the arrows and Cmd+A
 as shortcuts. A grid cell the keys moved to without choosing rings
 itself inset by 3. `examples/inbox` chooses several rows.
 
-`ListState::$reorder` is mygo's Reorder, done inside `Context::list`
+`ListState::$reorder` is the reference implementation's Reorder, done inside `Context::list`
 (`reorderRows`) with no drag-and-drop framework: a press on a row bound
-by `Runtime::dragged` that goes 4 points (mygo's dragStart) drags the
+by `Runtime::dragged` that goes 4 points drags the
 rows chosen when the row is one of them, else that row
 (`ListState::draggedRows`), kept in `ListState::$drag`; the rows fade
 to 0.4 where they were, a copy of the row pressed (`Context::copy`, new
 ids so the originals keep their clicks and hover) rides under the
 pointer at 0.75 as an absolute node at the root, with an accent pill of
 how many go with it when more than one (fontSize − 2, bold, 10 points
-right and 14 above the pointer, as mygo's paintDrag), the drop line — a
+right and 14 above the pointer, as the reference implementation's paintDrag), the drop line — a
 2-point accent line with an 8-point dot — shows at the top of the row
 the rows would go before (`dropAt`: the first row of last frame whose
 middle is below the pointer, or past the last) through
-`Node::drawOver`, which paints after the children (mygo's DrawOver),
+`Node::drawOver`, which paints after the children,
 and within 32 points of the list's edges it scrolls, faster nearer to
-them (mygo's dragScroll, `Runtime::animate` keeping the frames coming).
+them (the reference implementation's dragScroll, `Runtime::animate` keeping the frames coming).
 The release calls $reorder with the rows and the row they go before,
 unless a single row would land where it is, and is no click.
 
-`GridState::$reorder` does the same for a grid (`reorderItems`, mygo's
+`GridState::$reorder` does the same for a grid (`reorderItems`, the reference implementation's
 GridState.reorder and dropAt): the drop goes before the cell under the
 pointer, or after it past its middle, the nearest cell in that row when
 between cells, past the last item below them; the line is vertical,
 2 points wide, inset 4 at the top and bottom of the cell, in the gap
 beside it. `dragGhost` and `dragScroll` are shared with the list.
 
-`Context::popover($anchor, &$open, $fn)` is mygo's Popover: a bordered
+`Context::popover($anchor, &$open, $fn)` is the reference implementation's Popover: a bordered
 panel built at the window's root (the stack is swapped for the root
 while it builds) and placed below the anchor's last-frame rect, or above
 it when the room below is short of the panel's last-frame height; a
@@ -1049,14 +1053,14 @@ its ends for a glass and, while it holds text, a clear button, both
 absolute texts over it; Escape clears it while it has the focus, which a
 field now keeps on Escape (a control lets it go).
 
-`Context::toast($message)` is mygo's Toast, `addToast(Toast)` with an id
+`Context::toast($message)` is the reference implementation's Toast, `addToast(Toast)` with an id
 and an action: `Runtime` keeps the toasts with the time each showed;
 `Window` calls `Context::toasts()` after the view, which closes the spent
 (running their `onClose`) and builds the newest three at the bottom of
 the window, unless the view built them with `toastViewportBase`;
 `nextWake` wakes the window when the next one goes.
 
-`Context::table($state, $columns, $count, $cell)` is mygo's Table: a
+`Context::table($state, $columns, $count, $cell)` is the reference implementation's Table: a
 header row of `TableColumn`s (title, width or a share of the room, least
 and largest width, alignment, sortable, fixed) over a `list()` whose rows
 are Space(8) high and hold one padded cell a column, keyed by column id;
@@ -1067,16 +1071,16 @@ The end edge of a header resizes its column, a double click there fits
 it to its cells, a drag on the header moves it; `ListState::$columns` (a
 `TableLayout`) keeps the order and the widths. How, below (v1.14).
 
-`Context::split(&$size, $first, $second, $vertical)` is mygo's Split: two
+`Context::split(&$size, $first, $second, $vertical)` is the reference implementation's Split: two
 panes and a one-point line between them, with an invisible handle a few
 points wide placed absolutely over the line; `Runtime::dragged($id)`
-(mygo's Dragged) reports how far the pointer moved since last asked
+(the reference implementation's Dragged) reports how far the pointer moved since last asked
 while the mouse is down from a press on that node, and the split moves
 the line by it, clamped Space(10) from either edge; the line is
 focusable and the arrows move it. `Node::cursor()` names the pointer
 to show over a node (resize arrows here; links and fields set theirs).
 
-`Context::shortcut($key, $mods)` is mygo's window-level Shortcut: the
+`Context::shortcut($key, $mods)` is the reference implementation's window-level Shortcut: the
 view pushes every `keyDown:` as a `key` event (characters, key code,
 modifiers) before `interpretKeyEvents:` turns it into a `command` or
 `insert`; `Runtime` keeps the frame's keys and marks one taken when a
@@ -1153,7 +1157,7 @@ paint pushes the container's rect as a clip, which travels with each quad
 into the shader (`float4 clip`, discard outside). An NSTrackingArea with
 `mouseMoved` keeps hover state current.
 
-A node that takes its input as it comes (`Node::handleInput`, mygo's
+A node that takes its input as it comes (`Node::handleInput`, the reference implementation's
 HandleInput: the code editor) gets it as it arrives, not at the next
 frame: `Input::push` hands each event to `Runtime::deliver` first, which
 turns it into an `InputEvent` relative to the node's last-frame rect and
@@ -1165,13 +1169,13 @@ commit through the node's `TextInputClient` (`Node::handleTextInput`)
 is so kept: a key the node takes never reaches `interpretKeyEvents`, and
 with `Node::inputMethod(false)` a key's characters go to the client as
 typed. A press first focuses the innermost focusable node under it, as
-mygo's does, unless it lands on a node that keeps the focus
+the reference implementation's does, unless it lands on a node that keeps the focus
 (`Node::keepFocus`: a popup's rows). The runtime's clipboard
 (`writeClipboard`, `readClipboard`) is the pasteboard in a window and its
 own in tests; `after()` and `animationFrame()` ask for a frame later or
-at once from a build or a paint (mygo's After and AnimationFrame).
+at once from a build or a paint.
 
-`Layout` places children across a container's axis as mygo does: a row
+`Layout` places children across a container's axis as the reference implementation does: a row
 centers them vertically, a column stretches them to its width;
 `Node::align()` changes that for a container's children (START, CENTER,
 END, STRETCH), `alignSelf()` for one child, `justify()` packs them along
@@ -1191,7 +1195,7 @@ bottom edges, each draggable.
 
 ## Scrolling into view
 
-`Node::scrollIntoView()` is mygo's ScrollIntoView: the node's id goes in
+`Node::scrollIntoView()` is the reference implementation's ScrollIntoView: the node's id goes in
 the Context's `reveal`, and `Layout::layout` (the measure and arrange of
 a frame, which the window and the headless runner call) scrolls the
 `ScrollState` containers around each node asked for, innermost first, as
@@ -1209,7 +1213,7 @@ as do a `GridState`'s items.
 
 `Context::list($state, $count, $row)` is the virtualized list. `ListState`
 keeps the anchor row and how far the view's top is below the anchor's top,
-as mygo's `ListState` does, so a row growing or rows appearing above do not
+as the reference implementation's `ListState` does, so a row growing or rows appearing above do not
 move what is in view. Building, the list makes rows from the anchor until
 their known-or-estimated heights reach 1.5 views (Context carries the
 window size for this); laying out, `Layout` records each built row's
@@ -1217,14 +1221,14 @@ measured height in the state and computes the gap, if any, between the
 last built row and the view's bottom; a gap sets `Runtime::$needsFrame`
 and the next frame, with better estimates, fills it. The wheel moves the
 offset and renormalizes it across row boundaries; past the end it pulls
-back so the last rows fill the view. mygo instead builds the missing rows
+back so the last rows fill the view. the reference implementation instead builds the missing rows
 during layout, so it never shows a gap; that is the remaining difference.
 
 Each row is built under a key scope (`/L<list id>/<row>`), so the nodes of
 row 7 keep their ids whatever the anchor is: a Reply button clicked while
 a glide or momentum scroll moves the rows still lands on its own row.
 (Since v1.53 a row's nodes are numbered under its key's id, a node's id
-its parent's mixed with its place, as mygo's: see that version.)
+its parent's mixed with its place, as the reference implementation's: see that version.)
 
 With `ListState::$selected` set (−1 for none), a click on a row's first
 node chooses it (`choose()` also reveals it), the list joins the focus
@@ -1232,7 +1236,7 @@ order so Up/Down/Page/Home/End move the choice through
 `doCommandBySelector:` (`moveUp:` and friends), Enter and a double click
 (`clickCount` from the press event) set `submitted()`. The chosen row is
 painted with the selection color over its background. Scroll bars draw
-only while the container is hovered or its thumb dragged (as mygo); the
+only while the container is hovered or its thumb dragged (as the reference implementation); the
 thumb is the view's share of the content, estimated for lists from the
 average row height, and dragging it scrolls by `range / travel` points per
 pointer point. `scrollTo` on either state glides with an exponential ease
@@ -1241,14 +1245,14 @@ when the end pulls back); a list more than four views away first jumps to
 three views short so a million-row jump does not walk every row. Trackpad
 momentum is the system's: AppKit keeps sending `scrollWheel:` events after
 the fingers lift, so the list needs no inertia of its own. `followEnd`
-(mygo's FollowEnd): Layout notes each frame whether the last row's bottom
+(the reference implementation's FollowEnd): Layout notes each frame whether the last row's bottom
 is in view (`atEnd`); when it was and the count grew, `Context::list` calls
 `end()` before building, so appended rows keep the end in view, and the
 user scrolling up (atEnd false) stops that until they return to the end.
 
 ## Page path
 
-A window's page, or a web view's, is a `Page` (mygo's), which owns the
+A window's page, or a web view's, is a `Page`, which owns the
 `Native\WebView`, its secret, the context of its document's calls, its
 channels and its events. `Native\WebView` builds a WKWebViewConfiguration
 with a content controller of its own (also for window.open()'s, whose
@@ -1263,14 +1267,14 @@ closure hands the body to `Ipc::handle`, which checks the secret, finds
 "Service.method" among the bound services, calls it with the JSON
 arguments and returns `{t:"reply", id, k, ok, v|e}`; `WebView::deliver`
 evaluates `window.myphp.__deliver(...)` with it. Events are the same in
-the other direction. Unlike mygo, calls run on the main thread one after
+the other direction. Unlike the reference implementation, calls run on the main thread one after
 another: a slow method stalls the UI, so slow work belongs in a subprocess
 or a generator (below). `TypeScript::generate` reflects the services: PHP
 types map to TS (int/float → number, class → interface of its public
 properties, PHPDoc `Note[]`/`list<T>`/`array<K,V>` for arrays), docblocks
 become TSDoc, declared events get typed listeners.
 
-Channels follow mygo's wire format. The page makes `new myphp.Channel()`
+Channels follow the reference implementation's wire format. The page makes `new myphp.Channel()`
 and passes it as an argument; `call()` numbers it (`toJSON` gives the
 number) and `Ipc::handle` turns the number back into a `Channel` for each
 parameter typed `MyPHP\Channel`. `send()` delivers `{t:"chan", c, k, p}`
@@ -1278,16 +1282,16 @@ at once, `close()` `{..., end: true}`, and the page's `chan-close`
 (from `close()` or breaking out of `for await`) marks the channel closed
 so the next `send()` throws `ChannelClosed`; a new document (the
 navigation's commit) or the page going closes them all. Events sent
-before the DOM is ready wait for it (`Page::event`, at most 1024). Flow control is mygo's: a channel
+before the DOM is ready wait for it (`Page::event`, at most 1024). Flow control is the reference implementation's: a channel
 counts the bytes of the messages it sent, asks the page to acknowledge
 one every half of a 1 MiB window (`"a":1`), and the page posts
 `chan-ack` with the value's number once it takes it (from the iterator or
-`onmessage`), not when it arrives. `send()` never waits, as mygo's on the
+`onmessage`), not when it arrives. `send()` never waits, as the reference implementation's on the
 main thread doesn't; a generator does: `Ipc::pump` holds its next yield
 while the channel is a window ahead (`Channel::full`) and goes on when an
 acknowledgment makes room (`whenRoom`). A generator method without a
 `Channel` may only yield `Channel::wait()`, for a method whose reply comes
-later, as one of mygo's that blocks on its goroutine.
+later, as one of the reference implementation's that blocks on its goroutine.
 A method returning a `Generator` is pumped by `Ipc::pump`: one yield per
 turn of the run loop through `App::later` (`performSelector:...afterDelay:
 0` on a helper object, batching what was queued), each yield sent on the
@@ -1301,7 +1305,7 @@ plain method does. `TypeScript` writes `Channel<T>` from a
 `window.myphp.window` (minimize, maximize, unmaximize, toggleMaximize,
 isMaximized, toggleFullScreen, close, setTitle) are calls to
 `myphp:window.<Name>` that `Ipc::handle` routes to the window the message
-came from, mygo's names; macOS's maximize is `zoom:`.
+came from, the reference implementation's names; macOS's maximize is `zoom:`.
 `PageOptions::$preloadScript` is a later WKUserScript at document start,
 after the bridge, so it sees `window.myphp` and the page's scripts see
 what it defines.
@@ -1314,7 +1318,7 @@ the system selector sent down the responder chain with a nil target
 and the standard windows menu is NSApp's. An item with a click closure
 gets the shared `MyPHPMenuTarget` and its uid as the item's tag; the
 target's `menuClicked:` looks the item up and calls the closure with the
-key window. Accelerators are parsed from mygo's "CmdOrCtrl+Shift+Z" form
+key window. Accelerators are parsed from the reference implementation's "CmdOrCtrl+Shift+Z" form
 into a key equivalent and an NSEvent modifier mask. Menus are built with
 `setAutoenablesItems:NO`, so enabled state is what the item says.
 Dialogs use NSOpenPanel/NSSavePanel/NSAlert: `runModal` without a parent,
@@ -1322,11 +1326,11 @@ else `beginSheetModalForWindow:completionHandler:` with a block, and
 `App::wait` spins the run loop until the block has delivered the
 response, so the PHP call stays synchronous either way.
 
-Context menus and menu buttons of the native UI are mygo's (menu.go,
+Context menus and menu buttons of the native UI are the reference implementation's (menu.go,
 `RuntimeMenu`): `Node::contextMenu($build)` and `Node::menu($build)` hand
 their function to `Runtime::buildMenu` as the frame builds them. The
 secondary button (or a Control-click, which the view turns into one until
-its release, as mygo's ctrlClick) over a node with a context menu, a text
+its release, as the reference implementation's ctrlClick) over a node with a context menu, a text
 input or selectable text, the menu key or Shift+F10 on the focus, or a
 menu button going down (or Enter, Space, Down, assistive technology's
 press) asks the next frame for that node's menu: its function runs
@@ -1358,14 +1362,14 @@ calling `invoke` directly before use on macOS.
 
 ## Selecting text
 
-`Node::selectable()` is mygo's Selectable: on a container, the text built
-inside it shares one selection (`TextSelection`, mygo's textSelection),
+`Node::selectable()` is the reference implementation's Selectable: on a container, the text built
+inside it shares one selection (`TextSelection`, the reference implementation's textSelection),
 from a rune of one paragraph to a rune of another in build order; on a
 text alone the selection stays in its paragraph. `Context::add` notes
 the container a text is in as it is built (`Node::$scope`; a control, an
 Unselectable or a disabled node in between keeps it out), and such text
 is laid out by the text system to find its runes. `RuntimeSelection`
-(mygo's textselection.go) collects the frame's paragraphs in build order
+(the reference implementation's textselection.go) collects the frame's paragraphs in build order
 as it records them, presses start a selection on them or in their
 container around them (not on a control, nor on Unselectable nodes), a
 double or triple click goes by words and lines, a drag near a scrolling
@@ -1374,7 +1378,7 @@ it across paragraphs (the keys without Shift are left to scroll), Cmd+A
 and Cmd+C or the menus' Select All and Copy (the view's `copy:` and
 `selectAll:` with no field focused push `['edit', …]`) select and copy,
 the parts joined by newlines, or `copyData()`'s data through
-`Runtime::$writeClipboardData` (`Pasteboard::writeData`, mygo's darwin
+`Runtime::$writeClipboardData` (`Pasteboard::writeData`, the reference implementation's darwin
 WriteData: one NSPasteboardItem an item, a provider giving its formats).
 `selectedTexts()` gives the parts as `SelectedText`s. Each frame
 (`syncTextSelection`) the endpoints must still be in the container's
@@ -1383,7 +1387,7 @@ selection clears; the painter highlights each paragraph's part, over the
 backgrounds and under the glyphs, while the window is key (the window
 sets `Runtime::$windowFocus`) and the focus is in that container. The
 text inside a paragraph shares the paragraph's selection. A press on
-nothing focusable takes the focus from selectable text, as mygo's
+nothing focusable takes the focus from selectable text, as the reference implementation's
 pointerDown does; elsewhere myphp keeps the focus there was.
 
 ## Text input
@@ -1420,16 +1424,16 @@ string, not a CData. PHP callbacks returning structs by value
 
 `Context::textarea` edits the same `TextState` with `$multiline` set.
 With `$minLines` and `$maxLines` it is as high as its text wrapped at
-its width, between the two, past which it scrolls (mygo's Lines: a
+its width, between the two, past which it scrolls (the reference implementation's Lines: a
 message field growing with what is typed); the width it grows at is
-last frame's when it fills its row. `TextState::$readOnly` is mygo's
+last frame's when it fills its row. `TextState::$readOnly` is the reference implementation's
 ReadOnly: the text is shown, selected and copied, from the keyboard
 too, but `insert`, composition, undo and redo change nothing and no
 caret is painted. `$onPaste` (fn(text): bool) sees a paste before it
 is inserted and may take it; `$onTextKey` (fn(keyCode, chars, mods,
 state): bool) sees a key in the view's keyDown before the text system
 and the runtime see it, and a key taken reaches neither — Enter that
-sends, Tab that accepts a completion (mygo's OnPaste, OnTextKey).
+sends, Tab that accepts a completion (the reference implementation's OnPaste, OnTextKey).
 `examples/form` has a message field of one to four lines whose Enter
 sends into a read-only log.
 `FieldLayout::wrap` breaks `display()` into byte ranges: paragraphs at
@@ -1462,16 +1466,16 @@ with `View::wake` (`performSelector:withObject:afterDelay:`, cancelling
 the previous request) — no timer runs while nothing blinks, and after 30
 seconds at rest the caret asks for no more frames, stopping on; in the
 frames something else asks for (an animation under it) it blinks on, as in
-mygo and on the Mac.
+the reference implementation and on the Mac.
 
 ## System integration
 
-`Window` has mygo's methods over `NSWindow`: shown with the keyboard or
+`Window` has the reference implementation's methods over `NSWindow`: shown with the keyboard or
 without (`show`, `showInactive`, `hide`, `focus`, `blur`), minimized,
 zoomed (`maximize`, `unmaximize`, `toggleMaximize`; maximized is zoomed
 and not in full screen), in full screen, centered; its bounds and its
 content's (`Rectangle`, in points from the top-left corner of the primary
-screen, as mygo's: AppKit's frames are flipped by the primary screen's
+screen, as the reference implementation's: AppKit's frames are flipped by the primary screen's
 height), size and position, the least and most it may be resized to;
 whether it resizes, moves, minimizes, zooms (the zoom button enabled),
 closes (style mask bits), stays on top (the floating level), its opacity,
@@ -1484,35 +1488,35 @@ for attention (`flashFrame`) and all Spaces (`setVisibleOnAllWorkspaces`).
 `close` asks the 'close' listeners, as the close button does, and
 `destroy` does not; a child window (`WindowOptions::$parent`) stays above
 its parent, as a child window of it, or, `modal`, is its sheet. Its
-events are mygo's, 'show', 'hide', 'readyToShow' (once: its page ready,
+events are the reference implementation's, 'show', 'hide', 'readyToShow' (once: its page ready,
 or native UI drawn), 'maximize' and 'unmaximize' (as a resize changes the
-zoomed state) among them. `WindowOptions` is mygo's as far as done: the
+zoomed state) among them. `WindowOptions` is the reference implementation's as far as done: the
 size is the window's unless `useContentSize`, the window is frameless or
 lacks any of its controls, starts maximized or in full screen, on top,
-translucent. A window's content view is a container (as mygo's: WebKit docks the
+translucent. A window's content view is a container (as the reference implementation's: WebKit docks the
 inspector beside the web view, in its superview, and AppKit draws a
 broken title bar if that is the frame view), holding the page or the
 Metal view and, behind it, the material of `setVibrancy`
-(`NSVisualEffectView`, behind the window, active; mygo's material names).
+(`NSVisualEffectView`, behind the window, active; the reference implementation's material names).
 With a material, or `WindowOptions::$transparent` (the window not opaque,
 its background clear), the page draws no background and the Metal layer
 is not opaque and clears to transparent: the root of native UI paints the
-theme's background, as mygo's does, and a view taking it away
+theme's background, as the reference implementation's does, and a view taking it away
 (`$c->root->color = null`, where `Context::vibrancy()` says the material
-shows) shows what is behind. `setBackgroundColor` takes mygo's CSS colors
+shows) shows what is behind. `setBackgroundColor` takes the reference implementation's CSS colors
 or light-dark() (`Background`), the window's own and the page's under-page
 color, the appearance's on a theme change.
 `Window::invalidate` asks for a frame and `update($fn)` runs
-$fn first (mygo's Invalidate and Update); `Window::focused` and `byId`
+$fn first; `Window::focused` and `byId`
 find windows.
 
-`Window::flyout(FlyoutOptions)` is mygo's NewFlyout: a borderless,
+`Window::flyout(FlyoutOptions)` is the reference implementation's NewFlyout: a borderless,
 nonactivating `NSPanel` (MyPHPFlyout, the key window only when
 `focusable`, never the main one; it stays as the app is deactivated,
 transient, out of the window cycle) next to a rectangle of its parent's
 content (`anchor`, as `Context::bounds` gives it), or of a tray icon
 (`Tray::bounds`, at the menu bar's menu level). `Flyout::place` is
-mygo's platform placement, GTK's for popups: on each axis the flyout
+the reference implementation's platform placement, GTK's for popups: on each axis the flyout
 flips to the other side of the anchor or its other end where it does not
 fit and the flipped one does, then slides back into the work area (an
 `NSScreen`'s visible frame, `Native\Screens`, chosen by `workAreaFor`),
@@ -1536,7 +1540,7 @@ it, on an Escape its content leaves: one no control or `shortcut` took
 in a frame of native UI (`Runtime::$escape`, called after the build), or
 one the page's handlers did not `preventDefault` (the bridge posts
 `{t: "escape"}`). A flyout with `FlyoutOptions::$popover` shows its
-content view in an `NSPopover` (mygo's createPopover), through an
+content view in an `NSPopover`, through an
 `NSViewController`, from the parent's content view (not flipped: the
 anchor's y is turned) or the tray icon's button, on the edge its side
 names; AppKit draws the material and the arrow, flips the side where the
@@ -1555,7 +1559,7 @@ PNG bytes through `NSData dataWithBytes:length:` (a `const char*`
 argument takes the PHP string directly) into `NSImage`, template or not.
 
 `GlobalShortcut` goes through Carbon's `RegisterEventHotKey` (its own
-`FFI::cdef` against Carbon.framework in `Native\Carbon`), as mygo does:
+`FFI::cdef` against Carbon.framework in `Native\Carbon`), as the reference implementation does:
 no accessibility permission, and the handler installed with
 `InstallEventHandler` runs on the main thread inside NSApplication's
 loop, so a PHP closure can be the handler (held in a struct field, as
@@ -1592,7 +1596,7 @@ Window events come from `NSWindowDelegate` (one shared delegate, the
 window found by the notification's object): `windowShouldClose:` runs the
 'close' listeners with a `CloseEvent` whose `cancel()` keeps the window,
 the rest map one to one. `WindowOptions::$stateKey` keeps a `WindowState`
-(mygo's: the normal bounds in top-left screen points, maximized, full
+(the reference implementation's: the normal bounds in top-left screen points, maximized, full
 screen) in the `WindowStateStore` (`App::setWindowStateStore`, else
 `window-state.json` under `App::path(PathName::UserData)`): captured 0.3 s
 after the window last moved, resized or changed state, as zooming and
@@ -1610,16 +1614,16 @@ requests with curl this way and stays live while they are in flight.
 
 ## Draggable
 
-`Context::draggable($n, $offset, DraggableOptions)` is mygo's Draggable:
+`Context::draggable($n, $offset, DraggableOptions)` is the reference implementation's Draggable:
 the pointer moves a node from its place in the layout by an offset, [x,
 y], which the app holds (or the node keeps, `DragRec::$own`). The runtime
-keeps the left press (mygo's pressed state): the node it pressed, the
+keeps the left press: the node it pressed, the
 innermost under it last frame that takes the pointer (clickable,
 focusable, draggable, a field, a link or a slider), and its moves
 (`DragTrack`: the window's points from the press, `far` once
 `Runtime::DRAG_START` away, the velocity of its last 100 ms at the
 release, none after 50 ms still); a release is seen for one pass, as
-mygo forgets the input a pass handled. The press holds the node where it
+the reference implementation forgets the input a pass handled. The press holds the node where it
 shows (catching it moving), then it follows the pointer in its parent's
 axes (the inverse of the parent's last-frame world), past its bounds on
 `Motion::rubberband` as long as the parent, unless rigid; let go, it goes
@@ -1632,11 +1636,11 @@ node lifting as it is dragged stays under the pointer. The view stamps
 presses, releases and moves with NSEvent's timestamp, so the speed of a
 throw is the events', not the frames' that drain them.
 
-Values dragged within a window are mygo's dragdrop: `Context::drag($n,
+Values dragged within a window are the reference implementation's dragdrop: `Context::drag($n,
 $value)` makes a source, which a press moving `DRAG_START` points starts
 dragging (`Runtime::$valueDrag`); a press on a node inside it that only
 takes clicks, as a button, gives the press to the source once it moves
-(mygo's pressDragger), while fields, sliders and draggables keep it.
+(the reference implementation's pressDragger), while fields, sliders and draggables keep it.
 `drop($n, $type, $v)` and `dragOver` make a node take values of a type —
 a class or interface (instanceof) or one of PHP's types as
 `get_debug_type` names them — the innermost under the pointer taking it;
@@ -1644,9 +1648,9 @@ the release drops it there, which is no click, and Escape gives it up.
 `Painter::dragCopy` paints the source's node again under the pointer at
 three quarters' opacity, shifting its worlds; near the top or bottom
 edge of a scrolling container under the pointer, the content scrolls
-(mygo's dragScroll). Lists and grids keep their own reordering.
+(the reference implementation's dragScroll). Lists and grids keep their own reordering.
 
-Drags the system carries are mygo's data_drag and drop. `MyPHP\Transfer`
+Drags the system carries are the reference implementation's data_drag and drop. `MyPHP\Transfer`
 holds their data: a `Data` of `Item`s, each of `Representation`s by
 format (a MIME type), given as bytes or made lazily by a provider, at
 most once per snapshot, a failure kept; `materialize` reads the formats
@@ -1658,20 +1662,20 @@ release no click); its end calls `DragOptions::$done` once. A source
 also given `drag($n, $value)` offers that value to this process's typed
 targets (`drop`, `dragOver`) as it is. With no `preview`, its image is
 the source's visible part of the last frame at one pixel a point, at
-most 512 (mygo's dataPreview): `Metal::lastFrame` draws the last list
+most 512: `Metal::lastFrame` draws the last list
 again off screen, the ring keeping it, and reads it back. Escape, the
 source no longer built or the window closing cancel it.
 
-`MyPHP\DataDrag` is mygo's core dataSource: the one drag on, a random
+`MyPHP\DataDrag` is the reference implementation's core dataSource: the one drag on, a random
 session key that finds its value and data inside this process alone
 (`resolve`, for each drag over a window), the start after the input
 being handled (`App::later`), its end told once, an effect it did not
 allow an error. `Window::startDataDrag` starts one from the window's
 gesture. `Native\Drag` is darwin's surface_drag.go: one
 `NSPasteboardItem` an item, a provider giving its formats when a
-destination asks (`macType`: UTIs, the URI list in `dev.mygo.uri-list`
+destination asks (`macType`: UTIs, the URI list in `dev.the reference implementation.uri-list`
 with `public.url` beside it, a MIME type's `UTType` or
-`dev.mygo.mime.<hex>`) and the session's key; Escape posted to AppKit's
+`dev.the reference implementation.mime.<hex>`) and the session's key; Escape posted to AppKit's
 tracking loop cancels it. The view's `NSDraggingDestination` methods
 offer the pasteboard's types unread; once the content takes formats
 over the drop point (`Runtime::dataDragOver`: the innermost enabled node
@@ -1680,13 +1684,13 @@ by format and negotiated effect, the modifier's, else copy before move),
 the drop reads those, a Finder reference URL as its path's, and
 `dataDrop` materializes them. Files no node takes as data go to a node
 taking files (`droppedFiles`, `fileDragOver`), then to the window's
-`fileDrop` listeners (mygo's SurfaceEvent). The formats the targets take
+`fileDrop` listeners. The formats the targets take
 are told the view at the end of a frame when they changed
 (`setDropFormats`).
 
 ## Router
 
-`Router` is mygo's: a history of locations (an escaped path and a query,
+`Router` is the reference implementation's: a history of locations (an escaped path and a query,
 resolved against the page shown as links in web pages are, as Go's
 ResolveReference and path.Clean: `edit`, `../settings/`, `?tab=info`),
 the entry shown, at most `MAX_HISTORY`. `view($c, $fn)` builds the page
@@ -1696,7 +1700,7 @@ pages), so the nodes inside keep their ids; `Route::match` reads
 `{name}` and `{name...}` patterns and `Route::view` builds the pages of
 the rest of the path inside a layout, its view's state local to its box.
 State goes with its node: `Runtime::local` drops what was not built, as
-mygo's engine drops states, unless the router keeps the page it is in —
+the reference implementation's engine drops states, unless the router keeps the page it is in —
 the `KEPT_PAGES` entries nearest the one shown (`Runtime::keep`, by the
 page each node was last built in, `pageOf`), so going back finds a page
 as it was. A change during a build asks for another pass, from outside
@@ -1714,12 +1718,12 @@ buttons 3 and 4 (`Key::BACK`, `FORWARD`, from the view's
 focus, or the window's first. `Context::link` is focusable and goes to
 paths through the router whose page it is in; `backButton` and
 `forwardButton` are disabled (`Node::$disabled`) at the ends, and list
-the pages that way in a context menu (`Router::pagesToward`). mygo's
+the pages that way in a context menu (`Router::pagesToward`). the reference implementation's
 browser history (its js build) has no place here.
 
 ## Locale and formats
 
-mygo's locale model (locale.go) is `Locales`, behind `App::locale()`,
+the reference implementation's locale model (locale.go) is `Locales`, behind `App::locale()`,
 `setLocale()`, `setLanguages()`, `languages()`, `preferredLanguages()`,
 `region()`, `onLocaleChanged()` and `onRegionChanged()`: the one
 language the app shows, which MyPHP's controls and menus follow, and
@@ -1741,8 +1745,8 @@ and calls the listeners. Without a running app (the tests) the
 language is English, the preferred languages none and the region the
 zero one.
 
-`I18n` is mygo's package i18n, over ext-intl for what ICU knows and over
-mygo's CLDR tables for what ICU does not give PHP. Tags are normalized
+`I18n` is the reference implementation's package i18n, over ext-intl for what ICU knows and over
+the reference implementation's CLDR tables for what ICU does not give PHP. Tags are normalized
 (ICU canonicalizes language, script and region; extensions keep their
 BCP 47 form, as ICU would make them `@hours=h23` keywords; old codes
 iw, in, ji, jw, mo are the new ones; POSIX modifiers name scripts,
@@ -1753,41 +1757,41 @@ sibling under the same parent (en-GB for en-AU), then another region in
 the same likely script (nb and no one language), never another script.
 A language's likely script is the script ICU writes its name in, in
 itself ("српски" is Cyrl), for the few without a name of their own a
-table. `parent()` and `chain()` are mygo's parent.go over
-`Native\CldrTables` (CLDR 48.2.0, converted from mygo's tables.go by
+table. `parent()` and `chain()` are the reference implementation's parent.go over
+`Native\CldrTables` (CLDR 48.2.0, converted from the reference implementation's tables.go by
 `bin/cldr-tables`), as are the plural categories: the rules as PHP
-switches over `Operands` (mygo's, the last 18 digits plus 10^18 for
+switches over `Operands` (the reference implementation's, the last 18 digits plus 10^18 for
 longer numbers), checked against CLDR's samples and against ICU's
-categories of 250 languages (tests/i18n, mygo's testdata). PHP's intl has
+categories of 250 languages (tests/i18n, the reference implementation's testdata). PHP's intl has
 no PluralRules, which is why they are tables.
 
-Dates are `DateFormatter`: mygo's datePattern (a skeleton's hour letter
+Dates are `DateFormatter`: the reference implementation's datePattern (a skeleton's hour letter
 is an hour cycle, as V8 reads Intl's options; a style's pattern with
 another cycle is the best pattern of its skeleton in it) over
 IntlDatePatternGenerator and IntlDateFormatter, the narrow no-break
 spaces of CLDR's times written as spaces as V8 writes them. Numbers are
-`NumberFormatter`: mygo's writing of decimal strings (exact however many
+`NumberFormatter`: the reference implementation's writing of decimal strings (exact however many
 digits, rounding half up or half even, percents shifted, Indian groups,
 CLDR's minimumGroupingDigits read from ICU's bundles along the parents,
 as ICU's own NumberFormatter ignores it: es writes 1234) with ICU's
 patterns, symbols and digits. Formatters are kept by locale and options
-and what dates they wrote cached (1024 entries, as mygo's fmtCache),
+and what dates they wrote cached (1024 entries, as the reference implementation's fmtCache),
 since the controls write the same dates frame after frame.
 `Region::formatLocale($lang)` puts the language and the formats together
 as Apple's Locale.current does ("en-GB-u-fw-mon-hc-h23", zh-HK with German
 formats zh-Hant-DE; the pseudo locales' formats English);
-`Context::formats()` is mygo's: the system's region when it names an hour
+`Context::formats()` is the reference implementation's: the system's region when it names an hour
 cycle, else CLDR's for the language.
 
-`Message` is mygo's message.go and format.go: ICU MessageFormat parsed
+`Message` is the reference implementation's message.go and format.go: ICU MessageFormat parsed
 (apostrophe quoting, Pattern_Syntax names, plural offsets, exact cases,
 32 levels of nesting) into nodes and formatted with the plural rules of
 the language the message is in and the numbers and dates of the locale;
-mygo's fixtures (tests/i18n/messages.json), which its Go and TypeScript
+the reference implementation's fixtures (tests/i18n/messages.json), which its Go and TypeScript
 formatters check, pass. The pseudo locales en-XA and ar-XB transform
 the source language's messages (`Native\Pseudo`, Android's
 pseudolocalizer), and `Locales` shows them whatever the app is written
-in. `Catalog` is mygo's catalog.go: a directory of `<tag>.json` read a
+in. `Catalog` is the reference implementation's catalog.go: a directory of `<tag>.json` read a
 language at a time, the message of a locale along its chain, the best
 match of each catalog's languages, then the app's source, then the
 library's; a library's catalog (`Catalog::library`) looks first in the
@@ -1796,7 +1800,7 @@ arguments are kept per registry version. `I18n::register` adds an app's
 catalog, whose languages become `App::languages()` where the app sets
 none (`Locales::catalogsChanged` shows them at once).
 
-`L10n` is mygo's internal/l10n: MyPHP's own strings — the controls'
+`L10n` is the reference implementation's internal/l10n: MyPHP's own strings — the controls'
 (Search, Find, "3 of 12", No matches, Done…), the code editor's and the
 menu roles' — in `src/l10n/<tag>.json` (English the source with the
 translators' descriptions, zh-Hans and zh-Hant), a library's catalog of
@@ -1811,7 +1815,7 @@ Widgets"), and `App::relabelMenus` installs the bar again on a change.
 `examples/widgets` switches among English, 简体中文 and 繁體中文.
 
 An app's catalogs are myphp.json's `"i18n": {"dir": "locales", "source":
-"en"}`. `Native\I18nGen` is mygo's internal/i18ngen: it reads them with
+"en"}`. `Native\I18nGen` is the reference implementation's internal/i18ngen: it reads them with
 the lines of their keys (its own scanner of the top-level object, which
 json_decode cannot give, nor duplicate keys), checks them (messages that
 do not parse, keys, placeholders and their ARB types, the arguments of
@@ -1823,7 +1827,7 @@ per key in the language the app shows (`Locales::filesSelected(3)`) and
 `in($locale)` for another, which registers the catalog as the app
 requires the file; and, with "bindings", the TypeScript module next to
 the client (src/locales.ts), which carries the page formatter
-(`src/Native/i18n.ts`, mygo-runtime's i18n.ts reading
+(`src/Native/i18n.ts`, the reference runtime's i18n.ts reading
 `window.myphp.locale`) and the messages of every language, so that the
 first paint is in the right language. `myphp i18n check`, `myphp
 generate`, `myphp dev` (which writes them before each run, and takes
@@ -1832,13 +1836,13 @@ bundle a `<lang>.lproj` per language the app ships (Xcode's names:
 zh-Hans, zh-HK, pt-BR), `InfoPlist.strings` naming the app where the
 catalog does, and CFBundleDevelopmentRegion and CFBundleLocalizations,
 so that AppKit's own texts and System Settings follow the app's
-languages. tests/i18ngen_test.php checks mygo's golden catalog, its bad
+languages. tests/i18ngen_test.php checks the reference implementation's golden catalog, its bad
 catalogs and the command line; `bun test src/Native/i18n.test.ts` the
 page formatter, the same fixtures, and the module type-checked by tsc.
 
 ## Theme
 
-`UI\Theme` carries mygo's palette (background, surface and its hover and
+`UI\Theme` carries the reference implementation's palette (background, surface and its hover and
 pressed shades, border, text and muted text, accent with shades and its
 text, danger/warning/success, translucent selection and focus, radius,
 spacing, font size) with `light()` and `dark()` defaults. `App::theme()`
@@ -1853,9 +1857,9 @@ background and redraws. `App::setTheme` fixes one instead.
 
 ## Code editor
 
-mygo's `ui/editor` is in, as `MyPHP\UI\Editor`. The model below the
+the reference implementation's `ui/editor` is in, as `MyPHP\UI\Editor`. The model below the
 view: `Rope`, `RopeNode`, `RopeText` and `Summary`
-are mygo's `internal/rope`, text as a persistent AVL tree of chunks of up
+are the reference implementation's `internal/rope`, text as a persistent AVL tree of chunks of up
 to 4 KB whose nodes sum bytes, runes, UTF-16 units and newlines, so that
 an edit shares the tree with the text before it and a version is a
 pointer; `Diff`, `DiffCompact` and `Hunk` are `internal/diff`'s line
@@ -1903,7 +1907,7 @@ scroll bars, the gutter, and the `TextInputClient` methods), `EditorPaint`,
 `EditorBuild` and `EditorGitDiff`; `Finder`, `GoToLine`, `Completions`,
 `Hover` and `Gesture` are its parts' states, `DiffModel` and `GitDiff`
 the changes against `State::$diffBase` (`diffmodel.go`, `gitdiff.go`).
-Selections are values in mygo and objects here: what Go copied
+Selections are values in the reference implementation and objects here: what Go copied
 (`slices.Clone`) is cloned (`Editor::cloneSels`), and `primary()` gives a
 copy. The editor draws itself in a `Node::draw` closure and takes its
 input as it comes (Input path above); its find bar and go to line bar are
@@ -1917,7 +1921,7 @@ their replacements' `$1` and `${name}` expanded as Go's Expand does. Not
 ported: text in hovers is not selectable. The editor is a text field of
 many lines to assistive technology, named by `State::$label`, or as the
 side of a diff it shows, with its text and its newest selection
-(`accessibility`, mygo's).
+(`accessibility`, the reference implementation's).
 
 The diff viewer is `diffview.go`, `difflayout.go`, `diffside.go`,
 `diffparts.go` and `patch.go`: `DiffState` is the API (`view($c)` builds
@@ -1927,7 +1931,7 @@ one with the old text's deleted lines in blocks above where they were.
 pairs a hunk's lines by similarity and finds the words or characters that
 changed in them (`Diff::words`, `Diff::chars`, `HunkWords`), and reverts
 or keeps a hunk. `DiffSideView` is the `Decor` of a side: its colors
-(`Theme::diff`, mixed in Oklab as mygo's), its hidden lines and the
+(`Theme::diff`, mixed in Oklab as the reference implementation's), its hidden lines and the
 blocks that align the sides (fillers, annotations, separators, a patch's
 headers), which `Heights` places; the view lays the sides out in a
 `draw` closure before they paint, and builds again when that moved what
@@ -1942,7 +1946,7 @@ searches a copy with such bytes as \x1a, where Go reads U+FFFD.
 
 ## Markdown
 
-`MyPHP\UI\Markdown\Parser` is mygo's ui/markdown/parser: CommonMark
+`MyPHP\UI\Markdown\Parser` is the reference implementation's ui/markdown/parser: CommonMark
 0.31.2, with the extensions `Extensions` names (GitHub's tables, task
 lists, strikethrough and autolinks; footnotes; math between `$$`, `\[ \]`
 and `\( \)`, and single dollars with `DOLLAR_MATH`). All the spec's
@@ -1965,7 +1969,7 @@ line that could still turn into something else waits. PHP copies a
 substring where Go slices one: a text node merged into keeps only its
 offsets until its text is asked for, or long runs would be quadratic.
 
-`Markdown::view` and `Markdown::stream` are mygo's markdown.View and
+`Markdown::view` and `Markdown::stream` are the reference implementation's markdown.View and
 Stream (`MyPHP\UI\Markdown`): a column whose state (`ViewState`, kept by
 the runtime as the column's local) holds the `Document`, set to the text
 each frame, the resolved `Theme`, the paragraphs' spans by block
@@ -1985,7 +1989,7 @@ Markdown, its context menu's or Shift+Cmd+C, the source between the
 selection's ends with the syntax cut there completed; each paragraph
 notes where its runes come from in the source (`Para::$marks`).
 
-The box model this needed is mygo's: `padding()` takes one to four
+The box model this needed is the reference implementation's: `padding()` takes one to four
 sides, `margin()` four with `Node::AUTO` for an automatic margin,
 `borderWidth()` and `borderColor()` a border inside the edges, which the
 content sits inside of, `background()` a fill with its own opacity,
@@ -1999,9 +2003,9 @@ room and places itself in it.
 
 ## Rich text
 
-`MyPHP\UI\RichText` is mygo's ui/richtext. A `Text` is a value: a rope
+`MyPHP\UI\RichText` is the reference implementation's ui/richtext. A `Text` is a value: a rope
 of its runes (the code editor's `Rope`) and a persistent sequence of its
-paragraphs (`Seq`, an AVL tree of leaves of 32, as mygo's seq), aligned
+paragraphs (`Seq`, an AVL tree of leaves of 32, as the reference implementation's seq), aligned
 with the rope's lines; each paragraph (`RichPara`) has an identity, a
 `ParagraphStyle` and runs of `Attributes` as `[runes, attributes]`,
 its last run its newline (or the text's end), whose attributes are
@@ -2014,7 +2018,7 @@ steps of undo (`UndoStep`: the texts before and after, the selections,
 the region changed), with a log of changes (`Change`) for the editor to
 lay out only what changed; `Edit` changes it as one step, its offsets
 following the edit's own changes. The commands of a toolbar or a
-Format menu are `DocumentCommands`. The codecs are mygo's: Markdown
+Format menu are `DocumentCommands`. The codecs are the reference implementation's: Markdown
 written by `MarkdownWriter` (marks as HTML where their delimiters
 cannot flank, checked by reading the result back) and read by
 `MarkdownReader` over the Markdown parser; HTML written by `HtmlWriter`
@@ -2022,7 +2026,7 @@ and read by `HtmlBuilder` over a small tree builder of its own
 (`HtmlNode`); RTF read by `RtfReader`; and JSON, the clipboard's own
 format (`Clip`), which pastes the last copy of this process whole.
 
-`RichText::editor` is mygo's richtext.Editor: a focusable column whose
+`RichText::editor` is the reference implementation's richtext.Editor: a focusable column whose
 local state, a `View`, follows its document each frame (`sync`, through
 the document's log of changes, so that a keystroke lays out again only
 its paragraph), lays out only the paragraphs in view (a `ParaView` each,
@@ -2041,11 +2045,11 @@ HTML and plain text; Paste reads the richest of those, RTF and Markdown
 
 ## Terminal
 
-`MyPHP\Plugins\Terminal` is mygo's plugins/terminal. The emulator is
-libghostty-vt, the very build mygo's release carries
-(`mygo-plugin.json`, copied: names, URLs and SHA-256s), found as mygo
-finds it (`Plugins\NativeLibrary`: `$MYGO_GHOSTTY_VT`, the bundle's Resources, next to
-`PHP_BINARY`, then `<cache>/mygo/natives/<sha256>/`, downloaded there
+`MyPHP\Plugins\Terminal` is the reference implementation's plugins/terminal. The emulator is
+libghostty-vt, the very build the reference implementation's release carries
+(`myphp-plugin.json`, copied: names, URLs and SHA-256s), found as the reference implementation
+finds it (`Plugins\NativeLibrary`: `$MYPHP_GHOSTTY_VT`, the bundle's Resources, next to
+`PHP_BINARY`, then `<cache>/myphp/natives/<sha256>/`, downloaded there
 once and checked), and bound through one `FFI::cdef` (`Vt\Lib`) whose
 layouts are checked against the library's own JSON description of its
 types before anything is called; packed cells are read by the bit fields
@@ -2056,7 +2060,7 @@ alive while the terminal lives. The pseudo-terminal is libc's
 PHP running AppKit, so `proc_open` starts `Pty/spawn.php` in a PHP of its
 own, with the slave as its stdio, which calls `setsid`, makes the slave
 its controlling terminal (`TIOCSCTTY`), closes the other descriptors and
-`execve`s the program through FFI. PHP has one thread where mygo has a
+`execve`s the program through FFI. PHP has one thread where the reference implementation has a
 reader and a writer goroutine: the terminal polls the master, non
 blocking, on the run loop (`Terminal::poll`, through `App::after`, every
 4 ms while output flows or input waits, backing off to 50 ms when quiet;
@@ -2079,17 +2083,17 @@ paste could read.
 
 ## SQLite
 
-`MyPHP\Plugins\Sqlite` is mygo's plugins/sqlite from PHP: the very
-library mygo's release carries (SQLite's amalgamation and mygo's shim,
+`MyPHP\Plugins\Sqlite` is the reference implementation's plugins/sqlite from PHP: the very
+library the reference implementation's release carries (SQLite's amalgamation and the reference implementation's shim,
 `native/sqlite.c`), found by `Plugins\NativeLibrary` as the terminal's is
-(`$MYGO_SQLITE_LIBRARY`, the app's Resources, beside the executable, the
+(`$MYPHP_SQLITE_LIBRARY`, the app's Resources, beside the executable, the
 cache) and bound by one `FFI::cdef` (`Sqlite\Lib`), which checks the
 shim's ABI version and that SQLite is threadsafe. The shim's functions
-for doubles as bits are mygo's way around purego's registers; FFI passes
+for doubles as bits are the reference implementation's way around purego's registers; FFI passes
 doubles, so `sqlite3_bind_double` and `sqlite3_column_double` are called
 as they are. Each call is an operation of the shim (its busy handler,
 timed by `OpenOptions::$busyTimeout`, and its authorizer, which denies
-transaction control and ATTACH in the user's SQL while `mygo_sqlite_
+transaction control and ATTACH in the user's SQL while `myphp_sqlite_
 prepare` compiles it); SQL is compiled whole, the tail after the first
 statement too, before anything runs, so "one statement; another" never
 runs half. The tail is found by its address: the out pointer is an
@@ -2098,12 +2102,12 @@ a `void*` slot. PHP's strings are bytes, so TEXT is a string that must be
 UTF-8 and a BLOB is a `Blob`, in and out. There are no contexts: an
 operation runs to its end on the main thread, and nothing cancels it.
 
-Plugins are PHP, as mygo's are Go: `App::use(Plugin)` (mygo's Use) checks
+Plugins are PHP, as the reference implementation's are Go: `App::use(Plugin)` checks
 the name, binds the plugin's service as `plugin:<name>` (`Ipc::usePlugin`)
 and runs its setup; the app's generated TypeScript leaves plugin services
 out, as each plugin ships its page side as a TypeScript client of its own
 over `window.myphp.call` (`client/index.ts`, with its `bun test`). A call
-to a plugin not used says so (mygo's notBound). mygo hands bound methods a
+to a plugin not used says so. the reference implementation hands bound methods a
 `context.Context` that tells the calling page and is canceled as the page
 navigates or its window closes; here a parameter typed `CallContext` gets
 the window's context of its page in that place (`Ipc::arguments`, which
@@ -2116,7 +2120,7 @@ methods are lowercase, as PHP's (`plugin:sqlite.open`), and its shutdown,
 which `App::onQuit` runs, is private, out of the pages' reach.
 
 A bound method waiting for something, as a response from the network,
-cannot block the main thread as mygo's goroutines do: a streaming
+cannot block the main thread as the reference implementation's goroutines do: a streaming
 generator yields `Channel::wait($seconds)`, which sends nothing and has
 `Ipc::pump` go on that much later (`App::after`), the run loop turning
 meanwhile. The fetch plugin is such a generator around libcurl, the
@@ -2132,14 +2136,14 @@ a 64-bit integer, libcurl's long and curl_off_t; a scalar CData does not
 encoding, redirects followed to 20 or returned (`manual`) or refused
 (`error`), the head of the final response told by its blank line. The
 plugins' clients are tested over the real `bridge.js`
-(`src/Plugins/fake-myphp.ts`, mygo's fake-go.ts) with `bun test`.
+(`src/Plugins/fake-myphp.ts`, the reference implementation's fake-go.ts) with `bun test`.
 
 The WebSocket plugin (`Plugins\WebSocket`) has libcurl only connect
 (`CONNECT_ONLY`, with TLS for wss and through a proxy by a tunnel) and
 keeps the handle in its multi handle, without which `curl_easy_send` and
 `curl_easy_recv` fail (CURLE_UNSUPPORTED_PROTOCOL). The opening handshake
 is written and read over them by the plugin, as Go's client writes it,
-and the frames are mygo's conn.go over a non-blocking `Transport`:
+and the frames are the reference implementation's conn.go over a non-blocking `Transport`:
 `Conn::readMessage()` returns a message once its frames have all arrived,
 and frames written wait in a buffer the transport takes as it can.
 `connect` is a generator streaming the events, polling every 1 ms while
@@ -2153,8 +2157,8 @@ same `Conn` as a server over a PHP stream (`StreamTransport`).
 
 ## File watches
 
-`App::watchFiles` is mygo's WatchFiles on the main thread. The scan
-(`Native\FileWatch\Scan`, mygo's watch_scan.go line for line) keeps what
+`App::watchFiles` is the reference implementation's WatchFiles on the main thread. The scan
+(`Native\FileWatch\Scan`, the reference implementation's watch_scan.go line for line) keeps what
 it saw of the tree, by slash-separated path, and the targets it enrolled
 in the backend; a notice only says where something changed, so an update
 lists or stats those places again and the events are the differences
@@ -2171,7 +2175,7 @@ backing off to 100 ms.
 The backends (`Native\FileWatch\Backend`) are the system's through FFI,
 and watch directories only: a file target is `Unsupported`, and the scan
 enrolls no more files, which the watch of their directory names. On macOS
-FSEvents (`FsEvents`, mygo's darwin fseWatch): one stream per directory
+FSEvents (`FsEvents`, the reference implementation's darwin fseWatch): one stream per directory
 target, covering the tree beneath it, so a recursive watch is the root's
 one subtree target and takes no descriptor per entry; scheduled on the
 run loop in a mode of its own, which `poll()` runs, so its callback comes
@@ -2180,7 +2184,7 @@ on the main thread and only then. Its flags map to notices in the pure
 where the tests run, inotify, an instance per watch, read without
 blocking, each target checked against the scan's stat so that a
 replacement racing the enrollment is not watched. On Windows
-ReadDirectoryChangesW (`DirectoryChanges`, mygo's windows watch.go): a
+ReadDirectoryChangesW (`DirectoryChanges`, the reference implementation's windows watch.go): a
 handle per directory target, opened to share deletes and not to follow
 reparse points, its I/O completing on one completion port `poll()`
 waits on; a recursive watch is the root's one subtree target, as Windows
@@ -2198,7 +2202,7 @@ doesn't give, so that not found and permission denied are told apart as
 Go's errors are; on Windows the Win32 error of GetFileAttributesW, as the
 errno of the same meaning. PHP keeps array keys like "42" as integers, so the scan
 reads keys back as strings. The tests send notices through a fake backend
-(`Backends::$fake`, mygo's fake.FileWatch), then use the system's.
+(`Backends::$fake`, the reference implementation's fake.FileWatch), then use the system's.
 
 The watch plugin (`Plugins\Watch`) maps the names pages use to roots
 checked at setup (symlinks resolved, every component an ordinary
@@ -2208,12 +2212,12 @@ page (its `CallContext`) until the page goes away.
 
 ## Updates
 
-`Updater` is mygo's: `myphp build` with myphp.json's `updates` writes the
+`Updater` is the reference implementation's: `myphp build` with myphp.json's `updates` writes the
 manifest's URL and the public key into Info.plist (`MyPHPUpdateFeed`,
-`MyPHPUpdateKey`, where mygo's `-ldflags -X` put them), signs a gzip'd tar
+`MyPHPUpdateKey`, where the reference implementation's `-ldflags -X` put them), signs a gzip'd tar
 of the bundle and writes `update-<target>.json`; the app checks the feed,
 downloads the archive or the delta of its version, checks its size and
-signature, and renames the new bundle into place (`Native\Update`, mygo's
+signature, and renames the new bundle into place (`Native\Update`, the reference implementation's
 internal/update line for line, and `Native\Update\Publish` the build's
 side, which bin/myphp calls). Nothing needs an extension the static build
 lacks: Ed25519 is TweetNaCl's arithmetic in PHP (16 limbs of 16 bits in
@@ -2225,10 +2229,10 @@ Go writes them, and extracted as it is inflated. The requests are
 libcurl's (`Native\Curl`, which the fetch and WebSocket plugins share),
 HTTPS only but for the loopback interface. bsdiff's suffix array in PHP
 takes about 3 s and 70 MB a MB of the old file, so deltas patch files of
-up to 32 MiB (mygo's 256 MiB) and include larger ones whole; applying a
+up to 32 MiB and include larger ones whole; applying a
 patch streams it.
 
-Waiting is a fiber's, as mygo's is a goroutine's: `App::go($fn)` runs
+Waiting is a fiber's, as the reference implementation's is a goroutine's: `App::go($fn)` runs
 `$fn` in a `Fiber`, and `Native\Fibers::sleep()` inside one schedules its
 resumption with `App::after` and suspends it, so a download in the
 background lets the app run; outside a fiber the wait turns the run loop
@@ -2236,15 +2240,15 @@ background lets the app run; outside a fiber the wait turns the run loop
 loop fibers wait in a queue `Fibers::drain()` runs (the tests).
 `App::relaunch()` quits and, after the quit's `onQuit`, starts the
 bundle's executable again; under `myphp dev` the app exits with 75 and
-dev starts it again, as mygo dev does.
+dev starts it again, as the reference implementation dev does.
 
-The updater plugin (`Plugins\Updater`) is mygo's on top: `Checker` keeps
+The updater plugin (`Plugins\Updater`) is the reference implementation's on top: `Checker` keeps
 the user's choices in updater.json and arms the next automatic check with
 `App::after` (a generation number cancels a timer, which `App::after`
 cannot), again on `Power::onResume` as timers stop while the Mac sleeps; a
 check is a `Session` in a fiber (`App::go`), whose waits for the user's
-answer and for the network suspend it, the flow of mygo's `run` line for
-line. The window is mygo's page.html over the myphp bridge: `watch`
+answer and for the network suspend it, the flow of the reference implementation's `run` line for
+line. The window is the reference implementation's page.html over the myphp bridge: `watch`
 streams the session's views (a generator that polls the session's change
 count), `fit` and `respond` answer it, and only the session's window may
 call them (its `CallContext`). Links of the release notes open in the
@@ -2253,12 +2257,12 @@ on every page's web view that asks the window about navigations of the
 main frame the app did not start (the loads of `WindowOptions`' html and
 url pass). The tests drive the fibers with `Fibers::runUntil`; mind that
 an arrow function captures by value, so a flag a waiting fiber polls is
-read through a `function () use (&$flag)`. The texts are mygo's
+read through a `function () use (&$flag)`. The texts are the reference implementation's
 translations, converted to sprintf's numbered arguments (`%1$s` for Go's
 `%[1]s`).
 
 The same window in native UI (`Plugins\Updater\Native`) builds the
-session's view each frame, as mygo's native/window.go: `Session::set`
+session's view each frame, as the reference implementation's native/window.go: `Session::set`
 invalidates the session's window (nothing for a page, which watches the
 change count), and the window asks for the size its content needs one
 frame after a layout of the same view at the same size, measured with
@@ -2271,7 +2275,7 @@ the script of their first letter.
 
 ## Games
 
-The game plugin (`Plugins\Game`) is mygo's: `Game::view()` is a focusable
+The game plugin (`Plugins\Game`) is the reference implementation's: `Game::view()` is a focusable
 node that takes its input as it comes (`handleInput`) into an `Input`, and
 in its draw closure, which the painter runs every frame it shows, makes a
 `Painter` over the display list, asks for the next frame
@@ -2292,10 +2296,10 @@ the runner's.
 
 ## App services
 
-mygo's smaller services, ported one by one. Deep links and files reach
+the reference implementation's smaller services, ported one by one. Deep links and files reach
 `App::onOpenURL`/`onOpenFile` from the app delegate's
 `application:openURLs:` (file URLs are files), and from the command line
-of the launch (after the whenReady callbacks, as mygo) and of second
+of the launch (after the whenReady callbacks, as the reference implementation) and of second
 instances; what the app handles is what the bundle's Info.plist declares
 (`CFBundleURLTypes`, `CFBundleDocumentTypes`, which `myphp build` writes
 from myphp.json's `urlSchemes` and `fileAssociations`), read with a small
@@ -2318,14 +2322,14 @@ path, a second at most. The clipboard's providers are the pasteboard's
 representation, and quitting flushes it. Cookies are the default data
 store's `WKHTTPCookieStore`, whose handlers come on the main thread; each
 call waits for its handler with `App::wait`. Find in page is
-`window.__myphp.find` of bridge.js (mygo's find.ts: the CSS Custom
+`window.__myphp.find` of bridge.js (the reference implementation's find.ts: the CSS Custom
 Highlight API), `printToPDF` an `NSPrintOperation` saving to a temporary
 file, as a sheet of the window, its end heard by a delegate of its own;
 downloads are `WKDownload`s whose delegate is the navigation delegate.
 
 ## Documents
 
-mygo's documents (`Documents`, `Document`, `Native\Docs`), without its
+the reference implementation's documents (`Documents`, `Document`, `Native\Docs`), without its
 goroutines: everything runs on the main thread, so the content needs no
 lock and a write captures it and its change number at once; an edit made
 while `write` runs (the app's closure) stays unsaved because the change
@@ -2392,7 +2396,7 @@ before those that show them), renders each list into a texture of the
 canvas's size, cleared to transparent, through a pipeline of the quad
 shader that writes RGBA with alpha kept premultiplied (source alpha ONE),
 as the atlas holds images, then blits it to its place: a pass may not
-sample the texture it renders into. Charts (`UI\Chart`) are mygo's: d3's
+sample the texture it renders into. Charts (`UI\Chart`) are the reference implementation's: d3's
 tick spacing exactly (`Ticks`), bands, time ticks on round times of the
 times' zone, marks placed in percentages of the plot's area
 (`Node::leftPercent`…, an absolute node against its parent's content box,
@@ -2444,14 +2448,14 @@ content.
 
 ## Audio
 
-`MyPHP\Audio` mixes in PHP, as mygo mixes in Go, but on the main thread:
+`MyPHP\Audio` mixes in PHP, as the reference implementation mixes in Go, but on the main thread:
 the system's audio thread cannot call into PHP. The Audio Queue
 (`Native\AudioQueue`) is made with the main run loop and its common
 modes (`AudioQueueNewOutput`'s run loop arguments), so that its callback,
 a PHP closure through FFI, runs there, menus and live resizing included;
 each callback asks `Output::render` for 1024 frames, which decodes a
-little of each stream first (`Stream::fillAll`, what mygo's decoding
-goroutines do), mixes (`Mixer`, the voices of mygo's mixer.go: a
+little of each stream first (`Stream::fillAll`, what the reference implementation's decoding
+goroutines do), mixes (`Mixer`, the voices of the reference implementation's mixer.go: a
 Catmull-Rom resampler, gains as a 2×2 matrix ramping over 5 ms) and
 packs them as 32-bit floats into the buffer. Four buffers keep about 85
 ms ahead, which is what a busy frame of the main thread may take before
@@ -2471,11 +2475,11 @@ about 360 ms here, and matches libvorbis to within 1e-4.
 
 ## Flex layout and element styles
 
-`Layout::arrangeFlex` is CSS flexbox as mygo's `flexLayout`, inside
+`Layout::arrangeFlex` is CSS flexbox as the reference implementation's `flexLayout`, inside
 myphp's measures (`mw`, `mh` and `minMw` hold the margins; the sizes
 `arrange` takes do too): each child's basis, least and largest size
 along the axis, `flexible()` growing or shrinking them with freezing
-(mygo's `resolveFlexible`), automatic margins before `justifyOffsets`'s
+(the reference implementation's `resolveFlexible`), automatic margins before `justifyOffsets`'s
 spaces, then each child across. A wrapping row lays lines out with
 `arrangeRow` and shares the free height by `alignContent`. Absolute
 children go last (`arrangeAbsolute`), in the padding box by their
@@ -2492,7 +2496,7 @@ and their color, solid or dashed, filled with a color, a gradient in
 sRGB or Oklab along any line, or stripes) and a box shadow (15: outside,
 the shape blurred, Evan Wallace's erf along x and four samples along y,
 cut out under the box casting it; inside, the padding box less the hole,
-blurred), mygo's shader ported to points with coverage in pixels.
+blurred), the reference implementation's shader ported to points with coverage in pixels.
 `Painter::node` keeps the old one-slot quads where a node has neither,
 so the lists the tests read stay as they were. Invisible nodes are
 recorded as inert and not shown; a pass-through node is never under the
@@ -2501,7 +2505,7 @@ pointer; a disabled container passes `isDisabled` to what is built in it.
 ## Widgets and context (v1.08)
 
 Actions (`Node::onClick` and the others) are noted while a pass builds
-and run after it, changes and submissions first, as mygo's
+and run after it, changes and submissions first, as the reference implementation's
 `runNoticeActions` and `runActions`: one that runs makes the frame build
 again, as a click consumed does. Handles and fields bound to the focus
 (`focusBind`) apply after the build too, before the actions: a request
@@ -2514,21 +2518,21 @@ app's (`toastViewportBase`) builds them once a pass. A tip of the app's
 own (`tooltipBase`) is a tip of empty text: the runtime decides it after
 the build as for others, and asks for the frame that builds it, which
 the painter's own tips leave. Sliders map the pointer across their
-content box, inside their padding, as mygo's: the theme's is padded by
+content box, inside their padding, as the reference implementation's: the theme's is padded by
 half its knob. The gradient fill and stroke of a path paint its mask
 from the glyph atlas as a box quad flagged 8, its gradient in the box's
 second slot.
 
 ## App, page, menus and web views (v1.09)
 
-The quit is mygo's sequence: `applicationShouldTerminate:` asks
+The quit is the reference implementation's sequence: `applicationShouldTerminate:` asks
 `App::shouldQuit`, which runs the onBeforeQuit listeners, closes each
 window as the user would (its 'close' listeners may keep it, and then the
 app), then the onWillQuit listeners; while it closes them
 `App::quitting()` is true, and documents leave the closing alone, as the
 quit took care of them. The last window closing calls
 `App::lastWindowClosed`: the onWindowAllClosed listeners, or without any,
-a quit (documents' apps register one, as mygo's do).
+a quit (documents' apps register one, as the reference implementation's do).
 
 The page runtime keeps what PHP tells it: the preferences (`Theme`, as
 `ThemePreferences` encodes them) in `window.myphp.preferences` and the
@@ -2541,7 +2545,7 @@ which a Content Security Policy allows. A press on an element whose
 `--app-region` (or `-webkit-app-region`) is drag posts `drag`, and the
 window moves with the web view's last mouseDown (`Native\WebView::lastDown`,
 as the message comes after the event); a double click posts `dblclick`.
-`Page::eval` is mygo's: `callAsyncJavaScript` (macOS 11) of the code as an
+`Page::eval` is the reference implementation's: `callAsyncJavaScript` (macOS 11) of the code as an
 expression, awaited and JSON-encoded; a SyntaxError means it is no
 expression, and it runs as an async function's body, nothing having run
 twice. The JavaScript panels (alert, confirm, prompt, a file input) are
@@ -2576,7 +2580,7 @@ sRGB bitmap of the size asked for and encoded as PNG.
 
 ## Accessibility
 
-VoiceOver reads native content as mygo's does (`ui/access.go`,
+VoiceOver reads native content as the reference implementation's does (`ui/access.go`,
 `internal/darwin/access.go`). Once AppKit first asks the window's view for
 its children, the view pushes `['accessOn']`, and from then on each frame
 describes itself (`RuntimeAccess`, a trait of `Runtime`): an `AccessTree`
@@ -2588,11 +2592,11 @@ it does: a field is a text field, a text a text, a button or a node that
 is focusable and asked whether it was clicked (`Runtime::clicked` notes
 it) a button, a scroll container a scroll area, a labeled or focusable
 node a group. Controls are named by their text (`Runtime::innerText`),
-or `Node::label`; the states and values of mygo's (`checked`, `expanded`,
+or `Node::label`; the states and values of the reference implementation's (`checked`, `expanded`,
 `range`, `level`, `value`, `activeDescendant`, `nameFrom`, a tooltip as
 the description) are `Node`'s fields and methods. What is behind a modal
 is inert (not `reachable`). A list's rows are nodes of their own around
-the list's children that each row built (`Node::$rowStarts`), as mygo
+the list's children that each row built (`Node::$rowStarts`), as the reference implementation
 builds each row in a box: "row 5 of 10,000" from their index and the
 count, built or not, chosen by focusing them; a table's rows are `ROW`s
 of `CELL`s, a grid's items its list's items. Actions come back as
@@ -2607,7 +2611,7 @@ in the window.
 
 ## Animation
 
-Values that move are mygo's motion.go, as `Context` methods taking the
+Values that move are the reference implementation's motion.go, as `Context` methods taking the
 node they belong to (`ContextMotion`): `animate`, `animateWith`,
 `animateTo` (an `Animation`: a curve of `$duration` seconds along an
 `Easing`, or a spring, `SpringOptions` by duration and bounce as SwiftUI's
@@ -2626,14 +2630,14 @@ takes over from where the value is, with its velocity. A value moving asks
 for the next frame (`Runtime::animate`).
 
 Time is `Runtime::$now`, in nanoseconds, read once a frame from
-`Runtime::$clock` (hrtime's when null; tests set it, as mygo's clock);
+`Runtime::$clock` (hrtime's when null; tests set it, as the reference implementation's clock);
 `Runtime::$frameNumber` counts frames, for `arrived`. While the desktop
 asks for less motion (Reduce Motion: `App::reduceMotion`, read from
 `NSWorkspace` and again on its display options notification), values go to
 their targets at once and sequences finish, but colors still change
 smoothly; `disableAnimations` makes even colors jump, for one frame.
 
-A `Timeline` (`Context::timeline($node, $key, TimelineOptions)`, mygo's
+A `Timeline` (`Context::timeline($node, $key, TimelineOptions)`, the reference implementation's
 timeline.go) plays several `Tween`s along one playhead: each `tween()`
 returns the value it shows in this frame, placed after the one before it,
 with it, at a time or at a `label()` (`Placement`, as GSAP's position
@@ -2649,18 +2653,18 @@ progress and pause still put and hold it. The options apply in the pass
 they are given in (`Runtime::$pass`), so a button that plays it over shows
 that in the frame it is clicked in.
 
-`Context::transition($node, ElementTransition)` is mygo's transition.go:
+`Context::transition($node, ElementTransition)` is the reference implementation's transition.go:
 a node moves and resizes from where the last frame showed it to where the
 layout puts it (its place in its parent, its size, its background and
 border colors, as `position`, `size` and `colors` choose; 200 ms easing
 out, or an `Animation`, a spring keeping its velocity, a delay
 staggering), comes in from an `enter` and goes to an `exit`
-(`TransitionMotion`, mygo's Motion: moved, faded, collapsed along its
+(`TransitionMotion`, the reference implementation's Motion: moved, faded, collapsed along its
 parent's direction, scaled and turned), and a node of a `match` comes from
 where the node sharing it showed the frame before, laid out at each size
 on the way, in its colors. `RuntimeTransition` runs after the frame's
 layout and before it is recorded, parents first, with boxes relative to
-the parent's, as mygo's: a node moves with what is inside it
+the parent's, as the reference implementation's: a node moves with what is inside it
 (`shiftTree`), resizes by laying its children out at the size it shows
 (`Layout::arrange`), collapses by cutting them off (`Node::clip`), fades
 by its opacity and turns by its transform. A node gone with an exit leaves
@@ -2676,15 +2680,15 @@ fades in place; `disableAnimations` shows the frame at once.
 theme's own, no `borderColor`, changes at once, as the color it is known
 here only when painted.
 
-`Node::animatePose(Pose, Animation)` is mygo's pose.go: a node moved,
+`Node::animatePose(Pose, Animation)` is the reference implementation's pose.go: a node moved,
 scaled, turned and faded after its own transform; `Runtime::record`
 heads its five channels for the pose asked and sets where it shows (the
 pose's map, `Node::$poseM`, before the transform in `transformAt`, and
 its fade, which its opacity is times), so the pointer follows it as it
-follows transforms. mygo moves poses in frames that only paint; frames
+follows transforms. the reference implementation moves poses in frames that only paint; frames
 here always build, so a pose moving asks for the next one as any value
 does. With less motion it moves at once and only fades smoothly.
-`Node::contentTransition(ContentTransition)` is mygo's content.go: as a
+`Node::contentTransition(ContentTransition)` is the reference implementation's content.go: as a
 text, an icon or a picture changes, the old fades out as the new fades
 in, an icon shrinking away as the new grows in (its old draw closure, in
 the node's box), and numeric text on one line rolls the characters that
@@ -2692,7 +2696,7 @@ change between those it shares at its start and end, which stay, the end
 sliding to where it goes, each band its own clip (`ContentState`, kept
 from paint to paint in `Runtime::contentStep`).
 
-The widgets move as mygo's: a switch's knob over 140 ms, a slider's knob
+The widgets move as the reference implementation's: a switch's knob over 140 ms, a slider's knob
 growing into a lens over 150 ms as it is held (a range slider's and a
 color picker's channels too), a collapsible's and an accordion's arrows
 turning and their panels growing into view over 200 ms (`Node::clipY`
@@ -2726,14 +2730,14 @@ stream; `dlopen` only touches system frameworks, so nothing needs to be
 on disk. `DirectoryIterator` returned nothing on the container's mount
 during testing while `scandir` worked, so the CLI walks with `scandir`.
 
-Plugins with native libraries say so as mygo's do, in a
-`mygo-plugin.json` next to their sources (`src/Plugins/<Name>/`), the
-same file as mygo's: a build per platform, its URL and SHA-256. `myphp
+Plugins with native libraries say so as the reference implementation's do, in a
+`myphp-plugin.json` next to their sources (`src/Plugins/<Name>/`), the
+same file as the reference implementation's: a build per platform, its URL and SHA-256. `myphp
 build` puts those of the plugins the app uses at the top of
 `Contents/Resources` (`natives()`), downloaded with curl into
-`~/Library/Caches/mygo/natives/<sha256>/` once and checked there, the
-cache mygo's CLI and the plugins share; a plugin is used when the app's
-PHP files name its namespace, where mygo asks `go list -deps`. The
+`~/Library/Caches/myphp/natives/<sha256>/` once and checked there, the
+cache the reference implementation's CLI and the plugins share; a plugin is used when the app's
+PHP files name its namespace, where the reference implementation asks `go list -deps`. The
 plugins find the library there first (`Plugins\NativeLibrary`: the bundle's
 Resources from the framework's path, or from `Phar::running()` in a
 static app) and never download it inside an app. A static app's
@@ -2756,13 +2760,13 @@ after a range slider the high knob's id, and Tab skipped the knob.
 Focus and overlays: as an overlay opens (a node placed at the root with
 `at()`, or one that `block`s) the runtime notes who had the focus, and
 when the overlay is gone with the focus inside it, gives the focus back
-to that node if it is still built — mygo's openers and restoreFocus: a
+to that node if it is still built — the reference implementation's openers and restoreFocus: a
 calendar closed by Escape leaves the date input focused, so Tab goes on
 from there.
 
 A node given a size of its own (`size()`, a `Node` built with a width or
 height) keeps it across a container that stretches its children (a
-column's width, a row's height), as mygo keeps an explicit Width or
+column's width, a row's height), as the reference implementation keeps an explicit Width or
 Height; only nodes with no size of their own across are stretched.
 
 Tests: `php tests/run.php` runs the `*_test.php` files in `tests/` with
@@ -2821,7 +2825,7 @@ sweeps by age and stays near 300–2000 lines). What that run also showed
 was memory climbing 2 MB a second: `ListState` kept every measured row
 height in a PHP array (some 32 bytes a row, a million rows scrolled
 through would be 32 MB). It now keeps the first height measured as the
-default, a bit per row measured (mygo's blocks keep a float32 a row;
+default, a bit per row measured (the reference implementation's blocks keep a float32 a row;
 a million rows are 125 KB here) and an entry only for rows of another
 height, so a list of rows all one height stores nothing per row;
 `forgetHeights()` drops them when the rows change under the list.
@@ -2838,7 +2842,7 @@ and the nodes with local state.
 
 ## The examples and what they needed (v1.11)
 
-mygo's examples are ported one for one; what they used that myphp lacked
+the reference implementation's examples are ported one for one; what they used that myphp lacked
 came with them.
 
 - **A tint in the radius slot.** An image quad's 16 floats are all taken
@@ -2893,7 +2897,7 @@ came with them.
   the resources' names, modes, sizes and times, the icon, the Info.plist)
   is the running one's does not relaunch: "No change". A build that fails
   (`Failure`, which `fail()` throws and main prints) leaves the running app.
-- **Stopping the app.** SIGTERM, then SIGKILL after 3 seconds, as mygo's
+- **Stopping the app.** SIGTERM, then SIGKILL after 3 seconds, as the reference implementation's
   dev; the app takes SIGINT and SIGTERM as Quit through `Native\Signals`:
   `sigaction` sets them to SIG_IGN (signals the parent ignored stay so)
   and a `DISPATCH_SOURCE_TYPE_SIGNAL` source on the main queue calls a
@@ -2917,13 +2921,13 @@ came with them.
   next to a tsconfig.json (TS5112), so the test of the generated locales
   module checks the whole project. The tests are excluded from `tsc -p .`:
   their Bun types are no dependency.
-- **The web template.** mygo's: Vite, TypeScript, bun, a Greeter with a
+- **The web template.** the reference implementation's: Vite, TypeScript, bun, a Greeter with a
   `tick` event, `myphp.config.ts` importing `defineConfig` from
   myphp-cli; `myphp init` runs `bun install` and generates the client.
 
 ## Packaging (v1.12)
 
-`bin/myphp build` is mygo's `mygo build` for macOS; the work is in
+`bin/myphp build` is the reference implementation's `the reference implementation build` for macOS; the work is in
 `src/Native/Build/` (internal classes the CLI calls, tested on any system
 by `tests/build_test.php`), the steps that need macOS's tools (cc,
 codesign, ditto, hdiutil, xattr, xcrun) run them.
@@ -2952,7 +2956,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   tree; their Mach-O files become universal binaries (`MachO::writeUniversal`,
   16 KiB aligned slices, like lipo); identical files and links ship once;
   anything else is an error naming both files.
-- **The icon in PHP.** mygo's resize sums premultiplied colors over
+- **The icon in PHP.** the reference implementation's resize sums premultiplied colors over
   each output pixel's source area: for 1024 pixels and the eight entries
   (two pairs share their size) that is 1.6 s of PHP; the PNGs are 8-bit
   RGBA rows without filters, deflated by the system's zlib.
@@ -2965,7 +2969,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 - **No frames nobody sees.** AppKit keeps calling a covered, minimized or
   other-space window's draws, so an animation went on spending a core.
-  As mygo's runtime (`held`), a native window whose `occlusionState` has
+  As the reference implementation's runtime (`held`), a native window whose `occlusionState` has
   no `Visible` bit asks for no further frame and no wake; it marks itself
   held, and `windowDidChangeOcclusionState:` draws it again once some of
   it shows, its motions going on from where the clock puts them. Events
@@ -2983,7 +2987,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 - **Shortcuts behind a dialog.** `Runtime::$modal` is the last blocking
   overlay recorded; `Context::insideModal()` tells a build outside it,
   whose `shortcut()` and window `onShortcut` take no keys. The dialogs'
-  Escape is an `overlayShortcut`, as mygo's.
+  Escape is an `overlayShortcut`, as the reference implementation's.
 - **Rows with keys.** `ListState::sync` (before the rows build) finds the
   key of last frame's anchor row near where it was, and moves the place,
   the known heights and the choice with their items; `remember` (after)
@@ -2999,7 +3003,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   asked for before the header, so a press there resizes rather than
   moves. A double click there sets `TableDrag::$fit`; the cells of that
   column built in the frame are measured by `Node::$colFit`, which
-  `Layout::measure` runs before the table is measured (mygo's colFit). The
+  `Layout::measure` runs before the table is measured. The
   list's rows are `rowWidth()` of the columns' least, and the header
   `scrollWith()` the list. The header menu's closure was typed
   `MyPHP\Menu` (Context imports it) where the runtime passes a
@@ -3022,7 +3026,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   top above the anchor. `Context::list` builds the rows there as far as
   their estimates go, from `$first`; `Layout` measures them and counts the
   place from the first, adding their heights, so a step of the wheel or a
-  key moves the rows by exactly the step (mygo's anchor), and the
+  key moves the rows by exactly the step, and the
   estimate never moves what shows.
 - **The physical key.** `Runtime::shortcut` matches a character shortcut
   chorded with Command, Control or Option by the key's place
@@ -3083,9 +3087,9 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   caret into view when the caret moves, not when the text changes around
   it.
 - **Undo steps** end as the caret moves (`setCursor`,
-  `setTextSelection`), as mygo's editor ends them.
+  `setTextSelection`), as the reference implementation's editor ends them.
 - **Text input clients**: the client the focus leaves while composing is
-  unmarked (`unmarkText`), as mygo's.
+  unmarked (`unmarkText`), as the reference implementation's.
 
 ## Primitives, styles and the window (v1.17)
 
@@ -3098,7 +3102,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 - **A press holds the hover**: while the mouse is down from a press on a
   node still built, only that node and those around it hover
   (`Runtime::hovered`); once it is gone, what is under the pointer does.
-- **Grids** align their cells down by their own `align()` (mygo's
+- **Grids** align their cells down by their own `align()` (the reference implementation's
   AlignItems) when the cell sets none; fit tracks take at least their
   cells' least sizes.
 - **Text areas** wrap their placeholder; a form's label levels with the
@@ -3128,7 +3132,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 ## Scopes, transforms, SVGs and web views (v1.19)
 
-- **Select** is mygo's: `selectBase` with a button's look and a popup of
+- **Select** is the reference implementation's: `selectBase` with a button's look and a popup of
   the options in the window (`stylePanel`), no longer AppKit's menu; Escape
   closes the popup on top, then the dialog. `Node::SELECT` is gone.
 - **Popovers in the Tab order** follow their anchors (`Runtime::placePopovers`),
@@ -3151,7 +3155,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 - **A list's `changed()`** reports a new choice once, whether the keys
   made it before the build or a click in it (`ListState::changedSinceBuilt`).
-- **Typing a row's letters** goes as mygo's `typed` (`Context::typedRow`):
+- **Typing a row's letters** goes as the reference implementation's `typed` (`Context::typedRow`):
   the same letter again to the next row starting with it, letters typed
   quickly adding up, by the frame's clock; lists, grids and sidebars.
 - **Shift extends from its item**: the selection's pivot follows its key
@@ -3171,7 +3175,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 - **Enter at a toggle** goes to the window's shortcuts first: a check
   box, radio button or switch takes Space, and Enter only when nothing
   took it (`Runtime::$enterToggle`).
-- **Escape keeps the focus**, as mygo's: the rule dropping it is gone, so
+- **Escape keeps the focus**, as the reference implementation's: the rule dropping it is gone, so
   an alert that must be answered keeps its button focused.
 - **An accordion's headers** are each a stop of Tab; Up, Down, Home and
   End move between them, without going round.
@@ -3179,7 +3183,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   toggles checked, choosing one pressing it.
 - **A fieldset disabled after its build** disables what is in it
   (`record()` passes `disabledIn` down).
-- **Themes**: `withAccent` follows mygo's (hover and pressed mixed, the
+- **Themes**: `withAccent` follows the reference implementation's (hover and pressed mixed, the
   selection's and the focus's alpha, dark text on a light accent); a
   spacing of 0 is 4; `parseHex` takes `#rgba`.
 - **Segmented controls** name their radio group by their label; a check
@@ -3191,7 +3195,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 ## Outlines, repaints, scrolling, selections and following (v1.22)
 
 - **`after()` and `nextWake()` go by the frame's clock** (`Runtime::clockNow`,
-  the tests' clock or hrtime), as mygo's `After`.
+  the tests' clock or hrtime), as the reference implementation's `After`.
 - **A spinner asks for its next spoke** as it paints (`after()`), not for
   every frame; it and a moving progress bar take their phase from the
   frame's time.
@@ -3201,7 +3205,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 - **Fields**: an input's and a text area's text background, selection
   color and text color are their text style's; the composition's
   underline is a point thick over the glyphs; the caret is in the accent,
-  as mygo's.
+  as the reference implementation's.
 - **A text made rich** (a text background, a Selectable container's)
   keeps its content transition: `paintSpans` takes a `$glyphs` painter,
   and `contentStep` compares a rich text's spans.
@@ -3226,7 +3230,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   width (`TextEngine::spaceAdvance`), so the text after it and the line
   breaks make room for it; the stub engine gives it the width.
 - **TextLines before a layout** place lines `TextLines::LINE_HEIGHT` (18,
-  mygo's) apart.
+  the reference implementation's) apart.
 - **Malformed UTF-8 in a TextBuffer**: the summaries count a malformed
   byte as one UTF-16 unit (PCRE matched nothing in it, so a rune past the
   BMP was counted once), and native input reads it as U+FFFD.
@@ -3235,7 +3239,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 ## Text wrapping at its width (v1.24)
 
-- **mygo's text wraps at the width it is given**; myphp's layout measured
+- **the reference implementation's text wraps at the width it is given**; myphp's layout measured
   every node before arranging, so a text knew no width. `Layout::layout`
   now arranges, has `wrapTexts` wrap each text or rich text arranged
   narrower than its lines at the width it got (a text becomes rich text,
@@ -3255,12 +3259,12 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 ## Wide colors (v1.25)
 
-- **mygo's Oklch colors outside sRGB keep their wide twin**, which a
+- **the reference implementation's Oklch colors outside sRGB keep their wide twin**, which a
   window on a Display P3 screen shows. myphp's colors are ints:
   `WideColor::of` returns the 0xRRGGBB of a color inside sRGB, and for
   one outside it the nearest sRGB color (CSS Color 4's mapping,
   `Oklch::nearestSRGB`) with, above the low 24 bits, the id of its
-  extended sRGB components, kept in fixed point (1/8192, mygo's), so that
+  extended sRGB components, kept in fixed point (1/8192, the reference implementation's), so that
   a color mixed with itself is itself. `Theme::mix` mixes wide colors by
   their components (`WideColor::mix`), a mix inside sRGB losing its twin.
 - **The display list writes the twin and notes the wide color**
@@ -3270,13 +3274,13 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 - **Metal switches a view's drawables** to RGBA16Float in extended sRGB
   (`useWide`) once a frame has a wide color on a screen that shows
   Display P3 (`canRepresentDisplayGamut:`), for two seconds after the
-  last (mygo's wideHold), with the pipelines and the glass's backdrop
+  last, with the pipelines and the glass's backdrop
   textures of that pixel format, built when first needed; the layer's
   own color space comes back with BGRA8.
 
-## Running the examples beside mygo's (v1.26)
+## Running the examples beside the reference implementation's (v1.26)
 
-- **Each example ran beside its mygo twin on a Mac** and their windows
+- **Each example ran beside its the reference implementation twin on a Mac** and their windows
   were compared; what differed was fixed:
   - A tinted image drew black: the shader unpacked the tint, packed as
     -1 - rgb in the quad's radius, with `uint(v + 0.5)`, and a float32
@@ -3286,16 +3290,16 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
     a gradient's second color unpack the same way).
   - Color glyphs (Apple Color Emoji) drew as masks in the text color:
     `CoreText::rasterize` draws a font with color glyphs
-    (kCTFontTraitColorGlyphs) into premultiplied RGBA in sRGB, as mygo's,
+    (kCTFontTraitColorGlyphs) into premultiplied RGBA in sRGB, as the reference implementation's,
     and `Text` keeps the bitmap as an `Image` in the image atlas, drawn
     as an image at the text's alpha; its quads mark it with a u of -1.
   - A text area wrapped its whole text as it painted, ten seconds and
     half a gigabyte for text-buffer's 100 000 lines: `FieldLayout` now
-    wraps a paragraph when asked for its lines, as mygo's area, counting
+    wraps a paragraph when asked for its lines, as the reference implementation's area, counting
     the others a line each in a Fenwick tree of the paragraphs' lines; an
     edit's layout takes the lines of the paragraphs it left, where they
     were or as many paragraphs on as it added. Revealing the caret below
-    the view wraps the paragraphs above it first (mygo's reveal).
+    the view wraps the paragraphs above it first.
   - A field ignored its font: `font('monospace')` or `bold()` on an input
     or a text area now sets `TextState::$style`, the Font bits it is
     wrapped, hit and painted in.
@@ -3305,8 +3309,8 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
     meet.
   - A leaf's least size (`minWidth`, `minHeight`) was kept only by
     containers; a slider of no width growing in a row of fit content had
-    none, mygo's keeping `Space(20)`.
-  - mayoi's street used a hash of its own: its tiles are where mygo's
+    none, the reference implementation's keeping `Space(20)`.
+  - mayoi's street used a hash of its own: its tiles are where the reference implementation's
     64-bit hash puts them (`mul64`, `shr64`, Go's wrapping arithmetic).
     The art's speckles differ, drawn from PHP's engines.
   - Text and rich leaves were placed without their padding, inputs grew
@@ -3314,7 +3318,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
     dashed one, a button did not stretch across its column, a disabled
     leaf did not dim, rich text drew no box of its own, a slider's track
     was inside its padding and a slider of no width had none: each as
-    mygo's now (`Node::textOrigin`, `Context::growsAlong`, `$sizedW`).
+    the reference implementation's now (`Node::textOrigin`, `Context::growsAlong`, `$sizedW`).
   - Dates showed UTC with no `date.timezone`: `App::run` sets the
     system's zone (`NSTimeZone localTimeZone`), as Go's local time; a
     php.ini that names a zone keeps it.
@@ -3324,53 +3328,53 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   - `MYPHP_FRAME_STATS` read the layouts made from `Text`, which has
     none: they are the text system's.
 
-## Go's random numbers, and mygo's examples of the same name (v1.27)
+## Go's random numbers, and the reference implementation's examples of the same name (v1.27)
 
 - **Dates are in the system's time zone whatever php.ini names**, as
   the developer asked: a desktop app shows the time of the computer it
   runs on, as Go's local time (a php.ini of `date.timezone = UTC` made
   the gallery's clock four hours off).
 - **Go's math/rand/v2 in PHP** (`Random\PCG`, `Random\Rand`) drew what
-  mygo's seeded examples draw; v1.28 took it out again (below).
-- **A border takes room**, as mygo's (its layout's sizes are border
+  the reference implementation's seeded examples draw; v1.28 took it out again (below).
+- **A border takes room**, as the reference implementation's (its layout's sizes are border
   boxes): `border()` adds its width inside the padding (`Node::padT()`
   and the others), and a plain button, bordered, is a point wider and
   taller each side than a primary one. A button's own style (`bold()`,
   `italic()`, `underline()`, `strikethrough()`, as the notes' B, I, U and
   S) measures and paints its label.
-- **Text is drawn with font smoothing**, as AppKit's and mygo's: Core
+- **Text is drawn with font smoothing**, as AppKit's and the reference implementation's: Core
   Graphics emboldens glyphs the lighter their color, even in a mask, so
   a glyph is rasterized for each of four shades of the text's relative
-  luminance (`Text::shadeOf`, mygo's ShadeOf), filled with the shade's
+  luminance (`Text::shadeOf`, the reference implementation's ShadeOf), filled with the shade's
   gray (`shadeGray`), while the user leaves AppleFontSmoothing on; the
   atlas keys a mask by its shade, a shaped line keeps its glyphs and
   makes its quads for each shade it is painted in. A canvas's text
   (`glyphCoverage`) stays unsmoothed. White text on the dark theme was
-  visibly thinner than mygo's.
+  visibly thinner than the reference implementation's.
 - A text given a width alone (`size(96, 0)`) kept no height and was
   stretched across its row, its glyphs at the top: a text's measured
-  height stays, as mygo's `Width()` leaves it.
+  height stays, as the reference implementation's `Width()` leaves it.
 - **A release whose press was elsewhere clicks nothing**: a mouse-up
   with no mouse-down in the window (the window opened under a pointer
   released then, a press in another window) made a click, so confetti
-  fired at its stage's corner; mygo's Clicked asks for both.
-- **mygo's native, notes and drag-drop**: ported under their names;
+  fired at its stage's corner; the reference implementation's Clicked asks for both.
+- **the reference implementation's native, notes and drag-drop**: ported under their names;
   myphp's own examples of those names are `inbox` and `markdown-notes`
   (its window's state under its own key now, as the notes' is "notes").
   An attachment's drawing takes a `Painter` (the window's theme, text),
-  as mygo's `Draw`.
+  as the reference implementation's `Draw`.
 
 ## Clicking through the examples on the Mac (v1.28)
 
 - **A tray stays in the menu bar.** `statusItemWithLength:` hands back
   an autoreleased item the status bar keeps no reference to: the native
   example's icon left the menu bar as the pool drained, without an
-  error. The tray retains it (mygo's `retain`) and releases it after
+  error. The tray retains it and releases it after
   `removeStatusItem:`.
 - **A drag's image is the element's colors.** The preview went to an
   `NSBitmapImageRep` as BGRA with the alpha-first, 32-bit little-endian
   format, which the rep read as ARGB: a card's gray showed a saturated
-  blue. `Drag::start` gives it RGBA (format 0, premultiplied), as mygo's
+  blue. `Drag::start` gives it RGBA (format 0, premultiplied), as the reference implementation's
   PNG of the preview is.
 - **A popover keeps the ids of what is built after it.** An unkeyed
   node's id is its place in the build order, and `popover()` built its
@@ -3429,14 +3433,14 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   dist, which is its frontendDist too: the app being made under dist
   copied the frontend, itself among it, into itself until the paths
   were too long (a 128 MB app, PHP warnings). Its myphp.json has
-  `"out": "build"`, as mygo's mygo.config.ts; `myphp build` refuses an
-  out inside frontendDist. Built so, beside mygo's, the two apps add,
+  `"out": "build"`, as the reference implementation's the reference implementation.config.ts; `myphp build` refuses an
+  out inside frontendDist. Built so, beside the reference implementation's, the two apps add,
   tick, filter, clear, export and keep their todos alike (both under
   Application Support/Todo, as both are named Todo).
 - **No Go generators.** `src/Random` (v1.27) is gone, as the developer
   asked: the farm, mayoi, the piano and the gallery's charts draw from
   PHP's engines again (`Random\Randomizer` with Xoshiro256**, the
-  piano's `mt_rand`), alike to mygo's but not draw for draw
+  piano's `mt_rand`), alike to the reference implementation's but not draw for draw
   (upstream-deviations.md, the examples).
 - **The exec launcher's app has no process in LaunchServices.** Once the
   launcher execs php, `NSRunningApplication` (and so
@@ -3453,31 +3457,31 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   catalogs are listed with `scandir` and `Protocol::fileServer` serves a
   frontend in the phar by its path. `static_app_test` keeps
   `PHP_BINARY` and `glob(` to the files that may use them.
-- **The 14 examples beside mygo's, pair by pair.** Each built as an app
-  of both (`-launcher micro`, a bundle of mygo's binary), shown side by
+- **The 14 examples beside the reference implementation's, pair by pair.** Each built as an app
+  of both (`-launcher micro`, a bundle of the reference implementation's binary), shown side by
   side and compared by eye; what differed was the framework's but for
   two examples:
-  - a field's height left out its border (2 points short of mygo's); a
+  - a field's height left out its border (2 points short of the reference implementation's); a
     button given `size(44, 0)` lost its measured height; a select had
-    no least width (mygo's `MinWidth(Space(35))`); a web view in a
+    no least width (the reference implementation's `MinWidth(Space(35))`); a web view in a
     bordered box covered the border (its hole now inside the padding
     and border);
   - a bordered face painted its border as a rect under the face, which
     a disabled button's half opacity showed through: the face is
-    painted, then its ring, as mygo's;
+    painted, then its ring, as the reference implementation's;
   - `fontSize()` on a field did nothing (its line is measured again in
     layout), and `changed()` on a field never reported typing: a
     `TextState` counts the user's edits (typing, deleting, pasting,
-    undo), which the field built next reports once, as mygo's Changed;
+    undo), which the field built next reports once, as the reference implementation's Changed;
     what the program sets is no edit;
   - a list's rows short of the view went to its end with
     `justify(END)`, and what it shows without rows stays at the top,
-    as mygo's;
-  - the flyout example was another than mygo's (placements, a hover
-    card, a panel, a tray flyout): it is mygo's now (a list of colors,
+    as the reference implementation's;
+  - the flyout example was another than the reference implementation's (placements, a hover
+    card, a panel, a tray flyout): it is the reference implementation's now (a list of colors,
     a note's editor, an About popover); markdown-chat's list had
-    neither mygo's gap nor its `Justify(End)`; documents' footer and
-    monospaced editor were mygo's own.
+    neither the reference implementation's gap nor its `Justify(End)`; documents' footer and
+    monospaced editor were the reference implementation's own.
 
 ## Releasing (v1.29)
 
@@ -3506,7 +3510,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
     parser's pathological inputs go: the workflows set `XDEBUG_MODE=off`;
   - PHP 8.5 warns of a NAN made a string: `Operands::of` spells it out;
   - PHP 8.5's CLI opens a library RTLD_GLOBAL without RTLD_DEEPBIND, so
-    mygo's SQLite called the functions of PHP's own libsqlite3
+    the reference implementation's SQLite called the functions of PHP's own libsqlite3
     (pdo_sqlite's) for its own and crashed: `NativeLibrary::cdef` opens a
     plugin's library with RTLD_DEEPBIND first on Linux, which FFI's
     dlopen of it then finds (SQLite, libghostty-vt).
@@ -3530,7 +3534,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   text system. `wrapsAtWidth` asks its regex once a node. The layout of
   2000 texts is down to 4 ms, the list's to 0.12 ms (`tests/wrap_test.php`).
 - **A text's min-content width was one glyph's.** Its layout at no
-  width left `noBreakWords` off, which mygo sets: Core Text broke the text
+  width left `noBreakWords` off, which the reference implementation sets: Core Text broke the text
   at every glyph, so a text in a row too narrow for it broke inside its
   words, and each new text on the screen cost a layout of a line a glyph
   (the slow frames of a scrolling inbox: 10–20 ms of layout, most of a
@@ -3548,7 +3552,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 - **Frames drawn as soon as asked.** The slow frames left, with 2–4 ms of
   work, spent 14–31 ms in `present`: `Metal::requestFrame` drew on the next
   turn of the run loop, faster than the display took frames, so the next
-  drawable kept one waiting. It paces them as mygo's surface does: after a
+  drawable kept one waiting. It paces them as the reference implementation's surface does: after a
   pause a frame draws at once; frames that follow each other draw at the
   ticks of the view's display link (macOS 14), which runs while they come
   and pauses after a tick with none asked for, or, before macOS 14, a
@@ -3599,7 +3603,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   arguments and results). The photos and files examples decode their
   thumbnails and full-size images in fibers, the full-size photo shown
   as its thumbnail until it is there; the Markdown view loads each image
-  in a fiber of its own, its description showing until then, as mygo's
+  in a fiber of its own, its description showing until then, as the reference implementation's
   goroutine (`tests/markdown_view_test.php`, `tests/image_test.php`).
 - **`ObjC::boot` adds frameworks.** An image decoded before `App::run`
   boots the bridge with CoreImage; `App::run`'s boot then dlopens the
@@ -3608,7 +3612,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 - **Trap: HEIC photos showed sideways.** `ImageIO::exifOrientation` read
   the orientation of JPEGs only; a HEIC's (its `irot`) was ignored, so a
   portrait HEIC decoded landscape. CoreImage's
-  `kCIImageApplyOrientationProperty` applies either, so mygo's EXIF
+  `kCIImageApplyOrientationProperty` applies either, so the reference implementation's EXIF
   parser and the transform made from it are gone; `tests/image_test.php`
   decodes a JPEG of orientation 6 on macOS. `ImageIO::decode` remains
   for `Build\Icns`: the largest of a PNG's or an ICNS's images, on the
@@ -3616,10 +3620,10 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 ## Underlines skipping ink (v1.32)
 
-- **As AppKit and mygo draw them.** `System::decorate` cuts an
+- **As AppKit and the reference implementation draw them.** `System::decorate` cuts an
   underline around the ink of each glyph crossing it, a thickness of the
   line further on either side, and leaves out pieces no longer than three
-  quarters of one (mygo's `cut`); Han, Kana and Hangul, and spaces, do
+  quarters of one; Han, Kana and Hangul, and spaces, do
   not cut it (`skipsInk`), nor do inline objects. Where a glyph crosses
   the band of the line comes from its outline (`bandX`), kept by font,
   glyph and band, 4096 at most (`inkInBand`); a strikethrough stays whole,
@@ -3628,13 +3632,13 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 - **Outlines from the engine.** `Engine::outline` gives a glyph's outline
   as line segments, y up from its origin: `Native\CoreText::outline`
   reads `CTFontCreatePathForGlyph` through `CGPathApply`, its curves in 16
-  lines each (mygo's `glyphOutline`), with one callback made once and
+  lines each, with one callback made once and
   held in a struct field; the oblique fonts of synthetic italics have
-  their slant in the path. mygo keeps the band cache in its CoreText
+  their slant in the path. the reference implementation keeps the band cache in its CoreText
   engine; here it is the system's, so the stub engine's outlines (a bar
   down through the descender of g, j, p, q and y, a glyph's id now its
   rune) test the cutting on Linux (`tests/text_test.php`), and on macOS
-  "gypsy" at 24 points comes in at least three pieces, as mygo's test asks.
+  "gypsy" at 24 points comes in at least three pieces, as the reference implementation's test asks.
 
 ## Video, decoded and shown by the system (v1.33)
 
@@ -4721,10 +4725,10 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   way round, as mpv's "already selected"; image tracks are no secondary
   ones here (mpv draws them where they are, over the first). The wake for
   a cue's change takes the sooner of the two tracks', each by its delay.
-- **A node's id is mygo's: its parent's mixed with its place there**
+- **A node's id is the reference implementation's: its parent's mixed with its place there**
   (`Context::add`, `mix`, `place`): with its kind for an unkeyed node, its
-  key's hash for a keyed one (a key is its parent's, as mygo's); the
-  root's view and the overlays numbered apart (mygo's overlay layer), a
+  key's hash for a keyed one (a key is its parent's, as the reference implementation's); the
+  root's view and the overlays numbered apart, a
   list's row under its item's key. An unkeyed node's id was its place in
   the frame's build order (in a keyed container, its place in that): what
   came and went renumbered every node built after it, wherever it was.
@@ -4732,13 +4736,13 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   (it jumped as the picture played), an open collapsible, a field's
   error or a search field's clear button renumbered what followed
   (`tests/ids_test.php`), and widgets keyed their own container to keep
-  their keys apart (gone: the keys are their parent's). mygo mixes by
+  their keys apart (gone: the keys are their parent's). the reference implementation mixes by
   multiplying (splitmix64); PHP's integers turn to floats past 64 bits
   and a hash call a node cost some 4 ms a frame of 9 000, so `mix` takes
   shifts and exclusive ors (xorshift64 twice), the benchmark's build
   times as they were. `nextId` says the kind of the node it foresees
   (a buffer's input or text area). The token field keys its input
-  `input`, as mygo's: its chips before it, keyed, no longer took no
+  `input`, as the reference implementation's: its chips before it, keyed, no longer took no
   place. The subtitles' overlays and the sidebars stay keyed, and
   `Context::mediaPlayer` keys its player by its state.
 
@@ -4755,7 +4759,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 ## Vorbis, external audio and the equalizer in the video player (v1.55)
 - **Vorbis is decoded by the app's own codec** (`Native\SoftAudio`,
   `Audio\Vorbis\Codec`): CoreAudio has none; mpv decodes it with
-  FFmpeg's. The Ogg decoder of the sound API (mygo's, jfreymuth's
+  FFmpeg's. The Ogg decoder of the sound API (the reference implementation's, jfreymuth's
   oggvorbis) was split: `Codec`, the three headers and each packet's
   frames (its blocks overlapped), and `Decoder`, Ogg's pages around it.
   A Matroska track's headers come Xiph-laced in CodecPrivate
@@ -4907,7 +4911,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   (`Renderers::SLICE`, from `Player::give`'s `slice()`), then on at the
   next POLL, the window drawn between; the frames from the keyframe take
   as long as ever on the whole.
-- **A menu button's press moves the focus as any press does** (mygo's
+- **A menu button's press moves the focus as any press does** (the reference implementation's
   pointerDown): it took the focus itself, past `keepFocus`, so the
   player's equalizer pop-up, clicked, kept Space (its menu again) from
   the window's play and pause. The press goes through `pressAt` now,
@@ -4930,10 +4934,10 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   renderer (`catchingUp`); the seek event and `time()` say the time
   kept at once. A keyframe seek (the arrow keys') and any other going
   elsewhere (a step, a track) go at once, dropping the one kept.
-- **A slider's change is one of its value, as mygo's**: the log showed
+- **A slider's change is one of its value, as the reference implementation's**: the log showed
   each step of a drag seeking two or three times at once, the same time:
   `Context::slide` reported a change at each move of the pointer pressed
-  on it, and at an arrow at an end, its value as it was. mygo's
+  on it, and at an arrow at an end, its value as it was. the reference implementation's
   sliderInput marks it changed only when its set() gives another value;
   `slide` now compares the value before and after its input (a test in
   primitives_test). Every other control already reported only a value
@@ -5339,12 +5343,12 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 ## Memos: subtrees kept from frame to frame, the frame's hot spots (v1.65)
 
-- **Where a frame's time goes** (`.compare/uibench.php`, mygo's
+- **Where a frame's time goes** (`.compare/uibench.php`, the reference implementation's
   BenchmarkStressFrame scenes and three of a settings page of 40 cards
   still but for a clock, a field typed in or a hover; the headless
   window's fixed metrics, Linux, JIT; excimer's profile): building,
   laying out, committing (`Runtime::record`) and painting each take a
-  quarter, all by the node, 2 to 6 µs each. mygo's incremental layout
+  quarter, all by the node, 2 to 6 µs each. the reference implementation's incremental layout
   compares a node's properties with last frame's to keep its measure: in
   PHP that is 2.2 µs a node (69 properties by hand; `get_object_vars`
   9 to 17 µs) against 2.5 µs of laying it out, and it keeps only the
@@ -5419,7 +5423,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 ## Metal draws only what changed (v1.66)
 
 - **A frame the same as the last draws nothing** (`Native\FrameDamage`,
-  mygo's scene.Differ): `Metal::present` copies the frame's quads and
+  the reference implementation's scene.Differ): `Metal::present` copies the frame's quads and
   transforms out of the display list as bytes and compares them with the
   last frame's from both ends (by halves, as bytes: 0.05 ms for 500
   quads); the same, with the same size, scale, clear color, glass and
@@ -5430,10 +5434,10 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   pixels, within their clips, two around for their smoothed edges;
   where they drew and where they draw now; a box's second slot stands
   for its box), in at most eight rectangles apart from each other
-  (`FrameDamage::add`, mygo's addRect). A CAMetalLayer hands its
+  (`FrameDamage::add`, the reference implementation's addRect). A CAMetalLayer hands its
   drawables out in turn, so each is tracked by its texture's address
-  (held while tracked, as mygo's), with what changed since it was drawn
-  (`take`, mygo's gpu.Ages); a drawable new to the window is drawn whole.
+  (held while tracked, as the reference implementation's), with what changed since it was drawn
+  (`take`, the reference implementation's gpu.Ages); a drawable new to the window is drawn whole.
   The pass loads it, each rectangle is cleared to the frame's color by
   an unblended quad of it (`$clearPipeline`, a point past it each way),
   and every draw is made once in each rectangle, scissored to it
@@ -5462,9 +5466,9 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   `boundsForRange` gave the shape before `TextInputClient`'s, a
   rectangle without its range.
 
-## mygo's fixes, a first batch (v1.67)
+## the reference implementation's fixes, a first batch (v1.67)
 
-- **Clicks counted per node** (`Runtime::countPress`, mygo's #347): the
+- **Clicks counted per node** (`Runtime::countPress`, the reference implementation's #347): the
   system's count of quick presses starts over on a press of another node
   than the last's, the innermost of the press's target and the node
   taking its input, so a click and then one on its neighbor, or on what
@@ -5508,9 +5512,9 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   first-class callable keeps a parameter by reference
   (`$input->direct = $this->deliver(...)`).
 
-## Layout and text as CSS and mygo have them (v1.68)
+## Layout and text as CSS and the reference implementation have them (v1.68)
 
-- **Flexbox as Chrome** (mygo's 269e2f9): a box is never smaller than
+- **Flexbox as Chrome**: a box is never smaller than
   its padding and border (`Node::padSums`, kept as `padW`/`padH` by
   `measure`, which also keeps the fixed margins as `marW`/`marH`: the
   calls a child were hot spots); a flex base size is the measured size
@@ -5523,7 +5527,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   (§9.9.1). myphp's columns still keep their children's heights, except
   those that set a least height, which shrink to it (a split's pane).
   Layout of 2800 nodes is as fast as before (within noise).
-- **Baselines** (`Node::BASELINE`, mygo's 4dc371f): the children of a
+- **Baselines** (`Node::BASELINE`, the reference implementation's 4dc371f): the children of a
   line lined up by their baselines are laid out at the origin first
   (`lineUp`), their baselines found from what they laid out
   (`boxBaseline`: a text's first line, a button's label, a field's line,
@@ -5532,7 +5536,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   descent take, from baselines found as measured (`measuredBaseline`); a
   grid's rows ask for the room above their items too. Containers that
   ask for none skip it all (`asksBaseline`).
-- **Hidden** (`Node::hidden`, mygo's 9b0de23): out of the flow, the
+- **Hidden** (`Node::hidden`, the reference implementation's 9b0de23): out of the flow, the
   layout gives it and what is inside it no room (`Layout::gone`, which
   marks them), they record as invisible nodes do, what is attached to
   them hides, and their transitions stop.
@@ -5542,15 +5546,15 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   is placed on the divider where this frame lays it out
   (`Node::$placeOn`).
 - **Words in Chinese and Japanese** (`Text\Boundaries::standsAlone`,
-  `wordBoundary`, mygo's 5a134b4): each ideograph and kana is a word,
+  `wordBoundary`, the reference implementation's 5a134b4): each ideograph and kana is a word,
   in text fields (whose words were runs between spaces until now, and
-  are letters, digits and underscores as mygo's), the code editor, rich
+  are letters, digits and underscores as the reference implementation's), the code editor, rich
   text and Markdown's reveal by words.
 - **A grid child's percentages** are of its area, with their least and
   largest sizes and insets.
 - **Paths past the atlas** draw in tiles of their mask, each the whole
   path's cut to the tile, those that do not show not made, those the
-  path covers whole sharing one (`Text::PATH_TILE`, mygo's b0d5f43);
+  path covers whole sharing one (`Text::PATH_TILE`, the reference implementation's b0d5f43);
   `DisplayList::$pathQuad` gives a list of quads now. A gradient spans
   the path's bounds across its tiles.
 - **Pitfall**: a closure made in `arrangeFlex` a call, and called a
@@ -5560,31 +5564,31 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 ## The feel of the wheel, gestures and drag regions (v1.69)
 
 - **A mouse wheel glides** (`Runtime::wheelScroll`, `glideWheels`,
-  mygo's 2549f24): a notch (`['scroll', …, precise false]`, which
+  the reference implementation's 2549f24): a notch (`['scroll', …, precise false]`, which
   `View` tells by `hasPreciseScrollingDeltas`) goes over 0.15 s along an
   ease out, by two `MotionChannel`s from 0 to as far as all the notches
   scroll, the container moved each frame by what they went since the
   last, so that a list measuring its rows meanwhile does not throw it
   off. Notches add up; past the end they stop; the app scrolling the
   container (a ScrollState's offset set, a `scrollTo`, a `ListState`'s
-  `scrolled`, mygo's 9fd99c0), the thumb pressed or a touchpad's scroll
+  `scrolled`, the reference implementation's 9fd99c0), the thumb pressed or a touchpad's scroll
   take over; with less motion a notch scrolls at once. A touchpad
   follows the fingers at once, as before.
 - **The wheel chains**: the innermost scroll container under the pointer
   that it moves takes it, those around it what it cannot (at its end), as
   browsers do.
 - **Gestures**: a pinch reaches the node under the pointer taking input
-  as `InputEvent::ZOOM` (`$scale`, mygo's 2be9252), what none takes going
+  as `InputEvent::ZOOM` (`$scale`, the reference implementation's 2be9252), what none takes going
   on to `Context::magnified` as before; a swipe (`swipeWithEvent:`, a
   touchpad set to swipe between pages, the side buttons of mice whose
   software sends swipes) is Back or Forward, as the side buttons are
-  (mygo's 4b839bc); a scroll's momentum is told (`$momentum`), which the
+; a scroll's momentum is told (`$momentum`), which the
   terminal's Command zoom ignores, a touchpad gesture keeping what it
-  began as (mygo's 9c69cf8). Pages swipe through their history and zoom
+  began as. Pages swipe through their history and zoom
   with a pinch only when asked (`PageOptions::$swipeNavigation`,
-  `$pinchZoom`, mygo's 32188db).
+  `$pinchZoom`, the reference implementation's 32188db).
 - **Drag regions move the window after a quick drag**
-  (`Native\WindowDrag`, mygo's b0a8b3f and da3657e): a local event
+  (`Native\WindowDrag`, the reference implementation's b0a8b3f and da3657e): a local event
   monitor follows the left button's press; the window server is asked
   when the pointer has not moved yet, myphp moves the window itself
   (keeping the point pressed under the pointer, below the menu bar) when
@@ -5593,7 +5597,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   window is not where myphp put it, so that both never move it. The
   press's drags are the window's then, not the content's.
 - **A native drag held at a scroll container's edge scrolls it**, its
-  target following the rows that come under the still pointer (mygo's
+  target following the rows that come under the still pointer (the reference implementation's
   8049993).
 - **Pitfall**: an event pushed by tests without its precise flag scrolls
   as a touchpad (`$e[5] ?? true`), as all of them did before the glide;
@@ -5602,7 +5606,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 ## Drawing vocabulary: strokes, radial gradients, zoom, paragraphs (v1.70)
 
 - **Paths stroke with caps, joins and dashes** (`Path::cap`, `join`,
-  `miterLimit`, `dash`, mygo's d9d45f4): `Svg\Mask::of` hands the path's
+  `miterLimit`, `dash`, the reference implementation's d9d45f4): `Svg\Mask::of` hands the path's
   style to the SVG renderer's `Stroker`, whose butt and square caps,
   miter and bevel joins and dashes SVG already drew; dashes are cut from
   the flattened center line (`Stroker::dash`), each subpath from where
@@ -5615,12 +5619,12 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   miters do (`Path::reach`). Butt caps keep a stroke trimmed short from
   fading. Unstyled paths stroke as before, to the pixel.
 - **Radial gradients** (`RadialGradient`, `Node::radialGradient`,
-  `Painter::fillRadialGradient`, mygo's 977740f): from a center in
+  `Painter::fillRadialGradient`, the reference implementation's 977740f): from a center in
   fractions of the box to a radius in points, or the farthest corner, in
   sRGB or Oklab, in the Metal shader (`paintAt`). Two colors, as myphp's
   linear gradients; since v1.72 they paint through stops (paints 8 and
   9) and the flags moved again (see v1.72).
-- **Zoom** (`Context::setZoom`, `zoom()`, mygo's 91d105a): the runtime
+- **Zoom** (`Context::setZoom`, `zoom()`, the reference implementation's 91d105a): the runtime
   keeps the zoom asked (`$zoom`) and the one the frame was laid out at
   (`$frameZoom`, set before each pass, so that a pass that zooms builds
   again at the new size, or the next frame when it was the last). The
@@ -5636,10 +5640,10 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   boundaries (`Runtime::windowRect`). Tests keep the window's points
   (`Headless::rect`).
 - **Text**: inline objects reach below the baseline (`Span::$objectDescent`)
-  and draw after the glyphs (`Node::drawObjects`, mygo's 610df69), which
+  and draw after the glyphs (`Node::drawObjects`, the reference implementation's 610df69), which
   Markdown's `Options::$inlineMath` uses for math within text, copied as
   its source; streaming, math a single dollar opens heals as math, its
-  `_` and `*` TeX. The shared layout (`Text\System`, mygo's a8f25ed)
+  `_` and `*` TeX. The shared layout (`Text\System`, the reference implementation's a8f25ed)
   indents a paragraph's first line (`Params::$indent`), justifies lines
   (`$justify`, `System::justifyLine`), shows soft hyphens as hyphens where
   lines break at them and as nothing elsewhere (`Text\Hyphens`), breaking
@@ -5648,7 +5652,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   engines break at one width, so the system breaks the indented line and
   lines that end at a soft hyphen apart. `TextLayout::lines()` gives a
   layout's lines.
-- **Rich text paragraphs** (mygo's 7e510df): `Theme::$firstLineIndent`
+- **Rich text paragraphs**: `Theme::$firstLineIndent`
   (a layout's indent, so no character the caret steps over) and
   `$paragraphSpacing` set body paragraphs apart; `ParagraphStyle::$id`
   follows a paragraph's text through `Text::replace`, undo and JSON,
@@ -5660,7 +5664,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 ## Menus drawn in the window, menu icons, browsing a calendar (v1.71)
 
 - **Drawn menus** (`Node::popoverMenu`, `popoverMenuButton`,
-  `Context::popoverMenuButton`, mygo's 34c735c, d728256 and 85fd4bb):
+  `Context::popoverMenuButton`, the reference implementation's 34c735c, d728256 and 85fd4bb):
   the same machinery as context menus and menu buttons opens them
   (`RuntimeMenu::buildMenu` with `$drawn`, the press, the menu key,
   Shift+F10, Enter, Space, Down, assistive technology), but rather than
@@ -5684,22 +5688,22 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   pass did not build its node (`resolveMenu`). `UI\MenuItem::radio`
   marks radio items, in native menus too. The menu key opens a context
   menu at the node's right right to left.
-- **Menu icons** (`MenuIcon::of`, `MenuItem::$icon`, `setIcon`, mygo's
+- **Menu icons** (`MenuIcon::of`, `MenuItem::$icon`, `setIcon`, the reference implementation's
   6a95d8f): a PNG made once into an NSImage fit to 16 points, a template
   one tinted as the menu's text, shared by items showing the same image
   (a weak map by its hash) and released with the icon.
-- **Calendars**: `Node::browse()` (mygo's b7e6bdd) gives a calendar a
+- **Calendars**: `Node::browse()` gives a calendar a
   cursor of its own, which its buttons and keys move without choosing,
   following the build before, as input reaches the calendar as it is
-  built; the month buttons draw their chevrons in their middle (mygo's
+  built; the month buttons draw their chevrons in their middle (the reference implementation's
   e554723).
 
 ## Gradient stops, conic gradients, element blur (v1.72)
 
 - **Stops** (`GradientStop`, `LinearGradient::$stops`,
-  `RadialGradient::$stops`, mygo's 3cb5ea6): a gradient of stops paints
+  `RadialGradient::$stops`, the reference implementation's 3cb5ea6): a gradient of stops paints
   a box through `DisplayList::box` with a paint of stops (linear 4 and
-  5, conic 6 and 7, radial 8 and 9, each in sRGB or Oklab, mygo's
+  5, conic 6 and 7, radial 8 and 9, each in sRGB or Oklab, the reference implementation's
   numbering); the box's quad holds how many stops in `u`, and each stop
   takes a slot of kind -1 after the box's second: its color, straight,
   at the list's opacity, its place (at the one before's or after, as
@@ -5708,7 +5712,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   on, the fragment shader reads the stops from the quads' buffer, which
   the pass binds to the fragment stage at the offset it draws from
   (`setFragmentBufferOffset`), and `stopsAt` mixes the two around `t`
-  as mygo's does. Stops travelling with their box, frame damage sees
+  as the reference implementation's does. Stops travelling with their box, frame damage sees
   them change as it sees the box's colors, and a canvas's list carries
   its own. A radial gradient always paints through stops, its two
   colors as two; a linear one of two colors keeps paints 1 and 2. At
@@ -5733,7 +5737,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   node paints its subtree into a `Canvas` kept for it by its id
   (`Runtime::$blurLayers`, dropped with the node) covering its box and 3
   sigma around, in the window's pixels, or in a half, a quarter or an
-  eighth of them for a wide blur, as mygo computes a large blur at a
+  eighth of them for a wide blur, as the reference implementation computes a large blur at a
   fraction of the size, the blur left at 2 pixels at least; what the
   averaging takes of the variance comes off the sigma. The canvas's list
   draws through a base map (`DisplayList::setBase`): the node's map
@@ -5754,7 +5758,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 ## Choosing by dragging over rows, blocks of cells (v1.73)
 
-- **Drag-select** (`ListState::$dragSelect`, mygo's 87d400a): in a list
+- **Drag-select** (`ListState::$dragSelect`, the reference implementation's 87d400a): in a list
   with a selection, `Context::list` hands each row to `pressRow`. A
   left press this frame on the row's first node itself
   (`Runtime::pressOn`: the press's target, no control inside the row
@@ -5779,7 +5783,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   choosing cells fills `ListState::$tableCols` with its columns in the
   order shown and their headers' ids before it builds its rows; the
   column at a point is the nearest header as it showed last frame. A
-  click on a cell sets the block's columns as mygo's `clickCell` does,
+  click on a cell sets the block's columns as the reference implementation's `clickCell` does,
   a row header's chooses every column; drags extend the columns too
   and scroll sideways near the left and right edges. `Runtime::command`
   gives Left and Right (mirrored right to left) to `cellKeys`, and the
@@ -5806,7 +5810,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 ## Occlusion culling (v1.74)
 
-- **What goes** (`DisplayList::cull`, mygo's 9e5bdc3 `planCull`): as
+- **What goes** (`DisplayList::cull`, the reference implementation's 9e5bdc3 `planCull`): as
   `rect()` and `box()` write an opaque fill (alpha 1 at the list's
   opacity, plain color, through no map or mask) of at least 40,000
   square points, a panel's, a sheet's or a popover's, the list notes the
@@ -5815,7 +5819,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   the box in by 0.29 of its radius), and a box's border, within its clip.
   `Metal::present`, once the frame's damage is taken from the list and
   before it draws it, has `cull()` go back from the last fill noted,
-  keeping the eight largest seen, as mygo does: a quad drawn through no
+  keeping the eight largest seen, as the reference implementation does: a quad drawn through no
   map whose box, a point more each way, within its clip, lies inside one
   gets the kind -1, which the vertex stage draws nothing for, as a box's
   slots after it. Glass, a backdrop blur's level and the hard scroll
@@ -5830,7 +5834,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 ## The terminal and the clipboard (v1.75)
 
 - **Reading the clipboard** (`Options::$clipboardRead`, a
-  `ClipboardAccess`, and `$onClipboardRequest`, mygo's 123d8a9): what a
+  `ClipboardAccess`, and `$onClipboardRequest`, the reference implementation's 123d8a9): what a
   paste offered a program is answered as before; a read carrying a paste
   event's password this terminal cannot grant stays silent, for the
   terminal that pasted; with `ClipboardDeny`, the default, the effect
@@ -5852,12 +5856,12 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   served without asking.
 - **Pastes**: with no text but other formats, as only an image, a program
   that asks for bracketed pastes gets an empty one, as VS Code's terminal
-  sends (mygo's 8dc7b74); Select All copies with `$copyOnSelect`, which
+  sends; Select All copies with `$copyOnSelect`, which
   `Terminal::setCopyOnSelect` changes in a running terminal (4bda750).
 
 ## Distribution: provisioning profiles, localized Info.plist strings, senders (v1.76)
 
-- **Provisioning profiles** (`macos.provisioningProfile`, mygo's f691dd8):
+- **Provisioning profiles** (`macos.provisioningProfile`, the reference implementation's f691dd8):
   `embedProfile` in `bin/myphp` copies it to the bundle's
   `Contents/embedded.provisionprofile` before `Codesign::sign`, in `build`
   and `dev`, so the signed app, its disk image and its update archive hold
@@ -5866,7 +5870,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   development builds (with a computed configuration, myphp.config.ts),
   whose identifier, `<identifier>.dev`, the app's profile does not
   authorize. The profile is among what `dev` watches.
-- **The app's InfoPlist.strings** (mygo's 2e50d4d): `writeLocalizations`
+- **The app's InfoPlist.strings**: `writeLocalizations`
   reads the one the resources copied into a language's `.lproj`
   (`Native\Build\Strings`: Xcode's text format, in UTF-8 or UTF-16 with a
   byte order mark, its comments and escapes, a surrogate pair's two `\U`s
@@ -5875,7 +5879,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   writes them as XML, in place of the link the copy of the resources may
   have left; one it cannot read stops the build, naming it.
 - **Senders** (`NotificationOptions::$sender`, a `NotificationSender`,
-  mygo's dc7d966): an incoming direct message's sender, copied with the
+  the reference implementation's dc7d966): an incoming direct message's sender, copied with the
   options, named by the title without a name. `show()` asks once whether
   Intents has `INSendMessageIntent` and the content
   `contentByUpdatingWithProvider:error:`, and whether the app is signed with
@@ -5890,14 +5894,14 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 ## Hints-only watches, FSEvents (v1.77)
 
-- **FSEvents** replaces kqueue on macOS (mygo's fseWatch): see "File
+- **FSEvents** replaces kqueue on macOS: see "File
   watches". `maxEntries` defaults to 65536 there, as a watch's cost is no
   longer a descriptor per entry, and 8192 elsewhere.
-- **Directories only** (mygo's 8cda101): backends refuse file targets,
+- **Directories only**: backends refuse file targets,
   the scan then enrolls none (`$noFiles`), and the first scan keeps
   nothing as it was before (`$before` null), its contents being no
   events.
-- **`FileWatchOptions::$hintsOnly`** (`Native\FileWatch\Hints`, mygo's
+- **`FileWatchOptions::$hintsOnly`** (`Native\FileWatch\Hints`, the reference implementation's
   fileWatchHints): no snapshot, no file stat'ed. It enrolls the root (one
   subtree target where the backend takes one) or, on Linux, every
   directory, found by `Fs::subdirs` from readdir's `d_type`, lstat'ing only
@@ -5911,7 +5915,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 ## Live chart lines, a selection's caret (v1.78)
 
-- **`Painter::strokePolyline`** (mygo's adaee8c): an opaque line is a
+- **`Painter::strokePolyline`**: an opaque line is a
   capsule a segment (`DisplayList::line`, the quad that draws a line with
   round ends), drawn as other quads are, with no mask of the whole line to
   rasterize on the CPU; where the line or the painter is translucent it
@@ -5925,7 +5929,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
   straight, without the points a curve needs. `examples/chart-streaming`
   scrolls three waveforms of 15,000 samples, 1,000 a second each, drawn
   three ways (`polyline`, `path`, `raw`).
-- **A selection's caret** (`TextState::textAnchorCaret`, mygo's 0eae690):
+- **A selection's caret** (`TextState::textAnchorCaret`, the reference implementation's 0eae690):
   the selection in runes from its anchor to its caret, beside
   `textSelection`, in order, so that an app extends one made backwards
   from its anchor; the bytes stay `$anchor` and `$cursor`.
@@ -5936,7 +5940,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 ## Markdown in linear time (v1.79)
 
-- **Source maps** (`Parser\SourceMap`, mygo's bb363d6): a block's content
+- **Source maps** (`Parser\SourceMap`, the reference implementation's bb363d6): a block's content
   joined from lines keeps where each line starts in it, or in a table cell
   where each `\|` was, and a source offset is looked up by halving; one
   map serves every inline of the block, and the definitions at its start.
@@ -5951,7 +5955,7 @@ codesign, ditto, hdiutil, xattr, xcrun) run them.
 
 ## Shaders in Go's syntax (v1.80)
 
-mygo's ui/shader, with the compiler it forks from Ebitengine's Kage
+the reference implementation's ui/shader, with the compiler it forks from Ebitengine's Kage
 (Apache 2.0: src/UI/Shader/LICENSE, the notice kept in each file ported
 from it), in PHP:
 
@@ -5961,15 +5965,15 @@ from it), in PHP:
   (pointers, maps, closures, switch, go...) parses into `Unsupported`
   nodes the compiler reports. It stops at the first error, which Go's
   parser words the same in most cases.
-- **The compiler** (`UI\Shader\Compiler`, mygo's internal/shader) checks
+- **The compiler** (`UI\Shader\Compiler`, the reference implementation's internal/shader) checks
   the tree and makes the program of `UI\Shader\Ir` (internal/shaderir);
   `Ir\Constant` is go/constant's part it uses, floats kept as exact
   fractions while they fit 64 bits, as go/constant keeps them (0.13*4.5 is
   0.585, which wind.kage folds). `compileFragment` adds the bridge (the
   uniforms renderers set, image0At... layerAt, backdropAt) as bridge.go.
 - **MSL** (`UI\Shader\Msl`, shaderir/msl): the program as Metal's.
-- **Tests against mygo's compiler**: Go 1.24 builds internal/shader and
-  shaderir as they are, so their output for every source mygo's own
+- **Tests against the reference implementation's compiler**: Go 1.24 builds internal/shader and
+  shaderir as they are, so their output for every source the reference implementation's own
   tests compile (3640, and the 22 shaders of its examples and ui/shader
   tests) is in tests/testdata/shader: whether go/parser takes each, the
   compiler's error, its program and its MSL. The port's errors match
@@ -5992,15 +5996,15 @@ from it), in PHP:
   node into a canvas, as a blur does, which the shader draws over as its
   image3. A frame with a shader is drawn whole: its uniforms change what
   the quads do not tell.
-- **mygo's examples drawing with shaders** (examples/wind, blackhole,
+- **the reference implementation's examples drawing with shaders** (examples/wind, blackhole,
   chat-glow, run headless by examples_test.php) load their .kage files
   next to main.php. A frame costs ~1 ms of PHP in the headless runs
   (wind ~1.0–1.4, blackhole ~0.4, chat-glow 0.7 at rest to 2–2.7 while it
   writes, with JIT and without), a shader draw's uniforms ~0.15 ms of it.
   Chat-glow found two things in lists following their end, both fixed as
-  mygo has them: a frame without a FollowAnimation, as when much came at
+  the reference implementation has them: a frame without a FollowAnimation, as when much came at
   once, kept the lag of a glide on its way, which the next frame went on
-  gliding from (mygo's glideToEnd drops it: `Context::list` now jumps it
+  gliding from (the reference implementation's glideToEnd drops it: `Context::list` now jumps it
   to 0); and the row a list aligns (`ListState::$aligning`, its end as a
   reply grows) was aligned in the first arrange only, so when texts then
   wrapped and the reply grew past the list's bottom, the list was no
@@ -6009,7 +6013,7 @@ from it), in PHP:
 ## Large canvases, inputs as the app styles them, cheaper shaders (v1.81)
 
 - **Canvases larger than a page** (`Canvas::loose`): a canvas is up to
-  8192 pixels a side (mygo's maxEffectLayer, what every GPU's textures
+  8192 pixels a side (the reference implementation's maxEffectLayer, what every GPU's textures
   allow), so that blackhole's scene is the window's pixels. One larger
   than a page of their atlas (2048) has no place there: Metal renders it
   into a texture of its own, kept with it (`Native\Owned`, released as it
@@ -6017,7 +6021,7 @@ from it), in PHP:
   which shaders read as it is; drawn as an image (`picture`,
   `imageRegion`, a blur's layer), a shader of the painter's samples it
   (`Painter::LOOSE`, a quad of kind 16), as the quads' images do, gray,
-  pixelated or tinted. Its MSL is mygo's compiler's, byte for byte.
+  pixelated or tinted. Its MSL is the reference implementation's compiler's, byte for byte.
 - **What a draw and a compile cost**: `Code::bytes` lays the uniforms'
   words out in runs worked out once (the words whose lanes follow each
   other packed together, `pack('V*')`), where it wrote word by word
@@ -6028,9 +6032,9 @@ from it), in PHP:
   comments and literals left out, where a parse of its own found it: a
   quarter of a compile (wind.kage ~43 → ~32 ms here, the checking the rest).
 - **Inputs styled by the app**: `input()` takes the padding, corners,
-  background, border and shadows its setters give it, as mygo's
+  background, border and shadows its setters give it, as the reference implementation's
   TextInput, its height its text's line and its padding, so wind's
-  composer and chat-glow's field are inputs as mygo's are.
+  composer and chat-glow's field are inputs as the reference implementation's are.
 
 
 ## A field's text clipped at its border (v1.82)
@@ -6038,27 +6042,27 @@ from it), in PHP:
 `Painter::paintField` clipped a field's text 2 points inside its box on
 either side, whatever its padding: a field with none (chat-glow's, padded
 only above and below) lost the first pixels of its first letter. It clips
-inside its border now, as mygo's paintInput does: at the box's edges for a
+inside its border now, as the reference implementation's paintInput does: at the box's edges for a
 field without a border, a point in for the theme's, where the padding
 keeps the text clear of it as before (tests/textarea_test.php).
 
 ## A terminal's pointer as Ghostty's, avatars as PNGs (v1.83)
 
-- **The terminal's pointer** (mygo 0104a5f): `View::pointerShape` picks
+- **The terminal's pointer**: `View::pointerShape` picks
   it each frame as Ghostty does: the I-beam over a shell, the arrow while
   the program takes the mouse, the I-beam again while Shift is held (Shift
   selects then), and the shape the program asks for with OSC 22
   (`Vt\Terminal::mouseShape`, a GhosttyMouseShape, mapped to the nearest
   `UI\Cursor` by `cursorOf`) until it takes or leaves the mouse again;
   the hand over a link with Command stays first.
-- **A sender's avatar** (mygo 768644e): `Notification::communicationAvatar`
+- **A sender's avatar**: `Notification::communicationAvatar`
   hands Intents the avatar redrawn as a PNG (NSImage, then
   NSBitmapImageRep), as NSImage reads SVG, which the Intents image
   service refuses; what NSImage can't read keeps the plain notification.
 
 ## A terminal's clears, copies, links, drops and colors for apps (v1.84)
 
-mygo 633b369, ea23ad2, e15e462, ff9e8ff, 2dd788b, 0faf347, c238c0c,
+the reference implementation 633b369, ea23ad2, e15e462, ff9e8ff, 2dd788b, 0faf347, c238c0c,
 135d776, 82a9154, dc20c14, in plugins/Terminal:
 
 - **Clears**: `Terminal::clearScreen` (what ActionClearScreen's keys do,
@@ -6092,7 +6096,7 @@ mygo 633b369, ea23ad2, e15e462, ff9e8ff, 2dd788b, 0faf347, c238c0c,
 
 ## A terminal's padding and minimum contrast (v1.85)
 
-mygo 12b177c, d5bcfdb, 344c353, and of 3473193 what is not the mirror's:
+the reference implementation 12b177c, d5bcfdb, 344c353, and of 3473193 what is not the mirror's:
 
 - **Padding**: `Options::$padding` (`Padding`, points across and down; 6
   and 4 when zero) and `$paddingColor` (`PaddingColor`, Ghostty's
@@ -6115,7 +6119,7 @@ mygo 12b177c, d5bcfdb, 344c353, and of 3473193 what is not the mirror's:
 
 ## Painting skips what shows nowhere (v1.86)
 
-mygo d41f1ee. `Runtime::record`, which finds every node where it shows
+the reference implementation d41f1ee. `Runtime::record`, which finds every node where it shows
 in the window each frame, sets its ink (`Node::$ink`, `setInk`): its box
 grown by its shadows' reach and 4 points, through its transform, and the
 union of its children's. The window's painting (`DisplayList::$cull`, set
@@ -6136,18 +6140,18 @@ skips, and checks that trees styled to paint past their boxes, moved in
 and out of view, paint the same quads that show with the skipping and
 without (`Headless::$noCull`).
 
-mygo 4139cef (text measured once per element; a grid measuring only the
+the reference implementation 4139cef (text measured once per element; a grid measuring only the
 items its tracks read) is not ported: myphp's text measurements are kept
 in the text engine's table by their text, size and style, found again by
-a hash lookup each frame, which is what mygo's commit saves; its measuring
+a hash lookup each frame, which is what the reference implementation's commit saves; its measuring
 pass sizes every node before arranging, which the grid's part would split.
 
 ## A terminal tells of commands that finished (v1.87)
 
-Ghostty 1.3's notify-on-command-finish, which mygo has not (the developer
+Ghostty 1.3's notify-on-command-finish, which the reference implementation has not (the developer
 asked for it): the library reports the steps of a command the shell marks
 with OSC 133 (`GHOSTTY_TERMINAL_OPT_SEMANTIC_PROMPT`, in the libghostty-vt
-mygo pins), which `Vt\Terminal` hands to `Effects::$semanticPrompt`. The
+the reference implementation pins), which `Vt\Terminal` hands to `Effects::$semanticPrompt`. The
 terminal notes when output starts (C) and, at the end (D), how long the
 command ran and its exit code; after the output it was written in,
 `Terminal::commandFinished` tells the user as `Options` say:
@@ -6196,7 +6200,7 @@ succeeds are told of, an empty line is none.
 
 ## Bare file names, rounded caps, short lists, Japanese (v1.89)
 
-- **Bare file names** (mygo 156c6af): `Links::PATH` takes a file name
+- **Bare file names**: `Links::PATH` takes a file name
   with an extension, a `:line` or not (`notes.md`, `write(notes.md)`), and
   `pathAt` leaves dotted numbers (version 1.2.3) no link; Command-hover
   underlines the cells Command-click opens.
@@ -6206,13 +6210,13 @@ succeeds are told of, an empty line is none.
 - **Drag choosing rows in a short list** (db2e1b8): the edges near which
   the list scrolls (`Context::dragSpeed`) take 32 points each, or half of
   a list shorter than both; a list 50 tall scrolled up whatever the drag.
-- **Japanese** (165bc98): src/l10n/ja.json, mygo's translations of its
+- **Japanese** (165bc98): src/l10n/ja.json, the reference implementation's translations of its
   own strings, and of the terminal's command notifications.
 
 ## The code editor: imports folded, text tinted, scrolled in points (v1.90)
 
-- **A run of imports folds as one** (mygo d4067ac): `Language::$imports`,
-  a pattern of a line that imports, for 17 languages as mygo's; a run of
+- **A run of imports folds as one**: `Language::$imports`,
+  a pattern of a line that imports, for 17 languages as the reference implementation's; a run of
   more than one (`EditorFold::importsEnd`), with the lines in brackets of
   each and the blank lines between, folds as one, as VS Code folds them;
   one alone, as Go's `import (`, by its brackets; lines in strings and
@@ -6235,7 +6239,7 @@ succeeds are told of, an empty line is none.
 
 ## The terminal's scroll bar drags, and hides as macOS's (v1.91)
 
-- mygo 7a8d3a3: the scroll bar shows for a second after the viewport
+- the reference implementation 7a8d3a3: the scroll bar shows for a second after the viewport
   last moves (a wheel, a key, output at the bottom does not move it) and
   then fades out over 300 ms (`ViewPaint::BAR_LINGER`, `BAR_FADE`),
   waking the loop with `after()` and then `animationFrame()`; at the
@@ -6251,7 +6255,7 @@ succeeds are told of, an empty line is none.
 
 ## Audio: a player's position is where it is heard (v1.92)
 
-- mygo 3d452cb: `Player::position()` is where a voice is heard, not
+- the reference implementation 3d452cb: `Player::position()` is where a voice is heard, not
   mixed. The mixer counts the frames it mixed (`Mixer::$mixed`) and, of
   the latest, those the device holds (`$unheard`): as many as it was
   written, up to what it holds (`Device::held()`, the Audio Queue's
@@ -6266,7 +6270,7 @@ succeeds are told of, an empty line is none.
 
 ## Now Playing and the media keys (v1.93)
 
-- mygo 138c63b: `MyPHP\NowPlaying` shows what the app plays in Control
+- the reference implementation 138c63b: `MyPHP\NowPlaying` shows what the app plays in Control
   Center and the menu bar, and reports the media keys and those controls
   as commands (`onCommand`) while it shows something: `set()`,
   `setPlayback()`, `clear()`, `info()`; `NowPlayingInfo`, `PlaybackState`,
@@ -6290,7 +6294,7 @@ succeeds are told of, an empty line is none.
 
 ## An image lets its pixels go once shown (v1.94)
 
-- mygo c1b67c8: `Image::releasePixels()` lets go of the pixels of an image
+- the reference implementation c1b67c8: `Image::releasePixels()` lets go of the pixels of an image
   `fromBytes()` made, and of its smaller levels; it keeps the bytes, which
   cost a fraction of them, and decodes them again (`Image::decoded`'s
   closure) when something needs them: the image atlas adding it again
@@ -6301,14 +6305,14 @@ succeeds are told of, an empty line is none.
   nothing else to make its pixels from, and keeps them; `update()` on a
   released one keeps the new pixels.
 - What it saves: the image's own copy. The atlas's pages keep theirs on
-  the CPU, as they always did, for the pages to be uploaded from; mygo's
+  the CPU, as they always did, for the pages to be uploaded from; the reference implementation's
   GPU renderers hold the pixels in textures alone. Decoding again happens
   as the frame paints, on the main thread, where `CoreImage::decode`
   blocks until it is done.
 
 ## Content rules block what pages load (v1.95)
 
-- mygo d89af4a: `ContentRules::compile($id, $rules)` compiles rules in
+- the reference implementation d89af4a: `ContentRules::compile($id, $rules)` compiles rules in
   WebKit's content blocker format in the default `WKContentRuleListStore`
   (`Native\ContentRuleStore`), which keeps compiled lists in the app's
   container under the id and the first 16 hexadecimal digits of the
@@ -6326,7 +6330,7 @@ succeeds are told of, an empty line is none.
 
 ## The code editor paints bold and italic tokens in their faces (v1.96)
 
-- mygo d1a2caf: a theme's bold and italic token styles (Markdown's
+- the reference implementation d1a2caf: a theme's bold and italic token styles (Markdown's
   headings, strong and emphasis by default) reached only the theme; every
   row was measured and painted in the editor's one style. `View::setTheme`
   now keeps the faces of the kinds of tokens (Font::BOLD, Font::ITALIC
@@ -6337,14 +6341,14 @@ succeeds are told of, an empty line is none.
   `xOf`, `dispAt` and `paintRow` measure, hit and paint in the editor's
   style with the face's bits, run after run; `rangeWidth` sums the
   advances of characters in their faces for rows, pieces and wraps, as
-  mygo's `runsWidth`. mygo shapes each piece once with the faces as text
+  the reference implementation's `runsWidth`. the reference implementation shapes each piece once with the faces as text
   spans; myphp's text painter takes one style a call, so a piece is
   measured and painted a run at a time, with no kerning across a change
   of face.
 
 ## Glass panes as large as sidebars are clearer, with clarity (v1.97)
 
-- mygo 4047d03: `Glass::$clarity`, from 0 to 1, makes panes as large as
+- the reference implementation 4047d03: `Glass::$clarity`, from 0 to 1, makes panes as large as
   sidebars and inspectors clearer: 0, the default, is macOS's material,
   unchanged; 0.5 blurs up to 5 points rather than 10, maps black to 35%
   in light mode and white to 60% in dark mode, lights the rim more (0.5)
@@ -6353,7 +6357,7 @@ succeeds are told of, an empty line is none.
   half of the range a straight step. Panes up to 100 points keep their
   material whatever the clarity, which eases in (smoothstep) up to 200.
   On clear glass it only lights the rim and curves the bezel.
-- `Glass::paneMaterial` works the material out in PHP, as mygo's; the
+- `Glass::paneMaterial` works the material out in PHP, as the reference implementation's; the
   shader, which had the bezel, the rim and the tones fixed, reads them
   from a slot of kind -1 after the glass's quad (`DisplayList::glass`'s
   `$tone`, `GLASS_TONE` the measured one): the bezel in points, the rim's
@@ -6362,7 +6366,7 @@ succeeds are told of, an empty line is none.
 
 ## The terminal: Shift-click extends a selection, the scroll multiplier (v1.98)
 
-- mygo 3407c87: a Shift-click moves the end of the selection there is to
+- the reference implementation 3407c87: a Shift-click moves the end of the selection there is to
   the cell, keeping its anchor, also of one made backwards, by words or
   lines (`Vt\Terminal::extendSelection`: the selection read with
   `GHOSTTY_TERMINAL_DATA_SELECTION`, its end set); dragged on, it follows
@@ -6370,7 +6374,7 @@ succeeds are told of, an empty line is none.
   `ViewInput::extendScroll`). With no selection, as after a plain click
   cleared it, the click selects as ever; Shift over a program taking the
   mouse selects too, as before.
-- mygo cbee0b2: `Options::$scrollMultiplier` (`ScrollMultiplier`:
+- the reference implementation cbee0b2: `Options::$scrollMultiplier` (`ScrollMultiplier`:
   `$discrete`, the rows a notch scrolls, 3 by default; `$precision`, a
   touchpad's distance scaled, 1 by default), as Ghostty's
   mouse-scroll-multiplier; `Terminal::setScrollMultiplier()` changes it.
@@ -6395,31 +6399,31 @@ succeeds are told of, an empty line is none.
   `WKUserScript` not for the main frame only (`WebView::setUserScripts`
   takes [source, all frames] pairs).
 - f55d12c: `Page::sessionState()` and `PageOptions::$sessionState`:
-  WKWebView's `interactionState` behind mygo's header (its magic, version
+  WKWebView's `interactionState` behind the reference implementation's header (its magic, version
   1, the system and the URL each ended by a NUL), so that a state of
-  mygo's reads too; `Page::loadFirst` restores it, else loads the URL it
+  the reference implementation's reads too; `Page::loadFirst` restores it, else loads the URL it
   saved, else the window's or web view's. A window may be made of a
   session state alone.
 - 15cb4a3: `Page::processID()`, WebKit's private `_webProcessIdentifier`.
 
 ## Diff stripes keep to the content; macos.icon may be an .icns (v1.100)
 
-- mygo ac4e0ff: a deletion bar's stripes, 2 points every 4, are phased
+- the reference implementation ac4e0ff: a deletion bar's stripes, 2 points every 4, are phased
   from the content's top (`Editor::barStripes`), not the bar's: those of
   consecutive lines make one pattern, which scrolls with them.
-- mygo fed2cc2: a split diff's filler draws only the stripes crossing
+- the reference implementation fed2cc2: a split diff's filler draws only the stripes crossing
   what shows of it (`DiffSideView::fillerStripes`), each from its bottom
   to its top at -45°, phased from its bottom-left corner: a filler across
   a whole file added is millions of points high, whose stripes the loop
   went through every frame.
-- mygo 8820ebb, b553a90: `macos.icon` may be an `.icns` of the app's own,
+- the reference implementation 8820ebb, b553a90: `macos.icon` may be an `.icns` of the app's own,
   bundled as it is in place of the one rendered from `icon`, for an icon
   drawn per size; it is no asset catalog (`hasCatalog`), and one not
   starting with "icns" is refused. `myphp dev` still shows `icon`'s.
 
 ## Pages: the theme color, sound and capture (v1.101)
 
-- mygo 9bf2ce4: `Page::themeColor()` ([0xRRGGBB, alpha] or null) and the
+- the reference implementation 9bf2ce4: `Page::themeColor()` ([0xRRGGBB, alpha] or null) and the
   `themeColorChanged` event. The runtime (bridge.js) watches the head's
   `<meta name="theme-color">`s with a MutationObserver and their media
   with matchMedia, parses the content with a canvas as the engine does,
@@ -6428,11 +6432,11 @@ succeeds are told of, an empty line is none.
   pages of one color changes nothing. A page without the runtime (an
   image) has none once it loaded or failed (`themeColorPending`, from the
   commit). tests: `src/Native/theme-color.test.ts` (bun), and the parse.
-- mygo 37f56f6: `Page::isAudible()` (WebKit's private `_isPlayingAudio`,
+- the reference implementation 37f56f6: `Page::isAudible()` (WebKit's private `_isPlayingAudio`,
   key-value observed: `audibleChanged`), `setAudioMuted()` and
   `isAudioMuted()` (`_mediaMutedState`'s audio bit, `_setPageMuted:`), as
   Safari mutes a tab.
-- mygo 95de2cd: `Page::captureState(CaptureKind)`, `setCaptureState()`
+- the reference implementation 95de2cd: `Page::captureState(CaptureKind)`, `setCaptureState()`
   and `captureStateChanged`: WKWebView's `cameraCaptureState`,
   `microphoneCaptureState` and the private `_displayCaptureState`,
   observed, and their setters; a mute set while nothing is captured does
@@ -6442,7 +6446,7 @@ succeeds are told of, an empty line is none.
 
 ## Clips: videos in native UI, animated GIFs first (v1.103)
 
-- mygo 41ec785: `Context::video(VideoPlayer)` shows a clip as `image()`
+- the reference implementation 41ec785: `Context::video(VideoPlayer)` shows a clip as `image()`
   shows an image, through an `Image` its player updates as each frame
   comes due (`Image::update`, the frame's slot of the atlas). The player
   (`VideoPlayer::advance`, once a frame) moves the playhead by the time
@@ -6460,7 +6464,7 @@ succeeds are told of, an empty line is none.
 
 ## myphp's requests follow the system's proxy (v1.103)
 
-- mygo d20c33a: `Native\NetProxy::apply` sets each curl handle's proxy
+- the reference implementation d20c33a: `Native\NetProxy::apply` sets each curl handle's proxy
   (CURLOPT_PROXY) as browsers pick it: a loopback host direct (""); when
   any proxy variable of the environment is set, nothing, curl reading it;
   else the system's for the URL, kept 5 seconds a scheme and host
@@ -6475,7 +6479,7 @@ succeeds are told of, an empty line is none.
 
 ## Pages: HTTP sign-in and certificate errors (v1.104)
 
-- mygo d9d1ef6: the navigation delegate's
+- the reference implementation d9d1ef6: the navigation delegate's
   `webView:didReceiveAuthenticationChallenge:completionHandler:`.
   `Page::setAuthHandler` answers HTTP sign-in (Basic, Digest, NTLM,
   Negotiate; the server's or a proxy's) with an `AuthResponse`: a session
@@ -6495,7 +6499,7 @@ succeeds are told of, an empty line is none.
 
 ## The updater: prereleases, and the window of a background check (v1.105)
 
-- mygo 74f2eed: `Updater::setPrereleases(true)` makes `check()` offer
+- the reference implementation 74f2eed: `Updater::setPrereleases(true)` makes `check()` offer
   prereleases (1.3.0-beta.1) to users who chose an app's beta. With
   updates on GitHub, `Feed::resolvePrerelease` reads the releases through
   the GitHub API, newest first, and takes the highest version
@@ -6508,7 +6512,7 @@ succeeds are told of, an empty line is none.
 - `myphp build --upload` creates the draft release of a version with a
   pre-release part (before any `+`) with `--prerelease`, so publishing it
   does not make it the latest release every installed app updates to.
-- mygo be16483: the update window of a background check shows as
+- the reference implementation be16483: the update window of a background check shows as
   Sparkle's alert does (`Session::present`): in front, with the keyboard,
   when the user asked or the app is active (it used to show behind the
   app's window); while another app is in front it waits for
@@ -6519,7 +6523,7 @@ succeeds are told of, an empty line is none.
 
 ## Drawings at a lower frame rate (v1.106)
 
-- mygo 174a1ca: `Painter::animationFrameRate($fps)` (and
+- the reference implementation 174a1ca: `Painter::animationFrameRate($fps)` (and
   `Runtime::animationFrameRate` for `Node::draw` callbacks) is
   `animationFrame()` for a drawing that looks as smooth at fewer frames a
   second: a record turning, a slow wave, a level meter. After a frame,
@@ -6536,22 +6540,22 @@ succeeds are told of, an empty line is none.
   at the display's rate, as an event's, takes the next refresh. Before
   macOS 14, without a view's display link, the timer waits `$every`
   refreshes.
-- A paced frame only paints again, as mygo's, since v1.113 (frames that
+- A paced frame only paints again, as the reference implementation's, since v1.113 (frames that
   only paint again).
 
 ## A still subtree kept in a bitmap (v1.107)
 
-- mygo e9796b7: `Node::cache()` keeps what a node paints, with its
+- the reference implementation e9796b7: `Node::cache()` keeps what a node paints, with its
   children, in a canvas (`Painter::paintCached`), as Flutter's
   `RepaintBoundary` and SwiftUI's `drawingGroup()`. The canvas covers the
-  layer's area on the window's pixel grid (`Painter::layerArea`, mygo's
+  layer's area on the window's pixel grid (`Painter::layerArea`, the reference implementation's
   `keptLayer.area`): the box grown by its ink's margin
   (`Node::inkMargin`, the shadows' reach and 4 points), and, unless it
   clips, the nodes inside it, through their maps, clipped by those that
   clip; it is kept with the layers of blurs and effects
   (`Runtime::$blurLayers`).
 - Each paint still paints the subtree, into the other of the canvas's two
-  lists (`Painter::keep`, mygo's `layerCache`), and compares the quads,
+  lists (`Painter::keep`, the reference implementation's `layerCache`), and compares the quads,
   the transforms and the versions of the images painted (`CanvasText`
   records them) with the last: only a drawing that differs, or one with a
   shader, glass, a web view's hole or a canvas drawn inside it, renders
@@ -6566,17 +6570,17 @@ succeeds are told of, an empty line is none.
 
 ## The slug an app's files are named by (v1.108)
 
-- mygo 304f1c5: `slug` in myphp.json (lower-case letters, digits and
+- the reference implementation 304f1c5: `slug` in myphp.json (lower-case letters, digits and
   single hyphens, `Native\Build\Slug::PATTERN`) names the update archives
   and deltas (`Publish::write`); the dev app's is its own with `-dev`.
-  Without one it is the name's, `Slug::of` (mygo's slugify), which
+  Without one it is the name's, `Slug::of`, which
   `myphp init` also gives a web project's package: Chinese characters take
   their most common Mandarin reading, each a word (yun-yin-le of 云音乐,
   kanji too), kana their Hepburn romanization (ramen of ラーメン, kitte of
   きって), Hangul syllables their Revised Romanization (hangugeo of 한국어);
   a name of none of them is "app". Names in Chinese had an empty slug
   before, and archives named `-1.0.0-…`.
-- The readings are `src/Native/Build/pinyin.bin`, mygo's: the toneless
+- The readings are `src/Native/Build/pinyin.bin`, the reference implementation's: the toneless
   readings on its first line, then a big-endian uint16 a code point of
   U+4E00 to U+9FFF, its reading's position from 1, 0 for none.
   `scripts/gen-pinyin.php` writes it from the kMandarin field of Unicode
@@ -6584,7 +6588,7 @@ succeeds are told of, an empty line is none.
 
 ## Windows that take their page's content's size (v1.109)
 
-- mygo 2311f8c: `FlyoutOptions::$fitContent` (with `$minWidth`,
+- the reference implementation 2311f8c: `FlyoutOptions::$fitContent` (with `$minWidth`,
   `$minHeight`, `$maxWidth`, `$maxHeight`) and `WindowOptions::$fitContent`
   (within the window's own limits) size the window to its page's content,
   as browsers size their extensions' popups; native UI does not fit. The
@@ -6613,7 +6617,7 @@ succeeds are told of, an empty line is none.
 
 ## The code editor: Dart, GraphQL, R and Scala (v1.110)
 
-- mygo b8a5225: `Languages::named` and `Languages::for` find the four by
+- the reference implementation b8a5225: `Languages::named` and `Languages::for` find the four by
   name, extension and file name, each with a `Lexer` as the others':
   Dart (.dart: single, double and triple-quoted strings with `$name` and
   `${}`, raw `r''` strings, nested comments, annotations); Scala (.scala,
@@ -6623,13 +6627,13 @@ succeeds are told of, an empty line is none.
   operators, dotted names); GraphQL (.graphql, .gql, .graphqls: block
   strings, `$variables`, `@directives`, spreads, keys).
 - A `LexString` without a close ends where it starts (GraphQL's spread,
-  `...`, so that the name after it is no property), as mygo's lexer has
+  `...`, so that the name after it is no property), as the reference implementation's lexer has
   it: `Lexer::startsWith` takes no empty prefix, so `inString` ends one at
   once.
 
 ## Updates from a source the app supplies (v1.111)
 
-- mygo e8cf607: `Updater::setSource(?UpdateSource)` makes `check()` read
+- the reference implementation e8cf607: `Updater::setSource(?UpdateSource)` makes `check()` read
   the manifest from the app's `UpdateSource` (`manifest($prereleases,
   $canceled)`, the JSON `myphp build` writes, at most 1 MiB), and the
   `Update` it returns download the archive or a delta through it
@@ -6647,7 +6651,7 @@ succeeds are told of, an empty line is none.
 
 ## Untrusted pages (v1.112)
 
-- mygo a9b1c1a: `PageOptions::$untrusted` makes a page someone else's
+- the reference implementation a9b1c1a: `PageOptions::$untrusted` makes a page someone else's
   whatever its URL, for a plugin's UI or a preview of user HTML served from
   a scheme: `Page::isTrusted` and `trusts` are false (so `trustedOrigins`
   no longer count, and permissions and the schemes' CORS treat it as any
@@ -6659,12 +6663,12 @@ succeeds are told of, an empty line is none.
   navigates its main frame no further than the origin of its committed
   page (`Page::origin`, a blob:'s its maker's).
 - `ProtocolRequest::$page` is the page that made a scheme's request
-  (mygo's `CallerPage` of the request's context), the channel of untrusted
+  (the reference implementation's `CallerPage` of the request's context), the channel of untrusted
   pages to the app.
 
 ## Pages' videos in picture in picture (v1.112)
 
-- mygo 10c5033: `PageOptions::$pictureInPicture` sets WebKit's private
+- the reference implementation 10c5033: `PageOptions::$pictureInPicture` sets WebKit's private
   `_setAllowsPictureInPictureMediaPlayback:` (set either way where WebKit
   answers it, as window.open() hands over the opener's configuration):
   the button of a video's controls, its context menu's item and
@@ -6676,7 +6680,7 @@ succeeds are told of, an empty line is none.
 - `Page::isPictureInPictureActive` is `_isPictureInPictureActive` (its
   media controls' alone) or what the bridge last told (`cfg.pip`:
   `{"t":"pip","v"}` at `pageshow` and as a video goes in or out), where
-  mygo asks the page's `document.pictureInPictureElement` at once: the same
+  the reference implementation asks the page's `document.pictureInPictureElement` at once: the same
   answer, without an asynchronous call.
 - A main-frame navigation the page lets go turns WebKit's back/forward
   cache off (`_setUsesPageCache:`) while the page leaves with a video out,
@@ -6685,7 +6689,7 @@ succeeds are told of, an empty line is none.
 
 ## Sessions: website data stores chosen per page (v1.112)
 
-- mygo 2c51534: `PageOptions::$session` puts a page in a `Session`'s
+- the reference implementation 2c51534: `PageOptions::$session` puts a page in a `Session`'s
   WKWebsiteDataStore (`setWebsiteDataStore:` on its configuration; a
   window window.open opens keeps its opener's configuration, and store).
   `Session::newSession($name)` is the persistent session of a name,
@@ -6704,7 +6708,7 @@ succeeds are told of, an empty line is none.
 
 ## A page's context menu (v1.112)
 
-- mygo 2443e26: a page's `contextMenu` listeners (`Page::on`, mygo's
+- the reference implementation 2443e26: a page's `contextMenu` listeners (`Page::on`, the reference implementation's
   `OnContextMenu`) hear a `ContextMenuEvent` as WebKit's menu is about to
   open: `MyPHPWebView`'s `willOpenMenu:withEvent:` (after super) hands the
   NSMenu, when it is WebKit's (an item does `forwardContextMenuAction:` or
@@ -6725,12 +6729,12 @@ succeeds are told of, an empty line is none.
   (`Menu::buildItem`); separators tidied. Prevented, or a null menu, leaves
   it empty, and an empty menu's tracking is cancelled on the next turn, as
   WebKit pops up no other until it closes. A `Menu` made for the event is
-  `transient`: changing it re-installs no menus. `Menu::remove` (mygo's
+  `transient`: changing it re-installs no menus. `Menu::remove` (the reference implementation's
   `Remove`) removes items by id, from submenus too.
 
 ## Frames that only paint again (v1.113)
 
-- mygo's repaintFrame, which myphp had left out (every frame built the
+- the reference implementation's repaintFrame, which myphp had left out (every frame built the
   view): while nothing but drawings move, a frame paints the last frame's
   nodes again at the time of this one, without building or laying out the
   view, and so costs only its painting (in `tests/bench.php`'s views, a
@@ -6744,7 +6748,7 @@ succeeds are told of, an empty line is none.
   too. The build's own asks (`Context::animationFrame`, `Context::after`,
   `needsFrame`, a tip, a toast, a caret's blink) build.
 - `Runtime::pace` decides, after the paint, whether the next frame may
-  only paint again (mygo's redraw): no build ask. The window asks for it
+  only paint again: no build ask. The window asks for it
   so (`Metal::requestFrame($view, $every, true)`, `View::wake($view, $s,
   true)` for `wakeRepaints()`); any other ask since, an event's or the
   app's, makes the frame build (`Metal::repaintAsked`, false for a frame
@@ -6757,7 +6761,7 @@ succeeds are told of, an empty line is none.
 - Memos keep a drawing's paint asks: `memoPaintEnd` keeps quads only when
   `repaintAt` did not change either, so a memo's drawing that asks again
   is painted, not replayed.
-- mygo e39bd36, the drawings that asked alone: the window's paint notes,
+- the reference implementation e39bd36, the drawings that asked alone: the window's paint notes,
   for each `draw` or `drawOver` callback that asked to be painted again
   (`Painter::callDraw`: an ask of `Runtime::paintAsked` while it ran), its
   quads and the list's state as it began (`DisplayList::state`: the map,
@@ -6774,7 +6778,7 @@ succeeds are told of, an empty line is none.
 
 ## Rings and shadows drawn in bands (v1.115)
 
-- mygo 780796c (and the cut around a core before it, which myphp had
+- the reference implementation 780796c (and the cut around a core before it, which myphp had
   not): a ring (`DisplayList::ring`), a border-only box (`box` of a
   transparent color with borders: focus rings, outlines, card borders,
   circles) and an outer box shadow with the box casting it (`boxShadow`)
@@ -6785,7 +6789,7 @@ succeeds are told of, an empty line is none.
   the columns between where the outer edge may reach and where the inner
   one certainly covers (2 points from either edge), with as many bands
   across the corners as pay for their pieces (a piece costs 1024 square
-  points, mygo's 4096 pixels at a scale of 2), or none when drawing whole
+  points, the reference implementation's 4096 pixels at a scale of 2), or none when drawing whole
   costs less. `DisplayList::inBands` draws the quad once a piece, a copy
   with its clip cut to the piece (its slots too, for a box), rather than
   a draw call with a scissor each.
@@ -6800,14 +6804,14 @@ succeeds are told of, an empty line is none.
 
 ## Automation from another process (v1.116)
 
-- mygo fe62eb8: `Plugins\Automation\Automation::plugin()`, added with
+- the reference implementation fe62eb8: `Plugins\Automation\Automation::plugin()`, added with
   `App::use` in the runs an app is driven in, listens on the Unix socket
   `MYPHP_AUTOMATION` names (mode 0600, made under umask 0177; a stale
   socket replaced, a live one or another file left alone) and answers
   newline-delimited JSON requests: `windows`, `tree`, `act`, `input`,
   `menu`, `capture`, `eval` and `idle` (`docs/automation.md`).
 - `Protocol` is the protocol without the app: it decodes a line (big
-  numbers as strings), checks params as mygo's `DisallowUnknownFields`
+  numbers as strings), checks params as the reference implementation's `DisallowUnknownFields`
   and types do, and answers with an array, or with a function that gives
   the answer once ready, which `idle` is: the run loop has one thread, so
   a waiting request is polled, not slept on. `Server` polls the socket on
@@ -6818,22 +6822,22 @@ succeeds are told of, an empty line is none.
   (`Node::$key`); `Runtime::automationTree()` describes the last frame as
   for VoiceOver, whether or not it reads the window, with those keys, and
   `act` pushes the `['access', …]` event VoiceOver's actions push.
-  `Metal::framePending()` is mygo's `frameAsked`: an ask whose frame has
+  `Metal::framePending()` is the reference implementation's `frameAsked`: an ask whose frame has
   not been drawn.
 - Input goes to the content as its view's events: pointer and wheel
   events into `Input`, a move while a button is down as a drag; keys as
   AppKit key events through `View::automatedKey`, the keyboard's path but
   typing nothing (only keys that type no character, or with Command or
-  Control, reach the text system, which makes their commands), as mygo's
+  Control, reach the text system, which makes their commands), as the reference implementation's
   key events whose text comes in text events; `text` events as
   `insertText:`. `menu` performs the main menu's item by its titles
-  (`performActionForItemAtIndex:`), as mygo's darwin test hook does.
+  (`performActionForItemAtIndex:`), as the reference implementation's darwin test hook does.
 - IDs go as the unsigned decimal digits of the node's 64 bits, and come
   back through two 32-bit halves, as PHP's ints are signed.
 
 ## Nodes ignoring input, sextants, diskutil (v1.117)
 
-- mygo d40aa87: `Node::ignoreInput(bool)` keeps a node and those inside
+- the reference implementation d40aa87: `Node::ignoreInput(bool)` keeps a node and those inside
   it (`ignoringIn`, set as `record` goes down, as `disabledIn` is) out of
   the pointer (`$passing`, which `under` and so hovering, clicks, the
   wheel and the cursor go by), the focus order, and text selection, and
@@ -6843,28 +6847,28 @@ succeeds are told of, an empty line is none.
   DECREMENT, `accessFocus`). A button a row shows on hover stays built
   and described at rest without taking the row's press. The inspector
   shows it as `pointer-events: none`, not keyboard-focusable.
-- mygo 003c212: the terminal draws the sextants of the legacy computing
+- the reference implementation 003c212: the terminal draws the sextants of the legacy computing
   symbols (U+1FB00 to U+1FB3B) across the cell, two columns by three
   rows sharing their edges (`Box::sextant`), as the quadrants are: a QR
   code of them, as Expo prints, is solid where fonts left gaps.
-- mygo 58c3edc: `Dmg::convertArgs` converts the writable image with
+- the reference implementation 58c3edc: `Dmg::convertArgs` converts the writable image with
   `diskutil image create from --format ULMO` where diskutil has the verb
   (macOS 27, whose `hdiutil convert` fails with "Resource temporarily
   unavailable"), else with `hdiutil convert` as before.
-- mygo 0cb6d05 (macOS's half): a view's first frame, long after any last
+- the reference implementation 0cb6d05 (macOS's half): a view's first frame, long after any last
   one, draws at once from the run loop (`Metal::requestFrame`'s
   `drawLater`), not at the display link's tick, which a hidden window
   never has; but a window of native UI made hidden asked for none until
-  it showed, so it never became ready to show: v1.120 asks for it. mygo
+  it showed, so it never became ready to show: v1.120 asks for it. the reference implementation
   2b66322 has nothing to port: its waking observer called into Go;
   myphp's run loop has no observer.
 
-## mygo's names for videos (v1.118)
+## the reference implementation's names for videos (v1.118)
 
-- The videos of native UI take mygo's names: `Context::video`,
+- The videos of native UI take the reference implementation's names: `Context::video`,
   `UI\VideoPlayer`, `UI\VideoDecoder` and `UI\VideoFrame` (v1.103's
   `Context::clip`, `ClipPlayer`, `ClipDecoder` and `ClipFrame`), as
-  mygo's `ui.Video`, `VideoPlayer`, `VideoDecoder` and `VideoFrame`; the
+  the reference implementation's `ui.Video`, `VideoPlayer`, `VideoDecoder` and `VideoFrame`; the
   method no longer reads as `Node::clip`, which clips a node's children.
 - What held those names moved aside: a `Media\Player`'s film shows with
   `Context::movie` (its node's `$movie`), and the player laid out as
@@ -6888,7 +6892,7 @@ succeeds are told of, an empty line is none.
   `tests/examples_test.php` builds its view headless.
 - A grid child's automatic margins take the room it leaves in its area,
   which it is then not stretched over, whatever `justifySelf` and
-  `alignSelf` say (mygo's `gridPlaceIn`); right to left, physical margins
+  `alignSelf` say; right to left, physical margins
   keep their side.
 - The open items below keep only what falls short; what was done there
   went to its section.
@@ -6897,7 +6901,7 @@ succeeds are told of, an empty line is none.
 
 - A window of native UI made hidden (`WindowOptions::$hidden`) asks for
   its first frame as it is made, which draws while it is hidden and makes
-  it ready to show (mygo 0cb6d05): `on('readyToShow', fn() => $w->show())`
+  it ready to show: `on('readyToShow', fn() => $w->show())`
   never showed one before.
 - `Page::eval` of statements crashed the app: it tries the code as an
   expression, and on WebKit's SyntaxError asks again as a function's
@@ -6908,8 +6912,8 @@ succeeds are told of, an empty line is none.
 
 ## A part of the window in another theme (v1.121)
 
-- mygo afdd70d: `Context::themed(?Theme $t, $pad, $gap, $grow)` opens a
-  column whose children build with `$t` (mygo's `Themed`): it sets
+- the reference implementation afdd70d: `Context::themed(?Theme $t, $pad, $gap, $grow)` opens a
+  column whose children build with `$t`: it sets
   `$c->theme`, which `end()` gives back (`$outerThemes`, by the column's
   object), and gives the column `$t`'s background, text color and size,
   as the root has the window's. A node built in the scope paints with
@@ -6925,50 +6929,50 @@ succeeds are told of, an empty line is none.
 ## What the deviations' review aligned (v1.122)
 
 - Markdown: a paragraph of images sizes each with `maxWidthPercent(100)`
-  and `aspectRatio`, as mygo's, not by the width its row had last frame;
+  and `aspectRatio`, as the reference implementation's, not by the width its row had last frame;
   code blocks read left to right in a right-to-left interface.
 - A wrapping row's lines: their children's widths (`Layout::lineMain`)
   bound the content's least width by the largest, as `arrangeFlex`
   does, and a child of an aspect ratio is as high as its width there
   makes it (`lineHeight`), in measuring and arranging alike; `reverse()`
-  lays each line from the far side (mygo's flipMain).
-- `ListState::visible()` and `atEnd()` (mygo's `Visible`, `AtEnd`): the
+  lays each line from the far side.
+- `ListState::visible()` and `atEnd()` (the reference implementation's `Visible`, `AtEnd`): the
   rows of the last frame some of which showed; a frame that changes them
   for a view that read them builds again. `GridState::scrollTo` takes an
   alignment.
-- The window losing the keyboard while a press is held (mygo's
+- The window losing the keyboard while a press is held (the reference implementation's
   `SurfaceBlur`): a node taking its input gets the release that will not
   come, the press ends clicking nothing, a selection stops being dragged.
 - The pasteboard lists a TIFF as `image/png`, which `readData` converts,
-  as mygo's.
+  as the reference implementation's.
 - A web view in native UI has a node of its page in the access tree
   (`AccessNode::$webView`), inside which VoiceOver finds the page's own
   elements and the automation plugin marks `webView`.
 - Assistive technology selects a rich text editor's text: `SELECT_TEXT`
   on a node taking its input as it comes is an `InputEvent::SELECT`
-  (mygo's `InputSelect`).
+.
 
-## mygo's setter names and draw signature, visual arrow keys (v1.123)
+## the reference implementation's setter names and draw signature, visual arrow keys (v1.123)
 
-- The box setters take mygo's names: `alignItems()` (was `align()`),
+- The box setters take the reference implementation's names: `alignItems()` (was `align()`),
   `radius()` (`round()` gone; one radius, or four corners),
   `minWidth()`/`minHeight()` (was `min($w, $h)`), and
-  `border($width = 1, $color = null)` (the arguments in mygo's order,
+  `border($width = 1, $color = null)` (the arguments in the reference implementation's order,
   the border within the node's size). Apps calling the old names need the
   same rename.
-- `Node::draw()` and `drawOver()` call `$fn(Painter $p, array $r)`, mygo's
+- `Node::draw()` and `drawOver()` call `$fn(Painter $p, array $r)`, the reference implementation's
   `Draw(func(p *Painter, r Rect))`: the node's box and a painter over the
   display list with the theme it paints with (`$p->theme()`). Framework
   code that paints what the painter has no method for reaches the list
   through the `@internal` `displayList()` and `textPainter()`.
-- Left and Right in selectable text move by visual graphemes, mygo's
+- Left and Right in selectable text move by visual graphemes, the reference implementation's
   `visualNext`: the caret moves with the layout's `moveCaret` and keeps
   its affinity (`TextSelection::$affinity`), crossing to the text before
   or after in reading order at either end.
 
-## mygo's October 31 changes on macOS (v1.124)
+## the reference implementation's October 31 changes on macOS (v1.124)
 
-- Message dialogs (mygo's a80b292): `MessageOptions::$destructiveButtons`
+- Message dialogs: `MessageOptions::$destructiveButtons`
   sets apart the buttons that delete or can't be undone
   (`setHasDestructiveAction:`, macOS 11 and later); a `$defaultButton` of
   -1 leaves Return to no button. Escape and Cmd+. activate the cancel
@@ -6978,24 +6982,24 @@ succeeds are told of, an empty line is none.
   `$cancelButton` of -1 is the first button labeled Cancel or No. Prompts
   and logins cancel the same way.
 - A tray's bounds are those of the copy of its icon the user last
-  clicked (mygo's b89df06): macOS 26 shows a menu bar item on each display
+  clicked: macOS 26 shows a menu bar item on each display
   from one window; the click's place in the window, taken from the
   pointer's on screen, finds the copy, kept while the window keeps its
   frame. A flyout goes on the display clicked, and a press on that copy
   is the icon's.
-- `decimalInput` (mygo's 9b4bcbf), described with `numberInput`; a
+- `decimalInput`, described with `numberInput`; a
   `field()` shows the error an input inside it reports first, and joins
   its own description to the input's.
 - Delta updates: the suffix search compares at most 64 KiB of a match
-  (mygo's d5777b2), so a long one at a shifted alignment, which diff steps
+, so a long one at a shifted alignment, which diff steps
   through byte by byte, no longer takes time quadratic in its length.
 - The wheel over a diff's separators already scrolled it, the scroll
-  going from the innermost node out to the editor (mygo's ffc3f67); a
+  going from the innermost node out to the editor; a
   test keeps it.
 
-## numberInput as mygo's (v1.125)
+## numberInput as the reference implementation's (v1.125)
 
-- `numberInput` caught up with mygo's `NumberInput`, as `decimalInput`
+- `numberInput` caught up with the reference implementation's `NumberInput`, as `decimalInput`
   was made: its − and + padded Space(1) by Space(2) (`stepButton`, which
   both share), disabled at the bounds, the text showing the value they
   stepped to; its field telling assistive technology its range, value and
@@ -7003,27 +7007,27 @@ succeeds are told of, an empty line is none.
 
 ## The editor's scroll bars, web views scrolling the UI around them, buttons' padding (v1.126)
 
-- The code editor's scroll bars (mygo's 6b172e2, 5e6b296): their thumbs
+- The code editor's scroll bars (the reference implementation's 6b172e2, 5e6b296): their thumbs
   and the carets' marks show while the pointer is over the editor, or
   drags a thumb, as a scroll container's do; the marks of changes,
   matches and diagnostics always. No track is drawn under the thumb.
-- `WebViewOptions::$scrollToContainer` (mygo's 2f67b1c, macOS's part):
+- `WebViewOptions::$scrollToContainer` (the reference implementation's 2f67b1c, macOS's part):
   the web view's `scrollWheel:` hands the event to the window's content
   view (`View::scrollWheel`, which its own wheel goes through), by lines
   for a mouse's wheel and by pixels for a touchpad, momentum included;
   the page never scrolls with them and still takes presses, keys,
   selection and a pinch.
-- A button's `padding()` sizes it, as mygo's Padding: `makeButton` notes
+- A button's `padding()` sizes it, as the reference implementation's Padding: `makeButton` notes
   the padding and size it made (`Node::$madePad`), and layout makes the
   button as much bigger or smaller as the padding set is
   (`Layout::repad`), on each side not given a size. The − and + of
-  `numberInput` and `decimalInput` take mygo's `padding(Space(1),
+  `numberInput` and `decimalInput` take the reference implementation's `padding(Space(1),
   Space(2))`.
 
 ## The code editor's hover where it shows (v1.127)
 
 - The editor's hover and completions attach to boxes at the text hovered
-  and at the caret (mygo's anchor and AttachTo), laid out in the frame
+  and at the caret, laid out in the frame
   they show in: the hover no longer showed over its line for a frame,
   placed by the height its panel had the frame before, and then jumped
   above it. It goes below the line where there is no room above, as an
@@ -7064,13 +7068,13 @@ succeeds are told of, an empty line is none.
   toolbar's second line went under the editor, and a frame was asked
   for after each. Its lines break at its children's flex base sizes,
   their `basis()` or their content's within their least and largest
-  (`Layout::lineSizes`, mygo's hypothetical sizes): the Charts page's
+  (`Layout::lineSizes`, the reference implementation's hypothetical sizes): the Charts page's
   cards of basis 320 went four to a line, squeezing Live data.
 - The scroll containers' offsets are those the frame began with in that
   second pass (`Layout::$scrolled`): the first, measuring the rows on one
   line, had kept them within a shorter content, and the Charts page did
   not scroll, nor Styling and Motion to their ends.
-- `alertDialog()` and `modal()` build in an overlay (mygo's Overlay and
+- `alertDialog()` and `modal()` build in an overlay (the reference implementation's Overlay and
   DialogBase), over the whole window and centered in it wherever they
   are built: built in a page beside a sidebar, they were placed from the
   page's corner; a modal's panel is no larger than the window less
@@ -7089,7 +7093,7 @@ succeeds are told of, an empty line is none.
   Done, radius 20 on 38 points).
 - While a press is held, the nodes under the pointer as it began keep
   their hover as long as the pointer is over them, the topmost and those
-  around it (`Runtime::hitChain`, kept with the press; mygo's Hovered),
+  around it (`Runtime::hitChain`, kept with the press; the reference implementation's Hovered),
   as well as the node pressed and those around it: a press on a page
   inside a part that takes presses around it, as the gallery's router,
   had left only that part hovering, and the page's scroll bars hid until
@@ -7097,7 +7101,7 @@ succeeds are told of, an empty line is none.
 
 ## A diff's horizontal scroll bar, the gallery at a narrow window (v1.130)
 
-- The code editor's horizontal scroll bar (mygo's 76e33e7): it shows for
+- The code editor's horizontal scroll bar: it shows for
   an editor as high as its content and for the old side of a split
   diff, which no longer turn off both bars, only the vertical one; it
   goes at the bottom of the part of the editor the window shows
@@ -7108,7 +7112,7 @@ succeeds are told of, an empty line is none.
   `maxWidthPercent(0.72)`, under 1%, and squeezed their text (72); the
   rows of buttons of Overlays and of Motion's list and counters wrap at
   a narrow window. A chart's axis labels, centered on their ticks, reach
-  past the plot on purpose; the Styling grid's fr columns, as mygo's, take
+  past the plot on purpose; the Styling grid's fr columns, as the reference implementation's, take
   no less than their share, so its labels pass them at the narrowest
   window.
 
@@ -7125,9 +7129,9 @@ succeeds are told of, an empty line is none.
   The Markdown page's six reveal units stay wider than the page there,
   and scroll with it.
 
-## The gallery against mygo's, pixel by pixel (v1.132)
+## The gallery against the reference implementation's, pixel by pixel (v1.132)
 
-- The gallery and mygo's, built as apps side by side on the Mac, their
+- The gallery and the reference implementation's, built as apps side by side on the Mac, their
   windows captured and compared pixel by pixel, page by page. What did
   not match, and why:
 - Text: a glyph goes where Core Graphics puts it, at one of up to five
@@ -7140,36 +7144,36 @@ succeeds are told of, an empty line is none.
   and 600 are those weights (a text with a weight of its own lays out in
   the text system, in the size it was given, `Node::textLayout`), not
   bold; `Font::MONO` is the system's monospaced font, SF Mono, not the
-  user's fixed-pitch one, Menlo; tabular digits where mygo asks for them
+  user's fixed-pitch one, Menlo; tabular digits where the reference implementation asks for them
   (calendar, date and time inputs, the find bar's count); a cut line
   keeps the characters that fit whole, the spaces before its ellipsis
   left out; a line that reads right to left starts at the right of its
   box; text wrapped at the width it was given is as wide as that.
 - Fills: their edges on whole device pixels (`DisplayList::$pixels`, the
   window's backing scale), borders and rings whole pixels wide, one at
-  least, as mygo's `snap` and `borders`; the shader's coverage over a
-  pixel, not a point (`cover`), as mygo's: edges were two pixels soft.
+  least, as the reference implementation's `snap` and `borders`; the shader's coverage over a
+  pixel, not a point (`cover`), as the reference implementation's: edges were two pixels soft.
 - Controls: a field's text and a search field's glass inside its border
   (`Runtime::FIELD_INSET` 11, `FIELD_INSET_Y` 7: the border takes room);
   absolute children placed in the padding box, inside the border
   `border()` draws; an automatic margin takes what the node's largest
   leaves (a chat's bubble at 72%). The stepper, the rating's stars, the
   range slider's ticks, the segmented track, the color well, a check
-  box's border and a bordered face with an alpha of its own are mygo's.
+  box's border and a bordered face with an alpha of its own are the reference implementation's.
 - A window out of sight draws nothing: its frames wait for the display
-  link, which ticks once some of it shows (`Metal::requestFrame`, mygo's
-  `RequestFrame`), as mygo's live chart stops while covered.
+  link, which ticks once some of it shows (`Metal::requestFrame`, the reference implementation's
+  `RequestFrame`), as the reference implementation's live chart stops while covered.
 
 ## Continuous corners and upstream's scroll bars (v1.133)
 
-- Corners: continuous, as macOS draws its own and mygo's shader does on
+- Corners: continuous, as macOS draws its own and the reference implementation's shader does on
   darwin (`contCorner`, `contDist`, `contValue`, `contCoverage`, ported
   into the shader as `shapeCover`): fills, boxes and their borders,
   rings and sharp shadows; square corners covered by the pixel's area.
   A blurred shadow's corner is the continuous one (`contInset` along
-  each row, mygo's `shadowX`), and an image's (`imageValue`, softened
+  each row, the reference implementation's `shadowX`), and an image's (`imageValue`, softened
   over a pixel of the screen as before).
-- Clips with rounded corners (mygo's `clipRect`): a node that clips
+- Clips with rounded corners: a node that clips
   both ways, or scrolls, cuts what it holds by the box inside its
   border, each corner's radius less the wider border beside it, through
   the list's mask (`DisplayList::roundedMask`: no image, the radii where
@@ -7177,23 +7181,23 @@ succeeds are told of, an empty line is none.
   takes a radius. One at a time: inside another, or through a
   transform, a clip cuts by its rectangle, and a `clipMask` inside one
   takes its place. An image under a mask is still snapped to pixels.
-- Scroll bars: `Scrollbar` is a value, as mygo's `ui.Scrollbar` (box,
+- Scroll bars: `Scrollbar` is a value, as the reference implementation's `ui.Scrollbar` (box,
   direction, view, content, offset: `scrolls()`, `thumb()`,
   `offsetAt()`), painted by `Painter::scrollbar` with a
   `ScrollbarState` (dragging widens the thumb); the editor, rich text
   and the terminal use it, their bars showing while the pointer is over
   them. A web view takes the click that brings its window forward
   (`acceptsFirstMouse:`).
-- The view tracks the pointer while its app is active, as mygo's
+- The view tracks the pointer while its app is active, as the reference implementation's
   surface does (`View::TRACKING`), not always: an app behind another
   keeps the hover the last event left.
-- The gallery: the radial bar is mygo's, from the right, mixed in Oklab;
+- The gallery: the radial bar is the reference implementation's, from the right, mixed in Oklab;
   Overlays' row of buttons no longer wraps, its card shrinking and its
-  label wrapping, as mygo's.
+  label wrapping, as the reference implementation's.
 
 ## Upstream's October 31 and November 1, and the Wavelength example (v1.134)
 
-- Text: `Node::dottedUnderline()` and `Span::$dottedUnderline` (mygo's
+- Text: `Node::dottedUnderline()` and `Span::$dottedUnderline` (the reference implementation's
   DottedUnderline), square dots as thick as the underline every three
   points, or two dots' widths apart (`Painter::dots`), in the decoration's
   color and thickness; the inspector says `underline dotted`.
@@ -7202,17 +7206,17 @@ succeeds are told of, an empty line is none.
   it; `caretWidth($w)` paints the caret that wide on whole pixels, one
   at least, 0 none (`Painter::caretWidthOf`), the layout and the input
   method's place as they were.
-- `Node::scrollbars(false)` (mygo's Scrollbars): a scroll container or a
+- `Node::scrollbars(false)`: a scroll container or a
   list that shows no bars, which take no press (`Runtime::$barsShown`
   leaves it out); a thumb dragged as they hide lets go.
-- `Context::instant()` (mygo's Instant): whether this frame settles what
+- `Context::instant()`: whether this frame settles what
   animates (`disableAnimations`).
 - Markdown: `Options::$anchor` and `$anchorVersion` scroll the view to a
   heading's slug when the document first shows, when another replaces
   it, and when either changes; `onLink` still gets `#a-heading` links,
   and sets the anchor to route them. `Theme::$linkWeight` is the least
   weight of link text, code in a link too, which keeps the code's face.
-- The Edit menu (mygo's f69ccfc): a menu holding an editing role's item,
+- The Edit menu: a menu holding an editing role's item,
   or a speech one, enables its items as the first responder answers
   (`setAutoenablesItems:`); the view answers for the editing roles
   through `Input::$commandEnabled`, `Runtime::commandEnabled`, which
@@ -7230,20 +7234,20 @@ succeeds are told of, an empty line is none.
   its own and no editor (`handleTextInput`), its whole text, and inserts
   text in place of its selection, focusing it; disabled, neither
   (`RuntimeAccess::clientOnly`).
-- The updater's `availableVersion()` (mygo's AvailableVersion): the
+- The updater's `availableVersion()`: the
   version the last check found, cleared by a failed or up-to-date check
   and by Skip This Version, kept by Remind Me Later and by an update
   installed until the relaunch; `onChange` tells it.
-- A message's Escape, as mygo's `CancelButton`: a `cancelButton` of 0,
+- A message's Escape, as the reference implementation's `CancelButton`: a `cancelButton` of 0,
   the default, is the first button labeled Cancel or No, else the first,
   even a destructive one (`Dialog::cancelFor`); -1 is none, Escape then
   doing nothing; myphp's -1 was the label search and 0 the first button
   until v1.134.
-- `examples/wavelength` is mygo's examples/video: a GIF looping behind
+- `examples/wavelength` is the reference implementation's examples/video: a GIF looping behind
   the window's content, paused and played by a button.
 - `Native\VideoDecoder`, which decodes a film's keyframes into
   thumbnails, is `Native\ThumbnailDecoder`, apart from `UI\VideoDecoder`,
-  mygo's interface of videos' frames.
+  the reference implementation's interface of videos' frames.
 
 ## IINA's menus of the player (v1.135)
 
@@ -7363,29 +7367,29 @@ succeeds are told of, an empty line is none.
 
 ## The loading plugin (v1.138)
 
-- `Plugins\Loading\Loading` is mygo's plugins/loading: loading.dev's 29
+- `Plugins\Loading\Loading` is the reference implementation's plugins/loading: loading.dev's 29
   indicators (`Loading::all()`, by name in loading.dev's order; a static
   function each, `arc` to `wave`, `loading` for Loading), each a column
   of Options::$size (20 unless set) by as much times its aspect (1.15 for
   Bouncing dots, 0.9375 for Linear dots), a progress indicator of unknown
   length to assistive technology, drawn by a draw callback.
-- What it draws is mygo's draw.go: a `Drawing` over the painter, its
+- What it draws is the reference implementation's draw.go: a `Drawing` over the painter, its
   `Matrix` (Go's affine, applied as the painter's `Transform`) and a
   `Shape` (the `Path` it builds, kept from frame to frame in the node's
   `Timer`); rounded rects, hoops and capsules as the painter's rounded
   fills and rings, arcs as paths, Comet's tail as a conic gradient. The
   keyframes (`Drawing::frames`) and CSS's timing functions
   (`Drawing::bezier`, `easeInOut`, `easeOut`, Cascade's `overshoot`) are
-  mygo's numbers.
+  the reference implementation's numbers.
 - Time: the node's `Timer` (`Runtime::local`) holds when it started, by
   the frames' clock (`Context::now`, `Painter::now`, nanoseconds); a
   frame draws `cycles` = the time run over the cycle and asks for the
   next (`animationFrame`), unless paused (the time run held, going on from
   there) or still (`Preferences::$reduceMotion`: loading.dev's pose for
   reduced motion, no frames).
-- `examples/loading` is mygo's: the 29 in cards of 132 by 116 under a bar
+- `examples/loading` is the reference implementation's: the 29 in cards of 132 by 116 under a bar
   of their size (16, 24, 32, 48), color, easing, cap and Paused.
-- `tests/loading_test.php` is mygo's loading_test.go headless: where a
+- `tests/loading_test.php` is the reference implementation's loading_test.go headless: where a
   quad lies in the window is its outline (a path's curves, a rounded
   rect's corners) through its transform, as Headless has no rasterizer.
 - A fix it found: a frame painting only the draw callbacks that asked
@@ -7759,11 +7763,11 @@ opening; and myphp's official plugins of PHP.
 
 Before Linux, the core stopped calling Cocoa itself: it reaches the system
 only through `App::backend()`, a `Platform\Backend` picked by
-`PHP_OS_FAMILY` (mygo's `backend()`), and the interfaces of src/Platform
-follow mygo's internal/platform: `Backend` (run loop, timers, menus,
+`PHP_OS_FAMILY` (the reference implementation's `backend()`), and the interfaces of src/Platform
+follow the reference implementation's internal/platform: `Backend` (run loop, timers, menus,
 windows, pages, services), `Window`, `Page`, `WebView`, `Dialogs`, `Tray`,
 `Clipboard`, `Shell`, `Screen`, `Theme`, `Power`, `Network`,
-`NowPlaying`, `Secrets` and `Fonts`. src/Platform/Darwin is mygo's
+`NowPlaying`, `Secrets` and `Fonts`. src/Platform/Darwin is the reference implementation's
 internal/darwin: it holds the NSWindow, the MTKView and its Metal device
 (`Darwin\Backend::metal()`, its atlases App::text()'s), the WKWebView's
 clip view, the delegates, and sends their events to the core's objects
@@ -7771,7 +7775,7 @@ clip view, the delegates, and sends their events to the core's objects
 the bridges they use. Everything else does not move: the frame function,
 layout, painting, the state stores, flyouts' placement, IPC.
 
-- **Menus are snapshots**, as mygo's: the core expands roles
+- **Menus are snapshots**, as the reference implementation's: the core expands roles
   (`Menu::snapshot`), the backend builds native menus from them and
   answers a click by the item's uid (`Menu::clicked`), items registered as
   weak references (`Menu::lookup`); `MenuItem::update` sends one item
@@ -7782,7 +7786,7 @@ layout, painting, the state stores, flyouts' placement, IPC.
 - **Text**: `UI\Text` takes a `Platform\Fonts` (Core Text's
   `Native\CoreText`), whose `engine()` is the `Text\Engine` the text
   system lays out with; positions and baselines are the fonts', as they
-  are each engine's in mygo. `App::rescale` reads each window's
+  are each engine's in the reference implementation. `App::rescale` reads each window's
   `backingScale()` and tells the backend (`rescaled`), which sets the
   Metal atlas's scale; the dark uniform is set by the Darwin view before
   each frame.
@@ -7796,7 +7800,7 @@ layout, painting, the state stores, flyouts' placement, IPC.
 
 ## Linux backend: native UI (v1.147)
 
-src/Platform/Linux is mygo's internal/linux over FFI: GTK 3, GDK, GLib
+src/Platform/Linux is the reference implementation's internal/linux over FFI: GTK 3, GDK, GLib
 and GObject from one FFI instance (`Linux\Gtk`), whose signal handlers
 and sources are PHP closures. Native UI draws in a GtkGLArea filling a
 GtkWindow, with `Native\Gl`, and text comes from Pango (`Native\Pango`,
@@ -7848,7 +7852,7 @@ llvmpipe (GL 4.5 core).
   clicks of its own the core can use: they are counted from the presses
   and GTK's double-click time.
 - **Shaders in GLSL**: off macOS a shader's `Code` is
-  `UI\Shader\Glsl`'s library (mygo's glsl.Fragment, its output the same
+  `UI\Shader\Glsl`'s library (the reference implementation's glsl.Fragment, its output the same
   as Go's for the 434 programs of the oracle), its uniforms a std140
   block, where a bool takes a word; the renderer puts its tail around it
   (`GlShader::SHADER_*`, Code's MSL tail as GLSL) and builds a program a
@@ -7859,11 +7863,11 @@ llvmpipe (GL 4.5 core).
   keyboard only by grabbing the seat, which a focusable one does as it
   shows, and a press outside it dismisses it, as GtkMenu (X11; Wayland's
   xdg_popup positioning is still to do).
-- **Menus are GTK's** (`Linux\Menus`, mygo's menu.go): each window but a
+- **Menus are GTK's** (`Linux\Menus`, the reference implementation's menu.go): each window but a
   flyout or a panel has a menu bar of the application menu above its
   content, in a vertical box, with the items' shortcuts in its accel group;
   the content's bounds leave it out. Off macOS the core's roles take
-  mygo's defaults (Ctrl+Q Quit, F11 full screen, the shorter Edit and
+  the reference implementation's defaults (Ctrl+Q Quit, F11 full screen, the shorter Edit and
   Window menus, the macOS-only roles hidden) and there is no default menu
   bar but for an app with documents. One C handler serves every item's
   activate, its data the item's id: a closure an item would leave a thunk
@@ -7871,14 +7875,14 @@ llvmpipe (GL 4.5 core).
   window's content (`Window::command`); the editing roles' shortcuts reach
   the content first (`gtk_window_propagate_key_event`), so a terminal gets
   its Control+C. A context menu runs a nested main loop until it closes.
-- **Dialogs are GTK's** (`Linux\Dialogs`, mygo's dialog.go): the file
+- **Dialogs are GTK's** (`Linux\Dialogs`, the reference implementation's dialog.go): the file
   chooser is a GtkFileChooserNative (the desktop portal's where there is
   one), the messages GtkMessageDialogs modal to their parent, each run in
   a nested main loop until it closes; IINA's prompt and login are message
   dialogs with entries, a prompt's check shown under its field as it is
   typed, OK insensitive meanwhile.
 - **The clipboard offers the app's data by format** (`Linux\Clipboard`,
-  mygo's clipboard.go): `gtk_clipboard_set_with_data` with a target a
+  the reference implementation's clipboard.go): `gtk_clipboard_set_with_data` with a target a
   format (text as UTF8_STRING too, files as a URI list), read only as an
   app pastes; another app's data is read by target, an image of any type
   as PNG, and a read gives up if the clipboard changes owner meanwhile.
@@ -7905,7 +7909,7 @@ llvmpipe (GL 4.5 core).
   root window (with Caps Lock and Num Lock either way), the presses
   arriving through a GDK event filter. Without an X server (Wayland) the
   desktop binds them through the portal's GlobalShortcuts
-  (`Linux\PortalShortcuts`, `Portal`, mygo's hotkey_portal.go and
+  (`Linux\PortalShortcuts`, `Portal`, the reference implementation's hotkey_portal.go and
   portal.go): a session binds its shortcuts once, so a change closes it
   and binds them all in a new one (CreateSession, then BindShortcuts, each
   answered by its Request's Response); a change while one is on its way
@@ -7919,7 +7923,7 @@ llvmpipe (GL 4.5 core).
   through `Portal::call` too. A Response is routed by the request object's
   path, which `DBus::subscribe` hands its handler as a third argument. In
   GVariant's text format an empty a{sv} needs its type (`@a{sv} {}`).
-  `Hotkeys::testUsePortalShortcuts(true)` (mygo's TestUsePortalShortcuts)
+  `Hotkeys::testUsePortalShortcuts(true)`
   takes the portal on X11 too; tested against a fake portal on a private
   session bus (dbus-run-session, Python's Gio).
   What plays is an MPRIS player exported on the session bus, its bus name
@@ -7929,7 +7933,7 @@ llvmpipe (GL 4.5 core).
   its exported "icon-data" PNG (`Menus::exportIcons`), the icon a file of a
   new name in a folder of the app's, which makes the host load it again.
   Without libayatana-appindicator3 a tray is `Unsupported`.
-- **Drags are GTK's** (in `Linux\Window`, mygo's surface_drop.go): the
+- **Drags are GTK's** (in `Linux\Window`, the reference implementation's surface_drop.go): the
   content is a drag destination of the formats the core asks for (files
   from the start), offered by targets without reading them; a drop asks
   GTK for the formats the content took and goes to it once all arrived,
@@ -7938,7 +7942,7 @@ llvmpipe (GL 4.5 core).
   ARGB32) the icon.
 - **Where the system keeps the app's language**: nowhere on Linux, so the
   core keeps it in the file `locale` of `App::path(UserData)`, which is
-  XDG's (`~/.config/<name>`), as mygo's; the languages and the formats are
+  XDG's (`~/.config/<name>`), as the reference implementation's; the languages and the formats are
   the environment's (LANGUAGE, LC_MESSAGES, LC_TIME).
 - **Not there yet** (each throws `Platform\Unsupported`, or logs): video;
   of web pages, picture in picture.
@@ -7946,7 +7950,7 @@ llvmpipe (GL 4.5 core).
 ## Linux backend: web pages (v1.148)
 
 A window whose content is a page shows a WebKitWebView (WebKitGTK 4.1,
-`Linux\WebView`, mygo's createWebView and scheme.go) in the window's box,
+`Linux\WebView`, the reference implementation's createWebView and scheme.go) in the window's box,
 under the menu bar. The page talks to PHP as on macOS: WebKitGTK has the
 same `window.webkit.messageHandlers.<name>`, so bridge.js is unchanged.
 Tested under Xvfb as root: WebKitGTK 2.52 runs there without turning its
@@ -7976,17 +7980,17 @@ garbage collector takes SIGUSR1) and Mesa's DRI3 warnings are harmless.
   no error page of its own, which would tell a navigation and a load of
   it after the failure; a failed load's last load-changed (finished) is
   not told either. That is what macOS's view does. Cancelled loads (302)
-  and navigations a policy stopped (102) are no failures (mygo's).
-- **Navigations** are mygo's: the app's own loads (`programmatic`), back
+  and navigations a policy stopped (102) are no failures.
+- **Navigations** are the reference implementation's: the app's own loads (`programmatic`), back
   and forward and reloads are the core's unasked ones; a frame's (a frame
   name) are WebKit's to decide; autoplay is a website policy of the main
   frame's decision.
 - **window.open()**: WebKitGTK would make the new view share the opener's
   content manager, sending its messages to the opener, so `create`
-  returns no view (mygo's): the core's window opened gets the navigation
+  returns no view: the core's window opened gets the navigation
   action as its configuration, and its own view loads the action's URL.
 - **Scheme responses through a pipe** (`Linux\SchemeTask`): WebKit reads
-  a GUnixInputStream of the read end. mygo writes from a goroutine that
+  a GUnixInputStream of the read end. the reference implementation writes from a goroutine that
   blocks while the pipe is full; PHP writes on the main loop WebKit reads
   on, so the write end is non-blocking, what it does not take waits in
   the task, and a GLib watch of the fd writes it as the pipe takes more.
@@ -8001,12 +8005,12 @@ What macOS's page does by its delegates comes on Linux from WebKitWebView's
 signals, each one C function for every view (`Linux\WebView`), to the same
 hooks of the core's Page.
 
-- **Downloads** (mygo's download.go): the default web context's
+- **Downloads**: the default web context's
   download-started tells each; its decide-destination asks onDownload,
   "failed" comes before "finished". decide-policy's response decisions
   make attachments and what WebKit cannot show downloads, one of a scheme
   PHP serves served again into one (`Native\Scheme::download`), as macOS's.
-- **Sign-ins and certificates** (mygo's auth.go): authenticate asks onAuth;
+- **Sign-ins and certificates**: authenticate asks onAuth;
   load-failed-with-tls-errors asks onCertificate with the certificate's
   DER (the GTlsCertificate's "certificate", read by the variadic
   g_object_get, which takes a pointer, never an FFI array), allows it for
@@ -8015,10 +8019,10 @@ hooks of the core's Page.
   not told (didFinishLoad would name the page before).
 - **JavaScript panels and file inputs** go to onPanel, the app's GTK
   dialogs, from script-dialog and run-file-chooser, as macOS's sheets
-  (mygo leaves WebKitGTK's own). A script that asks the page something
+  (the reference implementation leaves WebKitGTK's own). A script that asks the page something
   while a panel shows (eval) waits until the panel closes: the page's
   JavaScript waits on it.
-- **Context menus** (mygo's linux context_menu.go): context-menu hands
+- **Context menus**: context-menu hands
   the WebKitContextMenu over, which `Linux\ContextMenus` describes as
   MenuItems (WebKit's numbered, named by their stock action) and fills
   again as the listeners left it, with `Native\ContextMenus`'s shared
@@ -8030,8 +8034,8 @@ hooks of the core's Page.
   own; capture is webkit_web_view_get_snapshot written as a PNG by cairo;
   printToPDF prints to GTK's "Print to File" printer; session state is
   WebKitGTK's serialized one, which the core marks "linux" (GOOS, as
-  mygo's), so a state saved on macOS opens its URL here.
-- **Web views in native UI** (mygo's linux webview.go, `SurfaceWebView`):
+  the reference implementation's), so a state saved on macOS opens its URL here.
+- **Web views in native UI** (the reference implementation's linux webview.go, `SurfaceWebView`):
   the first one moves the GtkGLArea into a GtkOverlay over a GtkLayout
   holding the WebKitWebViews, the area with an alpha channel, so its
   frames' holes show the pages. GTK realizes the area again, with a new GL
@@ -8040,7 +8044,7 @@ hooks of the core's Page.
   that frame is done (it failed with "Use after free" in DisplayList).
   The overlay's window gets an input shape: the web views' clips but what
   the content painted over them and takes the pointer, which
-  `Runtime::webViewCovers` gives (mygo's covers), as GTK cannot ask the
+  `Runtime::webViewCovers` gives, as GTK cannot ask the
   content point by point as AppKit's hitTest does. WebKitGTK focuses no
   element as its view takes the keyboard, so the Tab that moved the
   content's focus onto the web view's node is sent on to the view; its
@@ -8052,17 +8056,17 @@ hooks of the core's Page.
 
 The core's `Session`, `CookiesModule`, `ContentRules` and
 `App::clearBrowsingData` reach the engine only through
-`Platform\AppController` (mygo's NewDataStore, ClearBrowsingData,
+`Platform\AppController` (the reference implementation's NewDataStore, ClearBrowsingData,
 ListCookies, SetCookie, DeleteCookie, ClearCookies, CompileContentRules)
 and a `Platform\DataStore` (close()), the default store being null. They
 return once the engine is done, the run loop turning (App::wait), where
-mygo's take a function they call then. macOS's code moved as it was into
+the reference implementation's take a function they call then. macOS's code moved as it was into
 `Darwin\App`, over `Native\CookieStore` and `ContentRuleStore`, a
 session's WKWebsiteDataStore in `Darwin\DataStore`. On Linux
-(`Linux\WebsiteData`, mygo's linux session.go, cookies.go and
+(`Linux\WebsiteData`, the reference implementation's linux session.go, cookies.go and
 content_rules.go) a session is a WebKitWebContext with a
 WebKitWebsiteDataManager of its own, in `App::path(UserData)/Sessions/<id>`
-and the cache's (the core gives the directories on Linux alone, as mygo's);
+and the cache's (the core gives the directories on Linux alone, as the reference implementation's);
 its views are made by g_object_new with "web-context", its schemes and
 downloads set up on it as on the default one. WebKitGTK keeps cookies in
 memory unless told where: the default context's go in cookies.sqlite of
@@ -8083,7 +8087,7 @@ delete, after the matching cookie was deleted, the array holding it).
 ## Linux packages (v1.151)
 
 `myphp build -platform linux/amd64` (or arm64; the default is this
-machine's) makes `<out>/linux-<arch>` as mygo's build.go, deb.go and
+machine's) makes `<out>/linux-<arch>` as the reference implementation's build.go, deb.go and
 pkgbuild.go do, in `Native\Build\Linux`, `Deb`, `Pkgbuild` and `Png`: the
 app as installed (the launcher `<slug>`, `app/` with the app's PHP and
 `app/myphp/src`, `frontend/`, `info.json`, `<slug>.desktop`, `<slug>.png`,
@@ -8236,7 +8240,7 @@ properties ("Cannot indirectly modify readonly property"); it copies from
 locals of them.
 
 The plugins' native libraries (SQLite's, libghostty-vt: six platforms each)
-were downloaded from mygo's releases, as the manifests copied from it said:
+were downloaded from the reference implementation's releases, as the manifests copied from it said:
 a build that depended on another's repository, and printed its address.
 They are on MyPHP's releases now, the same files under the same tags
 (`sqlite-3.53.4-1`, `libghostty-vt-befcdfd2c3a1`), SQLite's renamed
@@ -8273,7 +8277,7 @@ GTK names the window class and the themed icon after the program name,
 which was the app's name ("Counter") while the package installs
 counter.desktop and the counter icon: a packaged app now sets its program
 name, and the desktop id the portal is told, to its launcher's
-(`CFBundleExecutable` of info.json), as mygo's executable is.
+(`CFBundleExecutable` of info.json), as the reference implementation's executable is.
 
 The build test's macOS checks that left `-platform` out built darwin/<arch>
 by default; on Linux the default is now linux, so they name darwin/arm64.
@@ -8291,7 +8295,7 @@ player's Now Playing, the thumbnails' JPEGs and the app's own sound
 over the same Native classes (AssetReader, Renderers, ThumbnailDecoder,
 Awake now implement the interfaces; `Renderers::frame()` is null there).
 Recent documents' system note went behind `AppController::addRecentDocument`
-/ `clearRecentDocuments`, as mygo's: AppKit's on macOS, GtkRecentManager on
+/ `clearRecentDocuments`, as the reference implementation's: AppKit's on macOS, GtkRecentManager on
 Linux (the player's open path called NSDocumentController directly).
 
 On Linux it is FFmpeg 6 (libavcodec 60, libavutil 58), its five libraries
@@ -8338,7 +8342,7 @@ Thumbnails are `Native\AvThumbnails`', the app's own sound
 `Native\Sound`s.
 
 The sound goes through `Native\Pcm`: PulseAudio, else ALSA's default device
-opened non-blocking. mygo uses PulseAudio's simple API from a goroutine
+opened non-blocking. the reference implementation uses PulseAudio's simple API from a goroutine
 that waits in its writes; with one thread that wait is the UI's: writing
 what `AHEAD - latency` allowed still blocked 80 ms a tick (the latency
 counts the sink's, the write waits on the stream's own buffer). It is the
@@ -8506,7 +8510,7 @@ through it.
   by its items' labels, `Menus::activate`, an item with an icon holding
   its label in a box). Darwin's code moved as it was.
 - Linux quits on SIGINT and SIGTERM as Quit, a second exiting at once,
-  those the parent ignores left so (mygo's quitOnSignals): GLib's
+  those the parent ignores left so: GLib's
   `g_unix_signal_add` runs the handler from the main loop; `sigaction`
   reads whether the parent ignored it.
 - Found there: GTK's quit returns, where AppKit's `terminate:` exits, so
@@ -8525,9 +8529,9 @@ through it.
   Metal's B G R A bytes as big-endian ARGB whatever its little-endian
   flag. `ImageIO::pngFromBGRA` makes the PNG through Core Graphics,
   which takes the byte order (`kCGBitmapByteOrder32Little`).
-- Chosen rows and cells as mygo's `Selected`: filled with the accent,
+- Chosen rows and cells as the reference implementation's `Selected`: filled with the accent,
   focused or not, where they had been a band of the translucent
-  selection color. mygo styles the row before its children, which
+  selection color. the reference implementation styles the row before its children, which
   inherit `AccentText`; a myphp row is what the row closure builds, so
   `Context::list` gives the list's own text style the accent's text color
   while a chosen row builds, and a chosen cell's box takes it before its
@@ -8550,36 +8554,36 @@ through it.
 
 - A text area drew its border, padding and face itself, ignoring what
   the app set after `textarea()` (`borderWidth(0)`, `padding(16, 20)`,
-  `background()`), where mygo's `TextArea` is `TextAreaBase` with
+  `background()`), where the reference implementation's `TextArea` is `TextAreaBase` with
   `Padding(Space(1.5), Space(2.5)).Radius().Background(Surface).Border(1)`
   that a later call replaces. `textarea()` now sets them on the node and
   `paintArea`, the runtime's caret and hit geometry (`Node::areaInsets`)
   and a form's levelling read them; `textAreaBase()` takes the padding
   given it. And `borderWidth()` never took away `border()`'s: the two were
   kept apart (`borderSide` prefers the per-side width only when above 0),
-  so `borderWidth(0)` on an input left its border. As mygo has one border,
+  so `borderWidth(0)` on an input left its border. As the reference implementation has one border,
   `borderWidth()` on a bordered node now replaces it (uniform widths into
   `borderWidth`, others per side) and `border()` clears the per-side ones.
 - A form's label was levelled with its control from last frame's rects
   (`fh` of the label's box set to the control's middle), so the first
   frame, which a screenshot may be, showed it at the top. Fields in a form
-  now set `Node::$baselines`, and `Layout::arrange` runs mygo's
+  now set `Node::$baselines`, and `Layout::arrange` runs the reference implementation's
   `alignBaselines` on that row after laying it out: the first lines of
   text of the label and of the control (an input's line inside its
   padding, a text area's first line, a control without text centered on a
   line of the label's), moving down the higher. Same frame, any control.
 - A row with `alignItems(Node::STRETCH)` kept buttons at their measured
-  height (`fh > 0` read as a size of their own), where mygo stretches them;
+  height (`fh > 0` read as a size of their own), where the reference implementation stretches them;
   `Node::$sizedH` (height(), size()) tells one given apart, as `sizedW`
   did across a column. A primary button is 2 points shorter than a plain
-  one as in mygo (no border inside it); stretching evens a row.
+  one as in the reference implementation (no border inside it); stretching evens a row.
 - The headless harness sent every `shortcut()` with key code 0, which is
   `Key::A`: `$c->shortcut(Key::N, …)` never fired and `Key::A` fired for
   any letter. It now sends the US key code of the character, and Command
   with A, C, X, V, Z, Y as the Edit menu's command, as the Linux window
   and the Mac's menu do. `byLabel()` searched every node's `label()`
   before any text; it now goes in tree order with the name a field gives
-  its control, as mygo's `Tester.Find` over the runtime's labels.
+  its control, as the reference implementation's `Tester.Find` over the runtime's labels.
 
 ## What three harder apps turned up
 
@@ -8591,22 +8595,22 @@ through it.
   shrink, weighted by them, gave the pane another width than the one it
   wrapped at (348 then 317 points), `Runtime::record` saw a wrap width
   that was not the node's and asked for a frame, and the next frame did
-  the same. As mygo's intrinsic sizes (`leafWidths`, `measureIntrinsic`
+  the same. As the reference implementation's intrinsic sizes (`leafWidths`, `measureIntrinsic`
   with max-content), a wrapped text keeps the width it asks unwrapped and
   a wrapping row the width of its children on one line; only their
   heights follow their lines, so the second pass gives them the first's
   widths. A split's first pane gives way to a wide second's content as in
-  mygo (CSS's shrink by base size).
+  the reference implementation (CSS's shrink by base size).
 - A search field's clear button was placed `at()` the field's width last
   frame, wrong on the first frame and after a resize, with no frame to
   correct it; it is placed with `absolute()->right()` from this frame's
   layout.
 - A page left out an optional argument (`date?` of `string $date = ''`):
-  JSON turned `undefined` into `null` and PHP threw a TypeError. Mygo's Go
+  JSON turned `undefined` into `null` and PHP threw a TypeError. the reference implementation's Go
   side takes the zero value for `null`; `Ipc::arguments` gives the
   parameter's default for a `null` when its type takes none.
 - Linux: `Theme::setSource()` only flagged the app dark, so GTK's widgets
-  and WebKitGTK's `prefers-color-scheme` stayed light. As mygo's linux
+  and WebKitGTK's `prefers-color-scheme` stayed light. As the reference implementation's linux
   theme, it sets `gtk-application-prefer-dark-theme` (the portal's color
   scheme for System), and for Light takes a "-dark" theme's light variant.
 - Linux: `App::wait()` on a condition only time makes true blocked: a
@@ -8728,7 +8732,7 @@ Google Play distribution policies, 16KB alignment, and AAB specifications are de
 
 ## Network sensing and macOS status bar typography (Tray dual-line & SF Symbols)
 
-MyPHP extends `NetworkStatus` beyond upstream mygo's boolean flags by querying
+MyPHP extends `NetworkStatus` beyond upstream the reference implementation's boolean flags by querying
 Apple's `Network.framework` C API (`nw_path_uses_interface_type`) directly via FFI,
 exposing standard interface types (`wifi`, `cellular`, `wired`, `none`, `other`)
 and convenience predicates (`isWifi()`, `isCellular()`, `isWired()`).
@@ -9008,7 +9012,7 @@ changed, which no hot reload can take.
   Rule: a bare field has a padding of 0, not a negative inset.
 - chat-glow's caret stopped blinking after 30 seconds at rest, though the
   orb went on animating. Cause: `Runtime::caretVisible` kept the caret on
-  past `BLINK_FOR`, where mygo only stops asking for frames. Rule: the
+  past `BLINK_FOR`, where the reference implementation only stops asking for frames. Rule: the
   caret's phase alone shows it; at rest `nextBlink` asks for one frame more
   if it is off, so that it stops on.
 - A LabeledContent in a Form on the Mac drew its text a size larger than
@@ -9309,7 +9313,7 @@ changed, which no hot reload can take.
 
 ## The Windows backend, stage by stage
 
-`Platform\Windows` is mygo's internal/windows over FFI, built in stages, each
+`Platform\Windows` is the reference implementation's internal/windows over FFI, built in stages, each
 checked on CI's windows job (PHP's official x64 build; the runner has no
 GPU, so Direct3D 11 is WARP's), what is not there yet throwing Unsupported.
 `tests/testdata/windows_probe.php` tried first what it rests on: Win32
@@ -9319,10 +9323,10 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
 
 - `Win32`: each library a cdef of its own, its types in it (another's reach
   it as void *); wide strings (an array, which a pointer parameter takes);
-  one window procedure for every class (mygo's wndProc), a window's messages
+  one window procedure for every class, a window's messages
   to the closure `createWindow` was given for it; a handle's address read
   through a slot, as `ffi_addr_test` asks.
-- The loop (stage 1): the thread's queue; the app's hidden window (mygo's
+- The loop (stage 1): the thread's queue; the app's hidden window (the reference implementation's
   appHwnd) gets ready, dispatch and run-next posted to itself, the timers
   (SetTimer, 10 ms at the least; none is the queue's next turn), WM_SETTINGCHANGE (ImmersiveColorSet: the
   theme; intl: the locale), WM_DISPLAYCHANGE, and power and the session.
@@ -9359,7 +9363,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   display's refresh; WM_PAINT shows the last frame again (a window of no
   native UI is painted its background). `windows_window_test` drives one
   and reads its frame back.
-- Text (stage 2, `Native\DWrite`, `DWriteEngine`: mygo's dwrite engine): a
+- Text (stage 2, `Native\DWrite`, `DWriteEngine`: the reference implementation's dwrite engine): a
   paragraph is an IDWriteTextLayout of a text format of its style (the
   first family of its list the system has, a generic one's best: Segoe UI,
   Cascadia Mono…), its spans' families, weights, styles, sizes, letter
@@ -9377,7 +9381,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   pointers made of their addresses (`Com::typed`): FFI's cast of a pointer
   is a view of the variable holding it, which dangles once it goes.
 - The renderer (stage 2, `Native\D3d`, `D3dShader`: `Native\Gl`'s on
-  Direct3D 11, not mygo's gpu/d3d11, upstream-deviations.md): Direct3D 11, shader model 5, its HLSL GlShader's line for line. One
+  Direct3D 11, not the reference implementation's gpu/d3d11, upstream-deviations.md): Direct3D 11, shader model 5, its HLSL GlShader's line for line. One
   device serves every window (WARP where there is no GPU of feature level
   11): the shaders, states and the atlases' textures (glyphs R8, images a
   texture array of RGBA8) are shared; a renderer has its quads' and
@@ -9395,13 +9399,13 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   into an RGBA texture of its size (premultiplied, blurred if it asks)
   copied to its place among the canvases' layers of the image texture
   (`CopySubresourceRegion`). An app's shader draws its runs with its pixel
-  stage: `UI\Shader\Hlsl` (mygo's hlsl backend) writes its library, its
+  stage: `UI\Shader\Hlsl` writes its library, its
   uniforms the cbuffer of b2, its images textures t6 to t9, which
   `D3dShader`'s SHADER tail calls as GlShader's does, compiled the first
   time it draws; its images are textures of their own, a canvas's copied
   from its place, its backdrop the glass's snapshot or blur.
   `windows_render_test` compiles the HLSL and reads back.
-- The mouse and the wheel (stage 3, `Windows\Window::pointer`: mygo's
+- The mouse and the wheel (stage 3, `Windows\Window::pointer`: the reference implementation's
   surface's messages) go into the core window's Input as Linux's window
   gives them, in points: Ctrl the shortcut modifier (Command), Alt Option,
   the Windows key Control (GetKeyState as each comes). A press focuses the
@@ -9425,7 +9429,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   what TranslateMessage makes of it, WM_CHAR, types, unless the press was
   taken; a surrogate pair types once whole, control characters none. With
   Alt they go on to DefWindowProc, so Alt+F4, Alt+Space and F10 keep
-  working. An input method (IMM32, mygo's surface's) composes into the
+  working. An input method (IMM32, the reference implementation's surface's) composes into the
   content as Linux's preedit does (the method's own composition window
   hidden: WM_IME_SETCONTEXT without ISC_SHOWUICOMPOSITIONWINDOW), what it
   settles on typed (GCS_RESULTSTR), its composition and candidate windows
@@ -9434,7 +9438,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   shortcuts and a field without them get the layout's keys, and one taken
   away completes what it composed. `windows_input_test` sends a window the
   messages and reads what its Input heard, and types into a field.
-- Menus (stage 4, `Windows\Menus`: mygo's menu.go): a window's menu bar is
+- Menus (stage 4, `Windows\Menus`: the reference implementation's menu.go): a window's menu bar is
   the application menu's (flyouts and panels have none), built before the
   window is sized, so its content keeps the size asked with the bar. Items
   are command ids of 16 bits (the system's from 0xF000), mapped back to
@@ -9447,7 +9451,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   content of the window, as Linux's. A context menu is TrackPopupMenuEx's
   over the window (its owner brought to the front, or it would not close),
   at the point or the pointer, right to left as asked. The menus follow the
-  appearance (`Windows\MenuDraw`: mygo's darkmenu.go, menudraw.go): popups
+  appearance (`Windows\MenuDraw`: the reference implementation's darkmenu.go, menudraw.go): popups
   by uxtheme's preferred app mode (its ordinals 135 and 136, Windows 10
   1903 and later), the bar drawn by the window through the UAH messages
   (on Windows 11 always, on 10 while dark; a contrast theme keeps the
@@ -9460,14 +9464,14 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   while menus show rounds their windows as Windows rounds its own, outlined
   in their colors. The bar is taller there (30 DIPs), so a window with
   one is grown by what its content lacks after AdjustWindowRectEx. Items'
-  icons (mygo's menuicon.go) are decoded once with their `MenuIcon`, fit to
+  icons are decoded once with their `MenuIcon`, fit to
   16 points and kept by size and color, a template's in the text's: on
   Windows 11 drawn in a column of their own between the checks' and the
   labels (one given an icon later gives its menu the column), a colored
   one faded while disabled; on Windows 10 the item's bitmap, a DIB section
   of their premultiplied pixels, freed with its menu. A menu bar's show
   none. `windows_menu_test` reads a window's bar back and runs its items.
-- The tray (stage 4, `Windows\Tray`: mygo's tray.go) is a notification
+- The tray (stage 4, `Windows\Tray`: the reference implementation's tray.go) is a notification
   area icon of Shell_NotifyIcon, its callback message to the app's window
   by its number. It is added from the queue once the call that made it
   gave it its number, image and tooltip: the notification area keeps the
@@ -9480,7 +9484,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   one's a right click and its menu, shown at the pointer over the app's
   window, which hears its menus' messages. `windows_tray_test` sends the
   app's window the icon's messages.
-- Global shortcuts and notifications (stage 5: mygo's tray.go): a shortcut
+- Global shortcuts and notifications (stage 5: the reference implementation's tray.go): a shortcut
   is RegisterHotKey's on the app's window (MOD_NOREPEAT, its key the menus'
   virtual key), WM_HOTKEY telling its id; keys another app or this one
   holds are refused. A notification is a tray icon's balloon, which Windows
@@ -9489,7 +9493,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   its body, NIIF_NOSOUND when silent. Its click (NIN_BALLOONUSERCLICK) is
   the app's, it or its timeout finishing it; an empty balloon hides one
   removed. `windows_services_test` sends the app's window the messages.
-- Dialogs (stage 5, `Windows\Dialogs`: mygo's dialog.go): files opened
+- Dialogs (stage 5, `Windows\Dialogs`: the reference implementation's dialog.go): files opened
   and saved through the Common Item Dialog (IFileOpenDialog,
   IFileSaveDialog through their vtables), modal to their window or the
   app, a folder and name to start at parsed into an IShellItem, the
@@ -9510,7 +9514,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   sends IDOK). A page's file input is an open dialog (WebView2 shows its
   own). `windows_dialogs_test` answers each from a timer its modal loop
   runs.
-- The taskbar and the shell (`Windows\Taskbar`, `Windows\Shell`: mygo's
+- The taskbar and the shell (`Windows\Taskbar`, `Windows\Shell`: the reference implementation's
   taskbar.go, icon.go, apps.go, jumplist.go): a window's progress is the
   shell's ITaskbarList3's, put again when Explorer sends the window
   TaskbarButtonCreated (it makes the button once the window shows, and
@@ -9526,7 +9530,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   the app hides its windows shown, unhiding shows them inactive;
   activating brings its highest window forward. The window's capture is
   its last frame, read back, as a PNG (`Native\Wic::png`).
-- Drag and drop (`Windows\DragDrop`: mygo's surface_drag.go,
+- Drag and drop (`Windows\DragDrop`: the reference implementation's surface_drag.go,
   surface_drop.go) is OLE's, its COM objects PHP's: structs of a vtable of
   closures and an id, counted, freed at none (a destination such as
   Explorer may hold a data object past the drop). Each window is a drop
@@ -9548,7 +9552,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   no Fluent icon means (`Symbols::GLYPHS` null), or one the font lacks, is
   drawn as Android's, a Material Symbol. `windows_symbols_test` checks every
   name Linux maps is mapped and every code point is a glyph of the font.
-- A window's material (`Window::setVibrancy`, mygo's SetVibrancy) is
+- A window's material (`Window::setVibrancy`, the reference implementation's SetVibrancy) is
   Windows 11 22H2's system backdrop (DWMWA_SYSTEMBACKDROP_TYPE: Mica, Mica
   Alt for "tabbed", Acrylic for the rest), the frame extended over the
   whole client area. It shows behind the content only where nothing
@@ -9577,7 +9581,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   (bsdtar: Git's GNU tar, often ahead of it on PATH, makes no zip).
   `windows_build_test` builds an app, runs its launcher, installs it with
   its installer and uninstalls it.
-- Shipping a Windows app (mygo's nsis.go, winsign.go, installps1.go,
+- Shipping a Windows app (the reference implementation's nsis.go, winsign.go, installps1.go,
   checksums.go; myphp.json's windows, `Native\Build\Windows::config`): the
   build lays the app out as its folder (windows.installDirName) with the
   files next to it. The installer is NSIS's (`Nsis`), downloaded into
@@ -9603,7 +9607,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   architecture's build). `windows_package_test` checks the scripts, the
   sums, the PE signature check and an update of a folder on every
   system.
-- Secrets and the network (stage 5: mygo's secrets.go, network.go): a
+- Secrets and the network (stage 5: the reference implementation's secrets.go, network.go): a
   secret is a generic credential of the Credential Manager, as keytar keeps
   them (the target "service/account", the user name the account, persisting
   as keytar's), which the system encrypts for the user; ERROR_NOT_FOUND is
@@ -9615,7 +9619,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   NotifyNetworkConnectivityHintChange calls back on a thread of the
   system's, where PHP cannot run. `windows_services_test` keeps, reads,
   replaces and deletes a secret.
-- The clipboard's HTML and images (stage 5: mygo's system.go and
+- The clipboard's HTML and images (stage 5: the reference implementation's system.go and
   clipboard.go): HTML is written as its type and as CF_HTML ("HTML
   Format", the fragment in a header of byte offsets), a PNG as its type,
   as the registered "PNG" browsers and Office copy, and as a CF_DIB (a
@@ -9625,7 +9629,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   its alpha only past BITMAPINFOHEADER's header, its size bounded, as
   the clipboard's are untrusted). `windows_services_test` writes and reads
   them, and reads a bitmap another app put there.
-- Pages (stage 6, `Windows\WebView`: mygo's webview.go, webview2.go) are
+- Pages (stage 6, `Windows\WebView`: the reference implementation's webview.go, webview2.go) are
   WebView2's. Its environment is made once, without WebView2Loader.dll:
   the client library (EmbeddedBrowserWebView.dll) of the Evergreen runtime
   the registry names (EdgeUpdate's ClientState, the 32-bit view, per
@@ -9637,7 +9641,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   fills the client area and follows it. The handlers WebView2 calls are COM
   objects of PHP's sharing one vtable, Invoke(result or sender, args)
   dispatched by the handler's number; their QueryInterface refuses IMarshal,
-  IAgileObject and INoMarshal (mygo's), any other interface answered by the
+  IAgileObject and INoMarshal, any other interface answered by the
   handler itself, and a result kept is held by AddRef, not asked for again; an HRESULT comes in a 64-bit
   register, its upper half undefined. The page's bridge posts to
   window.webkit.messageHandlers.myphp, as WebKit's: a script added before
@@ -9646,7 +9650,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   Runtime.evaluate, its promise awaited; loadHTML is NavigateToString,
   which knows no base URL. The app's schemes (Protocol) are served from
   http://<scheme>.localhost/, their other hosts from
-  http://<host>.<scheme>.localhost/ (mygo's schemehost), which
+  http://<host>.<scheme>.localhost/, which
   WebResourceRequested lets the app answer, its request's headers and body
   read and a deferral held till the core's task finishes (WebView2 takes a
   response whole, of an IStream: SHCreateMemStream); Chromium takes
@@ -9662,7 +9666,7 @@ HLSL by d3dcompiler_47), and Windows calling a COM object of PHP's
   through a web view: a page's, or before one shows a hidden web view's in
   the app's window (`Windows\WebsiteData`); each call waits for its
   completion handler (App::wait), a change till GetCookies sees it.
-  Content rules are matched in PHP (`Native\ContentRuleList`, mygo's
+  Content rules are matched in PHP (`Native\ContentRuleList`, the reference implementation's
   contentrules): a page applying them asks about every request (a "*"
   filter), a blocked one redirected to data:, or a page's an empty 403,
   and a script hides what css-display-none rules select. A session is a
@@ -9871,8 +9875,7 @@ What ran on the developer's phone and the simulator did not run on a user's. Eac
 
 ## Open items
 
-Where myphp is not mygo's yet is listed in `upstream-deviations.md`; what is
-known to fall short of what it could be is here.
+Known limitations and open engineering items.
 
 - A view that takes no taps over one that does (a `Color` or a `Text` over
   a button) does not keep the tap from it, as SwiftUI's would: what is
@@ -9881,7 +9884,7 @@ known to fall short of what it could be is here.
 - A screen of never-seen strings costs a shaping burst (one dropped-frame
   second at 1000 rows); the shaped-line cache is swept by age but the
   burst itself is CoreText's.
-- An icon turned every frame rasterizes a mask a frame (mygo does too);
+- An icon turned every frame rasterizes a mask a frame;
   the masks of the turns before go as the atlas needs their room (v1.64).
 - Text glyphs still come from CoreText: the SVG renderer could draw
   fonts' outlines on Linux and Windows once a font parser exists.
@@ -9906,7 +9909,7 @@ known to fall short of what it could be is here.
 - **Cross-platform pitfalls solved during 4-platform app verification**: On Android, `System.loadLibrary("app")` loads `libapp.so` with `RTLD_LOCAL` inside the classloader linker namespace, so `dlsym(RTLD_DEFAULT, "myphp_app_blob")` returns `NULL`; `myphp_app_image_mount` falls back to `dlopen("libapp.so", RTLD_LAZY | RTLD_LOCAL)`. Android Bionic also rejects glibc's `RTLD_DEEPBIND` (`0x8`) in `dlopen` (Bionic already isolates namespaces) and `PHP_OS_FAMILY` is `'Linux'` there, so `NativeLibrary::cdef` skips `RTLD_DEEPBIND` and `Bundle::flat()` excludes `App::isAndroid()`. For mobile `Plugins\Sqlite`, Android bundles a 16 KB page-aligned `libmyphp-sqlite3.so` and iOS links SQLite into the app, both the plugin's release (see "One SQLite, the plugin's, on every platform"). On Windows, PHP lacks the `unix://` stream transport and `/dev/null`, so `Automation\Server` + `myphp screenshot` bind `tcp://127.0.0.1:0` and record the loopback address in `$MYPHP_AUTOMATION`, `proc_open` uses `NUL`, and `package-ios-app.sh` sets `UIDeviceFamily` `[1, 2]` so iPadOS runs universal apps natively rather than in `iPhone` compatibility mode.
 - **Cross-platform `UpdateCapsule` & sidebar `bottomAccessory` (`UI\Declarative\UpdateCapsule`)**: Touch screens render Telegram's 40pt accent capsule floating above the tab bar, while desktops (`macOS`, `Windows`, `Linux`) pin Arc's 28pt pill at the bottom of `NavigationSplitView`'s / `TabView(.sidebarAdaptable)`'s sidebar (`8pt` inset). Hovering (or keyboard-activating) the pill morphs an `absolute()->bottom(0)->start(0)->end(0)` floating card (`floats = true`) upward to `96pt` (`73pt` for store builds) over `0.18s` without reflowing the sidebar rows above it, keeping hover latched against the full expanded target rect while opening and validating `Runtime::local`'s `$prop` sentinel against an actual property (`'cardId'`) so per-frame local state is retained.
 - **Trap: a view built for last frame's width asked for a repaint, not a build (`Painter::invalidate`)**: `LazyVGrid`'s adaptive columns, `GeometryReader` and the selecting grid's row height are built from the box the frame before laid out, and the first frame has none, so it takes the window's. Beside a sidebar that is too wide: `GridItem::adaptive(minimum: 220)` made five columns of 180pt in a 950pt pane and stayed so until the pointer moved, the look of a view that "does not react" after a `TabView` switch (sliders inside such a grid came out narrow the same way). The adaptive grid asked for no frame at all; the other two asked from their `draw` with `Painter::animationFrame()`, which while painting means a frame that only paints the last nodes again (`Runtime::mayRepaint`), so the build never came and the window repainted every refresh. `Painter::invalidate()` (over `Runtime::invalidate`) asks for the next frame built anew; `GeometryReader` and the selecting grid use it. That alone left the adaptive grid one wrong frame, seen as a jump when its tab showed, so its columns are now counted by layout, in the width it arranges the grid at (`Node::adaptiveGrid`, as CSS's `repeat(auto-fill, minmax(min, 1fr))`): `Layout::wrapTexts` gives a grid arranged at a width fitting another count its columns and stops there, the tree is measured and arranged again, and a second round wraps the texts in its cells at the width they have then, so nothing is wrapped for the columns the build guessed (`tests/declarative_test.php`).
-- **Trap: a tinted or labeled button showed no hover and no press (`Declarative\Button`)**: only a title-only button got its hovered and pressed face (`makeButtonNode`), and a `borderedProminent` one lost it again where a `tint` was set, the tint written over it; a button with a label (`systemImage:`) had a hover face only when bordered and no press at all. In an app tinted at its root every prominent button looked dead under the pointer, read as "the click did nothing" where its action's result looked the same. `Button::build` now picks the face for both kinds in one place: base, hover, pressed of the surface, the accent, or `Theme::shades()` of the tint or the destructive red (the mixes `withAccent` uses). A tinted `TabView` made the tint its pages' `accent` and left `accentHover`/`accentPressed` the theme's own, so a green button turned blue under the pointer: it sets the shades with the accent. The faces themselves were then measured on a real `NSButton` (bezel style push, a key window, light and dark) and the desktop's made to match: a bordered button is the text's color over what is behind it at 8%, 17% pressed (`Theme::BUTTON_VEIL`, `BUTTON_PRESSED_VEIL`), where it had been an opaque surface gray; a prominent one pressed goes 12% toward white in the dark and 8% toward black in the light (`Theme::pressed`), where it had gone darker in both; and neither changes under the pointer, as AppKit's do not. A touch screen keeps the theme's shades. And as AppKit draws a prominent button as a bordered one while its window is not key, so does a desktop's here (`Runtime::$windowFocus`, which a window's focus and blur already set and ask a frame for). Not done: the engine's own `Context::button` (segments, dialogs) keeps mygo's hover shades.
+- **Trap: a tinted or labeled button showed no hover and no press (`Declarative\Button`)**: only a title-only button got its hovered and pressed face (`makeButtonNode`), and a `borderedProminent` one lost it again where a `tint` was set, the tint written over it; a button with a label (`systemImage:`) had a hover face only when bordered and no press at all. In an app tinted at its root every prominent button looked dead under the pointer, read as "the click did nothing" where its action's result looked the same. `Button::build` now picks the face for both kinds in one place: base, hover, pressed of the surface, the accent, or `Theme::shades()` of the tint or the destructive red (the mixes `withAccent` uses). A tinted `TabView` made the tint its pages' `accent` and left `accentHover`/`accentPressed` the theme's own, so a green button turned blue under the pointer: it sets the shades with the accent. The faces themselves were then measured on a real `NSButton` (bezel style push, a key window, light and dark) and the desktop's made to match: a bordered button is the text's color over what is behind it at 8%, 17% pressed (`Theme::BUTTON_VEIL`, `BUTTON_PRESSED_VEIL`), where it had been an opaque surface gray; a prominent one pressed goes 12% toward white in the dark and 8% toward black in the light (`Theme::pressed`), where it had gone darker in both; and neither changes under the pointer, as AppKit's do not. A touch screen keeps the theme's shades. And as AppKit draws a prominent button as a bordered one while its window is not key, so does a desktop's here (`Runtime::$windowFocus`, which a window's focus and blur already set and ask a frame for). Not done: the engine's own `Context::button` (segments, dialogs) keeps the reference implementation's hover shades.
 - **One MyPHP on the machine, as the Flutter SDK (`myphp test`, `myphp.json`'s `"myphp"`)**: a project that had `owner888/myphp` in its `composer.json` was held at the release its `composer.lock` named, so a fix reached it only by `composer update` in that project, one by one; and `myphp init` wrote the absolute path of the MyPHP that made the project into its `myphp.json` (`framework`), a path of the developer's machine in a file that is committed and of no use on another. The commands already hand a project the MyPHP they belong to (`frameworkOf`, as `$MYPHP_HOME`); what was missing was a way to run the tests so (`myphp test`, as `flutter test`: each `tests/*_test.php` in a PHP of its own) and a way for the project to say what it needs (`"myphp": "1.205.4"`, checked where the project is read: older, the command says `myphp upgrade`). The templates no longer write `framework`, write the version that made them as `myphp`, and their `boot.php` and test say to use the command when MyPHP is not found (`tests/test_command_test.php`).
 - **Trap: a CFFileDescriptor armed again that never fires (`CurlLoop::look`)**: eight fibers asking one HTTPS host at once (curl multiplexes them on one HTTP/2 connection, one socket) stood still about once in a few hundred requests, for good: every transfer waiting, the socket readable (`poll` said so), its descriptor armed for reading by the last `drain`, and no callback. Arming it once more from outside set everything going again, so the arming had been lost inside CFFileDescriptor; looking again right after arming, and disabling both callbacks before enabling, changed nothing, and why it is lost is not known. The descriptor tells changes; `poll(2)` tells the state, and is all the phones drive their transfers with (`pollSockets`): the tick that looks at the fibers' waits every 50 ms (`poll()`) now also acts on any watched socket that is ready (`look()`), so a lost arming costs a transfer 50 ms at most. Measured on 26 runs of 300 requests, eight at a time: none stood still on a readable socket again. What still can: a connection that never finishes its handshake (three of those runs, `poll` saying not writable), which only a request's timeout ends, as `URLRequest`'s `timeoutInterval`.
 - **Requests over a network stack of MyPHP's own (`Net\PhpHttp`, `src/Net`, `Http::useTransport('php')`)**: the stall of `CurlLoop::look` came from handing curl's sockets to a facility of the system's to be told when they are ready, one per platform (CFFileDescriptor, a GLib source, a poll on the phones), each a place to go wrong. pig, the developer's coding agent, has a stack in PHP that waits on nothing but `stream_select`: an event loop with fibers, sockets with TLS by PHP's openssl, asynchronous DNS, HTTP/1.1 and HTTP/2 with HPACK and pools, proxies, WebSockets (`packages/async`, `packages/ai/src/Http`, 226 tests there). `scripts/sync-net.php` copies it into `src/Net/Async` and `src/Net/Http` with the namespaces made MyPHP's; the copy is committed (MyPHP is installed as a checkout) and never edited here, which `tests/net_sync_test.php` holds it to where a pig checkout is beside this one. Two things were added in pig for it: `Loop::turn()`, an iteration that does not wait, since in an app the system's run loop owns the thread, and gzip bodies undone for a request that asks (`InflatedBody`). `Net\PhpHttp` is Http's requests over it: the app's run loop turns the stack's loop from a timer, every 2 ms while a request is in flight and every 250 ms while only kept connections are open (turning it on every turn of the run loop took a whole core for the same speed; 5 ms was slower); outside a fiber the run loop turns meanwhile (`App::wait`), and without the app the request turns the stack's loop itself. Measured in a running app, eight fibers and 300 requests of 160 KB to one HTTPS host: 12.3–13.5 s against curl's 11.3–11.8 s, the same CPU, nothing standing still in 20 runs, and no CPU while idle. With chunked upload progress added on `Socket::write()` and `Request::$onUploadProgress`, the phone `SSL_CERT_FILE` passed to `stream_context_set_option(..., 'ssl', 'cafile', ...)` by `TlsRoots::systemFile()` and `Socket::enableTls()` (PHP's `ext/openssl` ignores `SSL_CERT_FILE` when `default_cert_file` is absent on the machine), `Dns::resolve()` returning the host name directly when `PHP_BINARY === ''` or `!function_exists('proc_open')` (and catching `\ValueError` in `Dns::start()`) so embedded mobile runtimes (`php_embed` on iOS/Android) and `phpmicro` bundles let `stream_socket_client()` resolve synchronously instead of throwing `ValueError: First element must contain a non-empty program name`, and the updater (`Native\Update\Http`) and WebSocket plugin (`Plugins\WebSocket\PhpTransport`) wired in, `'php'` is now the default transport (`MYPHP_HTTP=curl` or `Http::useTransport('curl')` switches back to libcurl), and the stack is published as `owner888/php-async` (runtime) and `owner888/php-http` (protocols); `scripts/sync-net.php` keeps `src/Net` and both standalone packages in sync. Only the media players (`Media\HttpBytes`, `Media\Download`) and the page's fetch plugin (`Plugins\Fetch`, which keeps repeated response headers apart) still call libcurl directly.

@@ -8,7 +8,7 @@ use MyPHP\{App, L10n};
 use MyPHP\MenuItem as NativeItem;
 
 /**
- * Context menus and menu buttons (mygo's menu.go): the secondary button,
+ * Context menus and menu buttons: the secondary button,
  * or Control and a click, over a node with a context menu, a text input or
  * selectable text asks the next frame to build that node's menu, whose
  * function collects the items; the window shows it after the frame
@@ -20,7 +20,7 @@ use MyPHP\MenuItem as NativeItem;
  */
 trait RuntimeMenu
 {
-    /** What the runtime knows of menus (mygo's menuState): the node whose menu the next frame builds, at (x, y), the text it opens on, whether it is a menu button's; the menu built, which shows after the frame; the item chosen from the one shown. */
+    /** What the runtime knows of menus: the node whose menu the next frame builds, at (x, y), the text it opens on, whether it is a menu button's; the menu built, which shows after the frame; the item chosen from the one shown. */
     private int $menuAsked = 0, $menuText = 0, $menuChosen = 0, $menuChoice = 0, $menuChosenText = 0;
     private float $menuX = 0, $menuY = 0;
     private bool $menuButton = false, $menuChosenButton = false;
@@ -35,13 +35,13 @@ trait RuntimeMenu
     private ?array $menuPending = null;
     /** @var array<int, int> the nodes of last frame with a context menu (1), a menu (2) or both, by id */
     private array $menuNodes = [];
-    /** The nodes of this frame laid out right to left, whose menus open to the left (mygo's state.rtl). @var array<int, true> */
+    /** The nodes of this frame laid out right to left, whose menus open to the left. @var array<int, true> */
     private array $menuRtl = [];
     /** @var array<int, true> the nodes this frame that a menu button inside grows its menu from (Node::$menuAnchor) */
     private array $menuAnchors = [];
 
     /**
-     * Shows a menu built in a frame, once the frame is done (mygo's host
+     * Shows a menu built in a frame, once the frame is done (the reference implementation's host
      * popupMenu): its items, where (window points), whether it opens to the
      * left, and what to call with the place of the item chosen (from 1),
      * or with 0 when it closes without one. The window sets it.
@@ -98,7 +98,7 @@ trait RuntimeMenu
 
     /**
      * Builds the menu of node $id, its menu button's with $button, as it
-     * opens, and again for the item chosen from it (mygo's buildMenu):
+     * opens, and again for the item chosen from it:
      * Node::contextMenu and Node::menu call it as the frame builds them.
      * @param Closure(Menu): void $build
      */
@@ -128,7 +128,7 @@ trait RuntimeMenu
         }
     }
 
-    /** Runs $build for the item chosen from its menu, at place $choice and labeled $label, whose chosen() then reports it; $text is the text the menu opened on (mygo's menuChoice). @internal DrawnMenu @param Closure(Menu): void $build */
+    /** Runs $build for the item chosen from its menu, at place $choice and labeled $label, whose chosen() then reports it; $text is the text the menu opened on. @internal DrawnMenu @param Closure(Menu): void $build */
     public function menuChoice(Closure $build, int $choice, string $label, int $text): void
     {
         $run = new MenuRun(false, $choice, $label);
@@ -138,14 +138,14 @@ trait RuntimeMenu
         }
     }
 
-    /** Does the editing command $name, chosen from a menu, on text input or selectable text $id (mygo's menuCommand). @internal DrawnMenu */
+    /** Does the editing command $name, chosen from a menu, on text input or selectable text $id. @internal DrawnMenu */
     public function menuCommand(int $id, string $name): void
     {
         $this->editCommand($id, $name);
         $this->changed();
     }
 
-    /** Tab, or Shift-Tab, while a drawn menu has the focus: it closes, the focus going back where it came from, as the overlay goes (mygo's drawn menu keys). Whether it did. */
+    /** Tab, or Shift-Tab, while a drawn menu has the focus: it closes, the focus going back where it came from, as the overlay goes. Whether it did. */
     private function tabOutOfMenu(): bool
     {
         if ($this->drawnMenu === null || $this->focus === null || !in_array($this->focus, $this->drawnMenu->panelIds, true)) {
@@ -155,7 +155,7 @@ trait RuntimeMenu
         return true;
     }
 
-    /** Opens the drawn menu of node $id at the point asked for, from the node's whole box, which the menu attaches to, not its visible part: one scrolled partly out of view would put it off the point by as much (mygo's openDrawnMenu, 85fd4bb). */
+    /** Opens the drawn menu of node $id at the point asked for, from the node's whole box, which the menu attaches to, not its visible part: one scrolled partly out of view would put it off the point by as much (the reference implementation's openDrawnMenu, 85fd4bb). */
     private function openDrawnMenu(int $id): void
     {
         $r = $this->rects[$id] ?? null;
@@ -165,7 +165,7 @@ trait RuntimeMenu
         $this->drawnMenu = new DrawnMenu($id, $this->menuBelow, $this->menuX - $r[0], $this->menuY - $r[1], $this->menuText, $this->frameNumber, $this->menuByKey, [$this->input->mouseX, $this->input->mouseY]);
     }
 
-    /** Builds the drawn menu of $e, which $build fills, while it shows (mygo's drawMenu): an overlay holding a panel for the menu and each submenu open, as popovers of $e. @internal Node @param Closure(Menu): void $build */
+    /** Builds the drawn menu of $e, which $build fills, while it shows: an overlay holding a panel for the menu and each submenu open, as popovers of $e. @internal Node @param Closure(Menu): void $build */
     public function drawMenu(Node $e, Context $c, Closure $build): void
     {
         $d = $this->drawnMenu;
@@ -177,7 +177,7 @@ trait RuntimeMenu
         }
     }
 
-    /** The node whose context menu opens on text input or selectable text $s: $s, or the Selectable container whose text it is when the container has a context menu and $s has none (mygo's textMenu). */
+    /** The node whose context menu opens on text input or selectable text $s: $s, or the Selectable container whose text it is when the container has a context menu and $s has none. */
     private function textMenu(int $s): int
     {
         $scope = isset($this->textIndex[$s]) ? $this->texts[$this->textIndex[$s]]->textScope : 0;
@@ -193,7 +193,7 @@ trait RuntimeMenu
         return isset($this->fields[$id]) || isset($this->textIndex[$id]);
     }
 
-    /** The ids of last frame's nodes under (x, y) that menus look at, innermost first (mygo's hit chain, as far as menus go). @return list<int> */
+    /** The ids of last frame's nodes under (x, y) that menus look at, innermost first (the reference implementation's hit chain, as far as menus go). @return list<int> */
     private function menuChain(float $x, float $y): array
     {
         $ids = array_keys($this->menuNodes + $this->fields + $this->textIndex + $this->selectScopes + $this->unselectables);
@@ -202,7 +202,7 @@ trait RuntimeMenu
         return $ids;
     }
 
-    /** The innermost node of $chain with a context menu, a text input's or selectable text's, or none (mygo's menuTarget). @param list<int> $chain */
+    /** The innermost node of $chain with a context menu, a text input's or selectable text's, or none. @param list<int> $chain */
     private function menuTarget(array $chain): int
     {
         foreach ($chain as $id) {
@@ -216,7 +216,7 @@ trait RuntimeMenu
         return 0;
     }
 
-    /** Has the next frame build the context menu of node $id, or its menu button's, to show at (x, y) (mygo's askMenu). */
+    /** Has the next frame build the context menu of node $id, or its menu button's, to show at (x, y). */
     private function askMenu(int $id, float $x, float $y, bool $button): void
     {
         $this->menuAsked = $id; $this->menuX = $x; $this->menuY = $y; $this->menuButton = $button; $this->menuText = 0;
@@ -228,7 +228,7 @@ trait RuntimeMenu
      * A press of the secondary button at (x, y): when a node there has a
      * context menu, it opens, and menuPress reports true. A text input takes
      * the focus, and the caret unless the press is in its selection; in
-     * selectable text, a press in the selection keeps it (mygo's menuPress).
+     * selectable text, a press in the selection keeps it.
      */
     /** Whether a press at ($x, $y) would open a context menu the app gave (contextMenu), not a field's: a long press on a touch screen opens it (the phones' Windows). */
     public function hasContextMenuAt(float $x, float $y): bool
@@ -270,7 +270,7 @@ trait RuntimeMenu
         return true;
     }
 
-    /** A right-click in selectable text: it takes the focus, and a click outside the selection, or with none showing, collapses it there (mygo's textSelectionMenu). Whether $s is selectable text. */
+    /** A right-click in selectable text: it takes the focus, and a click outside the selection, or with none showing, collapses it there. Whether $s is selectable text. */
     private function textSelectionMenu(int $s, float $x, float $y): bool
     {
         $i = $this->textIndex[$s] ?? null;
@@ -288,7 +288,7 @@ trait RuntimeMenu
         return true;
     }
 
-    /** The menu key or Shift+F10: the context menu of the focused node, or of the innermost around it with one, below a text input's caret or the node's top (mygo's menuKey). Whether there was one. */
+    /** The menu key or Shift+F10: the context menu of the focused node, or of the innermost around it with one, below a text input's caret or the node's top. Whether there was one. */
     private function menuKey(): bool
     {
         if ($this->focus === null) {
@@ -324,7 +324,7 @@ trait RuntimeMenu
         return true;
     }
 
-    /** Has the next frame build the menu of menu button $id, to show below it (mygo's openMenuButton and menuCorner); $key when the keyboard opens it, or assistive technology. */
+    /** Has the next frame build the menu of menu button $id, to show below it; $key when the keyboard opens it, or assistive technology. */
     private function openMenuButton(int $id, bool $key = false): void
     {
         [$vx, $vy, $vw, $vh] = $this->visible[$id] ?? $this->rects[$id];
@@ -332,7 +332,7 @@ trait RuntimeMenu
         [$this->menuByKey, $this->menuBelow] = [$key, true];
     }
 
-    /** Keeps the menu built for node $id to show once the frame is done (mygo's openMenu). @param list<NativeItem> $items @param list<string> $labels @param ?list<string> $commands */
+    /** Keeps the menu built for node $id to show once the frame is done. @param list<NativeItem> $items @param list<string> $labels @param ?list<string> $commands */
     private function openMenu(int $id, bool $button, array $items, array $labels, ?array $commands): void
     {
         if ($items === []) {
@@ -341,7 +341,7 @@ trait RuntimeMenu
         $this->menuPending = ['id' => $id, 'button' => $button, 'items' => $items, 'labels' => $labels, 'commands' => $commands, 'x' => $this->menuX, 'y' => $this->menuY, 'text' => $this->menuText, 'rtl' => isset($this->menuRtl[$id])];
     }
 
-    /** Opens the menu asked for that no context menu built, after the frame's build: a text input's or selectable text's, with its editing commands (mygo's resolveMenu). */
+    /** Opens the menu asked for that no context menu built, after the frame's build: a text input's or selectable text's, with its editing commands. */
     private function resolveMenu(): void
     {
         if (($d = $this->drawnMenu) !== null && ($d->built !== $this->frameNumber || $d->pass !== $this->pass)) {
@@ -366,7 +366,7 @@ trait RuntimeMenu
         }
     }
 
-    /** Hands the menu built in the frame to the window, which shows it after the frame (mygo's showMenu). */
+    /** Hands the menu built in the frame to the window, which shows it after the frame. */
     private function showMenu(): void
     {
         $p = $this->menuPending;
@@ -378,7 +378,7 @@ trait RuntimeMenu
         ($this->popupMenu)($p['items'], $p['x'] * $this->frameZoom, $p['y'] * $this->frameZoom, $p['rtl'], fn(int $choice) => $this->menuChosen($p, $choice), $p['button'] ? $p['id'] : null); // in the window's points; the menu button it is the menu of, if one
     }
 
-    /** The item $choice (from 1) chosen from menu $p: the next frame reports it to its function, or the text does the editing command (mygo's menuChosen). @param array{id: int, button: bool, items: list<NativeItem>, labels: list<string>, commands: ?list<string>, x: float, y: float, text: int} $p */
+    /** The item $choice (from 1) chosen from menu $p: the next frame reports it to its function, or the text does the editing command. @param array{id: int, button: bool, items: list<NativeItem>, labels: list<string>, commands: ?list<string>, x: float, y: float, text: int} $p */
     private function menuChosen(array $p, int $choice): void
     {
         if ($choice < 1 || $choice > count($p['labels'])) {
@@ -431,7 +431,7 @@ trait RuntimeMenu
         }
     }
 
-    /** Opens the menu of text input or selectable text $id, with the editing commands macOS's text fields have in theirs (mygo's editMenu). */
+    /** Opens the menu of text input or selectable text $id, with the editing commands macOS's text fields have in theirs. */
     private function editMenu(int $id): void
     {
         $items = []; $labels = []; $names = [];
@@ -443,7 +443,7 @@ trait RuntimeMenu
     }
 
     /**
-     * The items of the editing menu of node $id (mygo's editCommands):
+     * The items of the editing menu of node $id:
      * Copy and Select All for selectable text, Cut, Copy, Paste and Select
      * All for a text input; label, command and whether it is enabled, a
      * separator without a command.
@@ -466,7 +466,7 @@ trait RuntimeMenu
     /**
      * Whether the editing command $name (undo, redo, cut, copy, paste,
      * pasteAndMatchStyle, delete, selectAll) would act on text input or
-     * selectable text $id, as it does it (mygo's editCommandOn): none on
+     * selectable text $id, as it does it: none on
      * one disabled, only Copy and Select All on one read only, no Cut nor
      * Copy of a password; any while input waits for the next frame, which
      * the command goes behind.
@@ -486,7 +486,7 @@ trait RuntimeMenu
         }
         foreach ($this->input->events as $e) {
             if (in_array($e[0], self::EDITING_EVENTS, true)) {
-                return true; // behind the typing or editing the next frame takes, which changes what it acts on (mygo's editor's queue)
+                return true; // behind the typing or editing the next frame takes, which changes what it acts on (the reference implementation's editor's queue)
             }
         }
         if ($text !== null) {
@@ -514,7 +514,7 @@ trait RuntimeMenu
 
     /**
      * Whether the Edit menu's command $name would act now, for its item to
-     * be enabled (mygo's commandEnabled), as the 'edit' event routes it: a
+     * be enabled, as the 'edit' event routes it: a
      * node taking its input as it comes takes every command; a text input
      * or selectable text with the focus as editCommandOn says; else, and
      * for what a read-only input leaves, whether a shortcut of the
@@ -538,7 +538,7 @@ trait RuntimeMenu
         return $this->undoCommand($name, false) || $this->commandShortcut($name);
     }
 
-    /** A key with modifiers written as menus take it, as "Super+Shift+z" (mygo's accelerator); "" for a key menus cannot show. */
+    /** A key with modifiers written as menus take it, as "Super+Shift+z"; "" for a key menus cannot show. */
     public static function accelerator(int $mods, int $key): string
     {
         $name = self::keyName($key);
@@ -553,7 +553,7 @@ trait RuntimeMenu
         return $out . $name;
     }
 
-    /** The name menus give a key (mygo's keyName). */
+    /** The name menus give a key. */
     private static function keyName(int $k): string
     {
         static $names = null;

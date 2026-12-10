@@ -9,7 +9,7 @@ use MyPHP\Platform;
 use MyPHP\Platform\AppHandler;
 
 /**
- * An MPRIS player (org.mpris.MediaPlayer2) on the session bus (mygo's
+ * An MPRIS player (org.mpris.MediaPlayer2) on the session bus (the reference implementation's
  * linux nowplaying.go), which GNOME's and KDE's media controls, their lock
  * screens and playerctl show and drive, and which the desktops send the
  * media keys to. The app owns its bus name only while it shows something,
@@ -238,7 +238,7 @@ final class NowPlaying implements Platform\NowPlaying
         }
     }
 
-    /** Writes the artwork to a file the metadata gives the URL of, removing the one before; clients read it when they like (mygo's mprisSetArt). */
+    /** Writes the artwork to a file the metadata gives the URL of, removing the one before; clients read it when they like. */
     private function setArt(string $art): void
     {
         $sum = hash('xxh64', $art);
@@ -263,7 +263,7 @@ final class NowPlaying implements Platform\NowPlaying
         }
     }
 
-    /** $s as an element of a bus name: ASCII letters, digits, _ and -, not starting with a digit (mygo's busNameElement). */
+    /** $s as an element of a bus name: ASCII letters, digits, _ and -, not starting with a digit. */
     private static function busElement(string $s): string
     {
         $out = preg_replace('/[^A-Za-z0-9_-]/', '_', $s) ?? '';

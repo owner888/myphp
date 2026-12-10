@@ -1,5 +1,5 @@
 <?php
-// Web views in native UI without WebKit (mygo's ui/webview_test.go): the
+// Web views in native UI without WebKit: the
 // node paints a hole through the content where the web view shows, and
 // notes where, in its content box, clipped; the pointer is the page's
 // there, unless something painted over it takes it; Tab stops at it; the
@@ -34,7 +34,7 @@ same([[150.0, 40.0, 80.0, 30.0]], $h->rt->webViewCovers($p['id'], $p['clip']), '
 $show = false; $h->frame(); $list = $h->paint();
 same([[], []], [$list->holes, $h->rt->webPlaces], 'not built: no hole, nowhere to show');
 
-// Placed in its content box, inside its border and padding; a popover's panel over it takes the pointer, a press on the page closes it (mygo's TestWebViewPlacement).
+// Placed in its content box, inside its border and padding; a popover's panel over it takes the pointer, a press on the page closes it.
 $page = (new \ReflectionClass(\MyPHP\WebView::class))->newInstanceWithoutConstructor();
 $open = false;
 $h = new Headless(function (Context $c) use ($page, &$open): void {
@@ -42,7 +42,7 @@ $h = new Headless(function (Context $c) use ($page, &$open): void {
       $menu = $c->button('Menu');
       if ($c->clicked($menu)) { $open = !$open; }
       $c->popover($menu, $open, fn() => $c->text('Item')->padding(4, 8));
-      $c->webView($page)->grow(1)->padding(10)->borderWidth(1)->borderColor(0x000000); // mygo's Border, in the layout
+      $c->webView($page)->grow(1)->padding(10)->borderWidth(1)->borderColor(0x000000); // the reference implementation's Border, in the layout
     $c->end();
 }, 400, 300);
 $h->frame(); $h->paint();
@@ -55,7 +55,7 @@ check($h->rt->webViewAt($item[0] + 1, $item[1] + 1) === null, 'the popover\'s pa
 $h->click(200, 250);
 check(!$open && $h->byText('Item') === null, 'a press on the page closes the popover');
 
-// The hole is rounded as its corners inside its border; at half opacity, it is still placed (mygo's TestWebViewHole, TestWebViewOpacity).
+// The hole is rounded as its corners inside its border; at half opacity, it is still placed (the reference implementation's TestWebViewHole, TestWebViewOpacity).
 $h = new Headless(function (Context $c) use ($page): void {
     $c->column(20, 0, 1)->alignItems(Node::STRETCH);
       $c->webView($page)->grow(1)->radius(12)->borderWidth(2)->borderColor(0x000000);
@@ -79,7 +79,7 @@ $h = new Headless(function (Context $c) use ($page): void {
 $h->frame(); $h->paint();
 same(1, count($h->rt->webPlaces), 'a translucent web view is placed');
 
-// Tab stops at a web view, to give its page the keyboard, both ways (mygo's TestWebViewTab).
+// Tab stops at a web view, to give its page the keyboard, both ways.
 $beforeField = new \MyPHP\UI\TextState(''); $afterField = new \MyPHP\UI\TextState(''); $wv = null;
 $h = new Headless(function (Context $c) use ($page, $beforeField, $afterField, &$wv): void {
     $c->column(0, 0, 1)->alignItems(Node::STRETCH);
@@ -98,7 +98,7 @@ same('After', $h->focused()?->label, 'Tab out of the page: After');
 $h->tab(true);
 same($wv->id, $h->rt->focus, 'Shift+Tab from After: the web view');
 
-// In a scroll container, it shows the part of it in view, none once out of view or not built; a press on it takes the focus from the input (mygo's TestWebViewClipped).
+// In a scroll container, it shows the part of it in view, none once out of view or not built; a press on it takes the focus from the input.
 $shown = true; $text = new \MyPHP\UI\TextState(''); $scroll = new \MyPHP\UI\ScrollState;
 $h = new Headless(function (Context $c) use ($page, &$shown, $text, $scroll): void {
     $c->column(0, 0, 1)->alignItems(Node::STRETCH);
@@ -122,7 +122,7 @@ same([], $h->rt->webPlaces, 'scrolled out of view, it shows nowhere');
 $h->input->push(['scroll', 150, 250, 0, 1000]); $shown = false; $h->frame(); $h->paint();
 same([], $h->rt->webPlaces, 'not built, nowhere');
 
-// A press on a popover's anchor after a press elsewhere before the next frame opens it; the last press decides (mygo's TestPopoverLastPressDecides).
+// A press on a popover's anchor after a press elsewhere before the next frame opens it; the last press decides.
 $open = false; $behind = 0; $more = null; $other = null;
 $h = new Headless(function (Context $c) use (&$open, &$behind, &$more, &$other): void {
     $c->row(10, 100)->alignItems(Node::START);
@@ -145,7 +145,7 @@ check($open && $behind === 1, "a press elsewhere then on the anchor: open, the o
 $press($m); $press($o); $h->frame();
 check(!$open, 'a press on the anchor then elsewhere leaves it closed');
 
-if (PHP_OS_FAMILY === 'Darwin') { // the app's name and version after the user agent, WebKit's or the one set (mygo's UserAgentSuffix)
+if (PHP_OS_FAMILY === 'Darwin') { // the app's name and version after the user agent, WebKit's or the one set
     \MyPHP\Native\ObjC::boot(['Foundation', 'AppKit', 'WebKit']);
     $rect = \MyPHP\Native\ObjC::rect(0, 0, 100, 100);
     $w = \MyPHP\Native\WebView::create($rect, [], function () {}, suffix: 'MyApp/1.2');
@@ -156,8 +156,8 @@ if (PHP_OS_FAMILY === 'Darwin') { // the app's name and version after the user a
     same('Custom/1', $plain->userAgent(), 'without a suffix: the one set alone');
     $both = \MyPHP\Native\WebView::create($rect, [], function () {}, swipe: true, pinch: true);
     $ns = fn($w, string $p): bool => \MyPHP\Native\ObjC::msg('b:', $w->ns, $p);
-    same([false, false, true, true], [$ns($plain, 'allowsBackForwardNavigationGestures'), $ns($plain, 'allowsMagnification'), $ns($both, 'allowsBackForwardNavigationGestures'), $ns($both, 'allowsMagnification')], 'swipes and pinches off unless asked (mygo\'s 32188db)');
-    // Autoplay, background throttling, the preload in every frame, the process (mygo's 03ac070, 510c23b, 3d9d668, 15cb4a3).
+    same([false, false, true, true], [$ns($plain, 'allowsBackForwardNavigationGestures'), $ns($plain, 'allowsMagnification'), $ns($both, 'allowsBackForwardNavigationGestures'), $ns($both, 'allowsMagnification')], 'swipes and pinches off unless asked');
+    // Autoplay, background throttling, the preload in every frame, the process (the reference implementation's 03ac070, 510c23b, 3d9d668, 15cb4a3).
     $O = \MyPHP\Native\ObjC::class;
     $free = \MyPHP\Native\WebView::create($rect, ['a', ['b', true]], function () {}, autoplay: true, throttle: false);
     $cfg = fn($w) => $O::msg('p:', $w->ns, 'configuration');
@@ -173,7 +173,7 @@ if (PHP_OS_FAMILY === 'Darwin') { // the app's name and version after the user a
     $scripts = $O::msg('p:', $O::msg('p:', $cfg($free), 'userContentController'), 'userScripts');
     same([true, false], [$O::msg('b:', $O::msg('p:L', $scripts, 'objectAtIndex:', 0), 'isForMainFrameOnly'), $O::msg('b:', $O::msg('p:L', $scripts, 'objectAtIndex:', 1), 'isForMainFrameOnly')], 'a script in the main frame, one in every frame');
     check($free->processID() >= 0, 'a process ID, or 0 before one runs');
-    // The page's sound and capture (mygo's 37f56f6, 95de2cd): silent and capturing nothing before it loads; muted as asked, where WebKit mutes.
+    // The page's sound and capture (the reference implementation's 37f56f6, 95de2cd): silent and capturing nothing before it loads; muted as asked, where WebKit mutes.
     same([false, 0, 0, 0], [$free->isAudible(), $free->captureState(0), $free->captureState(1), $free->captureState(2)], 'a page loading nothing: silent, no capture');
     if ($O::msg('b:p', $free->ns, 'respondsToSelector:', $O::sel('_setPageMuted:'))) {
         $free->setAudioMuted(true);
@@ -183,7 +183,7 @@ if (PHP_OS_FAMILY === 'Darwin') { // the app's name and version after the user a
     }
     $free->setCaptureState(1, 2); // capturing nothing: nothing
     same(0, $free->captureState(1), 'no capture to mute');
-    // HTTP sign-in (mygo's d9d1ef6): the handler's credentials, a cancel the server's refusal, none WebKit's handling; a client certificate WebKit's.
+    // HTTP sign-in: the handler's credentials, a cancel the server's refusal, none WebKit's handling; a client certificate WebKit's.
     $challenge = function (string $method, bool $proxy = false) use ($O) {
         $space = $proxy
             ? $O::msg('p:plppp', $O::alloc('NSURLProtectionSpace'), 'initWithProxyHost:port:type:realm:authenticationMethod:', $O::str('proxy.lan'), 3128, $O::str('HTTPSProxy'), null, $O::str($method))
@@ -208,7 +208,7 @@ if (PHP_OS_FAMILY === 'Darwin') { // the app's name and version after the user a
     same([1, null], $answer($challenge('NSURLAuthenticationMethodClientCertificate')), 'sign-in: a client certificate, WebKit\'s');
     $free->onAuth = null;
 
-    // A web view giving the wheel to the native UI around it (mygo's TestEmbeddedWebViewScrollReachesSurface): a mouse's lines, by 10 points
+    // A web view giving the wheel to the native UI around it: a mouse's lines, by 10 points
     // each as over the native UI, and a touchpad's pixels reach the content view's input; a page scrolling itself keeps them.
     $surface = $O::msg('p:r', $O::alloc('NSView'), 'initWithFrame:', $rect);
     $in = new \MyPHP\UI\Input();
@@ -237,7 +237,7 @@ if (PHP_OS_FAMILY === 'Darwin') { // the app's name and version after the user a
     same([], $in->events, 'a page scrolling itself keeps its wheel');
 }
 
-// Session states (mygo's session_state_test.go): the system, the URL and WebKit's own state, which a later version's or anything else is not.
+// Session states: the system, the URL and WebKit's own state, which a later version's or anything else is not.
 $st = \MyPHP\Page::encodeSessionState('darwin', 'app://localhost/docs?page=2', "bplist\0state");
 same(['darwin', 'app://localhost/docs?page=2', "bplist\0state"], \MyPHP\Page::decodeSessionState($st), 'session state: read back, WebKit\'s NULs kept');
 same(['darwin', '', ''], \MyPHP\Page::decodeSessionState(\MyPHP\Page::encodeSessionState('darwin', '', '')), 'session state: of a blank page');
@@ -246,11 +246,11 @@ $later = $st; $later[strlen('myphp-session')] = chr(2);
 same(null, \MyPHP\Page::decodeSessionState($later), "session state: a later version's");
 same(false, (new \MyPHP\WindowOpenRequest('https://x.org'))->userInitiated, 'a window-open request: not a gesture\'s unless told');
 
-// The theme color as the bridge tells it (mygo's 9bf2ce4): #rrggbbaa, "" or anything else none.
+// The theme color as the bridge tells it: #rrggbbaa, "" or anything else none.
 same([[0x1e90ff, 1.0], [0xff0000, 128 / 255], null, null], [\MyPHP\Page::parseThemeColor('#1e90ffff'), \MyPHP\Page::parseThemeColor('#FF000080'), \MyPHP\Page::parseThemeColor(''), \MyPHP\Page::parseThemeColor('#fff')], 'theme colors: as [rgb, alpha]');
 check(in_array('themeColorChanged', \MyPHP\Page::EVENTS, true) && in_array('audibleChanged', \MyPHP\Page::EVENTS, true) && in_array('captureStateChanged', \MyPHP\Page::EVENTS, true), 'the page\'s events of its theme color, sound and capture');
 
-// Untrusted pages (mygo's untrusted_test.go, the part without WebKit): their calls rejected whatever their URL, the origin they navigate
+// Untrusted pages (the reference implementation's untrusted_test.go, the part without WebKit): their calls rejected whatever their URL, the origin they navigate
 // within, and the page a scheme's request came from.
 $ut = (new \ReflectionClass(\MyPHP\Page::class))->newInstanceWithoutConstructor();
 (new \ReflectionProperty(\MyPHP\Page::class, 'untrusted'))->setValue($ut, true);
@@ -262,7 +262,7 @@ same(false, (new \MyPHP\PageOptions())->untrusted, 'pages trusted as their URL s
 same(['https://example.com', 'plugin://a', 'https://x.org:8443', 'plugin://a'], [\MyPHP\Page::origin('https://Example.com/a?b'), \MyPHP\Page::origin('plugin://a/index.html'), \MyPHP\Page::origin('https://x.org:8443/'), \MyPHP\Page::origin('blob:plugin://a/1234-5678')], 'the origins of pages, a blob\'s its maker\'s');
 same($ut, (new \MyPHP\ProtocolRequest('GET', 'plugin://a/x', [], '', null, $ut))->page, 'a scheme\'s request tells the page that made it');
 
-// Picture in picture (mygo's 10c5033), the part without WebKit: off by default; the bridge tells whether the document has a video out.
+// Picture in picture, the part without WebKit: off by default; the bridge tells whether the document has a video out.
 same(false, (new \MyPHP\PageOptions())->pictureInPicture, 'pages\' videos kept out of picture in picture by default, as WKWebView does');
 $pp = (new \ReflectionClass(\MyPHP\Page::class))->newInstanceWithoutConstructor();
 (new \ReflectionProperty(\MyPHP\Page::class, 'untrusted'))->setValue($pp, false);

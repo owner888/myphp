@@ -1,5 +1,5 @@
 <?php
-// Decoding images, on macOS (mygo's bitmap_test.go
+// Decoding images, on macOS (the reference implementation's bitmap_test.go
 // TestDecodeBitmapTurnsPhotosUpright): a photo comes upright, as its EXIF
 // orientation says, scaled to fit the size asked; in a fiber the decoding
 // waits while the rest runs. upright.jpg is 16 by 8 pixels stored, red on
@@ -50,7 +50,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
 }
 
 
-// releasePixels (mygo's TestReleasePixels…): an image decoded lets its pixels go and decodes them again when something needs them, as the atlas or a level, which take them and let them go again; one of pixels, or updated, keeps them.
+// releasePixels (the reference implementation's TestReleasePixels…): an image decoded lets its pixels go and decodes them again when something needs them, as the atlas or a level, which take them and let them go again; one of pixels, or updated, keeps them.
 (function () {
     $w = 6; $h = 4;
     $rgba = '';

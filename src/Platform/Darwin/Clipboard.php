@@ -8,7 +8,7 @@ use MyPHP\Native\Pasteboard;
 use MyPHP\Platform;
 use MyPHP\Transfer\Data;
 
-/** The general pasteboard (mygo's darwin clipboard.go). */
+/** The general pasteboard. */
 final class Clipboard implements Platform\Clipboard
 {
     public function readData(array $formats): Data

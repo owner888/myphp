@@ -5,7 +5,7 @@ namespace MyPHP\Native\Update;
 
 /**
  * The suffix array of a string, with the empty suffix first, by Larsson
- * and Sadakane's qsufsort, as bsdiff builds it (mygo's suffix.go).
+ * and Sadakane's qsufsort, as bsdiff builds it.
  *
  * @internal
  */

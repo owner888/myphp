@@ -1,5 +1,5 @@
 <?php
-// Documents (mygo's document_test.go): opening, saving and autosaving,
+// Documents: opening, saving and autosaving,
 // keeping links, closing that asks, files other apps change, recovery
 // copies and the sessions a crash leaves, quitting, renaming and moving,
 // the File menu, untitled names. Windows are fake frames, dialogs answer
@@ -421,7 +421,7 @@ while ($d->path() !== "$dir/elsewhere.txt" && microtime(true) < $end) {
     DocLoop::advance(Watches::POLL);
 }
 same("$dir/elsewhere.txt", $d->path(), 'renamed by another app: followed');
-// Another app replaces the file and renames it before the watch looks again, the document having read the new file meanwhile (at the look when its window got the keyboard): the watch knows only the file replaced, so the document finds the new one by what it read (mygo's TestDocumentFollowsReplacedRename).
+// Another app replaces the file and renames it before the watch looks again, the document having read the new file meanwhile (at the look when its window got the keyboard): the watch knows only the file replaced, so the document finds the new one by what it read.
 file_put_contents("$dir/elsewhere.txt.tmp", 'two, longer');
 rename("$dir/elsewhere.txt.tmp", "$dir/elsewhere.txt");
 $d->checkDisk();

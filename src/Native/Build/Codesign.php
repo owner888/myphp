@@ -6,7 +6,7 @@ namespace MyPHP\Native\Build;
 use RuntimeException;
 
 /**
- * Signing an app bundle with codesign (mygo's bundle.go and resources.go):
+ * Signing an app bundle with codesign:
  * the code among its resources from the inside out, then the bundle. Real
  * identities get the hardened runtime and a secure timestamp in
  * production, which notarization requires; "-" signs ad hoc, which runs

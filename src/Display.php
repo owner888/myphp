@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** A display, as Screen lists it (mygo's Display). */
+/** A display, as Screen lists it. */
 final class Display
 {
     public function __construct(

@@ -6,7 +6,7 @@ namespace MyPHP\UI\Editor;
 use MyPHP\UI\{DisplayList, InputEvent, TextPainter};
 
 /**
- * Shows a diff in an editor (mygo's editor decor): the colors of lines
+ * Shows a diff in an editor: the colors of lines
  * and their gutters, the words changed, the numbers of lines, and blocks.
  * A diff viewer's sides implement it.
  */

@@ -1,5 +1,5 @@
 <?php
-// Tooltips (mygo's tooltip_test.go TestTooltipBase, TestTooltipFocus,
+// Tooltips (the reference implementation's tooltip_test.go TestTooltipBase, TestTooltipFocus,
 // TestTooltipInnermost and widgets_more_test.go TestTooltipHidesOnPress):
 // a tip shows once the pointer rests on its node, at once along a toolbar,
 // at once for the keyboard focus; a press, a click by the keys or Escape

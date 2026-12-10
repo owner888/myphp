@@ -6,7 +6,7 @@ namespace MyPHP;
 use Closure;
 
 /**
- * The system's appearance (mygo's Theme): light or dark, the accent color
+ * The system's appearance: light or dark, the accent color
  * and the accessibility settings, and an override of the appearance.
  * Pages follow it through prefers-color-scheme, and the accent and the
  * text scale through the --myphp-accent and --myphp-text-scale CSS
@@ -20,25 +20,25 @@ final class Theme
     private static array $onUpdated = [];
     private static int $next = 0;
 
-    /** Whether the app has a dark appearance now (mygo's IsDark). */
+    /** Whether the app has a dark appearance now. */
     public static function isDark(): bool
     {
         return self::backend()->isDark();
     }
 
-    /** The accent color and the accessibility settings of the desktop, read once until they change (mygo's Preferences). */
+    /** The accent color and the accessibility settings of the desktop, read once until they change. */
     public static function preferences(): ThemePreferences
     {
         return self::$prefs ??= self::backend()->preferences();
     }
 
-    /** The appearance setSource() set (mygo's Source). */
+    /** The appearance setSource() set. */
     public static function source(): ThemeSource
     {
         return self::$source;
     }
 
-    /** Forces a light or dark appearance, or follows the system's again (mygo's SetSource); before App::run too, which starts the app so. */
+    /** Forces a light or dark appearance, or follows the system's again; before App::run too, which starts the app so. */
     public static function setSource(ThemeSource $s): void
     {
         self::$source = $s;
@@ -47,7 +47,7 @@ final class Theme
         }
     }
 
-    /** Calls $fn when the appearance, or the desktop's preferences, change (mygo's OnUpdated). Returns a function that removes it. */
+    /** Calls $fn when the appearance, or the desktop's preferences, change. Returns a function that removes it. */
     public static function onUpdated(Closure $fn): Closure
     {
         $k = self::$next++;

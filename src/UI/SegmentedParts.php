@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** The parts of a segmented control without a look (mygo's SegmentedParts): $track, which holds the segments segment() builds; end() it after them. */
+/** The parts of a segmented control without a look: $track, which holds the segments segment() builds; end() it after them. */
 final class SegmentedParts
 {
     public function __construct(public readonly Node $track, private readonly Context $c, private int &$selected) {}

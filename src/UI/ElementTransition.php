@@ -7,7 +7,7 @@ use Closure;
 
 /**
  * Animates a node (Node::transition) from what the last frame showed to
- * what the layout makes of it in this one (mygo's ElementTransition): where
+ * what the layout makes of it in this one: where
  * it is in its parent, its size, and its background and border colors.
  * $enter and $exit animate it as it appears and as it goes:
  *

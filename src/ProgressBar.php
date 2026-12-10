@@ -5,7 +5,7 @@ namespace MyPHP;
 
 /**
  * The progress of a task, shown on the application's Dock icon
- * (Window::setProgressBar, mygo's ProgressBar). new ProgressBar() shows
+ * (Window::setProgressBar, the reference implementation's ProgressBar). new ProgressBar() shows
  * no progress.
  */
 final class ProgressBar

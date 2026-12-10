@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** A player NowPlaying::control drives, as an Audio\Player (mygo's MediaPlayer); times are in seconds. */
+/** A player NowPlaying::control drives, as an Audio\Player; times are in seconds. */
 interface MediaPlayer
 {
     public function play(): void;

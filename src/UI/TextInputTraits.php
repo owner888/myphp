@@ -12,7 +12,7 @@ namespace MyPHP\UI;
  * textInputAutocapitalization, autocorrectionDisabled); each platform's
  * window gives it to the system while the field has the keyboard, as its
  * own keyboard and input methods take such hints. Null where the app did
- * not say: the system's default. Not mygo's.
+ * not say: the system's default. Not the reference implementation's.
  */
 final class TextInputTraits
 {

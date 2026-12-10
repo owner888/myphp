@@ -1,5 +1,5 @@
 <?php
-// Feedback (mygo's feedback_test.go): a toast with an action, a check box
+// Feedback: a toast with an action, a check box
 // group, breadcrumbs, alert dialogs and their Escape, one that must be
 // answered, a find bar; what assistive technology reads of each.
 declare(strict_types=1);
@@ -156,7 +156,7 @@ $h->type('yz');
 $h->input->push(['accessOn']); $h->frame();
 check($h->byText('No matches') !== null && fbNode($h, Role::STATUS, 'No matches') !== null, 'no matches, read as a status');
 
-// An alert or a modal built inside a part of the window, beside a sidebar, centered in the window over all of it, as mygo's are in an overlay (the gallery's showed toward its corner).
+// An alert or a modal built inside a part of the window, beside a sidebar, centered in the window over all of it, as the reference implementation's are in an overlay (the gallery's showed toward its corner).
 foreach (['alert', 'modal'] as $what) {
     $open = true; $panel = null;
     $h = new Headless(function (\MyPHP\UI\Context $c) use (&$open, &$panel, $what) {

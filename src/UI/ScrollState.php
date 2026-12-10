@@ -12,7 +12,7 @@ final class ScrollState implements Scrollable
      * the finger's travel, while $overscrolls (Context::refreshable sets it):
      * a touch screen's drag at the top adds to it rather than scrolling, the
      * view shows it rubber-banded; $released says the finger let go of it.
-     * Not mygo's.
+     * Not the reference implementation's.
      */
     public float $pull = 0.0;
     public bool $overscrolls = false, $released = false;
@@ -43,7 +43,7 @@ final class ScrollState implements Scrollable
         return [$this->x, $this->maxX, $this->viewportW];
     }
 
-    /** Scrolls to $y points (INF is the end): gliding there over the next frames, as $how says (an Animation, by the frame's clock, as mygo's ScrollTo), or the default glide for true; at once for false. */
+    /** Scrolls to $y points (INF is the end): gliding there over the next frames, as $how says (an Animation, by the frame's clock, as the reference implementation's ScrollTo), or the default glide for true; at once for false. */
     public function scrollTo(float $y, bool|Animation $how = true): void
     {
         $this->motion = null;

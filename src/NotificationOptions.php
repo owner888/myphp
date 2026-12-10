@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** What a Notification is made of, as mygo's NotificationOptions. */
+/** What a Notification is made of, as the reference implementation's NotificationOptions. */
 final class NotificationOptions
 {
     public function __construct(

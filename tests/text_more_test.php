@@ -1,5 +1,5 @@
 <?php
-// More of mygo's text tests (textlines_test.go TestTextLines and
+// More of the reference implementation's text tests (textlines_test.go TestTextLines and
 // TestTextLinesBeforeLayout, textobject_test.go TestTextObjects): where a
 // text area of 504 lines laid them out, its wrapped line among them, as
 // its caret has them, and after an edit; lines not laid out yet; an
@@ -58,7 +58,7 @@ check($l->caret(2)[0] >= $ox + $ow - 1, 'the caret after it past its box');
 [, $nh] = TextLayout::shape($sys, [new Span('words words '), new Span('￼', objectWidth: 60, objectHeight: 20), new Span(' more')], $font, 14, 90)->size();
 check($nh >= 40, "narrow, $nh high: a line broke at the object");
 
-// An inline object reaching below the baseline (mygo's 610df69 TestTextObjectDescent): the line makes room for its descent, its box holds it; none, as before.
+// An inline object reaching below the baseline: the line makes room for its descent, its box holds it; none, as before.
 $obj = fn(float $d) => [new Span('a'), new Span('￼', objectWidth: 30, objectHeight: 8, objectDescent: $d), new Span('b')];
 $zero = TextLayout::shape($sys, $obj(0), $font, 14);
 same(TextLayout::shape($sys, [new Span('a'), new Span('￼', objectWidth: 30, objectHeight: 8), new Span('b')], $font, 14)->size(), $zero->size(), 'a descent of none: as without one');
@@ -74,7 +74,7 @@ $narrow = TextLayout::shape($sys, [new Span('words words words '), new Span('￼
 $nr = $narrow->objects()[0][1]; [, $nh] = $narrow->size();
 check($nr[1] >= $narrow->caret(0)[1] + $narrow->caret(0)[3] && $nr[1] + $nr[3] <= $nh + 0.01, 'wrapped, the second line holds it below the first');
 
-// A text's inline objects drawn after its glyphs, in their boxes, not those its clip hides (mygo's TestDrawObjects).
+// A text's inline objects drawn after its glyphs, in their boxes, not those its clip hides.
 $drawn = []; $o = new Span('￼', objectWidth: 20, objectHeight: 10, objectDescent: 6);
 $h = new Headless(function (Context $c) use (&$drawn, $o): void {
     $c->column(0, 0)->size(300, 60)->clip();

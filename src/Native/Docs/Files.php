@@ -7,7 +7,7 @@ use MyPHP\Native\ObjC;
 use RuntimeException;
 
 /**
- * Documents' files (mygo's document_file.go): their stamps, which tell
+ * Documents' files: their stamps, which tell
  * whether another app changed them, and writing them as NSDocument does,
  * into a new file next to them, flushed, which then replaces them.
  *
@@ -32,7 +32,7 @@ final class Files
         return $st === false ? null : [$st['mtime'], $st['size'], [$st['dev'], $st['ino'], $st['mode'] & 0o170000]];
     }
 
-    /** Whether stamps $a and $b stamp the same content: the same modification time and size (mygo's fileStamp.same). */
+    /** Whether stamps $a and $b stamp the same content: the same modification time and size. */
     public static function sameStamp(?array $a, ?array $b): bool
     {
         return $a !== null && $b !== null && $a[0] === $b[0] && $a[1] === $b[1];
@@ -174,7 +174,7 @@ final class Files
         }
     }
 
-    /** Writes a file of the app's own: a new file renamed over it, so that it is whole or not there (mygo's writeAppFile). */
+    /** Writes a file of the app's own: a new file renamed over it, so that it is whole or not there. */
     public static function writeAppFile(string $path, string $bytes): void
     {
         $tmp = self::sibling($path) ?? throw new RuntimeException("myphp: cannot write $path");

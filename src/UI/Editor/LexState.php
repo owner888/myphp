@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** What a line of code being lexed knows (mygo's lexState). */
+/** What a line of code being lexed knows. */
 final class LexState
 {
     /** @param list<array{0: int, 1: int}> $toks */

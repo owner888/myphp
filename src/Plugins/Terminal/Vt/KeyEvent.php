@@ -3,12 +3,12 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal\Vt;
 
-/** A key to encode for the program (mygo's vt.KeyEvent). @internal */
+/** A key to encode for the program. @internal */
 final class KeyEvent
 {
-    /** What happened to the key (mygo's KeyAction). */
+    /** What happened to the key. */
     public const RELEASE = 0, PRESS = 1, REPEAT = 2;
-    /** Modifier keys (GhosttyMods): the same bits as mygo's. */
+    /** Modifier keys (GhosttyMods): the same bits as the reference implementation's. */
     public const SHIFT = 1, CTRL = 2, ALT = 4, SUPER = 8;
 
     public function __construct(

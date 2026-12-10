@@ -1,5 +1,5 @@
 <?php
-// Regressions found by reviewing the diff viewer (mygo's diff_review_test.go).
+// Regressions found by reviewing the diff viewer.
 declare(strict_types=1);
 
 namespace MyPHP\Tests;
@@ -191,7 +191,7 @@ $threw = false;
 try { FilePatch::parse("--- a/x\n+++ b/x\n@@ -1,1 +1,3 @@\n a\n b\n+c\n"); } catch (\RuntimeException) { $threw = true; }
 check($threw, 'a hunk longer than it counts does not parse');
 
-// The wheel over a separator, a hunk's header or the bar expanding the unmodified lines, scrolls the diff, as it does over the lines, in both layouts (mygo's TestDiffScrollsOverSeparator).
+// The wheel over a separator, a hunk's header or the bar expanding the unmodified lines, scrolls the diff, as it does over the lines, in both layouts.
 $patch = "--- a/x\n+++ b/x\n";
 for ($h = 0; $h < 12; $h++) {
     $n = 1 + $h * 100;
@@ -224,7 +224,7 @@ foreach ($cases as $name => [$find, $make]) {
 }
 
 // A diff as high as its lines, in a scroll container, shows a horizontal scroll bar at the bottom of the part of it the window shows, on both sides of a split diff,
-// and dragging it scrolls the lines sideways (mygo's TestFitContentDiffHorizontalScrollbar).
+// and dragging it scrolls the lines sideways.
 $a = [];
 for ($i = 0; $i < 200; $i++) { $a[] = "line $i " . str_repeat('x', 200); }
 $b = $a; $b[1] = 'changed ' . str_repeat('y', 200);

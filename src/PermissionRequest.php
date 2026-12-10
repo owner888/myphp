@@ -3,10 +3,10 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** What a page asks for, which the window's permission handler decides (mygo's PermissionRequest). */
+/** What a page asks for, which the window's permission handler decides. */
 final class PermissionRequest
 {
-    /** The permissions (mygo's Permission…). */
+    /** The permissions (the reference implementation's Permission…). */
     public const CAMERA = 'camera', MICROPHONE = 'microphone', GEOLOCATION = 'geolocation', NOTIFICATIONS = 'notifications';
 
     public function __construct(

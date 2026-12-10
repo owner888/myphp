@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** A toast Context::addToast shows, and that a view builds with Context::toastViewportBase to give toasts a look of its own (mygo's Toast). */
+/** A toast Context::addToast shows, and that a view builds with Context::toastViewportBase to give toasts a look of its own. */
 final class Toast
 {
     public function __construct(

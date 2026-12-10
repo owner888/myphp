@@ -10,7 +10,7 @@ use MyPHP\Native\Bundle;
 use Throwable;
 
 /**
- * The plugin's state (mygo's updater): the user's choices, kept in
+ * The plugin's state: the user's choices, kept in
  * updater.json; the automatic checks; the session under way, whose window
  * $open shows. What it asks of the app goes through closures that tests
  * replace.
@@ -20,7 +20,7 @@ use Throwable;
 final class Checker
 {
     public const STATE_FILE = 'updater.json';
-    /** The size of the window's content, for status views and for views with release notes (mygo's frontend.Size). */
+    /** The size of the window's content, for status views and for views with release notes. */
     public const STATUS_WIDTH = 480, STATUS_HEIGHT = 148, RELEASE_WIDTH = 620, RELEASE_HEIGHT = 440;
 
     /** @var Closure(): bool whether the app can update itself */

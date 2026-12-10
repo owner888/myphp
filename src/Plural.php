@@ -4,12 +4,12 @@ declare(strict_types=1);
 namespace MyPHP;
 
 /**
- * A plural category of the Unicode CLDR (mygo's i18n.Plural): the form of a
+ * A plural category of the Unicode CLDR: the form of a
  * word or a phrase a language uses for a number. English has two for
  * cardinal numbers, "1 file" (One) and "2 files" (Other), and four for
  * ordinal ones, "1st", "2nd", "3rd" and "4th"; Japanese has one, Arabic
  * six. Its value is its keyword in CLDR and in messages; Plural::tryFrom
- * reads one (mygo's ParsePlural).
+ * reads one.
  */
 enum Plural: string
 {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * The direction an interface reads in (mygo's Direction): left to right,
+ * The direction an interface reads in: left to right,
  * or right to left, as Arabic and Hebrew are, as Flutter's TextDirection,
  * SwiftUI's LayoutDirection and CSS's direction say.
  *

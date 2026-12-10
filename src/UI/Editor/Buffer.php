@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Editor;
 
 /**
- * The text an editor edits, with its undo history (mygo's editor.Buffer).
+ * The text an editor edits, with its undo history.
  * Several editors, and both sides of a diff view, can show one buffer: an
  * edit in one shows in the others, their carets and selections moving
  * with the text around them, and undo takes back the buffer's last edit,

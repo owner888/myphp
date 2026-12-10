@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal\Pty;
 
-/** A process to start in a pseudo-terminal (mygo's pty.Options). @internal */
+/** A process to start in a pseudo-terminal. @internal */
 final class Options
 {
     /**

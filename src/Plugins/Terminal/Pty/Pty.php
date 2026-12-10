@@ -7,7 +7,7 @@ use FFI;
 use RuntimeException;
 
 /**
- * A process running in a pseudo-terminal (mygo's pty.PTY): read() returns
+ * A process running in a pseudo-terminal: read() returns
  * its output, write() types into it. The terminal is /dev/ptmx's, opened
  * through libc; its child is spawn.php in a PHP of its own, which makes the
  * terminal its controlling terminal and becomes the program, as a forked
@@ -37,7 +37,7 @@ final class Pty
 
     private static function mac(): bool { return PHP_OS_FAMILY === 'Darwin'; }
 
-    /** Starts a process in a pseudo-terminal (mygo's pty.Start). */
+    /** Starts a process in a pseudo-terminal. */
     public static function start(Options $o): self
     {
         if ($o->cols <= 0 || $o->rows <= 0) { [$o->cols, $o->rows] = [80, 24]; }

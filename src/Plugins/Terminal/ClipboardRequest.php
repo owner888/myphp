@@ -7,7 +7,7 @@ use MyPHP\Plugins\Terminal\Vt\DeferredClipboardRead;
 
 /**
  * A program's read of the clipboard the app is asked about
- * (Options::$onClipboardRequest, mygo's terminal.ClipboardRequest): the
+ * (Options::$onClipboardRequest, the reference implementation's terminal.ClipboardRequest): the
  * MIME types it asked for, in order of preference (empty when it asked only
  * for what is available), whether it asked for the types available (the
  * Kitty protocol's listing, which is answered without asking), whether it

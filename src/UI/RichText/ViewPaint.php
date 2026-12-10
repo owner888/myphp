@@ -7,7 +7,7 @@ use MyPHP\Text\Layout;
 use MyPHP\UI\{DisplayList, Node, Painter, Path, ScrollbarState, Span, TextPainter, Theme as UITheme};
 
 /**
- * Painting an editor (mygo's richtext paint.go): its paragraphs'
+ * Painting an editor: its paragraphs'
  * decorations, the selection, their text, the markers of lists, the
  * composition, the caret and the scroll bar.
  *

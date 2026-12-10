@@ -5,7 +5,7 @@ namespace MyPHP;
 
 use Closure;
 
-/** Whether the computer is online (mygo's Network). */
+/** Whether the computer is online. */
 final class Network
 {
     /** @var array<int, Closure(NetworkStatus): void> */
@@ -15,14 +15,14 @@ final class Network
     /** What the listeners last saw, so that they hear of changes only: the system reports changes of routes and interfaces that leave the status as it was. */
     private static ?NetworkStatus $last = null;
 
-    /** The computer's network state (mygo's Status), once the app runs: the first call waits for the system's first answer, which comes within milliseconds. */
+    /** The computer's network state, once the app runs: the first call waits for the system's first answer, which comes within milliseconds. */
     public static function status(): NetworkStatus
     {
         App::running() || throw new \RuntimeException('myphp: Network::status needs the running app (call it from App::whenReady)');
         return App::backend()->network()->status();
     }
 
-    /** Calls $fn with the new state when the computer's network state changes (mygo's OnChanged). Returns a function that removes it. */
+    /** Calls $fn with the new state when the computer's network state changes. Returns a function that removes it. */
     public static function onChanged(Closure $fn): Closure
     {
         $k = self::$next++;

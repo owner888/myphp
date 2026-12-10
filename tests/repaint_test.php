@@ -1,5 +1,5 @@
 <?php
-// What of mygo's repaint_test.go myphp has (TestRepaintFrames,
+// What of the reference implementation's repaint_test.go myphp has (TestRepaintFrames,
 // TestRepaintOnlyInView, TestPainterAfter, TestIndicatorsRepaint's asks):
 // what painting asks for, nothing for a drawing out of view, a frame when
 // after() is due by the frame's clock, the spinner's next spoke and a
@@ -49,7 +49,7 @@ $h->paint();
 $wake = $h->rt->nextWake();
 check(!$h->rt->needsFrame && $wake !== null && $wake <= 0.075, 'the spinner alone: its next spoke in ' . json_encode($wake));
 $value = -1.0; $h->frame(1); $h->paint();
-same([false, 1, true], [$h->rt->needsFrame, $h->rt->pace(60.0), $h->rt->repaints()], 'a moving progress bar asks for the next frame, one that only paints again (mygo\'s TestIndicatorsRepaint)');
+same([false, 1, true], [$h->rt->needsFrame, $h->rt->pace(60.0), $h->rt->repaints()], 'a moving progress bar asks for the next frame, one that only paints again');
 
 // animationFrame() as the frame is built (what moves with now() asks for every frame): the next frame comes, as one asked while painting.
 $moving = true;
@@ -62,7 +62,7 @@ check($h->rt->needsFrame, 'asked as it is built: a frame to come');
 $moving = false; $h->frame();
 check(!$h->rt->needsFrame, 'asked for no more: none');
 
-// animationFrameRate() (mygo's TestAnimationFrameRate): the frames that only a drawing at a lower rate asks for come every
+// animationFrameRate(): the frames that only a drawing at a lower rate asks for come every
 // so many of the display's refreshes, the most that still give it as many a second; at each while anything asks for more.
 $fps = 0.0; $full = false; $draws = 0;
 $h = new Headless(function (Context $c) use (&$fps, &$full, &$draws): void {
@@ -91,7 +91,7 @@ $full = false; $fps = 0.0; $h->frame(1);
 same(null, $h->rt->pace(120.0), 'nothing moving: no frame asked for');
 same(1, (function () use ($h) { $h->rt->animationFrameRate(30); $h->rt->needsFrame = true; return $h->rt->pace(120.0); })(), 'an event between the frames due: the next refresh');
 
-// Frames that only paint again (mygo's TestRepaintFrames): a drawing that moves is painted again where the time puts it, without
+// Frames that only paint again: a drawing that moves is painted again where the time puts it, without
 // building the view; anything else that may change what the view builds builds it anew, and the frame after paints again.
 $builds = 0; $draws = 0; $drawnAt = 0; $now = 0; $size = 100.0;
 $h = poseTester(function (Context $c) use (&$builds, &$draws, &$drawnAt, &$size): void {
@@ -120,7 +120,7 @@ foreach ([
     check($h->windowFrame() && $builds === $b, "after $what, the next frame only painted again");
 }
 
-// A drawing's after() (mygo's TestPainterAfter): a frame that only paints again when due; the view's own after() builds.
+// A drawing's after(): a frame that only paints again when due; the view's own after() builds.
 $draws = 0; $builds = 0; $now = 0; $viewAfter = false;
 $h = poseTester(function (Context $c) use (&$draws, &$builds, &$viewAfter): void {
     $builds++;
@@ -135,7 +135,7 @@ check($h->windowFrame() && $builds === $b && $draws === $d + 1 && abs($h->rt->ne
 $viewAfter = true; $h->rt->needsFrame = true; $h->windowFrame(false);
 same([true, false], [abs($h->rt->nextWake() - 0.01) < 1e-9, $h->rt->wakeRepaints()], 'the view\'s after() first: its frame builds');
 
-// A drawing out of view asks for nothing (mygo's TestRepaintOnlyInView).
+// A drawing out of view asks for nothing.
 $h = new Headless(function (Context $c): void {
     $c->scroll()->height(100);
       $c->column()->size(100, 300)->shrink(0); $c->end();
@@ -157,7 +157,7 @@ $now += 50_000_000;
 $h->windowFrame();
 same([true, true], [$h->rt->wakeRepaints(), $h->rt->nextWake() !== null], 'a memo\'s drawing asks for its next frame again');
 
-// Frames painting again only the drawings that asked (mygo's TestRepaintPartsMatchWhole): what they paint is what painting the window
+// Frames painting again only the drawings that asked: what they paint is what painting the window
 // whole does, without calling the callbacks of what does not move.
 $partsView = function (int &$statics) {
     $static = function (Painter $p, array $r) use (&$statics): void { $statics++; $p->fill([$r[0] + 2, $r[1] + 2, $r[2] - 4, $r[3] - 4], 0x14a03c, 4); };
@@ -201,7 +201,7 @@ for ($i = 0; $i < 12; $i++) {
 check($same, 'painted in parts, the same quads and maps as painted whole');
 same([0, 12, 0], [$statics - $n, $parts->rt->partPaints, $whole->rt->partPaints], 'the drawings that do not move not painted again; 12 frames in parts');
 
-// The window painted whole when something else than a draw callback asks (mygo's TestRepaintPartsWhole): a progress bar, a drawing in a blur's layer.
+// The window painted whole when something else than a draw callback asks: a progress bar, a drawing in a blur's layer.
 $statics = 0; $now = 0;
 $h = poseTester(function (Context $c) use (&$statics): void {
     $c->column()->size(100, 20)->draw(function () use (&$statics): void { $statics++; }); $c->end();

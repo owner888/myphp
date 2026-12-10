@@ -1,5 +1,5 @@
 <?php
-// Charts in native UI (mygo's gallery Charts page), as Swift Charts': a
+// Charts in native UI, as Swift Charts': a
 // bar chart whose month the pointer chooses; a live line whose points the
 // pointer and the arrows choose; stacked areas; a scatter plot; a donut
 // whose sector the pointer chooses.

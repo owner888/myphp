@@ -1,6 +1,6 @@
 <?php
 // A menu bar app whose icon opens a flyout, the panel of the app, in a
-// popover of the system's below the icon (mygo's examples/menubar-flyout).
+// popover of the system's below the icon.
 // It closes as the user clicks elsewhere, presses Escape or clicks the icon
 // again; a right click shows its menu.
 // Run: myphp run -d macos examples/menubar-flyout

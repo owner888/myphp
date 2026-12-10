@@ -7,7 +7,7 @@ use MyPHP\{ThemePreferences, ThemeSource};
 use MyPHP\Native\{Appearance, ObjC};
 use MyPHP\Platform;
 
-/** NSApp's appearance, its accent and the accessibility display options (mygo's darwin theme). */
+/** NSApp's appearance, its accent and the accessibility display options. */
 final class Theme implements Platform\Theme
 {
     public function isDark(): bool

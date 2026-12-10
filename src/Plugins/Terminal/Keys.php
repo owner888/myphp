@@ -7,7 +7,7 @@ use MyPHP\Plugins\Terminal\Vt\{Key as VtKey, KeyEvent};
 use MyPHP\UI\Key;
 
 /**
- * MyPHP's keys as Ghostty's (mygo's keys.go): its key, and the character
+ * MyPHP's keys as Ghostty's: its key, and the character
  * it types without modifiers on a US keyboard, which MyPHP's keys name by
  * their place (Key::A types an a).
  *
@@ -52,17 +52,17 @@ final class Keys
         return self::$keys = $k;
     }
 
-    /** Ghostty's key for $k, and the codepoint it types without modifiers (0 for keys that type none) (mygo's vtKey). @return array{0: int, 1: int} */
+    /** Ghostty's key for $k, and the codepoint it types without modifiers (0 for keys that type none). @return array{0: int, 1: int} */
     public static function vt(int $k): array { return self::keys()[$k] ?? [VtKey::UNIDENTIFIED, 0]; }
 
-    /** Whether a key types text, rather than moving or erasing: the text comes after it (mygo's typesText). */
+    /** Whether a key types text, rather than moving or erasing: the text comes after it. */
     public static function typesText(int $k): bool
     {
         $r = self::vt($k)[1];
         return $r > 0x20 || $k === Key::SPACE;
     }
 
-    /** The key that types $r, its unshifted codepoint, and whether it takes Shift, on a US keyboard, for text that came without its key (mygo's keyOfRune). @return array{0: int, 1: int, 2: bool} */
+    /** The key that types $r, its unshifted codepoint, and whether it takes Shift, on a US keyboard, for text that came without its key. @return array{0: int, 1: int, 2: bool} */
     public static function ofRune(int $r): array
     {
         if ($r < 0x80) {
@@ -80,7 +80,7 @@ final class Keys
         return [VtKey::UNIDENTIFIED, 0, false];
     }
 
-    /** What a key types with Shift on a US keyboard (mygo's shiftedText). */
+    /** What a key types with Shift on a US keyboard. */
     public static function shiftedText(int $k, int $unshifted): string
     {
         foreach (self::SHIFTED as $r => $key) {
@@ -92,7 +92,7 @@ final class Keys
         return mb_chr($unshifted, 'UTF-8');
     }
 
-    /** MyPHP's modifiers (Key::SHIFT…) as Ghostty's (mygo's vtMods). */
+    /** MyPHP's modifiers (Key::SHIFT…) as Ghostty's. */
     public static function mods(int $m): int
     {
         return (($m & Key::SHIFT) !== 0 ? KeyEvent::SHIFT : 0) | (($m & Key::CONTROL) !== 0 ? KeyEvent::CTRL : 0)

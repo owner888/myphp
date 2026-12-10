@@ -7,7 +7,7 @@ use MyPHP\I18n;
 use MyPHP\Region;
 
 /**
- * The user's languages and regional formats as macOS has them (mygo's
+ * The user's languages and regional formats as macOS has them (the reference implementation's
  * darwin locale.go): AppleLanguages of the app's own defaults, as System
  * Settings' language of an app writes it and as the language the app
  * chose is saved, over the global ones; the current locale, its

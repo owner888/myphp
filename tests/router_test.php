@@ -1,5 +1,5 @@
 <?php
-// Routers (mygo's router_test.go): matching paths, the history, links and
+// Routers: matching paths, the history, links and
 // the keys and buttons going through it, pages keeping their state and the
 // focus, sliding and fading in, nested routers and layouts.
 declare(strict_types=1);

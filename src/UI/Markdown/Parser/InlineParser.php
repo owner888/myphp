@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Markdown\Parser;
 
 /**
- * The inline parser (mygo's inlineParser, inline.go, autolink.go and
+ * The inline parser (the reference implementation's inlineParser, inline.go, autolink.go and
  * heal.go): CommonMark's delimiter algorithm over a tree of nodes, node
  * 0 its root, flattened into a block's inlines in source offsets.
  *
@@ -29,7 +29,7 @@ final class InlineParser
     private array $br = [];
     /** The last bracket. */
     private int $lastB = -1;
-    /** How many brackets there were when a link last closed: those before it, but for images, open no link, as links do not nest (mygo's linked), which a link closing marks in one step rather than walking them all. */
+    /** How many brackets there were when a link last closed: those before it, but for images, open no link, as links do not nest, which a link closing marks in one step rather than walking them all. */
     private int $linked = 0;
     /** @var list<int> */
     private array $backticks;
@@ -1467,7 +1467,7 @@ final class InlineParser
         return !Scan::isLetter($c) && !Scan::isDigit($c);
     }
 
-    // Healing (mygo's heal.go) completes what the end of a streaming document leaves open in the inline content
+    // Healing completes what the end of a streaming document leaves open in the inline content
     // of its last block, as Vercel's remend does to the text, but from the parser's own delimiters, and only for
     // that block: the source never changes.
 
@@ -1496,7 +1496,7 @@ final class InlineParser
         // text of a link being written shows without its bracket.
         $this->run($s);
         $open = [];
-        // Math not closed, by $$ or a single $ (Extensions::DOLLAR_MATH), runs to the end: what follows is TeX, whose _ and * open no emphasis (mygo's 610df69).
+        // Math not closed, by $$ or a single $ (Extensions::DOLLAR_MATH), runs to the end: what follows is TeX, whose _ and * open no emphasis.
         [$math, $closer] = [strlen($s), ''];
         if (($this->ext & Extensions::MATH) !== 0 && $this->openMath >= 0) {
             [$math, $closer] = [$this->openMath, '$$'];

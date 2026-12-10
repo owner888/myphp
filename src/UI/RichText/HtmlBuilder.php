@@ -7,7 +7,7 @@ use MyPHP\Text\Params;
 use MyPHP\UI\Image;
 
 /**
- * Builds a Text from the nodes of an HTML document (mygo's richtext
+ * Builds a Text from the nodes of an HTML document (the reference implementation's richtext
  * htmlBuilder), for RichText::parseHTML().
  *
  * @internal
@@ -146,7 +146,7 @@ final class HtmlBuilder
                             $at->image = Image::fromBytes($raw);
                             $at->url = '';
                         } catch (\RuntimeException) {
-                            // mygo keeps the URL of a picture it cannot decode
+                            // the reference implementation keeps the URL of a picture it cannot decode
                         }
                     }
                 }

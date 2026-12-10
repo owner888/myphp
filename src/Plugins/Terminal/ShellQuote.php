@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Plugins\Terminal;
 
 /**
- * How a shell takes a path as one argument, whatever it holds (mygo's
+ * How a shell takes a path as one argument, whatever it holds (the reference implementation's
  * quoting): the paths of files dropped on a terminal are quoted for the
  * program's shell.
  *
@@ -31,7 +31,7 @@ final class ShellQuote
     /**
      * The quoting of the shell a terminal runs, by the program's name:
      * PowerShell's, cmd.exe's or, for a POSIX shell and any other program,
-     * a POSIX shell's, as on macOS (mygo's quotingFor; Windows, where
+     * a POSIX shell's, as on macOS (the reference implementation's quotingFor; Windows, where
      * another program takes PowerShell's, when myphp runs there). A Conn's
      * program, which the terminal does not know, is "".
      */

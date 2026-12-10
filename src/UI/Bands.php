@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * Bands (mygo's gpu/bands.go). A ring, a border-only box, writes nothing
+ * Bands. A ring, a border-only box, writes nothing
  * where the coverages of its outer and inner edges are both 1, nor
  * outside its outer edge, and a box shadow nothing inside the box casting
  * it; yet the shaders evaluate the shape in every pixel of its quad, so a
@@ -25,7 +25,7 @@ namespace MyPHP\UI;
  */
 final class Bands
 {
-    /** What a piece of its own costs, in square points shaded: mygo's 4096 pixels at a scale of 2. */
+    /** What a piece of its own costs, in square points shaded: the reference implementation's 4096 pixels at a scale of 2. */
     public const COST = 1024;
     /** How far, in points, from the edge of a shape a point is taken to be covered by 0 or 1, beyond the half pixel antialiasing reaches. */
     private const MARGIN = 2.0;
@@ -34,7 +34,7 @@ final class Bands
 
     /**
      * The columns that rounded rect $s, grown by $t (shrunk when negative),
-     * covers at row $y, or null for none (mygo's rounded.span).
+     * covers at row $y, or null for none.
      * @param array{0: array{0: float, 1: float, 2: float, 3: float}, 1: array{0: float, 1: float, 2: float, 3: float}} $s the rect (x, y, w, h) and its radii
      * @return ?array{0: float, 1: float}
      */
@@ -89,7 +89,7 @@ final class Bands
      * The pieces, [x0, y0, x1, y1] in points, of quad $whole of a shape that
      * writes nothing within all of $holes, shrunk by MARGIN (where they all
      * cover by 1), nor, unless $outer is null, outside $outer grown by it;
-     * null when drawing it whole costs less (mygo's planBands).
+     * null when drawing it whole costs less.
      * @param array{0: float, 1: float, 2: float, 3: float} $whole
      * @param ?array{0: array{0: float, 1: float, 2: float, 3: float}, 1: array{0: float, 1: float, 2: float, 3: float}} $outer
      * @param list<array{0: array{0: float, 1: float, 2: float, 3: float}, 1: array{0: float, 1: float, 2: float, 3: float}}> $holes

@@ -9,7 +9,7 @@ use MyPHP\Platform;
 use MyPHP\Platform\AppHandler;
 
 /**
- * Power through D-Bus and sysfs (mygo's linux power.go): logind tells of
+ * Power through D-Bus and sysfs: logind tells of
  * sleep, the screen savers of the screen locking; the desktop portal, else
  * the screen saver, keeps the system awake; the batteries are
  * /sys/class/power_supply's.
@@ -32,7 +32,7 @@ final class Power implements Platform\Power
         }
     }
 
-    /** Asks the desktop portal to inhibit suspending (and, with $display, the session going idle), else the freedesktop screen saver to inhibit idleness (mygo's KeepAwake). */
+    /** Asks the desktop portal to inhibit suspending (and, with $display, the session going idle), else the freedesktop screen saver to inhibit idleness. */
     public function keepAwake(bool $display, string $reason): Closure
     {
         $f = Gtk::ffi();
@@ -60,7 +60,7 @@ final class Power implements Platform\Power
         };
     }
 
-    /** Whether a battery discharges while no power supply is online (mygo's OnBattery). */
+    /** Whether a battery discharges while no power supply is online. */
     public function onBattery(): bool
     {
         $discharging = false;
@@ -88,7 +88,7 @@ final class Power implements Platform\Power
         return null;
     }
 
-    /** How long the user has been idle: GNOME's idle monitor's, else the freedesktop screen saver's (KDE's), else 0 (mygo's IdleTime). */
+    /** How long the user has been idle: GNOME's idle monitor's, else the freedesktop screen saver's (KDE's), else 0. */
     public function idleTime(): float
     {
         $f = Gtk::ffi();

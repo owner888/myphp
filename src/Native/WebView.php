@@ -11,7 +11,7 @@ use RuntimeException;
  * document start, messages the page posts reach $onMessage, and deliver()
  * hands replies and events back to the page. Its page's life — titles,
  * navigations, loads, failures, a crash, window.open(), the JavaScript
- * panels — reaches the hooks Page sets (mygo's darwin window.go).
+ * panels — reaches the hooks Page sets.
  */
 final class WebView implements \MyPHP\Platform\Page
 {
@@ -96,7 +96,7 @@ final class WebView implements \MyPHP\Platform\Page
     /** Whether WebKit's back/forward cache is off, as the page left with a video in picture in picture (leavingPage). */
     private bool $pageCacheOff = false;
 
-    /** WebKit's inspector of the page, which WKWebView keeps to itself (mygo's darwin inspector), or null without developer tools. */
+    /** WebKit's inspector of the page, which WKWebView keeps to itself, or null without developer tools. */
     private function inspector()
     {
         if (!$this->devTools || !ObjC::msg('b:p', $this->ns, 'respondsToSelector:', ObjC::sel('_inspector'))) {
@@ -105,7 +105,7 @@ final class WebView implements \MyPHP\Platform\Page
         return ObjC::msg('p:', $this->ns, '_inspector');
     }
 
-    /** Opens the web inspector, docked in the window (mygo's OpenDevTools). */
+    /** Opens the web inspector, docked in the window. */
     public function handle(): mixed
     {
         return $this->ns;
@@ -129,7 +129,7 @@ final class WebView implements \MyPHP\Platform\Page
 
     /**
      * A web view of $frame whose pages get $scripts at document start, the
-     * bridge first (mygo's createWebView): with the configuration WebKit
+     * bridge first: with the configuration WebKit
      * handed over for window.open(), or a new one, either way with a
      * content controller of its own, so that messages and scripts never
      * leak between pages. $autoplay lets its page play audible media
@@ -159,7 +159,7 @@ final class WebView implements \MyPHP\Platform\Page
         }
         $prefs = ObjC::msg('p:', $wk, 'preferences');
         $yes = fn(bool $b) => ObjC::msg('p:b', ObjC::cls('NSNumber'), 'numberWithBool:', $b);
-        // The web inspector (mygo's DevTools): its context menu item, Safari's Develop menu (macOS 13.3), openDevTools.
+        // The web inspector: its context menu item, Safari's Develop menu (macOS 13.3), openDevTools.
         ObjC::msg('v:pp', $prefs, 'setValue:forKey:', $yes($devTools), ObjC::str('developerExtrasEnabled'));
         ObjC::msg('v:pp', $prefs, 'setValue:forKey:', $yes(true), ObjC::str('allowFileAccessFromFileURLs'));
         if (ObjC::msg('b:p', $prefs, 'respondsToSelector:', ObjC::sel('setElementFullscreenEnabled:'))) {
@@ -213,7 +213,7 @@ final class WebView implements \MyPHP\Platform\Page
         return $self;
     }
 
-    /** Replaces the scripts pages get at document start, which a content controller can only remove all of (mygo's SetUserScripts). @param list<string|array{0: string, 1: bool}> $scripts a script of the main frame, or one and whether it goes in every frame */
+    /** Replaces the scripts pages get at document start, which a content controller can only remove all of. @param list<string|array{0: string, 1: bool}> $scripts a script of the main frame, or one and whether it goes in every frame */
     public function setUserScripts(array $scripts): void
     {
         ObjC::msg('v:', $this->ucc, 'removeAllUserScripts');
@@ -243,7 +243,7 @@ final class WebView implements \MyPHP\Platform\Page
      * type requires the user's action (WKAudiovisualMediaTypeNone). A
      * configuration window.open() handed over is a copy of the opener's,
      * which a window that does not ask gets WebKit's default back on
-     * (mygo's setAutoplay).
+     *.
      */
     private static function setAutoplay($cfg, bool $allow, bool $opened): void
     {
@@ -259,7 +259,7 @@ final class WebView implements \MyPHP\Platform\Page
 
     /**
      * The preferences with which WebKit slows down a page it cannot see,
-     * and the value of each that keeps it running (mygo's throttlingPrefs):
+     * and the value of each that keeps it running:
      * the public inactiveSchedulingPolicy, whose none keeps the web
      * content process of a window behind others from being suspended
      * (macOS 14), and private ones, looked up with respondsToSelector:,
@@ -278,7 +278,7 @@ final class WebView implements \MyPHP\Platform\Page
      * $throttle, else the values keeping a hidden page running. The
      * preferences of a configuration window.open() hands over ($shared)
      * are the opener's: a window that wants them otherwise gets a copy
-     * (mygo's setBackgroundThrottling).
+     *.
      */
     private static function setThrottling($cfg, bool $throttle, bool $shared): void
     {
@@ -300,7 +300,7 @@ final class WebView implements \MyPHP\Platform\Page
         if ($defaults !== null) { ObjC::msg('v:', $defaults, 'release'); }
     }
 
-    /** Whether the page makes sound, WebKit's private _isPlayingAudio; false when it does not answer it (mygo's IsAudible). */
+    /** Whether the page makes sound, WebKit's private _isPlayingAudio; false when it does not answer it. */
     public function isAudible(): bool
     {
         return self::responds($this->ns, '_isPlayingAudio') && ObjC::msg('b:', $this->ns, '_isPlayingAudio');
@@ -320,7 +320,7 @@ final class WebView implements \MyPHP\Platform\Page
      * kept; nothing when WebKit does not answer it. One bit stands for the
      * camera and the microphone: while only one of them is muted, the
      * other is unmuted again after it, so that the muted one is never live
-     * between (mygo's SetAudioMuted).
+     * between.
      */
     public function setAudioMuted(bool $muted): void
     {
@@ -343,7 +343,7 @@ final class WebView implements \MyPHP\Platform\Page
      * WKWebView's properties of the page's capture of the camera and the
      * microphone (macOS 12), and WebKit's private display capture (macOS
      * 13), by kind, key-value observable; their setters, whose completion
-     * handler may be nil (mygo's captureKeys, captureSetters).
+     * handler may be nil (the reference implementation's captureKeys, captureSetters).
      */
     private const CAPTURE_KEYS = ['cameraCaptureState', 'microphoneCaptureState', '_displayCaptureState'];
     private const CAPTURE_SETTERS = ['setCameraCaptureState:completionHandler:', 'setMicrophoneCaptureState:completionHandler:', '_setDisplayCaptureState:completionHandler:'];
@@ -354,7 +354,7 @@ final class WebView implements \MyPHP\Platform\Page
         return self::responds($this->ns, self::CAPTURE_KEYS[$kind]) ? ObjC::msg('l:', $this->ns, self::CAPTURE_KEYS[$kind]) : 0;
     }
 
-    /** Changes the page's capture of $kind to $state while it captures such a device: WebKit would otherwise keep a mute set before (mygo's SetCaptureState). */
+    /** Changes the page's capture of $kind to $state while it captures such a device: WebKit would otherwise keep a mute set before. */
     public function setCaptureState(int $kind, int $state): void
     {
         if ($this->captureState($kind) === 0) { return; }
@@ -369,13 +369,13 @@ final class WebView implements \MyPHP\Platform\Page
         }
     }
 
-    /** The page's web content process, from WebKit's private _webProcessIdentifier, 0 when it does not answer it or runs none yet (mygo's ProcessID). */
+    /** The page's web content process, from WebKit's private _webProcessIdentifier, 0 when it does not answer it or runs none yet. */
     public function processID(): int
     {
         return self::responds($this->ns, '_webProcessIdentifier') ? ObjC::msg('i:', $this->ns, '_webProcessIdentifier') : 0;
     }
 
-    /** WKWebView's interactionState, WebKit's own encoding of the back/forward list, '' when it gives none (mygo's SessionState). */
+    /** WKWebView's interactionState, WebKit's own encoding of the back/forward list, '' when it gives none. */
     public function sessionState(): string
     {
         $s = ObjC::msg('p:', $this->ns, 'interactionState');
@@ -384,7 +384,7 @@ final class WebView implements \MyPHP\Platform\Page
         return $n === 0 ? '' : \FFI::string(ObjC::$c->cast('char*', ObjC::msg('p:', $s, 'bytes')), $n);
     }
 
-    /** Sets interactionState, which restores the back/forward list and goes to its current item, and reports whether there is one: WebKit ignores what it cannot decode (mygo's RestoreSessionState). */
+    /** Sets interactionState, which restores the back/forward list and goes to its current item, and reports whether there is one: WebKit ignores what it cannot decode. */
     public function restoreSessionState(string $state): bool
     {
         $this->loads++;
@@ -397,7 +397,7 @@ final class WebView implements \MyPHP\Platform\Page
     /**
      * Whether a user's gesture started $action: WebKit's private
      * _isUserInitiated knows, a click whose handler navigates or calls
-     * window.open() included; without it, a link or a form (mygo's
+     * window.open() included; without it, a link or a form (the reference implementation's
      * userInitiated).
      */
     private static function userInitiated($action): bool
@@ -407,7 +407,7 @@ final class WebView implements \MyPHP\Platform\Page
         return $type === 0 || $type === 1; // WKNavigationTypeLinkActivated, FormSubmitted
     }
 
-    /** Lets the web view go: its observer, scripts and delegates, its page stopped (mygo's cleanup). */
+    /** Lets the web view go: its observer, scripts and delegates, its page stopped. */
     public function close(): void
     {
         if ($this->ucc === null) {
@@ -464,7 +464,7 @@ final class WebView implements \MyPHP\Platform\Page
         return $s === null ? '' : ObjC::phpStr($s);
     }
 
-    /** Loads a local file, with read access to $readAccessDir (mygo's LoadFile). */
+    /** Loads a local file, with read access to $readAccessDir. */
     public function loadFile(string $path, string $readAccessDir): void
     {
         $url = fn(string $p) => ObjC::msg('p:p', ObjC::cls('NSURL'), 'fileURLWithPath:', ObjC::str($p));
@@ -509,7 +509,7 @@ final class WebView implements \MyPHP\Platform\Page
         }));
     }
 
-    /** An NSError's text: a script's exception message, else its description (mygo's nsError). */
+    /** An NSError's text: a script's exception message, else its description. */
     private static function errorText($error): string
     {
         $msg = ObjC::msg('p:p', ObjC::msg('p:', $error, 'userInfo'), 'objectForKey:', ObjC::str('WKJavaScriptExceptionMessage'));
@@ -524,16 +524,16 @@ final class WebView implements \MyPHP\Platform\Page
         self::$defined = true;
         // A WKWebView that hands dropped files to PHP (the page's own drop events do not see paths).
         ObjC::defineClass('MyPHPWebView', 'WKWebView', Drop::methods() + [
-            // The first click in a window that is not key is the page's, as it is native UI's (View): WKWebView answers no, which spends the click on making the window key (mygo's 1fa2713).
+            // The first click in a window that is not key is the page's, as it is native UI's (View): WKWebView answers no, which spends the click on making the window key.
             'acceptsFirstMouse:' => ['B@:@', 'b(ppp)', fn($self, $cmd, $event) => true],
-            // The press a drag region of the page moves the window with (mygo's lastMouseDown): the page tells of it after the event.
-            // A page's context menu (mygo's contextMenuMethods): WebKit's NSMenu, about to show, which the page's 'contextMenu' listeners change.
+            // The press a drag region of the page moves the window with: the page tells of it after the event.
+            // A page's context menu: WebKit's NSMenu, about to show, which the page's 'contextMenu' listeners change.
             'willOpenMenu:withEvent:' => ['v@:@@', 'v(pppp)', function ($self, $cmd, $menu, $event) {
                 ObjC::msgSuper('v:pp', $self, 'WKWebView', 'willOpenMenu:withEvent:', $menu, $event);
                 $view = self::$views[Mem::addr($self)] ?? null;
                 if ($view?->onContextMenu !== null) { ($view->onContextMenu)($menu, $event); }
             }],
-            // The wheel over a page that gives it to the native UI around it (mygo's ScrollToContainer), or the page's.
+            // The wheel over a page that gives it to the native UI around it, or the page's.
             'scrollWheel:' => ['v@:@', 'v(ppp)', function ($self, $cmd, $event) {
                 $to = (self::$views[Mem::addr($self)] ?? null)?->scrollTo;
                 if ($to === null) {
@@ -559,7 +559,7 @@ final class WebView implements \MyPHP\Platform\Page
                 ($view->onMessage)($body);
             }],
         ]);
-        // Requests of the schemes PHP serves (mygo's darwin scheme.go).
+        // Requests of the schemes PHP serves.
         ObjC::defineClass('MyPHPSchemeHandler', 'NSObject', [
             'webView:startURLSchemeTask:' => ['v@:@@', 'v(pppp)', function ($self, $cmd, $wk, $task) {
                 $view = self::$views[Mem::addr($wk)] ?? null;
@@ -684,7 +684,7 @@ final class WebView implements \MyPHP\Platform\Page
             'webView:didFailNavigation:withError:' => ['v@:@@@', 'v(ppppp)', function ($self, $cmd, $wk, $nav, $error) {
                 ($view = self::$views[Mem::addr($wk)] ?? null)?->loadFailed($error, $view->url());
             }],
-            // HTTP sign-in and server certificates (mygo's auth.go).
+            // HTTP sign-in and server certificates.
             'webView:didReceiveAuthenticationChallenge:completionHandler:' => ['v@:@@@?', 'v(ppppp)', function ($self, $cmd, $wk, $challenge, $handler) {
                 $view = self::$views[Mem::addr($wk)] ?? null;
                 if ($view === null) { ObjC::callBlock('v:lp', $handler, self::AUTH_DEFAULT, null); return; }
@@ -797,7 +797,7 @@ final class WebView implements \MyPHP\Platform\Page
 
     /**
      * A load failed: cancellations (-999) and interrupted frame loads (102),
-     * which a navigation replaced or denied, are none (mygo's loadFailed).
+     * which a navigation replaced or denied, are none.
      * Its URL is the error's string, or its NSURL, which is all WebKit
      * keeps of a certificate error, else $fallback.
      */
@@ -821,7 +821,7 @@ final class WebView implements \MyPHP\Platform\Page
     private const AUTH_SCHEMES = ['NSURLAuthenticationMethodDefault' => 'basic', 'NSURLAuthenticationMethodHTTPBasic' => 'basic',
         'NSURLAuthenticationMethodHTTPDigest' => 'digest', 'NSURLAuthenticationMethodNTLM' => 'ntlm', 'NSURLAuthenticationMethodNegotiate' => 'negotiate'];
 
-    /** Answers a challenge of the page or of what it loads (mygo's authChallenge). */
+    /** Answers a challenge of the page or of what it loads. */
     private function authChallenge($challenge, $handler): void
     {
         $space = ObjC::msg('p:', $challenge, 'protectionSpace');
@@ -848,7 +848,7 @@ final class WebView implements \MyPHP\Platform\Page
      * Checks the server's certificate while the app handles certificate
      * errors, and asks about one that does not verify: otherwise WebKit
      * checks it again (the default handling) and fails the load. The check
-     * calls back on the main queue (mygo's serverTrust).
+     * calls back on the main queue.
      */
     private function serverTrust($challenge, $space, $handler): void
     {
@@ -915,7 +915,7 @@ final class WebView implements \MyPHP\Platform\Page
         }
     }
 
-    /** A WKSecurityOrigin as "https://example.com:8443" (mygo's securityOrigin). */
+    /** A WKSecurityOrigin as "https://example.com:8443". */
     private static function origin($o): string
     {
         $s = ObjC::phpStr(ObjC::msg('p:', $o, 'protocol')) . '://' . ObjC::phpStr(ObjC::msg('p:', $o, 'host'));
@@ -923,7 +923,7 @@ final class WebView implements \MyPHP\Platform\Page
         return $port !== 0 ? "$s:$port" : $s;
     }
 
-    /** Shows the print panel for the page (mygo's Page.Print), as a sheet of $window. */
+    /** Shows the print panel for the page, as a sheet of $window. */
     public function print($window): void
     {
         $info = ObjC::msg('p:', ObjC::cls('NSPrintInfo'), 'sharedPrintInfo');
@@ -934,7 +934,7 @@ final class WebView implements \MyPHP\Platform\Page
 
     /**
      * Prints the page into a PDF file, without panels, as a sheet of
-     * $window (mygo's darwin PrintToPDF): paper of $width × $height inches,
+     * $window: paper of $width × $height inches,
      * margins in inches, backgrounds or not; $done gets the PDF's bytes or
      * the error.
      * @param \Closure(?string, ?string): void $done
@@ -1006,7 +1006,7 @@ final class WebView implements \MyPHP\Platform\Page
     }
 
     /**
-     * Moves the page's video into picture in picture, or back (mygo's
+     * Moves the page's video into picture in picture, or back (the reference implementation's
      * TogglePictureInPicture): WebKit's private _togglePictureInPicture
      * when _canTogglePictureInPicture says it can, else $script, which
      * evaluateJavaScript runs as a user's gesture: WebKit says no on a Mac
@@ -1029,7 +1029,7 @@ final class WebView implements \MyPHP\Platform\Page
 
     /**
      * The page is about to navigate, with a video in picture in picture
-     * when $pip (mygo's leavingPage): WebKit restores a page from its
+     * when $pip: WebKit restores a page from its
      * back/forward cache believing the video it had there still is, so a
      * page leaving with one is not kept there: the private
      * _setUsesPageCache: turns the cache off until a page leaves without.

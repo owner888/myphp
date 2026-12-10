@@ -11,7 +11,7 @@ use MyPHP\Platform;
 use MyPHP\Platform\Unsupported;
 
 /**
- * Windows's dialogs (mygo's windows dialog.go): files opened and saved
+ * Windows's dialogs: files opened and saved
  * through the Common Item Dialog (IFileOpenDialog, IFileSaveDialog), modal
  * to their window or the app; messages as task dialogs (TaskDialogIndirect,
  * of version 6 of the common controls, which an activation context of
@@ -93,7 +93,7 @@ final class Dialogs implements Platform\Dialogs
         return Com::typed($f, $out, 'IFileDialog *');
     }
 
-    /** The options, title, button, the name field's label, the folder and name it starts at, and the filters of a dialog (mygo's setupFileDialog). @param list<\MyPHP\FileFilter> $filters */
+    /** The options, title, button, the name field's label, the folder and name it starts at, and the filters of a dialog. @param list<\MyPHP\FileFilter> $filters */
     private static function setup(CData $d, int $options, string $title, string $button, string $nameLabel, string $defaultPath, array $filters): void
     {
         $f = self::f();
@@ -145,7 +145,7 @@ final class Dialogs implements Platform\Dialogs
         return $s;
     }
 
-    /** Files or a folder chosen to open (mygo's ShowOpenDialog). */
+    /** Files or a folder chosen to open. */
     public function open(OpenDialogOptions $o): array
     {
         $f = self::f();
@@ -179,7 +179,7 @@ final class Dialogs implements Platform\Dialogs
         }
     }
 
-    /** A path chosen to save to, '' when canceled (mygo's ShowSaveDialog). */
+    /** A path chosen to save to, '' when canceled. */
     public function save(SaveDialogOptions $o): string
     {
         $f = self::f();
@@ -205,7 +205,7 @@ final class Dialogs implements Platform\Dialogs
     /**
      * A task dialog of its buttons, $o's message over its detail, its icon
      * of its type, its check box, Escape and the close button its $cancel
-     * one; a plain message box where there are no task dialogs (mygo's
+     * one; a plain message box where there are no task dialogs (the reference implementation's
      * messageBox).
      */
     public function message(MessageOptions $o, array $buttons, int $cancel): MessageResult
@@ -221,7 +221,7 @@ final class Dialogs implements Platform\Dialogs
             $keep[] = $w = Win32::wide($s);
             return Mem::addr(FFI::addr($w[0]));
         };
-        // TASKDIALOG_BUTTON and TASKDIALOGCONFIG are packed (pshpack1.h): laid out by hand, their pointers not 8-byte aligned (mygo's).
+        // TASKDIALOG_BUTTON and TASKDIALOGCONFIG are packed (pshpack1.h): laid out by hand, their pointers not 8-byte aligned.
         $btns = '';
         foreach ($buttons as $i => $label) {
             $btns .= pack('lP', self::FIRST_BUTTON + $i, $str($label));
@@ -256,7 +256,7 @@ final class Dialogs implements Platform\Dialogs
     /**
      * TaskDialogIndirect, of version 6 of the common controls, which an
      * activation context of shell32.dll's manifest (its resource 124) brings
-     * to an executable without one, as PHP's (mygo's activateCommonControls);
+     * to an executable without one, as PHP's;
      * null where there is none.
      */
     private static function taskDialog(): ?CData
@@ -298,7 +298,7 @@ final class Dialogs implements Platform\Dialogs
         return self::$taskDialog === false ? null : self::$taskDialog;
     }
 
-    /** A plain message box, where there are no task dialogs: OK, OK and Cancel, or Yes, No and Cancel by the buttons' count (mygo's legacyMessageBox). @param list<string> $buttons */
+    /** A plain message box, where there are no task dialogs: OK, OK and Cancel, or Yes, No and Cancel by the buttons' count. @param list<string> $buttons */
     private static function messageBox(?CData $owner, MessageOptions $o, array $buttons, int $cancel): MessageResult
     {
         $u = FFI::cdef('int32_t MessageBoxW(void *hwnd, const void *text, const void *caption, uint32_t type);', 'user32.dll');

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform;
 
-/** Application level native features (mygo's platform.AppController). */
+/** Application level native features. */
 interface AppController
 {
     public function setActivationPolicy(\MyPHP\ActivationPolicy $policy): void;
@@ -36,7 +36,7 @@ interface AppController
     public function setDockMenu(?Menu $menu): void;
 
     /**
-     * A website data store other than the default one (mygo's
+     * A website data store other than the default one (the reference implementation's
      * NewDataStore), for a session (\MyPHP\Session), which newPage and the
      * calls below take; the core closes it with DataStore::close.
      */
@@ -44,27 +44,27 @@ interface AppController
 
     /**
      * Deletes the data of $types (\MyPHP\SiteData bits) pages stored in
-     * $store, null for the default one (mygo's ClearBrowsingData). The
+     * $store, null for the default one. The
      * calls of the stores return once the engine is done, the run loop
-     * turning meanwhile, where mygo's take a function they call then.
+     * turning meanwhile, where the reference implementation's take a function they call then.
      */
     public function clearBrowsingData(?DataStore $store, int $types): void;
 
-    /** Every cookie of $store, null for the default one (mygo's ListCookies). @return list<\MyPHP\Cookie> */
+    /** Every cookie of $store, null for the default one. @return list<\MyPHP\Cookie> */
     public function listCookies(?DataStore $store): array;
 
-    /** Adds the cookie, normalized, or replaces the one of its name, domain and path (mygo's SetCookie). */
+    /** Adds the cookie, normalized, or replaces the one of its name, domain and path. */
     public function setCookie(?DataStore $store, \MyPHP\Cookie $cookie): void;
 
-    /** Deletes the cookie of the name, domain and path, which none is no error (mygo's DeleteCookie). */
+    /** Deletes the cookie of the name, domain and path, which none is no error. */
     public function deleteCookie(?DataStore $store, string $name, string $domain, string $path): void;
 
-    /** Deletes the cookies of $store, its other data kept (mygo's ClearCookies). */
+    /** Deletes the cookies of $store, its other data kept. */
     public function clearCookies(?DataStore $store): void;
 
     /**
      * A content rule list of $rules, in WebKit's content blocker format
-     * (mygo's CompileContentRules): the list kept as $identifier
+     *: the list kept as $identifier
      * (\MyPHP\ContentRules::identifier) where the engine keeps compiled
      * lists, else $rules compiled, kept as $identifier, and the lists kept
      * for $id under other identifiers removed (ContentRules::stale). A
@@ -74,21 +74,21 @@ interface AppController
 
     public function showAboutPanel(\MyPHP\AboutPanelOptions $opts): void;
 
-    /** The languages the user reads, most preferred first (mygo's PreferredLanguages). @return list<string> */
+    /** The languages the user reads, most preferred first. @return list<string> */
     public function preferredLanguages(): array;
 
-    /** The language the app chose in an earlier run where the system keeps it, '' for none; null where the system keeps none, which the core's file then does (mygo's SavedLocale). */
+    /** The language the app chose in an earlier run where the system keeps it, '' for none; null where the system keeps none, which the core's file then does. */
     public function savedLocale(): ?string;
 
-    /** Keeps the language the app chose where the system keeps it ('' forgets it); false where the system keeps none (mygo's SaveLocale). */
+    /** Keeps the language the app chose where the system keeps it ('' forgets it); false where the system keeps none. */
     public function saveLocale(string $tag): bool;
 
-    /** The user's regional formats: their locale, first weekday (-1 unknown) and hour cycle (0 unknown) (mygo's Region). */
+    /** The user's regional formats: their locale, first weekday (-1 unknown) and hour cycle (0 unknown). */
     public function region(): \MyPHP\Region;
 
-    /** Tells the system $path (absolute) is a document the app opened (mygo's AddRecentDocument): AppKit's recent documents, GTK's recent files. */
+    /** Tells the system $path (absolute) is a document the app opened: AppKit's recent documents, GTK's recent files. */
     public function addRecentDocument(string $path): void;
 
-    /** Removes the app's recent documents the system keeps, those of earlier runs too (mygo's ClearRecentDocuments). */
+    /** Removes the app's recent documents the system keeps, those of earlier runs too. */
     public function clearRecentDocuments(): void;
 }

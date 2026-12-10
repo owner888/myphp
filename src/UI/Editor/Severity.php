@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** How bad a diagnostic is (mygo's editor.Severity), which its color says. */
+/** How bad a diagnostic is, which its color says. */
 enum Severity: int
 {
     case SeverityError = 0;

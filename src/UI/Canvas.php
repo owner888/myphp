@@ -7,7 +7,7 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * A bitmap that a painter draws, on the GPU (mygo's Canvas): render to
+ * A bitmap that a painter draws, on the GPU: render to
  * texture, as SkSurface, LÖVE's Canvas and raylib's RenderTexture2D. A
  * view draws what seldom changes into one once, as a chart's grid or a
  * map's ground, and shows it every frame for the price of an image; fades
@@ -19,7 +19,7 @@ use InvalidArgumentException;
  */
 final class Canvas
 {
-    /** The largest side of a canvas, in pixels: what every GPU's textures allow (mygo's maxEffectLayer); one larger than a page of the canvases' atlas has a texture of its own (loose()). */
+    /** The largest side of a canvas, in pixels: what every GPU's textures allow; one larger than a page of the canvases' atlas has a texture of its own (loose()). */
     public const MAX = 8192;
     /** How many quads one drawing of a canvas holds. */
     public const CAPACITY = 16384;
@@ -37,7 +37,7 @@ final class Canvas
     public mixed $scene = null;
     private static int $draws = 0;
 
-    /** A canvas of $w × $h pixels, transparent until drawn (mygo's NewCanvas). */
+    /** A canvas of $w × $h pixels, transparent until drawn. */
     public function __construct(int $w, int $h)
     {
         $this->w = max($w, 1);

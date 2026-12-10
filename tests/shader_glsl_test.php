@@ -1,6 +1,6 @@
 <?php
 // The GLSL backend (UI\Shader\Glsl): what it writes of the oracle's
-// programs is what mygo's glsl.Fragment wrote, byte for byte, with
+// programs is what the reference implementation's glsl.Fragment wrote, byte for byte, with
 // ui/shader's options, and the uniforms' lanes are where glsl.UniformLanes
 // put them in the std140 block. The cases are shader_msl_test's.
 declare(strict_types=1);
@@ -50,5 +50,5 @@ foreach ($cases as $n => $case) {
 }
 foreach ($counts as $what => [$ok, $all]) {
     echo "  $what: $ok of $all match\n";
-    check($all > 0 && $ok === $all, "$what: as mygo's ($ok of $all)");
+    check($all > 0 && $ok === $all, "$what: as the reference implementation's ($ok of $all)");
 }

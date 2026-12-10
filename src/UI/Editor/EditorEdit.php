@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** Editing the text at the selections (mygo's edit.go). */
+/** Editing the text at the selections. */
 trait EditorEdit
 {
     /**

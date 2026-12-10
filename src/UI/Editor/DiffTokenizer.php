@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** Unified diffs, by the first characters of their lines (mygo's tokenizeDiff). */
+/** Unified diffs, by the first characters of their lines. */
 final class DiffTokenizer implements Tokenizer
 {
     public function tokenize(string $line, int $state, array $tokens): array

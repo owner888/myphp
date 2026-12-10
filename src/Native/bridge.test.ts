@@ -1,5 +1,5 @@
 // The page runtime (bridge.js): channels acknowledge the values PHP asks
-// about once the page takes them, as mygo's flow control. bun test, here.
+// about once the page takes them, as the reference implementation's flow control. bun test, here.
 import { afterEach, expect, test } from "bun:test";
 import { fakeMyPHP, tick } from "../Plugins/fake-myphp";
 

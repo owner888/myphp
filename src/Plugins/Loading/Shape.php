@@ -7,7 +7,7 @@ use MyPHP\UI\Path;
 
 /**
  * A path drawn through a transform, in the coordinates of a viewBox or of
- * the indicator's own (mygo's loading shape); its storage kept from frame
+ * the indicator's own; its storage kept from frame
  * to frame.
  *
  * @internal Loading

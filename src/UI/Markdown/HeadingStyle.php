@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown;
 
-/** How headings of one level look (mygo's HeadingStyle). */
+/** How headings of one level look. */
 final class HeadingStyle
 {
     public function __construct(

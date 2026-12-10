@@ -9,9 +9,9 @@ use MyPHP\Platform;
 use MyPHP\Platform\{AppHandler, Menu, MenuItem, TrayHandler};
 
 /**
- * The Windows backend: Win32 over FFI (mygo's internal/windows). Its event
+ * The Windows backend: Win32 over FFI. Its event
  * loop is the thread's message queue; a hidden window of the app's
- * (mygo's appHwnd) gets what it posts itself (ready, dispatch, a function
+ * gets what it posts itself (ready, dispatch, a function
  * to run), the timers, and what Windows tells every top-level window: the
  * settings, the displays, power and the session. Its windows are
  * Windows\Window, its text DirectWrite's (Native\DWrite); native UI's
@@ -163,7 +163,7 @@ final class Backend implements Platform\Backend
         $this->running = false;
     }
 
-    /** Asks the app whether it quits, and ends the loop if it does (mygo's Quit; modal loops pass WM_QUIT on). */
+    /** Asks the app whether it quits, and ends the loop if it does (the reference implementation's Quit; modal loops pass WM_QUIT on). */
     public function quit(): void
     {
         if (!$this->h->quitRequested()) {
@@ -215,7 +215,7 @@ final class Backend implements Platform\Backend
         }
     }
 
-    /** Waits 50 ms at most for a message, then handles those there are (mygo's Step); WM_QUIT is posted again for the loop outside. */
+    /** Waits 50 ms at most for a message, then handles those there are; WM_QUIT is posted again for the loop outside. */
     public function step(): void
     {
         $this->start();
@@ -248,7 +248,7 @@ final class Backend implements Platform\Backend
         return $this->menus;
     }
 
-    /** Shows $m in the menu bar of every window that shows the application menu, and of those to come (mygo's SetApplicationMenu). */
+    /** Shows $m in the menu bar of every window that shows the application menu, and of those to come. */
     public function setApplicationMenu(?Menu $m): void
     {
         $this->menus()->appMenu = $m;
@@ -257,7 +257,7 @@ final class Backend implements Platform\Backend
         }
     }
 
-    /** Shows a context menu over $w, else the active window, and returns as it closes (mygo's PopupMenu); without a window there is nowhere to show it, as Linux's. */
+    /** Shows a context menu over $w, else the active window, and returns as it closes; without a window there is nowhere to show it, as Linux's. */
     public function popupMenu(Menu $m, ?\MyPHP\Window $w, ?array $at): void
     {
         $native = $w?->native();
@@ -304,7 +304,7 @@ final class Backend implements Platform\Backend
     }
 
     /**
-     * A notification area icon (mygo's NewTray), added once the call that
+     * A notification area icon, added once the call that
      * made it gave it its number, image and tooltip: the notification area
      * keeps the user's choices for an icon by its number and names it by its
      * first tooltip, and keeps none for one added blank.
@@ -404,7 +404,7 @@ final class Backend implements Platform\Backend
         return Shell::installedApps();
     }
 
-    /** A global shortcut (mygo's RegisterHotkey): RegisterHotKey on the app's window, its WM_HOTKEY told; its key held does not repeat it. */
+    /** A global shortcut: RegisterHotKey on the app's window, its WM_HOTKEY told; its key held does not repeat it. */
     public function registerHotkey(int $id, string $accelerator): void
     {
         $a = Platform\Accelerator::parse($accelerator, 'Windows');
@@ -423,7 +423,7 @@ final class Backend implements Platform\Backend
         if ($this->hwnd !== null) { Win32::user32()->UnregisterHotKey($this->hwnd, $id); }
     }
 
-    /** Notifications are the notification area's balloons (mygo's), which Windows 10 and later show as toasts. */
+    /** Notifications are the notification area's balloons, which Windows 10 and later show as toasts. */
     public function notificationsSupported(): bool
     {
         return true;
@@ -431,7 +431,7 @@ final class Backend implements Platform\Backend
 
     /**
      * Shows $n as the balloon of the first tray icon showing none, else of
-     * a temporary icon of the app's icon, which goes with it (mygo's
+     * a temporary icon of the app's icon, which goes with it (the reference implementation's
      * ShowNotification): its subtitle over its body.
      */
     public function showNotification(\MyPHP\Notification $n): void
@@ -477,7 +477,7 @@ final class Backend implements Platform\Backend
         if ($clicked) { $this->h->notificationClicked($id); }
     }
 
-    /** $t's notification gone: a temporary icon with it, another's balloon hidden (an empty one hides it; mygo's finishNotification). */
+    /** $t's notification gone: a temporary icon with it, another's balloon hidden (an empty one hides it; the reference implementation's finishNotification). */
     private function finishNotification(Tray $t): void
     {
         unset($this->notifications[$t->notification]);
@@ -489,7 +489,7 @@ final class Backend implements Platform\Backend
         $t->balloon('', '', true);
     }
 
-    /** Whether pages can be shown: the WebView2 Runtime is there (mygo's WebViewAvailable). */
+    /** Whether pages can be shown: the WebView2 Runtime is there. */
     public function webViewAvailable(): bool
     {
         return WebView::runtime() !== null;

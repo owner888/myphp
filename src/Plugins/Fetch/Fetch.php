@@ -20,13 +20,13 @@ use MyPHP\Plugin;
  */
 final class Fetch
 {
-    /** The plugin with the default options (mygo's fetch.Plugin). */
+    /** The plugin with the default options. */
     public static function plugin(): Plugin
     {
         return self::new(new Options);
     }
 
-    /** The plugin with options (mygo's fetch.New). */
+    /** The plugin with options. */
     public static function new(Options $opts): Plugin
     {
         return new Plugin('fetch', new Service($opts));

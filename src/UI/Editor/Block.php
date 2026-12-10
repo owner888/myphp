@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** A row of a view that is not a line of its text (mygo's block): the deleted lines of a diff, the spacers aligning its sides, or an annotation. */
+/** A row of a view that is not a line of its text: the deleted lines of a diff, the spacers aligning its sides, or an annotation. */
 final class Block
 {
     public const SPACER = 0, DELETED = 1, SEPARATOR = 2, ANNOTATION = 3, HEADER = 4;

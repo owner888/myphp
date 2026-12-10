@@ -7,7 +7,7 @@ use FFI;
 use FFI\CData;
 
 /**
- * A GhosttyRenderState (mygo's vt.RenderState): what a frame draws of a
+ * A GhosttyRenderState: what a frame draws of a
  * terminal, copied from it by an update, with the rows that changed since
  * the last frame marked dirty.
  *

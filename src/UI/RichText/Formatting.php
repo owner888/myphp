@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\RichText;
 
 /**
- * The formats of a document's selection (mygo's richtext.Formatting), as
+ * The formats of a document's selection, as
  * a toolbar and a Format menu show them: of the runes selected, or of the
  * typing attributes at a caret.
  */

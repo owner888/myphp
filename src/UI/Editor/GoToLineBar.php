@@ -6,7 +6,7 @@ namespace MyPHP\UI\Editor;
 use MyPHP\UI\{Context, Key, Node, Role, TextState};
 
 /**
- * An editor's go to line bar, as State::$renderGoToLine builds it (mygo's
+ * An editor's go to line bar, as State::$renderGoToLine builds it (the reference implementation's
  * GoToLineBar): line[:column], or +n and -n lines from the caret, which
  * the editor scrolls to as it is typed, as Zed's.
  */
@@ -60,7 +60,7 @@ final class GoToLineBar
 
     public function close(): void { $this->ed->goTo->close($this->ed); }
 
-    /** Builds the editor's own go to line bar into $bar (mygo's DefaultGoToLine): the field, and where the caret is. */
+    /** Builds the editor's own go to line bar into $bar: the field, and where the caret is. */
     public static function default(Context $c, Node $bar, GoToLineBar $g): void
     {
         $t = $c->theme;

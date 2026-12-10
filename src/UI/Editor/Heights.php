@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Editor;
 
 /**
- * The display model of a code view, as Zed's display map (mygo's
+ * The display model of a code view, as Zed's display map (the reference implementation's
  * heights): every line of the text is a row, or several when it wraps,
  * or none when hidden (a fold, or unchanged lines a diff collapses);
  * blocks are rows between lines that are not text. Rows are as high as

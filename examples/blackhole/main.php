@@ -1,5 +1,5 @@
 <?php
-// Black hole is a black hole and its accretion disk (mygo's
+// Black hole is a black hole and its accretion disk (the reference implementation's
 // examples/blackhole), drawn by shaders written in PHP (UI\Shader)
 // on the GPU: every pixel's ray of light is traced back through the hole's
 // gravity, so the disk's far side shows above and below the shadow, the

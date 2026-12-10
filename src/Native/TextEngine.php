@@ -9,7 +9,7 @@ use MyPHP\Text\{Engine, Font, Glyph, Span, Style};
 use RuntimeException;
 
 /**
- * Core Text lays out paragraphs (mygo's text engine of macOS): a
+ * Core Text lays out paragraphs: a
  * typesetter finds the fonts, falls back to others for what a font lacks,
  * shapes, and suggests line breaks. The system font comes from NSFont,
  * which knows its weights; named families from font descriptors. Its
@@ -28,7 +28,7 @@ final class TextEngine implements Engine
     private array $k = [];
     /** @var array{0: CData, 1: CData} the paragraph styles, left to right and right to left */
     private array $styles;
-    /** The attribute marking the runes of italic spans in a text that is not italic, so that Core Text ends a run where italics start or stop even in one font (mygo's italic). */
+    /** The attribute marking the runes of italic spans in a text that is not italic, so that Core Text ends a run where italics start or stop even in one font. */
     private CData $italic;
     /** @var array<string, CData> the CTFont of each style, owned */
     private array $primary = [];
@@ -39,9 +39,9 @@ final class TextEngine implements Engine
     /** @var array<int, Font> fonts by their slanted copies, for italics a font lacks */
     private array $oblique = [];
 
-    /** @var array<string, list<array{desc: CData, weight: float, italic: bool, mono: bool}>> the faces the app registered, by lowercased family: the font's own and the name it gave (mygo's registered) */
+    /** @var array<string, list<array{desc: CData, weight: float, italic: bool, mono: bool}>> the faces the app registered, by lowercased family: the font's own and the name it gave */
     private array $registered = [];
-    /** @var list<string> the families registered, as listed (mygo's names) */
+    /** @var list<string> the families registered, as listed */
     private array $names = [];
     /** @var ?list<array{0: string, 1: bool}> the system's families and whether each is monospaced, listed once until a registration */
     private ?array $systemFamilies = null;
@@ -152,13 +152,13 @@ final class TextEngine implements Engine
         return $this->c->CFNumberCreate(null, self::NUMBER_FLOAT64, FFI::addr($d));
     }
 
-    /** A CSS weight on NSFont's (and Core Text's) scale, from -1 to 1 (mygo's nsWeight). */
+    /** A CSS weight on NSFont's (and Core Text's) scale, from -1 to 1. */
     public static function nsWeight(int $w): float
     {
         return \MyPHP\UI\Font::symbolWeight($w);
     }
 
-    /** The system font, or its monospaced kind, owned (mygo's systemFont). */
+    /** The system font, or its monospaced kind, owned. */
     private function systemFont(float $size, int $weight, bool $italic, bool $mono): ?CData
     {
         $sel = $mono ? 'monospacedSystemFontOfSize:weight:' : 'systemFontOfSize:weight:';
@@ -213,7 +213,7 @@ final class TextEngine implements Engine
 
     /**
      * Adds a TrueType or OpenType font, or collection, from $data, under
-     * $family, or its own family name for '' (mygo's register): the faces
+     * $family, or its own family name for '': the faces
      * are kept by their descriptors, which styles of the family match by
      * weight and italics.
      */
@@ -259,7 +259,7 @@ final class TextEngine implements Engine
         $this->systemFamilies = null;
     }
 
-    /** The families the app registered, then the system's, each with whether it is monospaced (mygo's appFamilies, systemFamilies): the system's listed once, until a registration. @return array{0: list<array{0: string, 1: bool}>, 1: list<array{0: string, 1: bool}>} */
+    /** The families the app registered, then the system's, each with whether it is monospaced (the reference implementation's appFamilies, systemFamilies): the system's listed once, until a registration. @return array{0: list<array{0: string, 1: bool}>, 1: list<array{0: string, 1: bool}>} */
     public function fontFamilies(): array
     {
         if ($this->systemFamilies === null) {
@@ -297,7 +297,7 @@ final class TextEngine implements Engine
         return $this->c->CFStringGetCString($s, $buf, 1024, self::UTF8) ? FFI::string($buf) : '';
     }
 
-    /** The descriptor of the registered face of $faces that best matches a weight and italics, not owned (mygo's registeredDesc). */
+    /** The descriptor of the registered face of $faces that best matches a weight and italics, not owned. */
     private static function registeredDesc(array $faces, int $weight, bool $italic): CData
     {
         $want = self::nsWeight($weight);
@@ -309,7 +309,7 @@ final class TextEngine implements Engine
         return $best['desc'];
     }
 
-    /** The CTFont of a style (mygo's ctFont). */
+    /** The CTFont of a style. */
     private function ctFont(Style $style): ?CData
     {
         $key = $style->family . "\0" . $style->fontSize() . "\0" . $style->weight() . "\0" . (int)$style->italic . "\0" . $style->features;
@@ -438,7 +438,7 @@ final class TextEngine implements Engine
             $uc, $ut, -$c->CTFontGetXHeight($font) / 2, $c->CTFontGetUnderlineThickness($font));
     }
 
-    /** Where Core Text centers the underline of a font below the baseline, and how thick it draws it, in points (mygo's ctUnderline). @return array{0: float, 1: float} */
+    /** Where Core Text centers the underline of a font below the baseline, and how thick it draws it, in points. @return array{0: float, 1: float} */
     private static function underline(float $pos, float $th, float $asc, float $desc): array
     {
         $d = $desc < 2 ? ($asc + $desc) / 4 : $desc;
@@ -467,7 +467,7 @@ final class TextEngine implements Engine
         return [$p, $t];
     }
 
-    /** The Font of a run's CTFont, slanted when the run is italic and the font has no italic face (mygo's runFont). */
+    /** The Font of a run's CTFont, slanted when the run is italic and the font has no italic face. */
     private function runFont(CData $font, bool $italic): Font
     {
         $base = $this->fontOf($font);
@@ -555,7 +555,7 @@ final class TextEngine implements Engine
                 $count = $n - $start;
                 if ($width > 0) {
                     // A width measured by layout sums advances in float32, which may round below Core Text's own line width and
-                    // wrap the last word (20pt semibold measured 599.78): a 1/1024 point more, as Pango's units allow (mygo's 45e6d14).
+                    // wrap the last word (20pt semibold measured 599.78): a 1/1024 point more, as Pango's units allow.
                     $count = max($c->CTTypesetterSuggestLineBreak($typesetter, $start, $width + 1.0 / 1024), 1);
                     // Core Text breaks a word that does not fit a line; carry on to the next break instead.
                     if ($breaks !== null) {
@@ -595,7 +595,7 @@ final class TextEngine implements Engine
 
     /**
      * A copy of the attributed string of a text of $style with the font and
-     * tracking of each span over its runes, owned (mygo's styleSpans).
+     * tracking of each span over its runes, owned.
      *
      * @param list<Span> $spans
      * @param list<int> $at the UTF-16 unit each rune starts at, and the end
@@ -657,7 +657,7 @@ final class TextEngine implements Engine
         return $this->spaceAdvance[$a];
     }
 
-        /** The runs of a line of a text that $italic says is italic, or whose runs styleSpans marked so (mygo's line). @param list<int> $index */
+        /** The runs of a line of a text that $italic says is italic, or whose runs styleSpans marked so. @param list<int> $index */
     private function line(CData $line, array $index, int $n, bool $italic): array
     {
         $c = $this->c;
@@ -694,7 +694,7 @@ final class TextEngine implements Engine
      * Gives the room Core Text leaves between letters by their positions
      * alone, as between Han and Latin letters, to the advance of the letter
      * before it, so that the widths of lines and the carets follow the pen
-     * (mygo's penAdvances).
+     *.
      */
     private static function penAdvances(array $runs): void
     {

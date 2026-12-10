@@ -5,7 +5,7 @@ namespace MyPHP\UI\Editor;
 
 use MyPHP\UI\{Context, Node};
 
-/** The actions on a change of a diff, as DiffState::$renderHunkActions builds them (mygo's DiffHunkActions): reverting it, or keeping it. */
+/** The actions on a change of a diff, as DiffState::$renderHunkActions builds them: reverting it, or keeping it. */
 final class DiffHunkActions
 {
     /** @param int $index the change's, in DiffState::hunks() */
@@ -15,7 +15,7 @@ final class DiffHunkActions
     public function revert(): void { $this->d->revert($this->index); }
     public function keep(): void { $this->d->accept($this->index); }
 
-    /** Builds the viewer's own actions into $bar (mygo's DefaultHunkActions): Revert and Keep buttons. */
+    /** Builds the viewer's own actions into $bar: Revert and Keep buttons. */
     public static function default(Context $c, Node $bar, DiffHunkActions $a): void
     {
         $t = $c->theme;

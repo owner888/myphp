@@ -1,13 +1,12 @@
 #!/usr/bin/env php
 <?php
-// Writes src/Native/CldrTables.php from mygo's generated i18n/tables.go: the
-// plural rules of CLDR as PHP, their languages and categories, and the
-// parent locales, so that MyPHP's plural categories are mygo's.
+// Generates src/Native/CldrTables.php from the source Go CLDR tables:
+// plural rules, their languages and categories, and parent locales.
 //
-//   php bin/cldr-tables <mygo>/i18n/tables.go > src/Native/CldrTables.php
+//   php bin/cldr-tables <source>/i18n/tables.go > src/Native/CldrTables.php
 declare(strict_types=1);
 
-$src = @file_get_contents($argv[1] ?? '') ?: exit("usage: php bin/cldr-tables <mygo>/i18n/tables.go\n");
+$src = @file_get_contents($argv[1] ?? '') ?: exit("usage: php bin/cldr-tables <source>/i18n/tables.go\n");
 
 /** The lines inside the Go function $name, its switch's included. */
 function body(string $src, string $name): array
@@ -59,7 +58,7 @@ preg_match('/CLDRVersion = "([^"]+)"/', $src, $v) || exit("no CLDRVersion\n");
 $ver = $v[1];
 echo <<<PHP
 <?php
-// Code generated from mygo's i18n/tables.go (CLDR $ver) by bin/cldr-tables; do not edit by hand.
+// Code generated from source i18n/tables.go (CLDR $ver) by bin/cldr-tables; do not edit by hand.
 declare(strict_types=1);
 
 namespace MyPHP\\Native;
@@ -67,8 +66,7 @@ namespace MyPHP\\Native;
 use MyPHP\\{Operands, Plural};
 
 /**
- * The plural rules and the parent locales of CLDR $ver, as mygo's
- * generated tables: the rule sets, the languages each is for, the
+ * The plural rules and parent locales of CLDR $ver: the rule sets, the languages each is for, the
  * categories each has (a bit per Plural), and the locales whose parent
  * CLDR names.
  *

@@ -5,7 +5,7 @@ namespace MyPHP\UI;
 
 /**
  * What the inspector says of the node chosen, for the sidebar of its
- * Elements tab (mygo's inspector_details.go): its styles as CSS rules,
+ * Elements tab: its styles as CSS rules,
  * its own then those it inherits; its box model and the values it has as
  * laid out; what it is, its state and what assistive technology sees.
  * Declarations are [name, value, color or null], the color a swatch
@@ -102,7 +102,7 @@ final class InspectorDetails
         $bc = $n->borderColor ?? $in->base?->border ?? 0;
         $style = $n->borderStyle === BorderStyle::Dashed ? ' dashed ' : ' solid ';
         $bv = $n->bordered ? Inspector::px($n->borderWidth) : self::edges($n->borders);
-        if ($bv !== null && $n->borderGradient !== null) { // its gradient paints it (mygo's border-image)
+        if ($bv !== null && $n->borderGradient !== null) { // its gradient paints it
             $add('border', $bv . rtrim($style));
             $add('border-image', 'gradient');
         } elseif ($bv !== null) {

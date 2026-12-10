@@ -1,5 +1,5 @@
 <?php
-// Focus groups, toggles and toolbars (mygo's toggle_test.go): a toolbar
+// Focus groups, toggles and toolbars: a toolbar
 // one stop of Tab that the arrows move in and Tab comes back to where it
 // left; what inside it takes the arrows itself; radio groups, toggles,
 // segmented controls and tabs; a toolbar's overflow menu; what assistive

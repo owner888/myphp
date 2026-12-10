@@ -6,7 +6,7 @@ namespace MyPHP\Native\Docs;
 use MyPHP\{Document, Documents, Logger};
 
 /**
- * The recovery copies of a kind of documents (mygo's document_recovery.go):
+ * The recovery copies of a kind of documents:
  * what a document's unsaved changes are, written a second after the user
  * stops editing into the app's data, as VS Code's backups and
  * gnome-text-editor's drafts keep them, so that a crash, a forced quit or

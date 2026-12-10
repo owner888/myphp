@@ -6,7 +6,7 @@ namespace MyPHP\Native\Build;
 use RuntimeException;
 
 /**
- * What `myphp build` makes of a Windows app (myphp's: mygo compiles a Go
+ * What `myphp build` makes of a Windows app (myphp's: the reference implementation compiles a Go
  * executable): a directory of its launcher, <Name>.exe, the PHP that built
  * it in php/ (its executable, its DLLs and its extensions: Windows has no
  * package to depend on), the app's files and the framework's in app/, the
@@ -25,7 +25,7 @@ final class Windows
     public const ARCHES = ['amd64', 'arm64'];
 
     /**
-     * myphp.json's windows, checked, its defaults filled in (mygo's
+     * myphp.json's windows, checked, its defaults filled in (the reference implementation's
      * Windows): displayName, the name Windows shows the app by (its
      * shortcuts, Settings > Apps, the installer), the name's by default;
      * installDirName, its folder in %LOCALAPPDATA%\Programs, the name's by

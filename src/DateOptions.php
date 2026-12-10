@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP;
 
 /**
- * How I18n::formatDate writes a time (mygo's i18n.DateOptions): its date,
+ * How I18n::formatDate writes a time: its date,
  * its time or both by style, as Intl.DateTimeFormat's dateStyle and
  * timeStyle, or the fields of a skeleton.
  */

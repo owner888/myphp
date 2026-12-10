@@ -6,7 +6,7 @@ namespace MyPHP\UI\RichText;
 use MyPHP\Text\Params;
 
 /**
- * Reads a document in Rich Text Format (mygo's richtext rtfReader), for
+ * Reads a document in Rich Text Format, for
  * RichText::parseRTF().
  *
  * @internal

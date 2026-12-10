@@ -2,8 +2,9 @@
 // Enforces AGENTS.md Rule 17 ("Every feature change updates both GitHub and smart-book docs"):
 // 1. No public-facing docs in `docs/` or `README.md` regress to "PHP 8.3" requirements.
 // 2. When the sibling `agc-server` (formerly `smart-book`) checkout exists,
-//    every markdown file in `docs/` matches its app/Views/myphp/docs/ byte-for-byte,
-//    and its zh-cn/ has all core Chinese translations.
+//    every public markdown guide matches its app/Views/myphp/docs/ byte-for-byte,
+//    and its zh-cn/ has all core Chinese translations. The historical architecture
+//    notebook is repository-only; the public native-architecture guide replaces it online.
 declare(strict_types=1);
 
 namespace MyPHP\Tests;
@@ -32,7 +33,7 @@ if ($home !== '' && is_file($claudeSkill)) {
     );
 }
 
-// 3. Check that GitHub `docs/` and `smart-book/app/Views/myphp/docs/` are 100% in sync when sibling repo is present
+// 3. Check that GitHub's public guides and AGC Server's docs are in sync when the sibling repo is present.
 $sbDocs = dirname($root) . '/agc-server/app/Views/myphp/docs';
 if (!is_dir($sbDocs)) { $sbDocs = dirname($root) . '/smart-book/app/Views/myphp/docs'; }
 if (is_dir($sbDocs)) {
@@ -43,12 +44,17 @@ if (is_dir($sbDocs)) {
             continue;
         }
         $rel = substr($file->getPathname(), strlen($docsDir) + 1);
-        $target = "$sbDocs/$rel";
+        if ($rel === 'architecture.md') {
+            continue; // Detailed engineering history is not a public website guide.
+        }
+        $published = $rel === 'native-architecture.md' ? 'architecture.md' : $rel;
+        $target = "$sbDocs/$published";
         if (!is_file($target) || file_get_contents($file->getPathname()) !== file_get_contents($target)) {
             $outOfSync[] = $rel;
         }
     }
-    same([], $outOfSync, 'All docs/*.md files are synced with AGC Server app/Views/myphp/docs/');
+    same([], $outOfSync, 'All public guides are synced with AGC Server app/Views/myphp/docs/');
+    check(is_file("$docsDir/native-architecture.md"), 'Current native architecture guide exists alongside the historical engineering notebook');
 
     // Verify every user-facing doc (excluding internal manual-checks & upstream-deviations) has a Chinese translation under zh-cn/
     $missingZh = [];
@@ -57,10 +63,11 @@ if (is_dir($sbDocs)) {
             continue;
         }
         $rel = substr($file->getPathname(), strlen($docsDir) + 1);
-        if ($rel === 'manual-checks.md' || $rel === 'upstream-deviations.md') {
+        if (in_array($rel, ['manual-checks.md', 'upstream-deviations.md', 'architecture.md'], true)) {
             continue;
         }
-        if (!is_file("$sbDocs/zh-cn/$rel")) {
+        $published = $rel === 'native-architecture.md' ? 'architecture.md' : $rel;
+        if (!is_file("$sbDocs/zh-cn/$published")) {
             $missingZh[] = $rel;
         }
     }

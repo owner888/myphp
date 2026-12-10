@@ -5,8 +5,8 @@ namespace MyPHP\Audio;
 
 /**
  * Audio decoded into memory, for effects that play often and over
- * themselves: each play() is a new Player (mygo's audio.Sound). Its
- * samples are kept as 32-bit floats, as mygo's.
+ * themselves: each play() is a new Player. Its
+ * samples are kept as 32-bit floats, as the reference implementation's.
  */
 final class Sound
 {

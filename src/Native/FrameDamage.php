@@ -7,7 +7,7 @@ use MyPHP\UI\DisplayList;
 
 /**
  * What changed from one frame of a window to the next, for Metal to draw
- * only there (mygo's scene.Differ and gpu.Ages, gpu.Part): the frames'
+ * only there (the reference implementation's scene.Differ and gpu.Ages, gpu.Part): the frames'
  * quads compared from both ends, as bytes, the boxes of those that differ
  * in between (clipped as they draw, where they drew and where they draw
  * now) in device pixels, in rectangles apart from each other, at most
@@ -18,7 +18,7 @@ use MyPHP\UI\DisplayList;
  */
 final class FrameDamage
 {
-    /** How many rectangles a part of a frame has at most (mygo's maxRects); how many drawables are tracked (a CAMetalLayer's three, and one more). */
+    /** How many rectangles a part of a frame has at most; how many drawables are tracked (a CAMetalLayer's three, and one more). */
     public const MAX_RECTS = 8, MAX_AGES = 4;
     /** Past this many quads changed in the middle, their boxes are not worked out: the frame is drawn whole. */
     private const MAX_CHANGED = 768;
@@ -124,7 +124,7 @@ final class FrameDamage
         return array_keys($this->ages);
     }
 
-    /** Whether rectangles $rects are worth drawing apart from the rest of a $w × $h frame: together under half of it, as mygo's Part. */
+    /** Whether rectangles $rects are worth drawing apart from the rest of a $w × $h frame: together under half of it, as the reference implementation's Part. */
     public static function worth(array $rects, int $w, int $h): bool
     {
         $n = 0;
@@ -170,7 +170,7 @@ final class FrameDamage
     }
 
     /**
-     * $r added to rectangles apart from each other (mygo's addRect): it takes in those it overlaps or nearly meets
+     * $r added to rectangles apart from each other: it takes in those it overlaps or nearly meets
      * (eight pixels), and past MAX_RECTS the two whose union grows least become one.
      * @param list<array{0: int, 1: int, 2: int, 3: int}> $rects
      * @return list<array{0: int, 1: int, 2: int, 3: int}>

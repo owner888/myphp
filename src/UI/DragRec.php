@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * What Context::draggable keeps of a node from frame to frame (mygo's
+ * What Context::draggable keeps of a node from frame to frame (the reference implementation's
  * dragRec): the channels of its offset, the last frame built with it, the
  * axes it moves along, its bounds, and the press holding it, which caught
  * it moving when $caught, and took it at $from.

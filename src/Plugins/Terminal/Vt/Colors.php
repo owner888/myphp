@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal\Vt;
 
-/** The colors of a frame, 0xRRGGBB (mygo's vt.Colors): those programs set, else the defaults. @internal */
+/** The colors of a frame, 0xRRGGBB: those programs set, else the defaults. @internal */
 final class Colors
 {
     /** @param list<int> $palette */

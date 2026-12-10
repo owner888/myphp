@@ -1,5 +1,5 @@
 <?php
-// The system's icons on Windows (Platform\Windows\Symbols, not mygo's): the SF Symbol names apps
+// The system's icons on Windows (Platform\Windows\Symbols, not the reference implementation's): the SF Symbol names apps
 // give, drawn as glyphs of Segoe Fluent Icons or Segoe MDL2 Assets, Material Symbols where no
 // Fluent icon means one. Every name Linux draws, Windows maps; on Windows, every code point mapped
 // is a glyph of the icon font, an icon draws in the color asked at its size, and one of no Fluent

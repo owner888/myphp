@@ -8,7 +8,7 @@ use RuntimeException;
 
 /**
  * PNG files read in plain PHP over the system's zlib, for packaging that
- * runs without ImageIO (the Linux icons, Go's image/png in mygo's
+ * runs without ImageIO (the Linux icons, Go's image/png in the reference implementation's
  * linuxIcons): grayscale, RGB, palette and their alpha forms, 1 to 16 bits
  * a sample, not interlaced.
  *

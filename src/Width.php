@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** How long the names of months, weekdays and day periods are (mygo's i18n.Width). */
+/** How long the names of months, weekdays and day periods are. */
 enum Width
 {
     /** "Monday", "January". */

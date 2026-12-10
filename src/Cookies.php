@@ -9,7 +9,7 @@ use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * The cookies of the app's pages, HttpOnly ones included (mygo's Cookies):
+ * The cookies of the app's pages, HttpOnly ones included:
  * the default session's (Session::defaultSession()->cookies), which every
  * window shares unless its PageOptions::$session names another, and which
  * the system webview keeps past the app. Set one, as to sign the pages in with a
@@ -24,7 +24,7 @@ use RuntimeException;
 final class Cookies
 {
     /**
-     * The cookies $f chooses, sorted by domain, path and name (mygo's List):
+     * The cookies $f chooses, sorted by domain, path and name:
      *
      *     $all = Cookies::list();
      *     $sent = Cookies::list(new CookieFilter(url: 'https://example.com/account'));
@@ -38,7 +38,7 @@ final class Cookies
 
     /**
      * Adds the cookie, or replaces the one of its name, domain and path
-     * (mygo's Set). An empty path is "/" and an empty sameSite Lax; None
+     *. An empty path is "/" and an empty sameSite Lax; None
      * needs secure, as do the __Secure- and __Host- name prefixes. The name
      * and value take what browsers take: no control characters, ";" or
      * spaces at either end, and the name no "=". An expiry in the past
@@ -49,19 +49,19 @@ final class Cookies
         Session::defaultSession()->cookies->set($c);
     }
 
-    /** Deletes the cookie of $c's name, domain and path, its other fields aside, so that it deletes one list() returned (mygo's Delete): "example.com" and ".example.com" are different cookies; none is no error. */
+    /** Deletes the cookie of $c's name, domain and path, its other fields aside, so that it deletes one list() returned: "example.com" and ".example.com" are different cookies; none is no error. */
     public static function delete(Cookie $c): void
     {
         Session::defaultSession()->cookies->delete($c);
     }
 
-    /** Deletes every cookie, and nothing else the pages stored (mygo's Clear). */
+    /** Deletes every cookie, and nothing else the pages stored. */
     public static function clear(): void
     {
         Session::defaultSession()->cookies->clear();
     }
 
-    /** Whether a request to $u sends $c (mygo's platform.CookieMatchesURL). @param array<string, mixed> $u parse_url's */
+    /** Whether a request to $u sends $c. @param array<string, mixed> $u parse_url's */
     public static function matchesURL(Cookie $c, array $u): bool
     {
         $host = strtolower(trim((string)$u['host'], '[]'));
@@ -85,7 +85,7 @@ final class Cookies
         return !$c->secure || strcasecmp((string)$u['scheme'], 'https') === 0;
     }
 
-    /** The cookie's name, domain in lowercase, and path, checked (mygo's normalizeCookieKey). @return array{0: string, 1: string, 2: string} */
+    /** The cookie's name, domain in lowercase, and path, checked. @return array{0: string, 1: string, 2: string} */
     public static function key(string $name, string $domain, string $path): array
     {
         $bad = fn(string $what) => throw new InvalidArgumentException("myphp: cookies: invalid $what");
@@ -129,7 +129,7 @@ final class Cookies
         return preg_match('/[\x00-\x08\x0a-\x1f\x7f;]/', $s) !== 1 && trim($s, " \t") === $s;
     }
 
-    /** $c checked, its domain lowercase, its path and sameSite filled in, its expiry in whole seconds of UTC (mygo's normalizeCookie). */
+    /** $c checked, its domain lowercase, its path and sameSite filled in, its expiry in whole seconds of UTC. */
     public static function normalize(Cookie $c): Cookie
     {
         $bad = fn(string $what) => throw new InvalidArgumentException("myphp: cookies: invalid $what");

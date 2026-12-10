@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** The part of a paragraph that the selection of a Selectable container holds (mygo's SelectedText). */
+/** The part of a paragraph that the selection of a Selectable container holds. */
 final class SelectedText
 {
     public function __construct(

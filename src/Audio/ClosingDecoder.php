@@ -5,7 +5,7 @@ namespace MyPHP\Audio;
 
 /**
  * A decoder of a stream openStream opened, which closing closes too
- * (mygo's closingDecoder).
+ *.
  * @internal
  */
 final class ClosingDecoder implements Decoder

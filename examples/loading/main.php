@@ -1,7 +1,7 @@
 <?php
 // Loading shows the 29 loading indicators of the loading plugin, after
 // loading.dev, in native UI, with their options: size, color, easing, the
-// ends of their strokes, and a pause (mygo's examples/loading).
+// ends of their strokes, and a pause.
 // Run: myphp run -d macos examples/loading
 declare(strict_types=1);
 

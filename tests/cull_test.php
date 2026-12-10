@@ -1,5 +1,5 @@
 <?php
-// Occlusion culling (mygo's gpu.planCull of 9e5bdc3), as the display list
+// Occlusion culling, as the display list
 // does it: the quads a later opaque fill covers whole get the kind -1,
 // which draws nothing, and nothing else changes.
 declare(strict_types=1);

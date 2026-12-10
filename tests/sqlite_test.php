@@ -1,8 +1,8 @@
 <?php
-// SQLite (mygo's plugins/sqlite database_test.go): values in and out,
+// SQLite: values in and out,
 // SQLite's features, SQL checked before it runs, transactions, read-only
 // and busy connections, and closing. The library as Sqlite::load() finds
-// it: $MYGO_SQLITE_LIBRARY, or the one in the cache.
+// it: $MYPHP_SQLITE_LIBRARY, or the one in the cache.
 declare(strict_types=1);
 
 namespace MyPHP\Tests;
@@ -155,9 +155,9 @@ function sqlThrows(\Closure $fn): ?\Throwable
     check(is_file("$dir/app.db"), 'the file is in the plugin\'s directory');
     $s->execute($page, $id, 'CREATE TABLE t (a, b, c, d, e)');
     $r = $s->execute($page, $id, 'INSERT INTO t VALUES (?, ?, ?, ?, ?)', [['type' => 'null'], ['type' => 'integer', 'integer' => '9223372036854775807'], ['type' => 'real', 'real' => 0.25], ['type' => 'text', 'text' => '中文'], ['type' => 'blob', 'blob' => 'AP8=']]);
-    same(['changes' => 1, 'lastInsertId' => '1'], $r, 'execute replies as mygo');
+    same(['changes' => 1, 'lastInsertId' => '1'], $r, 'execute replies as the reference implementation');
     same(['columns' => ['a', 'b', 'c', 'd', 'e', 'x'], 'rows' => [[['type' => 'null'], ['type' => 'integer', 'integer' => '9223372036854775807'], ['type' => 'real', 'real' => 0.25], ['type' => 'text', 'text' => '中文'], ['type' => 'blob', 'blob' => 'AP8='], ['type' => 'real', 'special' => 'Infinity']]]],
-        $s->query($page, $id, 'SELECT *, 1e999 AS x FROM t'), 'query replies as mygo');
+        $s->query($page, $id, 'SELECT *, 1e999 AS x FROM t'), 'query replies as the reference implementation');
     same([['changes' => 1, 'lastInsertId' => '2'], ['changes' => 1, 'lastInsertId' => '3']],
         $s->transaction($page, $id, [['sql' => 'INSERT INTO t (a) VALUES (?)', 'args' => [['type' => 'integer', 'integer' => '1']]], ['sql' => 'INSERT INTO t (a) VALUES (2)']]), 'a transaction');
     foreach ([[['type' => 'integer', 'integer' => '9223372036854775808']], [['type' => 'real', 'special' => 'NaN']], [['type' => 'blob', 'blob' => '%%']], [['type' => 'date']]] as $bad) {

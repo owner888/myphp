@@ -12,9 +12,9 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function back(): void;`
 - `public function blur(): void;` — Sends the window behind the others.
 - `public function bounds(): Rectangle;` — Where the window is, and its size.
-- `public static function byId(int $id): ?Window;` — The open window with id $id, or null (mygo's WindowByID).
-- `public function cancelDataDrag(): void;` — Cancels the native drag this window sources, if any (mygo's CancelDataDrag); its source is told.
-- `public function capturePage(): string;` — A PNG of what the window shows (mygo's CapturePage): its page as it shows, or its native UI as it is.
+- `public static function byId(int $id): ?Window;` — The open window with id $id, or null.
+- `public function cancelDataDrag(): void;` — Cancels the native drag this window sources, if any; its source is told.
+- `public function capturePage(): string;` — A PNG of what the window shows: its page as it shows, or its native UI as it is.
 - `public function center(): void;` — Moves the window to the center of its screen.
 - `public function close(): void;` — Closes the window as a click on its close button would: 'close' listeners can keep it open (CloseEvent::cancel).
 - `public function contentBounds(): Rectangle;` — Where the window's content is, and its size.
@@ -23,11 +23,11 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function flashFrame(bool $flash): void;` — Draws the user's attention to the window, or stops: the Dock icon bounces while the app is not active.
 - `public static function flyout(FlyoutOptions $o): Window;`
 - `public function focus(): void;` — Gives the window the keyboard, and the app with it; a panel takes it without activating the app, a flyout shows (the keyboard only when focusable).
-- `public static function focused(): ?Window;` — The window that has the keyboard, or null (mygo's FocusedWindow).
+- `public static function focused(): ?Window;` — The window that has the keyboard, or null.
 - `public function hasShadow(): bool;`
 - `public function hide(): void;`
-- `public function id(): int;` — The window's id, unique in the app; the page sees it as window.myphp.windowId (mygo's ID).
-- `public function invalidate(): void;` — Asks for a frame after state changed outside the view function (native UI, mygo's Invalidate).
+- `public function id(): int;` — The window's id, unique in the app; the page sees it as window.myphp.windowId.
+- `public function invalidate(): void;` — Asks for a frame after state changed outside the view function (native UI).
 - `public function isAlwaysOnTop(): bool;`
 - `public function isClosable(): bool;`
 - `public function isDestroyed(): bool;` — Whether the window was closed.
@@ -45,11 +45,11 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function isVisible(): bool;`
 - `public function maximize(): void;` — Zooms the window to fill the screen (macOS's maximize).
 - `public function minimize(): void;`
-- `public function nativeHandle();` — The native window (NSWindow), for native code that needs it (mygo's NativeHandle).
-- `public function newWebView(WebViewOptions $o = new WebViewOptions): WebView;`
+- `public function nativeHandle();` — The native window (NSWindow), for native code that needs it.
+- `public function newWebView(WebViewOptions $o = new WebViewOptions): WebView;` — Creates a web view for the window's native UI, which shows it where its view places it with Context::webView; it closes with the window. Throws for a window showing a page.
 - `public function on(string $event, \Closure $fn): \Closure;`
 - `public function opacity(): float;`
-- `public function page(): ?Page;` — The web page the window shows, or null for a window showing native UI (mygo's Page).
+- `public function page(): ?Page;` — The web page the window shows, or null for a window showing native UI.
 - `public function parent(): ?Window;` — The parent window (WindowOptions::$parent), or null.
 - `public function position(): array;` — The window's top-left corner. @return array{0: int, 1: int}
 - `public function representedFile(): string;`
@@ -94,18 +94,18 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function toggleFullScreen(): void;`
 - `public function toggleMaximize(): void;`
 - `public function unmaximize(): void;`
-- `public function update(\Closure $fn): void;` — Runs $fn, which changes the state the view shows, and asks for a frame that shows it (mygo's Update).
+- `public function update(\Closure $fn): void;` — Runs $fn, which changes the state the view shows, and asks for a frame that shows it.
 
 ## `MyPHP\WindowOptions` (`src/WindowOptions.php:9`)
-What a window is created with: mygo's WindowOptions (Linux's and Windows' own options have no place here); Window::flyout() takes FlyoutOptions.
+Cross-platform window creation options;  Window::flyout() takes FlyoutOptions.
 - `public function __construct(  public ?string $title = null,  public int $width = 800, public int $height = 600, public bool $useContentSize = false,  public int $x = 0, public int $y = 0,  public int $minWidth = 0, public int $minHeight = 0, public int $maxWidth = 0, public int $maxHeight = 0,  public bool $hidden = false,  public bool $frameless = false, public bool $disableResize = false, public bool $disableMove = false, public bool $disableMinimize = false, public bool $disableMaximize = false, public bool $disableClose = false, public bool $disableFullScreen = false, public bool $disableShadow = false, public bool $alwaysOnTop = false, public bool $fullScreen = false,  public bool $maximized = false,  public bool $transparent = false,  public string $backgroundColor = '',  public string $vibrancy = '',  public float $opacity = 1.0,  public ?Window $parent = null, public bool $modal = false,  public bool $panel = false,  public ?Content $content = null,  public ?string $html = null, public ?string $url = null,  public PageOptions $page = new PageOptions(),  public bool $fitContent = false,  public string $stateKey = '',  public string $titleBarStyle = 'default',  public ?array $trafficLightPosition = null,  public bool $hideWindowButtons = false, );`
 
 ## `MyPHP\Page` (`src/Page.php:57`)
-The web page a window shows (mygo's Page): what it loads, the scripts it runs, its developer tools and its events; Window::page() returns it, null for a window showing native UI.
+The web page a window shows: what it loads, the scripts it runs, its developer tools and its events; Window::page() returns it, null for a window showing native UI.
 - `public function canGoBack(): bool;`
 - `public function canGoForward(): bool;`
 - `public function cancelDownload(int $id): bool;` — Chromium native download control by DownloadProgress::$id.
-- `public function capture(): string;` — A PNG of the page as it shows (mygo's CapturePage of a page).
+- `public function capture(): string;` — A PNG of the page as it shows.
 - `public function captureState(CaptureKind $kind): CaptureState;`
 - `public function clearSiteData(string $url, Closure $completion): void;`
 - `public function closeDevTools(): void;`
@@ -115,22 +115,22 @@ The web page a window shows (mygo's Page): what it loads, the scripts it runs, i
 - `public function goBack(): void;`
 - `public function goForward(): void;`
 - `public function isAudible(): bool;`
-- `public function isAudioMuted(): bool;` — Whether the page is muted (setAudioMuted): false where WebKit cannot mute, and once the page closed (mygo's IsAudioMuted).
+- `public function isAudioMuted(): bool;` — Whether the page is muted (setAudioMuted): false where WebKit cannot mute, and once the page closed.
 - `public function isDevToolsOpened(): bool;`
 - `public function isLoading(): bool;`
-- `public function isPictureInPictureActive(): bool;` — Whether a video of the page is in picture in picture, whoever put it there: togglePictureInPicture, the video's controls or the page's script (mygo's IsPictureInPictureActive).
+- `public function isPictureInPictureActive(): bool;` — Whether a video of the page is in picture in picture, whoever put it there: togglePictureInPicture, the video's controls or the page's script.
 - `public function isTrusted(): bool;`
 - `public function loadFile(string $path, string $readAccess = ''): void;`
-- `public function loadHTML(string $html, string $baseURL = ''): void;` — Loads $html, whose relative URLs resolve against $baseURL; the page is at $baseURL, or about:blank. Reloading it, by reload() or from the page, loads $html again (mygo's LoadHTML).
+- `public function loadHTML(string $html, string $baseURL = ''): void;` — Loads $html, whose relative URLs resolve against $baseURL; the page is at $baseURL, or about:blank. Reloading it, by reload() or from the page, loads $html again.
 - `public function loadURL(string $url): void;`
 - `public function on(string $event, Closure $fn): Closure;` — Calls $fn on $event, one of EVENTS (see the class). Returns a function that removes it.
-- `public function openDevTools(): void;` — Opens the web inspector, docked in the window (mygo's OpenDevTools); nothing unless PageOptions::$devTools turns it on.
+- `public function openDevTools(): void;` — Opens the web inspector, docked in the window; nothing unless PageOptions::$devTools turns it on.
 - `public function pauseDownload(int $id): bool;`
-- `public function print(): void;` — Shows the print panel for the page, as a sheet of its window (mygo's Print).
-- `public function printToPDF(PDFOptions $opts = new PDFOptions): string;` — The page as a PDF document, laid out for printing (its print style sheets apply) on pages of the size $opts gives (mygo's PrintToPDF): the PDF's bytes.
+- `public function print(): void;` — Shows the print panel for the page, as a sheet of its window.
+- `public function printToPDF(PDFOptions $opts = new PDFOptions): string;` — The page as a PDF document, laid out for printing (its print style sheets apply) on pages of the size $opts gives: the PDF's bytes.
 - `public function processID(): int;`
 - `public function reload(): void;`
-- `public function reloadIgnoringCache(): void;` — Reloads the page, the cache bypassed (mygo's ReloadIgnoringCache).
+- `public function reloadIgnoringCache(): void;` — Reloads the page, the cache bypassed.
 - `public function resetSitePermissions(string $confirmedURL): void;` — Reset remembered camera/microphone/location/notification rules for the confirmed current origin. Does not revoke an already active stream.
 - `public function resetZoom(): void;`
 - `public function resumeDownload(int $id): bool;`
@@ -142,37 +142,38 @@ The web page a window shows (mygo's Page): what it loads, the scripts it runs, i
 - `public function setContentRules(?ContentRules ...$rules): void;`
 - `public function setFileSelectionHandler(?Closure $fn): void;`
 - `public function setPermissionHandler(?Closure $fn): void;`
-- `public function setUserAgent(string $ua): void;` — Overrides the user agent; '' restores WebKit's (mygo's SetUserAgent).
+- `public function setUserAgent(string $ua): void;` — Overrides the user agent; '' restores WebKit's.
 - `public function setWindowOpenHandler(?Closure $fn): void;`
-- `public function setZoomFactor(float $f): void;` — Zooms the page; 1 is its own size (mygo's SetZoomFactor). The title bar's room follows, in the page's pixels.
+- `public function setZoomFactor(float $f): void;` — Zooms the page; 1 is its own size. The title bar's room follows, in the page's pixels.
 - `public function sitePermissions(string $confirmedURL): array;` — Chromium's current-origin resolved site policy in the owning context.
-- `public function stop(): void;` — Stops loading (mygo's Stop).
+- `public function stop(): void;` — Stops loading.
 - `public function stopFindInPage(): void;` — Removes highlights and cancels a pending find result.
 - `public function themeColor(): ?array;`
 - `public function toggleDevTools(): void;`
 - `public function togglePictureInPicture(): void;`
 - `public function url(): string;` — The URL of the page shown, '' before any; about:blank for HTML loaded without a base URL.
 - `public function userAgent(): string;`
-- `public function webView(): ?WebView;` — The web view whose page this is, null for a window's (mygo's WebView).
-- `public function window(): Window;` — The window that shows the page: for a web view's, the window it is in (mygo's Window).
+- `public function webView(): ?WebView;` — The web view whose page this is, null for a window's.
+- `public function window(): Window;` — The window that shows the page: for a web view's, the window it is in.
 - `public function zoomFactor(): float;`
 - `public function zoomIn(): void;`
 - `public function zoomOut(): void;`
 
 ## `MyPHP\PageOptions` (`src/PageOptions.php:7`)
-What a window's or a web view's page is made with (mygo's PageOptions).
+What a window's or a web view's page is made with.
 - `public function __construct(  public string $preloadScript = '',  public bool $preloadAllFrames = false,  public array $trustedOrigins = [],  public bool $untrusted = false,  public bool $pictureInPicture = false,  public ?Session $session = null,  public DevTools $devTools = DevTools::Auto,  public float $zoomFactor = 1.0,  public string $userAgent = '',  public string $userAgentSuffix = '',  public bool $swipeNavigation = false,  public bool $pinchZoom = false,  public array $contentRules = [],  public Autoplay $autoplay = Autoplay::UserGesture,  public BackgroundThrottling $backgroundThrottling = BackgroundThrottling::On,  public ?string $sessionState = null, );`
 
 ## `MyPHP\WebView` (`src/WebView.php:28`)
-- `public function capturePage(): string;` — A PNG of the web view's page (mygo's CapturePage).
-- `public function destroy(): void;` — Closes the web view and its page; its window no longer shows it where the view still places it (mygo's Destroy).
+A web page inside a window's native UI, which the window's view places with Context::webView: a document the web engine renders beside native controls, a page per tab, a preview of HTML the app makes.
+- `public function capturePage(): string;` — A PNG of the web view's page.
+- `public function destroy(): void;` — Closes the web view and its page; its window no longer shows it where the view still places it.
 - `public function engine(): WebEngine;`
-- `public function focus(): void;` — Gives the web view the keyboard, once it shows (mygo's Focus).
-- `public function isDestroyed(): bool;` — Whether the web view was destroyed, or its window closed (mygo's IsDestroyed).
-- `public function page(): Page;` — The web view's page (mygo's Page).
+- `public function focus(): void;` — Gives the web view the keyboard, once it shows.
+- `public function isDestroyed(): bool;` — Whether the web view was destroyed, or its window closed.
+- `public function page(): Page;` — The web view's page.
 - `public function setAlpha(float $alpha): void;` — Shows the web view at $alpha, 0 to 1: a player's plugin's overlay's opacity.
-- `public function setBackgroundColor(string $color): void;` — Sets the color filling the web view until its page paints, as WebViewOptions::$backgroundColor says it; one of light-dark() follows the appearance (mygo's SetBackgroundColor).
-- `public function window(): Window;` — The window the web view is in (mygo's Window).
+- `public function setBackgroundColor(string $color): void;` — Sets the color filling the web view until its page paints, as WebViewOptions::$backgroundColor says it; one of light-dark() follows the appearance.
+- `public function window(): Window;` — The window the web view is in.
 
 ## `MyPHP\WebEngine` (`src/WebEngine.php:7`)
 Engine of an embedded WebView. Chromium is an experimental restricted preview.

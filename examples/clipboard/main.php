@@ -1,5 +1,5 @@
 <?php
-// One data model for copying and dragging a note (mygo's
+// One data model for copying and dragging a note (the reference implementation's
 // examples/clipboard): the same note as text, HTML, or JSON made only when
 // a reader asks for it; pasted or dropped back in the best format offered.
 // Run: myphp run -d macos examples/clipboard

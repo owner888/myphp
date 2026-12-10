@@ -5,7 +5,7 @@ namespace MyPHP\Native;
 
 /**
  * The Dock tile's progress under the app icon (Window::setProgressBar), as
- * mygo's dock.go: NSProgressIndicator does not draw in a Dock tile, which
+ * the reference implementation's dock.go: NSProgressIndicator does not draw in a Dock tile, which
  * renders its content view offscreen, so the bar is two custom NSBoxes,
  * which draw themselves.
  */

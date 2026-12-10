@@ -7,7 +7,7 @@ use InvalidArgumentException;
 
 /**
  * Haptic feedback, as UIKit's feedback generators and SwiftUI's
- * sensoryFeedback give it (not mygo's, which has no phones): a tap for
+ * sensoryFeedback give it (not the reference implementation's, which has no phones): a tap for
  * something the user did, a tick as a selection changes, a pattern for
  * an outcome. Call it from the action, once, as the HIG asks: as a
  * switch flips, a picker ticks, a long press opens a menu, a save

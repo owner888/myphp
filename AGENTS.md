@@ -20,15 +20,15 @@ Entry point for coding agents and contributors. `docs/architecture.md` has the r
 14. **Logs go through `MyPHP\Logger` at their level** (the developer's rule): `verbose` (step by step), `debug` (what it did), `warn` (went on without something), `error` (failed), with a subsystem; never `error_log`/`echo`/`fwrite(STDERR)`. Dev apps log debug up, `myphp build` warn up.
 15. **Cross-platform HIG alignment** (the developer's iron rule): **Desktops (`macOS`, `Windows`, `Linux`) unified on macOS HIG** (`13pt` base font, `220pt` sidebar, unified toolbar row with quiet `28×28` borderless `sidebar.left` toggle, dark hairline split divider, neutral translucent selection pill, uniform `ButtonStyle` heights); **Tablets (`iPadOS`, `Android Pad`) unified on iPadOS HIG** (`17pt` UIKit font, `260pt` landscape sidebar with `>=44pt` touch rows & status-bar safeArea clearance, morphing to/from centered floating top glass capsule TabBar, `700pt` centered page sheets); **Phones (`iOS`, `Android`) unified on iOS HIG**.
 16. **Nothing a user sees carries upstream's name** (the developer's iron rule): an example's, a template's or a doc sample's
-    text, links and URLs are myphp's own (`https://github.com/owner888/myphp`), never mygo's or egoist's; credit stays in README and comments.
-17. **Every feature change updates both GitHub and `smart-book` docs** (the developer's rule): whenever adding a feature or modifying existing behavior, check and sync both this repo's `docs/` (`README.md`, `bin/skills/myphp-app/`) and the `app/Views/myphp/docs/` of the `agc-server` checkout (formerly `smart-book`; both English and `zh-cn/`); a feature the Chinese docs lack altogether (English has it, `zh-cn/` does not) is added there too, not passed over because this change did not touch it.
+    text, links, URLs, source comments and diagnostic messages use MyPHP's own identity (`https://github.com/owner888/myphp`); historical comparisons are neutral, credit stays in LICENSE and the README attribution section. `tests/branding_test.php`.
+17. **Every feature change updates both GitHub and `smart-book` docs** (the developer's rule): whenever adding a feature or modifying existing behavior, check and sync both this repo's `docs/` (`README.md`, `bin/skills/myphp-app/`) and the `app/Views/myphp/docs/` of the `agc-server` checkout (formerly `smart-book`; both English and `zh-cn/`); a feature the Chinese docs lack altogether (English has it, `zh-cn/` does not) is added there too, not passed over because this change did not touch it. `docs/architecture.md` is the repository-only historical engineering notebook; `docs/native-architecture.md` is the current public guide mirrored as the website's `architecture.md`.
 18. **This repo is public: nothing of the developer's machine or identity in its files or its history** (the developer's rule): no user name, home path, private address, real node or key; commits are authored with the GitHub noreply address. `smart-book` is private and exempt. A leak already in the history is weighed against the tags and releases a rewrite would move before it is rewritten.
 19. **`myphp build` never obfuscates** (the developer's rule): no renamed classes, functions or members, and nothing left out as looking unused (only other platforms' backends and the build tools, `AppImage::keepFrameworkFile`); PHP plugins call the framework's and the app's classes by name at runtime, and would break. `tests/no_obfuscation_test.php`.
 20. **Example apps use PHP, not Swift helpers** (the developer's rule): use FFI/JNI and the framework's PHP APIs for native functions; extend those APIs as needed. Framework platform launchers are not example app code. `tests/examples_no_swift_test.php`.
 
 ## What this is
 
-A 5-platform native application and 2D/3D game framework for PHP 8.4+ / 8.5 (originally inspired by `github.com/egoist/mygo`, now evolved into a full SwiftUI declarative & 5-platform GPU engine): windows and mobile screens with native UI and 3D scenes drawn on the GPU (Metal, Direct3D 11, OpenGL 3.3, OpenGL ES 3.0) or a system WebView, reaching the OS through `ext-ffi` and direct JNI (`myphp ffigen` / `myphp jnigen`). No custom PHP C extension required.
+A 5-platform native application and 2D/3D game framework for PHP 8.4+ / 8.5 with SwiftUI-style declarative views: windows and mobile screens with native UI and 3D scenes drawn on the GPU (Metal, Direct3D 11, OpenGL 3.3, OpenGL ES 3.0) or a system WebView, reaching the OS through `ext-ffi` and direct JNI (`myphp ffigen` / `myphp jnigen`). No custom PHP C extension required.
 
 ## Layout
 
@@ -47,7 +47,7 @@ src/               App (whenReady/run/quit/theme/menu/path/later/after/undoManag
                    region/on*Changed), Region, I18n (tags, parents, plurals, dates, numbers, names; ext-intl + CldrTables),
                    Message, Catalog, L10n (MyPHP's own strings, src/l10n: a library catalog "myphp"), Native/I18nGen (accessors);
                    the core calls the system only through App::backend() (Platform\Backend, by PHP_OS_FAMILY)
-src/Platform/      the interfaces of mygo's internal/platform (Backend, Window, Page, WebView, Dialogs, Fonts, Tray, ...);
+src/Platform/      the shared platform interfaces (Backend, Window, Page, WebView, Dialogs, Fonts, Tray, ...);
                    Darwin/ (macOS), Linux/ (GTK 3 + GL), Android/ (EGL/GLES), iOS/ (Metal/UIKit) over src/Native/
 src/Native/        ObjC (runtime bridge: msg, defineClass, block/noopBlock/callBlock, addr/import), Jni (Android direct JNI bridge), Build/FfiGen+JniGen, SystemLocale (AppleLanguages,
                    the locale's formats), Carbon (hot keys), Drop (NSDraggingDestination methods for file drops), Metal (MTKView, one quad pipeline,
@@ -56,14 +56,13 @@ src/Native/        ObjC (runtime bridge: msg, defineClass, block/noopBlock/callB
                    (dark/light, accent), Pasteboard, CoreImage (images off the main thread), ImageIO (icons), Mem (calloc/free, address memcpy),
                    Curl/Zlib (system libs), Fibers (App::go), Update/ (Updater: Ed25519, tar, bsdiff, Publish), FileWatch/, CoreMedia/Renderers/AssetReader/MediaTicker (Media\Player; Linux: Av*, Pcm)
 src/Net/           MyPHP's own network stack: Async/ (event loop over stream_select and fibers, sockets, DNS) and Http/ (HTTP/1.1, HTTP/2) are pig's, copied by scripts/sync-net.php and never edited here; PhpHttp carries Http's requests over them (Http::useTransport('php'), MYPHP_HTTP=php)
-src/Text/          the text system (mygo's internal/text): System, Layout, Engine (Native\TextEngine, StubEngine); src/Audio/ mygo's audio (Mixer, Stream, Output → Native\AudioQueue, Wav, Vorbis/ in PHP, SystemDecoder); src/Media/ video (Player; Matroska, Mp4, Ts, Hls in PHP; Context::video)
-src/UI/Markdown/   Parser (mygo's ui/markdown/parser) and the views: Markdown::view/stream, ViewState, SpanBuilder, Theme, Reveal
-src/Plugins/Terminal/ mygo's plugins/terminal: Terminal (+ Options, Theme, Keybind, View), Vt (libghostty-vt over FFI, mygo's
-                   build: Library finds it), Pty (/dev/ptmx; spawn.php in a PHP of its own becomes the program)
+src/Text/          the text system: System, Layout, Engine (Native\TextEngine, StubEngine); src/Audio/ audio (Mixer, Stream, Output → Native\AudioQueue, Wav, Vorbis/ in PHP, SystemDecoder); src/Media/ video (Player; Matroska, Mp4, Ts, Hls in PHP; Context::video)
+src/UI/Markdown/   Parser and the views: Markdown::view/stream, ViewState, SpanBuilder, Theme, Reveal
+src/Plugins/Terminal/ Terminal (+ Options, Theme, Keybind, View), Vt (libghostty-vt over FFI; Library finds the pinned build), Pty (/dev/ptmx; spawn.php in a PHP of its own becomes the program)
 src/Data/          SwiftData's models over Plugins\Sqlite: #[Model] + PersistentModel, ModelContainer, ModelContext (identity map, save diffs, autosave via Native\Docs\Host), Query, Predicate (closure → SQL over UI\Reactive\ClosureSource), Schema (@internal)
-src/Plugins/Sqlite/ mygo's plugins/sqlite (Sqlite::open, DB, Blob; plugin(), client/); Fetch/, WebSocket/ (Native\Curl); Watch/ (App::watchFiles); Updater/ (Checker, Session in fibers, page.html; Native/ in native UI); Game/ (Game::view, Camera, Gamepad/); Scene/ (5-platform 3D engine: SceneView, Mesh OBJ/GLB, GPU Instancing, PCF shadows, PointLight, ParticleEmitter3D, Tween3D); Glass/
-src/UI/Svg/        the SVG renderer in PHP (mygo's internal/svg): Elem (XML + style sheets), Style, Compiler → Node/Shape/
-                   Gradient/ClipDef/MaskDef, Path, Matrix, Scanner, Polys, Stroker, Rasterizer (mygo's vec), Layer, Renderer,
+src/Plugins/Sqlite/ SQLite plugin (Sqlite::open, DB, Blob; plugin(), client/); Fetch/, WebSocket/ (Native\Curl); Watch/ (App::watchFiles); Updater/ (Checker, Session in fibers, page.html; Native/ in native UI); Game/ (Game::view, Camera, Gamepad/); Scene/ (5-platform 3D engine: SceneView, Mesh OBJ/GLB, GPU Instancing, PCF shadows, PointLight, ParticleEmitter3D, Tween3D); Glass/
+src/UI/Svg/        the SVG renderer in PHP: Elem (XML + style sheets), Style, Compiler → Node/Shape/
+                   Gradient/ClipDef/MaskDef, Path, Matrix, Scanner, Polys, Stroker, Rasterizer, Layer, Renderer,
                    Doc (pixels/rotated), Mask (a UI\Path's mask for Text::pathQuad), Colors
 src/UI/Declarative/ SwiftUI declarative views and modifiers (`View`, `VStack`, `HStack`, `ZStack`, `LazyVStack`, `LazyVGrid`, `ListView`, `Table`, `NavigationStack`, `NavigationSplitView`, `TabView`, `Form`, `Section`, `Picker`, `Toggle`, `TextField`, `Slider`, `DatePicker`, `Chart`, `Canvas`, `GeometryReader`, `TimelineView`, `KeyframeAnimator`, `Representable`, `functions.php`)
 src/UI/Reactive/   Automatic Observation (SwiftUI `@Observable`): ordinary PHP state objects are automatically observed by views, no annotation, base class or hooks required; `Observer` tracks closure dependencies via `PhpToken` and compares properties, `Scope` retains closure children / `Computed`; `State<T>` and PHP 8.4 Property Hooks give precise deeper tracking; weak references avoid cycles
@@ -79,7 +78,7 @@ examples/          native (inbox over a million rows), form (fields, text area, 
                    photos, http (real tools — a log viewer, Markdown notes, a photo browser, an HTTP client
                    over curl — the API's proving ground), files (a file manager: sidebar, breadcrumbs, grid or table of
                    the folder, one Selection shared by both, find bar, image preview, Trash), glass (Liquid Glass over a
-                   photo), widgets (the small controls), titlebar, game (Plugins\Game), scene3d/game3d (Plugins\Scene 3D), piano (Audio); mygo's own (v1.11): hello … gallery, run headless by examples_test.php
+                   photo), widgets (the small controls), titlebar, game (Plugins\Game), scene3d/game3d (Plugins\Scene 3D), piano (Audio); additional examples (v1.11): hello … gallery, run headless by examples_test.php
 tests/             headless tests: php tests/run.php [name] — Headless.php (a fake TextPainter of 7×16 cells, events as the
                    view sends them, paint into an FFI buffer, the widgets and files examples without their windows), *_test.php
                    (check()/same() assertions, no PHPUnit; svg_test reads the renderer's pixels); php tests/bench.php [frames] times build/layout/record/paint
@@ -88,7 +87,7 @@ docs/              the guides (docs/ui/README.md: native UI, examples run by tes
 
 ## Architecture, in short
 
-- **Immediate mode**, as mygo's `ui`: each frame rebuilds the tree, `Layout`
+- **Immediate mode**: each frame rebuilds the tree, `Layout`
   measures and arranges, `Painter` emits quads. Frames run on demand
   (`Metal::requestFrame`: `draw` from the run loop, paced by the view's
   display link, never from MTKView's dispatch-queue paths). A replaced tree's nodes lose their context (`Runtime::detach`): freed without the GC.
@@ -97,12 +96,12 @@ docs/              the guides (docs/ui/README.md: native UI, examples run by tes
   list rows by their item's key, `ListState::$key`, else index); `clicked()/hovered()/focused()` hit-test
   them while building; a click that changed state re-runs the build (≤3 passes).
   Text wraps at the width layout gives it (`Layout::wrapTexts`); `->focusable()` puts any node in the Tab order; `->size(w, h)`
-  fixes a container's size over its content's; `->fit(Node::COVER…)`/`->grayscale()` on images; `->justifyItems()`/`->justifySelf()` in grids; `->reverse()` (mygo's Reverse); `->basis(0)` with grow shares
-  the room equally and keeps content from widening the parent (mygo's Basis).
+  fixes a container's size over its content's; `->fit(Node::COVER…)`/`->grayscale()` on images; `->justifyItems()`/`->justifySelf()` in grids; `->reverse()`; `->basis(0)` with grow shares
+  the room equally and keeps content from widening the parent.
 - **Scrolling on either axis**: `->scroll($state, horizontal:, vertical:)`;
   a container takes the room it is given on the axes it scrolls and its
   content's size on the other; wheel dx/dy, thumbs and drags per axis.
-- **Lists are virtualized** (`Context::list`, mygo's `List`): `ListState` =
+- **Lists are virtualized** (`Context::list`): `ListState` =
   anchor row + offset; rows for 1.5 views of estimated height are built,
   heights learned from layout. A million rows cost the rows in view.
   `selected` (-1) turns on click/arrow/Home/End choice; `scrollTo` glides
@@ -126,7 +125,7 @@ docs/              the guides (docs/ui/README.md: native UI, examples run by tes
   NSTextInputClient queries from it (the class declares the protocol).
 - **Theme, never literals**: `$c->theme` is light/dark after the system with
   its accent (KVO on `effectiveAppearance`); widgets default to it.
-- **Pages talk as in mygo**: `{t:"call", id, k, m, a}` via a
+- **Page IPC protocol**: `{t:"call", id, k, m, a}` via a
   WKScriptMessageHandler, `Ipc::handle` on the main thread, reply through
   `window.myphp.__deliver`; events `{t:"event", n, p}`; per-window secret.
   A `Channel` parameter streams `{t:"chan", c, k, p|end}` (page: `new
@@ -148,7 +147,7 @@ Measured on an M-series Mac: 9 000 nodes rebuilt, laid out and painted in ~4–6
 
 ## Projects and bundles
 
-`bin/myphp` is mygo's CLI (`myphp help`; templates, skills in `bin/`);
+`bin/myphp` is the framework CLI (`myphp help`; templates, skills in `bin/`);
 myphp.json configures the project. `build` makes
 `<out>/darwin-<arch>/<name>.app` (carrying a static PHP, phpmicro, prebuilt per platform: `ensureMicro`; or
 `-launcher exec`: a C launcher that execs this php), signed, and a .dmg; on Linux

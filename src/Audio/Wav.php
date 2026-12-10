@@ -5,7 +5,7 @@ namespace MyPHP\Audio;
 
 /**
  * Decodes WAV files of integer PCM of 8 to 32 bits, or of 32 or 64 bit
- * floats (mygo's wavDecoder).
+ * floats.
  */
 final class Wav implements Decoder
 {

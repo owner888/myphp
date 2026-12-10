@@ -1,5 +1,5 @@
 <?php
-// Drags the system carries (mygo's data_drag_test.go and drop_test.go): a
+// Drags the system carries: a
 // source handing its data to the host once the press moves, its bytes
 // read only once dropped, in the formats taken, the effect negotiated; a
 // value of this process's dropped as it is; Escape and the source gone
@@ -13,7 +13,7 @@ namespace MyPHP\Tests;
 use MyPHP\Transfer\{Data, DragOptions, DropOptions, Format, Item, Offer, Operation, Representation, Result};
 use MyPHP\UI\{Context, DataDragEvent, Image};
 
-/** Presses at (10, 10) and moves to (20, 20) (mygo's beginNativeDrag). */
+/** Presses at (10, 10) and moves to (20, 20). */
 function beginNativeDrag(Headless $t): void
 {
     $t->hover(10, 10); $t->press(10, 10); $t->drag(20, 20);
@@ -21,7 +21,7 @@ function beginNativeDrag(Headless $t): void
 
 // Negotiates and reads on drop: hovering calls no provider; the drop reads the formats taken alone; the source told once; no click.
 $got = []; $ends = []; $over = false; $calls = 0; $clicks = 0;
-$custom = 'application/vnd.mygo.test+json';
+$custom = 'application/vnd.myphp.test+json';
 $data = new Data(new Item(Representation::bytes(Format::TEXT, 'fallback'), Representation::lazy($custom, function () use (&$calls) { $calls++; return '{"id":7}'; })));
 $source = new Headless(function (Context $c) use ($data, &$ends, &$clicks) {
     $s = $c->dragData($c->box(100, 50, 0xff0000), $data, new DragOptions(Operation::COPY | Operation::MOVE, done: function (Result $r) use (&$ends) { $ends[] = $r; }));
@@ -79,7 +79,7 @@ foreach (['escape' => false, 'source removal' => true] as $how => $remove) {
     check($ends[0]->escaped && $ends[0]->point == new \MyPHP\Point(10, 20), "$how: given up, where it ended");
 }
 
-// A source tells a drag let go over no target from one given up, and learns where it ended (mygo's TestDataDragEndReasonAndPoint).
+// A source tells a drag let go over no target from one given up, and learns where it ended.
 $P = fn(int $x, int $y) => new \MyPHP\Point($x, $y);
 foreach ([
     'no target' => [new Result(canceled: true, point: $P(-40, 900)), new Result(canceled: true, point: $P(-40, 900))],
@@ -158,7 +158,7 @@ $t->frame();
 $text = fn() => (function () { $d = new DataDragEvent(new Offer([Format::TEXT], Operation::COPY)); $d->data = Data::text('a'); return $d; })();
 check($t->dataDrop(10, 10, $text()) && $where === ['outer'], 'a node taking images takes no text: the one around it does');
 
-// Files from other apps (mygo's TestFileDrops).
+// Files from other apps.
 $dropped = []; $over = false;
 $t = new Headless(function (Context $c) use (&$dropped, &$over) {
     $c->column();
@@ -180,7 +180,7 @@ check($dropped === ['/tmp/a', '/tmp/b'] && !$over, 'dropped on it');
 $t->frame();
 same(2, count($dropped), 'once');
 
-// A native drag held still near a scroll container's edge scrolls it, frame after frame, and its target follows the rows that come under the pointer (mygo's TestNativeDragEdgeScroll).
+// A native drag held still near a scroll container's edge scrolls it, frame after frame, and its target follows the rows that come under the pointer.
 $scroll = new \MyPHP\UI\ScrollState(); $rows = []; $dropped = -1; $now = 0;
 $t = poseTester(function (Context $c) use ($scroll, &$rows, &$dropped) {
     $c->column(0, 0, 1)->scroll($scroll);

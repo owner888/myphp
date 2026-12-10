@@ -9,7 +9,7 @@ use MyPHP\{App, MenuItem, Plugin};
 use RuntimeException;
 
 /**
- * The update window of MyPHP apps (mygo's plugins/updater), in the manner of
+ * The update window of MyPHP apps, in the manner of
  * Sparkle: it checks for updates in the background, once a day by default,
  * and when a new version is out shows its release notes and offers to
  * install it, skip it or remind the user later. The first check is soon
@@ -43,20 +43,20 @@ final class Updater
         return self::$active !== null;
     }
 
-    /** The plugin with the default options (mygo's updater.Plugin). */
+    /** The plugin with the default options. */
     public static function plugin(): Plugin
     {
         return self::new(new Options);
     }
 
-    /** The plugin with $opts (mygo's updater.New). Use one of them only. */
+    /** The plugin with $opts. Use one of them only. */
     public static function new(Options $opts): Plugin
     {
         return self::with($opts, null);
     }
 
     /**
-     * The plugin with $opts whose windows $open creates (mygo's
+     * The plugin with $opts whose windows $open creates (the reference implementation's
      * frontend.Plugin): Native\Native's, or the web page's for null.
      *
      * @internal

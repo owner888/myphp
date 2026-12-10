@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 use Closure;
 
 /**
- * How a value goes to a new target (mygo's Animation): along an easing
+ * How a value goes to a new target: along an easing
  * curve for $duration seconds, or, when $duration is zero, with a spring,
  * which keeps the value's velocity when the target changes again on the
  * way. new Animation() is smooth()'s spring:

@@ -1,5 +1,5 @@
 <?php
-// The files the code editor example opens: [name, text] (mygo's samples.go),
+// The files the code editor example opens: [name, text],
 // a PHP file first, which it opens with.
 declare(strict_types=1);
 

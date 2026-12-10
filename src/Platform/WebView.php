@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform;
 
 /**
- * A web view in a window showing native UI (mygo's platform.WebView,
+ * A web view in a window showing native UI (the reference implementation's platform.WebView,
  * Surface.NewWebView): its page under the native view, shown where the
  * content places it (place), its holes letting it show.
  */

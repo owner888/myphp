@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Editor;
 
 /**
- * Markdown (mygo's markdownLexer): headings, emphasis, code spans and
+ * Markdown: headings, emphasis, code spans and
  * blocks, links, lists and quotes, and the code of fenced blocks with
  * their language. Its state packs the state of a fenced block's language
  * (bits 0-39), whether a fenced block is open (bit 40) and its fence

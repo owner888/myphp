@@ -9,7 +9,7 @@ use InvalidArgumentException;
 use MyPHP\Native\Mem;
 
 /**
- * A connection to the plugin's SQLite library (mygo's sqlite.DB). Each
+ * A connection to the plugin's SQLite library. Each
  * operation runs at once, to its end: a statement waits for another
  * connection's lock as long as OpenOptions::$busyTimeout says. Use
  * transaction() for atomic groups of statements.

@@ -5,7 +5,7 @@ namespace MyPHP\UI\Editor;
 
 use RuntimeException;
 
-/** The change of one file in a unified diff, as git diff and diff -u print them (mygo's FilePatch). */
+/** The change of one file in a unified diff, as git diff and diff -u print them. */
 final class FilePatch
 {
     /** The file's names before and after, without git's a/ and b/; $oldName is empty for a file added, $newName for one deleted. */
@@ -18,7 +18,7 @@ final class FilePatch
     public array $hunks = [];
 
     /**
-     * The files a unified diff changes, in order (mygo's ParsePatch): those
+     * The files a unified diff changes, in order: those
      * of git diff and git format-patch, with renames, modes and new and
      * deleted files, and those of diff -u. Throws for a malformed hunk.
      * @return list<FilePatch>

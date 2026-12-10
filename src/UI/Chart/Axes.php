@@ -5,7 +5,7 @@ namespace MyPHP\UI\Chart;
 
 use Closure;
 
-/** The ticks along the sides of a plot, whose labels go beside it (mygo's chart.Axes): a scale's ticks, or ticks of your own. */
+/** The ticks along the sides of a plot, whose labels go beside it: a scale's ticks, or ticks of your own. */
 final class Axes
 {
     /**

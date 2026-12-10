@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** The parts of a tab list without a look (mygo's TabsParts): $list, which holds the tabs tab() builds; end() it after them. */
+/** The parts of a tab list without a look: $list, which holds the tabs tab() builds; end() it after them. */
 final class TabsParts
 {
     /** @param int $selected the app's, which a choice changes */

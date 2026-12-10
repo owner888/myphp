@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Svg;
 
 /**
- * Polylines, as mygo's internal/svg polys: polyline i is the points from
+ * Polylines, as the reference implementation's internal/svg polys: polyline i is the points from
  * $starts[i] to $starts[i+1] in $pts (x, y, x, y…), the last up to the
  * end; $closed[i] says whether it is closed. $begin is where the polyline
  * being built begins, while $building.

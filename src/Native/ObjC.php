@@ -276,7 +276,7 @@ final class ObjC
 
     /**
      * The text of what an API hands in as a value, which may not be an
-     * NSString (mygo's stringOf): an NSAttributedString's string, an
+     * NSString: an NSAttributedString's string, an
      * NSNumber's stringValue (an AXValue set to a number), "" for anything
      * else; phpStr sends UTF8String, which those do not implement.
      */

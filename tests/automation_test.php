@@ -1,5 +1,5 @@
 <?php
-// The automation plugin (mygo's plugins/automation protocol_test.go): the
+// The automation plugin: the
 // protocol against a fake app, the names of roles, states and actions,
 // the socket's mode, its answers in order, a request that waits holding
 // its connection's alone, stale and taken paths; and the runtime's side,

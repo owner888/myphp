@@ -7,7 +7,7 @@ use FFI;
 use MyPHP\{App, NetworkStatus};
 
 /**
- * The app's one path monitor of Network.framework (mygo's darwin
+ * The app's one path monitor of Network.framework (the reference implementation's darwin
  * network.go), started by the first status or watch. Its handler runs on
  * the main queue, which the run loop drains, as PHP runs on the main
  * thread only; status() turns the run loop until the first path comes.

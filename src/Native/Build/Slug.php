@@ -7,7 +7,7 @@ use RuntimeException;
 
 /**
  * The slug that names an app's files where a name must be plain ASCII
- * (mygo's slug.go): the update archives and deltas, a web project's
+ *: the update archives and deltas, a web project's
  * package. Chinese characters take their most common Mandarin reading,
  * each its own word, as yun-yin-le of 云音乐 (Japanese kanji too), from
  * pinyin.bin, which scripts/gen-pinyin.php writes from Unicode's Unihan;
@@ -43,7 +43,7 @@ final class Slug
     private const HANGUL_FINALS = ',k,k,k,n,n,n,t,l,k,m,l,l,l,p,l,m,p,p,t,t,ng,t,t,k,t,p,t';
     private const HANGUL_FINALS_LINKED = ',g,kk,ks,n,nj,n,d,r,lg,lm,lb,ls,lt,lp,r,m,b,ps,s,ss,ng,j,ch,k,t,p,';
 
-    /** The slug of config $c: its slug, or else its name as of() makes it (mygo's Config.slug). @param array<string, mixed> $c */
+    /** The slug of config $c: its slug, or else its name as of() makes it. @param array<string, mixed> $c */
     public static function ofConfig(array $c): string
     {
         $slug = (string)($c['slug'] ?? '');
@@ -52,7 +52,7 @@ final class Slug
 
     /**
      * $s as a slug, lower-case letters and digits with single hyphens
-     * between words, or "app" without any (mygo's slugify).
+     * between words, or "app" without any.
      */
     public static function of(string $s): string
     {

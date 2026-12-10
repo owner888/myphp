@@ -632,7 +632,7 @@ $m = $seen['mask'] ?? [];
 same([17.0, 17.0, 17.0], [$m[4] ?? null, $m[5] ?? null, -1.0 - ($m[6] ?? 0)], 'the circle\'s mask rounds 17, half its 34');
 
 // The caret blinks for as long as frames come, after it has rested 30 s too (chat-glow's orb animating under it), and
-// stops on: rested and off, it asks for one frame more; rested and on, for none (mygo's, and the Mac's).
+// stops on: rested and off, it asks for one frame more; rested and on, for none (the reference implementation's, and the Mac's).
 $blinkStart = new \ReflectionProperty(\MyPHP\UI\Runtime::class, 'blinkStart');
 $blinkSeen = new \ReflectionProperty(\MyPHP\UI\Runtime::class, 'blinkSeen');
 $h = new Headless(fn(Context $c) => null, 100, 100);

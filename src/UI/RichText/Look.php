@@ -7,7 +7,7 @@ use Closure;
 use MyPHP\UI\Span;
 
 /**
- * How the text of an editor looks (mygo's richtext look): its font and the
+ * How the text of an editor looks: its font and the
  * theme's colors, set as it builds.
  *
  * @internal

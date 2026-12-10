@@ -1,5 +1,5 @@
 <?php
-// Poses and content transitions (mygo's pose_test.go and content_test.go): a
+// Poses and content transitions: a
 // node moved, scaled, turned and faded after its transform, the pointer
 // following it; a text's characters rolling or fading as it changes, an
 // icon replaced shrinking away as the new grows in.

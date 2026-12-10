@@ -1,5 +1,5 @@
 <?php
-// Themes (mygo's theme_test.go TestSpacingScalesWidgets, TestParseHex,
+// Themes (the reference implementation's theme_test.go TestSpacingScalesWidgets, TestParseHex,
 // TestInverseColors, TestInverseFillsTooltipsAndToasts): widgets sized in
 // the theme's spacing, 0 the default's; colors written in hex; tooltips
 // and toasts in the theme turned over, or in its inverse colors.
@@ -68,7 +68,7 @@ same([true, true], $fills($th), 'a dark theme fills a tooltip and a toast with i
 $th = Theme::dark(); $th->inverse = 0x3a3a40; $th->inverseText = 0xf2f2f7;
 same([true, true], $fills($th), 'or with its inverse');
 
-// The theme follows the desktop's accent (mygo's preferences_test.go TestThemeFollowsTheAccent): its shades, the focus ring and the selection of it, text on it white, or dark on a light accent; in dark mode too.
+// The theme follows the desktop's accent: its shades, the focus ring and the selection of it, text on it white, or dark on a light accent; in dark mode too.
 $pink = 0xdb2777;
 $t = Theme::light()->follow(new \MyPHP\UI\Preferences(accent: $pink));
 check($t->accent === $pink && $t->accentText === 0xffffff && $t->accentHover !== $pink, 'pink: the accent, white text, a hover shade');

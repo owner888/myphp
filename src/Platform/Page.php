@@ -6,9 +6,9 @@ namespace MyPHP\Platform;
 use Closure;
 
 /**
- * The web page of a window or of a web view of native UI (mygo's
+ * The web page of a window or of a web view of native UI (the reference implementation's
  * platform.Page): WKWebView on macOS. The core page (\MyPHP\Page) sets its
- * handlers as public closures, where mygo has a WindowHandler: onNavigate,
+ * handlers as public closures, where the reference implementation has a WindowHandler: onNavigate,
  * onCommit, onFinish, onFail, onGone, onTitle, onChange, onOpen,
  * onClosedByPage, onPanel, onContextMenu, onPermission, onDownload,
  * onDownloadDone, onScheme, onSchemeDownload, onAuth, onCertificate; and

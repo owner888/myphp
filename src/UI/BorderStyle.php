@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** Whether a border is solid or dashed (mygo's BorderStyle: BorderSolid, BorderDashed). */
+/** Whether a border is solid or dashed (the reference implementation's BorderStyle: BorderSolid, BorderDashed). */
 enum BorderStyle
 {
     case Solid;

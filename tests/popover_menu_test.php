@@ -1,5 +1,5 @@
 <?php
-// Menus drawn in the window (mygo's popovermenu_test.go, 34c735c, d728256
+// Menus drawn in the window (the reference implementation's popovermenu_test.go, 34c735c, d728256
 // and 85fd4bb): a context menu opening at the pointer, flipping at the
 // window's edges and right to left; the keys, type-ahead and submenus;
 // choosing by click and by key; Escape, Tab and presses outside closing,

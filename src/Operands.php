@@ -6,7 +6,7 @@ namespace MyPHP;
 use InvalidArgumentException;
 
 /**
- * The operands of a number that the plural rules of CLDR read (mygo's
+ * The operands of a number that the plural rules of CLDR read (the reference implementation's
  * i18n.Operands; Unicode Technical Standard #35, Part 3, Plural Operand
  * Meanings), of its absolute value as it is written: 1.50 has two visible
  * fraction digits that 1.5 does not have, and in some languages another
@@ -35,7 +35,7 @@ final class Operands
     ) {}
 
     /**
-     * The operands of $n (mygo's NewOperands): an int, a float as PHP
+     * The operands of $n: an int, a float as PHP
      * writes it in the fewest digits (1.5, never 1.50), a string of a
      * decimal number, which keeps the fraction digits it writes ("1.50",
      * "-3", "1.2c6" or "1.2e6" in CLDR's compact notation), or Operands.
@@ -83,7 +83,7 @@ final class Operands
         return $sign . (str_contains($out, '.') ? rtrim(rtrim($out, '0'), '.') : $out);
     }
 
-    /** Reads a decimal number: an optional sign, digits, an optional fraction, and an optional exponent of compact notation (mygo's parseOperands). */
+    /** Reads a decimal number: an optional sign, digits, an optional fraction, and an optional exponent of compact notation. */
     private static function parse(string $s): self
     {
         $num = trim($s);
@@ -112,7 +112,7 @@ final class Operands
         return new self(self::value($int), strlen($frac), strlen($trimmed), self::value($frac), self::value($trimmed), $exp);
     }
 
-    /** The value of decimal digits, or of their last 18 plus 10^18 when they have more significant ones (mygo's digitsValue). */
+    /** The value of decimal digits, or of their last 18 plus 10^18 when they have more significant ones. */
     private static function value(string $d): int
     {
         $d = ltrim($d, '0');

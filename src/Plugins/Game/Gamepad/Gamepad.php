@@ -6,7 +6,7 @@ namespace MyPHP\Plugins\Game\Gamepad;
 use Closure;
 
 /**
- * Game controllers (mygo's plugins/game/gamepad): their buttons, triggers
+ * Game controllers: their buttons, triggers
  * and sticks in the standard layout of an Xbox controller, which the W3C's
  * Gamepad API and SDL's game controller database name, whatever pad it is:
  *

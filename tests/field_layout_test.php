@@ -1,5 +1,5 @@
 <?php
-// A text area's lines, wrapped a paragraph at a time as mygo's area lays
+// A text area's lines, wrapped a paragraph at a time as the reference implementation's area lays
 // out only those in view: a long document counts a line a paragraph
 // until one is asked for, a wrapped paragraph moves those after it down,
 // lines and bytes map to each other through the paragraphs, a text area
@@ -71,7 +71,7 @@ same(\MyPHP\UI\Font::MONO, $mono->style, 'the text area in the fixed-pitch font'
 same(\MyPHP\UI\Font::MONO, $mono->lastLayout()?->style, 'and wrapped in it');
 same(\MyPHP\UI\Font::BOLD, $boldField->style, 'the input bold');
 
-// A row stretching its children across makes a primary button, 2 points shorter than a field without a border, as high as the field (mygo's AlignItems(Stretch): a button's height is its content's, not its own); one given a height keeps it.
+// A row stretching its children across makes a primary button, 2 points shorter than a field without a border, as high as the field (the reference implementation's AlignItems(Stretch): a button's height is its content's, not its own); one given a height keeps it.
 $name = new TextState('');
 $h = new Headless(function (Context $c) use ($name): void {
     $c->row(gap: 8)->alignItems(Node::STRETCH);

@@ -1,5 +1,5 @@
 <?php
-// Tables (mygo's table_test.go TestTableSort, TestTableResize,
+// Tables (the reference implementation's table_test.go TestTableSort, TestTableResize,
 // TestTableReorder, TestTableReorderFar, TestTableScrollsSideways,
 // TestTableSortBy, TestTableSortFollowsSortBy, TestTableHeaderMenu,
 // TestTableHeaderMenuPastTheColumns, and
@@ -12,7 +12,7 @@ namespace MyPHP\Tests;
 
 use MyPHP\UI\{Context, Key, ListState, Node, Role, Selection, SortOrder, TableColumn, Theme};
 
-/** A table of files, name, kind and size, as mygo's tableView. @param list<TableColumn> $cols @param list<string> $names */
+/** A table of files, name, kind and size, as the reference implementation's tableView. @param list<TableColumn> $cols @param list<string> $names */
 function tableView(ListState $s, array $cols, array $names, int $w = 500, int $h = 300): Headless
 {
     return new Headless(function (Context $c) use ($s, $cols, $names): void {
@@ -235,7 +235,7 @@ check($name[0] > $size[0] && $name[0] >= 300, "right to left, Name at {$name[0]}
 dragAlong($h, 301, 10, [281]);
 same(120.0, $s->columns->width($cols[0]), "dragging Name's edge 20 to the left widens it");
 
-// Rows of a table rounded (mygo's TestTableRoundRows): square by default; with roundRows the chosen row, rows chosen together one block rounded at its ends, and the rows of a table that does not choose.
+// Rows of a table rounded: square by default; with roundRows the chosen row, rows chosen together one block rounded at its ends, and the rows of a table that does not choose.
 $rr = ['a.txt', 'b.txt', 'c.txt'];
 $roundCols = [new TableColumn('Name'), new TableColumn('Kind', 100), new TableColumn('Size', 80, align: Node::END)];
 $corners = function (ListState $s, int $row) use ($rr, $roundCols): array {
@@ -261,7 +261,7 @@ same([0.0, 0.0, $r, $r], $corners($s, 1), 'the second: its bottom');
 $s = new ListState; $s->roundRows = true;
 same([$r, $r, $r, $r], $corners($s, 0), 'a row of a table that does not choose, with roundRows');
 
-// The name of the chosen row, clicked once a double click is out of the question, edits; the focus leaving keeps what was typed; a double click opens, not edits (mygo's TestEditableTextInTable).
+// The name of the chosen row, clicked once a double click is out of the question, edits; the focus leaving keeps what was typed; a double click opens, not edits.
 $names = ['notes.txt', 'beach.jpeg', 'README']; $now = 0; $opened = -1;
 $ts = new ListState; $ts->selected = -1;
 $h = poseTester(function (Context $c) use ($ts, &$names, &$opened): void {
@@ -288,7 +288,7 @@ $now += 600_000_000; $h->frame(1); $h->frame(1);
 $h->type('x');
 check($opened === 0 && $names[0] === 'notes.txt', "a double click opens, and does not edit: opened $opened, {$names[0]}");
 
-// An editable text alone: a double click edits it, Tab keeps it; Enter on it edits, Enter keeps (mygo's TestEditableText).
+// An editable text alone: a double click edits it, Tab keeps it; Enter on it edits, Enter keeps.
 $title = 'Untitled.md'; $changes = 0;
 $h = new Headless(function (Context $c) use (&$title, &$changes): void {
     $c->column(0, 8);
@@ -305,7 +305,7 @@ $h->clickText('Notes.md'); $h->enter();
 $h->input->focus?->selectAll(); $h->type('Plan'); $h->enter();
 check($title === 'Plan' && in_array('Plan', $h->texts($h->focused()), true), "after Enter: $title, focused");
 
-// A last column sharing the room left has no edge at the table's end (mygo's 976f17c); one with a width keeps its edge.
+// A last column sharing the room left has no edge at the table's end; one with a width keeps its edge.
 $edgeOf = fn(Node $head): bool => array_filter($head->kids, fn(Node $k) => $k->cursor === \MyPHP\UI\Cursor::ResizeEW) !== [];
 $h = tableView(new ListState(), [new TableColumn('Name', 120), new TableColumn('Kind')], ['a', 'b']);
 $h->frame();

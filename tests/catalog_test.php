@@ -1,5 +1,5 @@
 <?php
-// Catalogs of messages (mygo's catalog_test.go and languages_test.go): the
+// Catalogs of messages: the
 // languages of a catalog's files, the message a locale gets along parents
 // and matches, the pseudo locales, a library's catalog and the keys of the
 // app's that change it, translations added, the registered languages.
@@ -70,7 +70,7 @@ try { I18n::register($lib); check(false, 'a library registered'); } catch (\Inva
 Catalog::resetRegistry();
 
 $ex = new Catalog($files(['en.json' => '{"files": "{n, plural, =0 {No files} one {# file} other {# files}}"}', 'de.json' => '{"files": "{n, plural, =0 {Keine Dateien} one {# Datei} other {# Dateien}}"}']), 'en');
-same(['1 file', 'Keine Dateien', '[3 ƒîļéš one]'], [$ex->format('en', 'files', ['n' => 1]), $ex->format('de-AT', 'files', ['n' => 0]), $ex->format('en-XA', 'files', ['n' => 3])], 'mygo\'s example');
+same(['1 file', 'Keine Dateien', '[3 ƒîļéš one]'], [$ex->format('en', 'files', ['n' => 1]), $ex->format('de-AT', 'files', ['n' => 0]), $ex->format('en-XA', 'files', ['n' => 3])], 'the reference implementation\'s example');
 
 // Translations added from elsewhere.
 $c = Catalog::library($files(['en.json' => '{"undo": "Undo", "redo": "Redo"}']), 'en', 'lib');

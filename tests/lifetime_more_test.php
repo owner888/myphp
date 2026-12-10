@@ -1,5 +1,5 @@
 <?php
-// More of mygo's lifetime_test.go, layout_grow_test.go and locale_test.go
+// More of the reference implementation's lifetime_test.go, layout_grow_test.go and locale_test.go
 // (TestListStateFocusDuringRowBuild, TestListStateInputRequiresItsActiveContext,
 // TestGrowInColumnOfContentHeight, TestLang): a list's state asked while
 // its rows build, for a list, a table and an outline; asked where it was

@@ -1,5 +1,5 @@
 <?php
-// The rich text editor (mygo's ui/richtext editor_test.go, theme_test.go
+// The rich text editor (the reference implementation's ui/richtext editor_test.go, theme_test.go
 // and the editor's tests of codec_test.go and markdown_parse_test.go):
 // typing, formats, undo, lists, headings, Markdown shortcuts, input
 // methods, the pointer, the theme, copy and paste.
@@ -372,7 +372,7 @@ foreach ([Format::HTML, Format::MARKDOWN] as $fmt) {
     same(dump($want), dump($doc->text()), "pasted from $fmt");
 }
 
-// Assistive technology selects characters of the editor's text (mygo's InputSelect).
+// Assistive technology selects characters of the editor's text.
 $doc = new Document(Text::new('hello world'));
 $h = richTester($doc);
 $h->input->push(['accessOn']); $h->frame();
@@ -382,7 +382,7 @@ check($ed !== null && $ed->value === 'hello world', 'the editor reads its text t
 $h->input->push(['access', $ed->id, \MyPHP\UI\AccessNode::SELECT_TEXT, '', 6, 11]); $h->frame();
 same([6, 11], $doc->selection(), 'assistive technology selects "world"');
 
-// The scroll bar's thumb shows while the pointer is over the editor, as a scroll container's does, and not otherwise (mygo's TestScrollbarOnHover).
+// The scroll bar's thumb shows while the pointer is over the editor, as a scroll container's does, and not otherwise.
 $doc = new Document(Text::new(str_repeat("line\n", 200)));
 $h = new Headless(function (Context $c) use ($doc) { RichText::editor($c, $doc)->fill(); }, 500, 400);
 $h->paints = true;

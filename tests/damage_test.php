@@ -1,5 +1,5 @@
 <?php
-// What changed from one frame to the next (Native\FrameDamage, mygo's
+// What changed from one frame to the next (Native\FrameDamage, the reference implementation's
 // scene.Differ and gpu.Ages): the boxes of the quads that differ, where
 // they drew and draw now, in pixels; nothing for a frame the same as the
 // last; everything when it cannot tell; and for each drawable of the swap
@@ -57,7 +57,7 @@ foreach ([3, 4, 5] as $id) { $a->take($id, [], $forget); }
 same([2], $gone, 'past four drawables, the one drawn least recently let go');
 same(false, $a->has(2), 'no longer tracked');
 
-if (PHP_OS_FAMILY === 'Darwin') { // on the GPU: a frame drawn in part over the last is the frame drawn whole (mygo's TestPartialFramesMatchWhole)
+if (PHP_OS_FAMILY === 'Darwin') { // on the GPU: a frame drawn in part over the last is the frame drawn whole
     \MyPHP\Native\ObjC::boot(['Foundation', 'AppKit']);
     $metal = new \MyPHP\Native\Metal(1024);
     $get = fn(string $p) => (new \ReflectionProperty($metal, $p))->getValue($metal);

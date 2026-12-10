@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Native;
 
 /**
- * The SchemeTask of a WKURLSchemeTask (mygo's darwin schemeTask): kept
+ * The SchemeTask of a WKURLSchemeTask: kept
  * retained until it finishes, fails or WebKit stops it, after which it
  * must not be touched.
  *

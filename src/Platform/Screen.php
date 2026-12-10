@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform;
 
-/** The monitors (mygo's platform.Screen). */
+/** The monitors. */
 interface Screen
 {
     /** @return list<\MyPHP\Display> the primary one first */

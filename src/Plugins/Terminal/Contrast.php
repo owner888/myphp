@@ -8,7 +8,7 @@ use MyPHP\UI\Theme as UITheme;
 /**
  * The least contrast of a terminal's text with its background
  * (Options::$minimumContrast), as Ghostty's minimum-contrast, by WCAG's
- * reckoning (mygo's contrasted, luminance and contrast).
+ * reckoning (the reference implementation's contrasted, luminance and contrast).
  *
  * @internal
  */

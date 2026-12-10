@@ -11,7 +11,7 @@ use MyPHP\Platform;
 /**
  * A web view in a window of native UI: its page's controller in a child
  * window of the window's, placed and clipped where the content puts it,
- * above what Direct3D draws (the window clips its children). mygo's are
+ * above what Direct3D draws (the window clips its children). the reference implementation's are
  * composition controllers in DirectComposition's visual tree, under
  * native UI's holes; a child window shows above the content that would
  * cover it (upstream-deviations.md).

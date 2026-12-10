@@ -7,7 +7,7 @@ use MyPHP\App;
 use RuntimeException;
 
 /**
- * Content rules in WebKit (mygo's darwin content_rules.go): the default
+ * Content rules in WebKit: the default
  * WKContentRuleListStore, which keeps compiled lists in the app's
  * container across launches under an identifier of the id and a hash of
  * the rules (MyPHP\ContentRules::identifier); a page's content controller

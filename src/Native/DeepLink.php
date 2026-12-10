@@ -7,7 +7,7 @@ use MyPHP\App;
 use RuntimeException;
 
 /**
- * Deep links and file associations (mygo's deeplink.go): URLs of the
+ * Deep links and file associations: URLs of the
  * schemes the app handles reach App::onOpenURL, files of the types it
  * opens App::onOpenFile. macOS hands them to the bundle that declares
  * them (myphp.json's "urlSchemes" and "fileAssociations", which `myphp

@@ -11,7 +11,7 @@ use MyPHP\UI\Shader\{Code, Shader};
 use RuntimeException;
 
 /**
- * The OpenGL renderer (mygo's gpu/gl), as Metal.php is the Metal one: a
+ * The OpenGL renderer, as Metal.php is the Metal one: a
  * frame's DisplayList drawn with one instanced draw of the quads, split
  * where a quad reads the backdrop (glass, blurs), whose pixels so far are
  * copied and blurred at half size first. GLSL 3.30 core, through libepoxy,

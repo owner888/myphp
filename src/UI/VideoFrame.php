@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** A picture of a video and how long it shows (mygo's VideoFrame). */
+/** A picture of a video and how long it shows. */
 final class VideoFrame
 {
     public function __construct(

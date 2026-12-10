@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Markdown\Parser;
 
 /**
- * Markdown parsed (mygo's parser.Document), which takes text appended to
+ * Markdown parsed, which takes text appended to
  * it, or edits, and parses only what they change. CommonMark 0.31.2 with
  * the Extensions given; offsets are bytes of the source.
  */
@@ -192,7 +192,7 @@ final class Document
         }
     }
 
-    // Parsing again (mygo's block.go, the Document's side).
+    // Parsing again (the reference implementation's block.go, the Document's side).
 
     /** Parses the source again from the restart point. */
     private function parseTail(): void
@@ -579,7 +579,7 @@ final class Document
         return [$b->text, $b->textS];
     }
 
-    /** The map of block $i's content to the source (mygo's sourceMap), valid until the block changes. */
+    /** The map of block $i's content to the source, valid until the block changes. */
     public function sourceMap(int $i): SourceMap
     {
         $b = $this->blocks[$i];
@@ -664,7 +664,7 @@ final class Document
         return $b->inl;
     }
 
-    /** $s normalized as CommonMark matches link references and footnotes: whitespace collapsed and case folded (mygo's NormalizeLabel). */
+    /** $s normalized as CommonMark matches link references and footnotes: whitespace collapsed and case folded. */
     public static function normalizeLabel(string $s): string
     {
         $b = ''; $space = false;

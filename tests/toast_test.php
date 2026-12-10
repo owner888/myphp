@@ -1,5 +1,5 @@
 <?php
-// Toasts (mygo's toast_test.go TestToastViewportBase, TestToastManager,
+// Toasts (the reference implementation's toast_test.go TestToastViewportBase, TestToastManager,
 // TestToastAfterDialog, TestToastDescription, TestToastExits): a look of the app's own,
 // the newest three, a toast changed in place by its id, its time that
 // stops under the pointer and with the window in the background, Escape
@@ -130,7 +130,7 @@ $h->frame();
 check($h->byText('Upload failed') !== null && $h->byText('The server is not reachable.') !== null, 'the title and the description');
 same(['Upload failed', 'The server is not reachable.'], $h->told, 'both read out');
 
-// The last toast goes with its exit transition (mygo's TestToastExits): its copy stays in the viewport until the transition is over.
+// The last toast goes with its exit transition: its copy stays in the viewport until the transition is over.
 $now = 0; $ctx = null; $viewport = null;
 $h = poseTester(function (Context $c) use (&$ctx, &$viewport): void {
     $ctx = $c;

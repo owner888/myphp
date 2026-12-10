@@ -7,13 +7,13 @@ use MyPHP\UI\Editor\{Languages, Tokenizer};
 use MyPHP\UI\ScrollState;
 
 /**
- * What a view keeps of a code block (mygo's codeState): the tokens of its
+ * What a view keeps of a code block: the tokens of its
  * lines and the spans of its chunks of lines, to highlight only what
  * changed; when it was copied; its sideways scroll.
  */
 final class CodeState
 {
-    /** Lines laid out as one text, so that a block growing as it streams lays out only its last chunk anew (mygo's chunkLines). */
+    /** Lines laid out as one text, so that a block growing as it streams lays out only its last chunk anew. */
     public const CHUNK_LINES = 32;
 
     public ?Tokenizer $tok = null;

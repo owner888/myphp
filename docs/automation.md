@@ -1,7 +1,7 @@
 # Automation
 
-The automation plugin (`src/Plugins/Automation`, mygo's
-`plugins/automation`) lets another process drive a running app: an
+The automation plugin (`src/Plugins/Automation`) lets another process
+drive a running app: an
 end-to-end test runner or an agent lists its windows, reads what their
 native UI shows as elements, acts on them, sends pointer, wheel, key and
 text input, chooses items of the application menu, evaluates scripts in
@@ -210,7 +210,7 @@ open one with a right click through `input`.
 Resizes the window so that its content is `width` × `height` points, as
 `Window::setContentSize` does, and answers at once: the window takes the
 size as the system gives it, which `windows` then reports; wait with
-`idle` for the frame at that size. mygo's protocol has no such request.
+`idle` for the frame at that size.
 
 ### capture
 

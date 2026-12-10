@@ -7,7 +7,7 @@ use FFI;
 use FFI\CData;
 
 /**
- * Encodes keys as the terminal's modes ask (mygo's vt.KeyEncoder): legacy
+ * Encodes keys as the terminal's modes ask: legacy
  * sequences, xterm's modifyOtherKeys or the Kitty keyboard protocol; and
  * focus reports and pastes.
  *

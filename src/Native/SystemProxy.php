@@ -7,7 +7,7 @@ use FFI;
 use FFI\CData;
 
 /**
- * The system's proxy for a URL, as Safari asks CFNetwork (mygo's netproxy
+ * The system's proxy for a URL, as Safari asks CFNetwork (the reference implementation's netproxy
  * system_darwin.go): CFNetworkCopyProxiesForURL applies the settings of
  * System Settings > Network > Proxies to the URL, with their exceptions,
  * and names the setup script (PAC file) to run when there is one, which

@@ -7,7 +7,7 @@ use Closure;
 
 /**
  * What a terminal asks of its embedder while it processes output, all
- * optional (mygo's vt.Effects). They run during Terminal::write(), which
+ * optional. They run during Terminal::write(), which
  * they must not call.
  *
  * @internal

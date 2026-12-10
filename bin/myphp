@@ -1,6 +1,6 @@
 #!/usr/bin/env php
 <?php
-// The MyPHP command line, as mygo's: create a project, run it while
+// The MyPHP command line: create a project, run it while
 // developing, build its app. Pure PHP, no dependencies. `myphp help` lists
 // the commands, `myphp <command> -h` the flags of one.
 declare(strict_types=1);
@@ -63,7 +63,7 @@ function fail(string $msg): never
     throw new Failure($msg);
 }
 
-/** Prints a step done or a note, as mygo's logf. */
+/** Prints a step done or a note, as the reference implementation's logf. */
 function logf(string $msg): void
 {
     echo "myphp: $msg\n";
@@ -197,13 +197,13 @@ function quiet(array $cmd, ?string $cwd = null): int
     return $code;
 }
 
-/** Prints a warning, as mygo's warnf. */
+/** Prints a warning, as the reference implementation's warnf. */
 function warnf(string $msg): void
 {
     fwrite(STDERR, "myphp: warning: $msg\n");
 }
 
-/** The value of the flag -$name or --$name ("-name v", "-name=v"), taken out of $args, or $default (Go's flag package, which mygo's commands use). */
+/** The value of the flag -$name or --$name ("-name v", "-name=v"), taken out of $args, or $default (Go's flag package, which the reference implementation's commands use). */
 function option(array &$args, string $name, ?string $default = null): ?string
 {
     foreach ($args as $i => $a) {
@@ -245,7 +245,7 @@ function help(array $args, string $usage): void
     }
 }
 
-/** $s, or $or when it is empty: never ?: on a string that may be "0" (mygo's or). */
+/** $s, or $or when it is empty: never ?: on a string that may be "0". */
 function orElse(string $s, string $or): string
 {
     return $s === '' ? $or : $s;
@@ -285,7 +285,7 @@ function readConfig(string $dir): array
 
 /**
  * The project of the directory in $args and its configuration, myphp.json,
- * with mygo's defaults and checks (mygo's loadConfig): every field is
+ * with the reference implementation's defaults and checks: every field is
  * optional. name (default: the directory's), identifier (com.myphp.<name>),
  * slug (lower-case letters, digits and hyphens: the name of the update
  * archives, default the name's, Native\Build\Slug), version (0.1.0), copyright, icon (a square PNG, default
@@ -299,11 +299,11 @@ function readConfig(string $dir): array
  * ({"keychainProfile": …, "keychain": …}); ios: teamId, signingIdentity and
  * provisioningProfile, how an iPhone's build is signed (iosSigning: each found
  * by the others and the app's identifier when not set, as Xcode's automatic
- * signing finds them); linux (mygo's): maintainer
+ * signing finds them); linux: maintainer
  * (package.json's author, else the name), comment, categories, depends,
  * webview (a bool, else whether the app shows pages, Linux::usesPages) and
  * command (a name or a list of them, kept as a list); windows
- * (mygo's, Native\Build\Windows::config): displayName, installDirName,
+ * (the reference implementation's, Native\Build\Windows::config): displayName, installDirName,
  * publisher, certificate, signCommand, timestampUrl, installerInclude.
  *
  * @return array{dir: string, config: array}
@@ -323,7 +323,7 @@ function project(array $args): array
         is_array($c) && ($c === [] || !array_is_list($c)) || fail("$name is not an object");
     }
     $c['projectDir'] = $dir;
-    $c['configFile'] = $name; // for messages, as mygo's configName
+    $c['configFile'] = $name; // for messages, as the reference implementation's configName
     $bad = fn(string $msg): never => fail("$name: $msg");
     // The MyPHP the project needs at least, as a Flutter project's environment: "myphp": "1.205.4" (">=1.205.4" and "^1.205.4" say the same).
     if (($needs = $c['myphp'] ?? null) !== null) {
@@ -425,7 +425,7 @@ function project(array $args): array
     return ['dir' => $dir, 'config' => $c];
 }
 
-/** The author of the project's package.json, "Name <email>", or '' (mygo's packageAuthor). */
+/** The author of the project's package.json, "Name <email>", or ''. */
 function packageAuthor(string $dir): string
 {
     $data = @file_get_contents("$dir/package.json");
@@ -579,10 +579,10 @@ Flags:
   -skip-dev-command   do not run devCommand
 TXT;
 
-/** The exit code of an app that App::relaunch() asks myphp dev to start again (mygo's devRelaunchCode). */
+/** The exit code of an app that App::relaunch() asks myphp dev to start again. */
 const DEV_RELAUNCH_CODE = 75;
 
-/** The development app: "<name> Dev" with the identifier "<identifier>.dev", so that its data, preferences and single instance lock stay apart from the production app's (mygo's devConfig). */
+/** The development app: "<name> Dev" with the identifier "<identifier>.dev", so that its data, preferences and single instance lock stay apart from the production app's. */
 function devConfig(array $c): array
 {
     $c['name'] .= ' Dev';
@@ -591,7 +591,7 @@ function devConfig(array $c): array
     return $c;
 }
 
-/** $paths that changed, for the line of a build (mygo's changeSummary). @param list<string> $paths */
+/** $paths that changed, for the line of a build. @param list<string> $paths */
 /**
  * Turns the terminal to single keys, as Flutter's run does: a key is read as it is pressed (pressedKey()), not echoed, with
  * no Enter after it; the terminal is set back as it was when myphp ends, by Ctrl+C too. False, and the terminal left
@@ -638,7 +638,7 @@ function changeSummary(string $root, array $paths): string
 
 /**
  * What a development build is made of, by path: its modification time and
- * size, polled for changes (mygo's listBuildInputs and watcher): the
+ * size, polled for changes: the
  * project's PHP files and the framework's, myphp.json, the icon, the
  * entitlements, the resources and the catalogs of messages; not the
  * accessors and the client written from them, the output, the hidden
@@ -702,7 +702,7 @@ function devInputs(string $dir, array $c): array
 }
 
 /**
- * A development session (mygo's devSession): it builds the development
+ * A development session: it builds the development
  * app in .myphp/dev/<os>-<arch>, launches it with MYPHP_DEV=1 and its
  * environment, and builds and launches it again as what it is made of
  * changes.
@@ -1266,7 +1266,7 @@ function build(array $args): void
     }
 }
 
-/** What a build made, by directory, with sizes (mygo's buildSummary). @param list<string> $artifacts */
+/** What a build made, by directory, with sizes. @param list<string> $artifacts */
 function buildSummary(string $dir, array $c, array $artifacts, float $took): string
 {
     $s = "\n  ✓ Built {$c['name']} {$c['version']} in " . ($took < 60 ? sprintf('%.1fs', $took) : sprintf('%dm%02ds', intdiv((int)$took, 60), (int)$took % 60)) . "\n";
@@ -1298,7 +1298,7 @@ function bytesOf(string $path): int
     return $n;
 }
 
-/** A number of bytes for messages (mygo's formatSize). */
+/** A number of bytes for messages. */
 function formatSize(int $n): string
 {
     return $n < 1 << 20 ? sprintf('%d KB', ($n + (1 << 10) - 1) >> 10) : sprintf('%.1f MB', $n / (1 << 20));
@@ -1350,7 +1350,7 @@ function buildIOS(string $dir, array $c, string $arch, array $opts): array
 
 /**
  * Builds and packages the app for darwin/$arch into <out>/darwin-$arch and
- * returns the artifacts (mygo's buildPlatform). Everything is prepared in a
+ * returns the artifacts. Everything is prepared in a
  * staging directory that then replaces the platform directory, so a failed
  * build keeps the previous one and nothing stale remains.
  *
@@ -1387,7 +1387,7 @@ function buildPlatform(string $dir, array $c, string $arch, array $opts): array
         if (!$opts['debug']) {
             AppImage::optimizeTree("$contents/Resources/app", "$contents/Resources/app/myphp/src", 'darwin');
         }
-        // The frontend, served at myphp://localhost/ (mygo's embedded frontendDist).
+        // The frontend, served at myphp://localhost/.
         if (($c['frontendDist'] ?? '') !== '') {
             copyTree(path($dir, $c['frontendDist']), "$contents/Resources/frontend", ['.DS_Store']);
         }
@@ -1450,7 +1450,7 @@ function buildPlatform(string $dir, array $c, string $arch, array $opts): array
 
 /**
  * Builds and packages the app for linux/$arch into <out>/linux-$arch and
- * returns the artifacts (mygo's buildPlatform for linux): the app as it is
+ * returns the artifacts: the app as it is
  * installed, the launcher named after the slug with app/, frontend/,
  * info.json (Linux::info), the desktop entry, the icon, the MIME package
  * and the resources next to it, in a staging directory that replaces the
@@ -1499,7 +1499,7 @@ function buildLinux(string $dir, array $c, string $arch, array $opts): array
             buildLinuxMicroLauncher("$stage/$slug", "$stage/app", $c['entry'], $opts['micro']);
             removeTree("$stage/app"); // in the launcher now, as in the .app
         }
-        // The desktop entry, the icon and the MIME package (mygo's writeLinuxDesktop), which the packages install where desktops look for them.
+        // The desktop entry, the icon and the MIME package, which the packages install where desktops look for them.
         $info = Linux::info($c, $slug, !$opts['debug']) + (($c['icon'] ?? '') !== '' ? ['MyPHPIcon' => "$slug.png"] : []);
         file_put_contents("$stage/" . Linux::INFO, json_encode($info, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . PHP_EOL);
         $langs = linuxLanguages($dir, $c);
@@ -1529,7 +1529,7 @@ function buildLinux(string $dir, array $c, string $arch, array $opts): array
         $depends = Linux::debDepends($c['linux'], Linux::usesPages($c, $sources), Linux::usesTray($sources), Linux::usesSymbols($sources), $php);
         $artifacts[] = Deb::write($c, $stage, $slug, $arch, $installed, $depends, $icons, $langs);
         logf('Packaged ' . basename(end($artifacts)));
-        // The app's archive, which the PKGBUILD packages (mygo's writeArchive, without updates).
+        // The app's archive, which the PKGBUILD packages (the reference implementation's writeArchive, without updates).
         $archive = "$stage/$slug-{$c['version']}-linux-$arch.tar.gz";
         MyPHP\Native\Update\Archive::write($archive, $stage, $installed);
         $artifacts[] = $archive;
@@ -1814,7 +1814,7 @@ function appSources(string $dir, array $c): string
     return $sources;
 }
 
-/** The languages of the app's catalogs, the source first, with its name and description in each (myphp.appName, myphp.appDescription), for the desktop entry (mygo's languages). @return list<array{0: string, 1: string, 2: string}> */
+/** The languages of the app's catalogs, the source first, with its name and description in each (myphp.appName, myphp.appDescription), for the desktop entry. @return list<array{0: string, 1: string, 2: string}> */
 function linuxLanguages(string $dir, array $c): array
 {
     if (($i = i18nConfig($dir, $c)) === null) {
@@ -1881,7 +1881,7 @@ function buildLinuxMicroLauncher(string $out, string $appDir, string $entry, str
     chmod($out, 0755);
 }
 
-/** Moves $src to $dst, replacing what $dst held; the old one is renamed away before it is removed, so a running app keeps its files (mygo's replacePath). */
+/** Moves $src to $dst, replacing what $dst held; the old one is renamed away before it is removed, so a running app keeps its files. */
 function replacePath(string $src, string $dst): void
 {
     $old = '';
@@ -1911,7 +1911,7 @@ function hasCatalog(array $c): bool
 /**
  * macos.icon when it is an .icns, which the app gets in place of the one
  * rendered from icon, for an icon drawn per size (a closer crop at 16 and
- * 32 points, made with iconutil from an .iconset); null otherwise (mygo's
+ * 32 points, made with iconutil from an .iconset); null otherwise (the reference implementation's
  * bundleICNS). `myphp dev` still shows icon's.
  */
 function ownIcns(string $dir, array $c): ?string
@@ -1926,7 +1926,7 @@ function ownIcns(string $dir, array $c): ?string
     return $data;
 }
 
-/** The configured icon (a PNG) as .icns, or null without one (mygo's appIcon). */
+/** The configured icon (a PNG) as .icns, or null without one. */
 function appIcon(string $dir, array $c): ?string
 {
     if (($c['icon'] ?? '') === '') {
@@ -1943,7 +1943,7 @@ function appIcon(string $dir, array $c): ?string
 
 /**
  * The asset catalog of macos.icon and the .icns actool rendered from the
- * same icon, or nulls without one (mygo's appCatalog): an Assets.car as it
+ * same icon, or nulls without one: an Assets.car as it
  * is, or an Icon Composer .icon compiled with actool, which needs Xcode 26
  * or later; one that cannot be compiled leaves the app with its .icns.
  *
@@ -1984,11 +1984,11 @@ function appCatalog(string $dir, array $c): array
 
 /**
  * The native libraries that the plugins the app uses name in their
- * mygo-plugin.json (src/Plugins/<Name>/), the same file and builds as
- * mygo's, downloaded into the user's cache once, as resources: [file name,
+ * myphp-plugin.json (src/Plugins/<Name>/), the same file and builds as
+ * the reference implementation's, downloaded into the user's cache once, as resources: [file name,
  * path], and for a universal app the darwin-amd64 build's path, which
- * combine into one file (mygo's natives). A plugin is used when the app's
- * PHP files name its namespace (MyPHP\Plugins\<Name>), as mygo's are the
+ * combine into one file. A plugin is used when the app's
+ * PHP files name its namespace (MyPHP\Plugins\<Name>), as the reference implementation's are the
  * packages the app imports; MyPHP\Data uses the SQLite plugin's. $goos is the system the app is for: libdav1d
  * ships with macOS apps alone, as Linux has it from its packages.
  *
@@ -2065,10 +2065,8 @@ function phpFiles(string $dir, array $skip): array
 /**
  * The path of a native library in the user's cache, downloaded there with
  * curl first when it is missing and its SHA-256 checked:
- * ~/Library/Caches/mygo/natives/<sha256>/<name> (on Linux under
- * $XDG_CACHE_HOME, else ~/.cache), where mygo's CLI keeps it
- * and the plugins look too when they run outside a built app (mygo's
- * fetchNative).
+ * ~/Library/Caches/myphp/natives/<sha256>/<name> (on Linux under
+ * $XDG_CACHE_HOME, else ~/.cache), shared by the CLI and plugins outside built applications.
  *
  * @param array{name: string, url: string, sha256: string} $f
  */
@@ -2456,7 +2454,7 @@ function micro(array $args): void
 
 // ---- i18n ---------------------------------------------------------------
 // The catalogs of the app's messages, myphp.json's "i18n": {"dir":
-// "locales", "source": "en"} (mygo's i18n): `myphp i18n check` checks them,
+// "locales", "source": "en"}: `myphp i18n check` checks them,
 // and `myphp generate`, `dev` and `build` write their accessors, the class
 // <Dir>.php in the catalogs' directory (Locales::filesSelected(3), which the
 // app requires) and, with "bindings", the TypeScript module next to the
@@ -2485,7 +2483,7 @@ function loadCatalogs(array $i): array
     return MyPHP\Native\I18nGen::load($i['path'], $i['dir'], $i['source'], '', ['myphp' => $fw]);
 }
 
-/** Checks the catalogs (mygo i18n check): that their messages parse, that translations have the arguments of the source language's messages and the plural forms of their languages, and which messages they lack. Errors exit with status 1; warnings do not. */
+/** Checks the catalogs: that their messages parse, that translations have the arguments of the source language's messages and the plural forms of their languages, and which messages they lack. Errors exit with status 1; warnings do not. */
 function i18nCheck(array $args): void
 {
     help($args, "i18n check [dir]\n\nChecks the catalogs of the app's messages.");
@@ -2533,7 +2531,7 @@ function generateI18n(string $dir, array $c): void
 /**
  * The languages the app ships, its own first, then the others by tag, for
  * the bundle's localizations: [tag, its name of the app (myphp.appName),
- * or '' for the app's own], none without catalogs (mygo's readLanguages).
+ * or '' for the app's own], none without catalogs.
  *
  * @return list<array{string, string}>
  */
@@ -2614,7 +2612,7 @@ const PROFILE_AD_HOC = 'macos.provisioningProfile needs a signing identity, not 
  * Copies the app's provisioning profile (macos.provisioningProfile, a path
  * from $dir) to the bundle's Contents/embedded.provisionprofile before it is
  * signed, as restricted entitlements, such as Communication Notifications,
- * need one that authorizes them, Developer ID distribution included (mygo's
+ * need one that authorizes them, Developer ID distribution included (the reference implementation's
  * writeBundle and codesign). Ad-hoc signing cannot use one: $production is
  * a build, which names the configuration; dev, without -sign, is told to
  * leave the profile out of development builds.
@@ -2632,7 +2630,7 @@ function embedProfile(string $dir, array $m, string $contents, string $identity,
     chmod("$contents/embedded.provisionprofile", 0644);
 }
 
-/** The name of the localization folder of a tag in an app bundle, as Xcode names them: zh-Hans, zh-Hant or zh-HK for Chinese; the language with its script, else its region (sr-Latn, pt-BR) (mygo's lprojName). */
+/** The name of the localization folder of a tag in an app bundle, as Xcode names them: zh-Hans, zh-Hant or zh-HK for Chinese; the language with its script, else its region (sr-Latn, pt-BR). */
 function lprojName(string $tag): string
 {
     $parts = explode('-', $tag);
@@ -2647,7 +2645,7 @@ function lprojName(string $tag): string
     return $lang . ($script !== '' ? "-$script" : ($region !== '' ? "-$region" : ''));
 }
 
-/** The bundle's localizations: a folder per language the app ships, which make AppKit say its own texts in it and System Settings list it for the app, whose InfoPlist.strings names the app in it where its catalog does (myphp.appName), keeping an InfoPlist.strings the app's resources put there and the name it gives (mygo's 2e50d4d); and their Info.plist keys. @return array<string, mixed> */
+/** The bundle's localizations: a folder per language the app ships, which make AppKit say its own texts in it and System Settings list it for the app, whose InfoPlist.strings names the app in it where its catalog does (myphp.appName), keeping an InfoPlist.strings the app's resources put there and the name it gives; and their Info.plist keys. @return array<string, mixed> */
 function writeLocalizations(string $dir, array $c, string $resources): array
 {
     $langs = appLanguages($dir, $c);
@@ -2678,7 +2676,7 @@ function writeLocalizations(string $dir, array $c, string $resources): array
     return ['CFBundleDevelopmentRegion' => lprojName($langs[0][0]), 'CFBundleLocalizations' => $names];
 }
 
-/** Writes the TypeScript client, native ffigen/jnigen bindings, and the accessors of the catalogs (mygo generate). */
+/** Writes the TypeScript client, native ffigen/jnigen bindings, and the accessors of the catalogs. */
 function generate(array $args): void
 {
     help($args, "generate [dir]\n\nWrites the typed TypeScript client for bound PHP services (bindings in\nmyphp.json), native C/ObjC/JNI wrappers (ffigen and jnigen in myphp.json),\nand the accessors of the app's catalogs of messages.");
@@ -2763,7 +2761,7 @@ function writeUpdate(string $dir, array $c, string $out, string $entry, string $
     return publisher($dir, $c)?->write($out, $entry, $target, fn(string $line) => logf($line)) ?? [];
 }
 
-/** Creates the Ed25519 key pair that signs updates (mygo's keygen). */
+/** Creates the Ed25519 key pair that signs updates. */
 /** The version of MyPHP's latest release (GitHub's latest, prereleases left out), or null when it cannot be asked (offline). */
 function latestRelease(int $seconds): ?string
 {
@@ -3393,7 +3391,7 @@ final class ScreenshotSession
     /**
      * A PNG of the window once it has settled, and its size in pixels;
      * with $size, once the frame captured is of that size in points. A
-     * $page settles once it loaded (idle, mygo's) and then its calls of PHP
+     * $page settles once it loaded (idle, the reference implementation's) and then its calls of PHP
      * methods were answered and it drew two frames more, twice in a row: what
      * it renders from their replies shows.
      * @return array{0: string, 1: int, 2: int}

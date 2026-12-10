@@ -1,5 +1,5 @@
 <?php
-// What an app hooks into a code editor (mygo's hooks_test.go and
+// What an app hooks into a code editor (the reference implementation's hooks_test.go and
 // line_backgrounds_test.go): its input first, the lines in view, the
 // shapes of carets, input methods off, chords, and lines' backgrounds.
 declare(strict_types=1);

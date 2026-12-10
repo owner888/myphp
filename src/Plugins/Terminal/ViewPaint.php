@@ -8,7 +8,7 @@ use MyPHP\Text\{Glyph, Layout, Line, Params, Style};
 use MyPHP\UI\{DisplayList, Painter, Path, ScrollbarState, TextPainter, Theme as UITheme};
 
 /**
- * Drawing the terminal (mygo's paint.go): the grid sized to the node, the
+ * Drawing the terminal: the grid sized to the node, the
  * rows that changed made again, then backgrounds, the selection, text,
  * lines, the cursor, an input method's composition and the scroll bar.
  *
@@ -19,7 +19,7 @@ trait ViewPaint
     /** Padding around the grid, in points. */
     private const PAD_X = 6, PAD_Y = 4;
 
-    /** The padding around the grid, in points: Options::$padding, or PAD_X and PAD_Y when it is zero (mygo's Options.padding). @return array{0: float, 1: float} */
+    /** The padding around the grid, in points: Options::$padding, or PAD_X and PAD_Y when it is zero. @return array{0: float, 1: float} */
     private function padding(): array
     {
         $p = $this->t->opts->padding;
@@ -116,7 +116,7 @@ trait ViewPaint
     /** A color of the emulator, opaque. @return array{0: int, 1: float} */
     private static function opaque(int $rgb): array { return [$rgb, 1.0]; }
 
-    /** A cell's style with its colors resolved (mygo's resolved): fg, bg, hasBg, ul, hasUl, variant (1 bold, 2 italic), invisible, underline, strike, overline. */
+    /** A cell's style with its colors resolved: fg, bg, hasBg, ul, hasUl, variant (1 bold, 2 italic), invisible, underline, strike, overline. */
     private function resolve(VtStyle $s): array
     {
         $pal = $this->colors->palette;
@@ -407,7 +407,7 @@ trait ViewPaint
 
     /**
      * Paints the padding around the grid with the backgrounds of the cells
-     * nearest to it (Options::$paddingColor, mygo's extendPadding): a row's
+     * nearest to it (Options::$paddingColor, the reference implementation's extendPadding): a row's
      * beside it, and the top and the bottom rows' above and below the grid,
      * out to the corners.
      * @param array{0: float, 1: float, 2: float, 3: float} $r
@@ -453,7 +453,7 @@ trait ViewPaint
         $vertical(array_last($lines), $oy + count($lines) * $ch, $r[1] + $r[3]);
     }
 
-    /** The color of the hovered link's underline: its text's, or the foreground's (mygo's linkColor). @param array{0: int, 1: int, 2: int} $h @return array{0: int, 1: float} */
+    /** The color of the hovered link's underline: its text's, or the foreground's. @param array{0: int, 1: int, 2: int} $h @return array{0: int, 1: float} */
     private function linkColor(RowCache $line, array $h): array
     {
         foreach ($line->runs as [, $cols, $c]) {
@@ -593,7 +593,7 @@ trait ViewPaint
      * Shows where the viewport is in the scrollback, as a scroll container's
      * bar does (Scrollbar), while the pointer is over the terminal or drags
      * the thumb; in the terminal's text color, as its colors are its own
-     * (mygo's drawScrollbar). @param array{0: float, 1: float, 2: float, 3: float} $r
+     *. @param array{0: float, 1: float, 2: float, 3: float} $r
      */
     private function drawScrollbar(DisplayList $list, array $r, UITheme $theme): void
     {

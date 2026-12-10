@@ -7,7 +7,7 @@ use DateTimeInterface;
 use MyPHP\Native\Pseudo;
 
 /**
- * A message of ICU MessageFormat, parsed (mygo's i18n.Message): text with
+ * A message of ICU MessageFormat, parsed: text with
  * arguments that the values given to format() replace, as ARB files and
  * Flutter's gen_l10n write them:
  *

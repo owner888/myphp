@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** What Window::newWebView makes a web view with (mygo's WebViewOptions). */
+/** What Window::newWebView makes a web view with. */
 final class WebViewOptions
 {
     public function __construct(
@@ -18,7 +18,7 @@ final class WebViewOptions
         /**
          * Gives the wheel and the touchpad over the page to the native UI
          * under the pointer, as over its other elements, for a page as tall
-         * as its content in a scroll container (mygo's ScrollToContainer):
+         * as its content in a scroll container:
          * the page never scrolls with them, and still takes the presses,
          * the keyboard, selection and a touchpad's pinch.
          */

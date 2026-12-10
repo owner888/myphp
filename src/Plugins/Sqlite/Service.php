@@ -8,13 +8,13 @@ use MyPHP\{App, CallContext, PathName};
 use RuntimeException;
 
 /**
- * The page plugin's service (mygo's sqlite service), bound as
+ * The page plugin's service, bound as
  * "plugin:sqlite" by App::use(Sqlite::plugin()): the methods the plugin's
  * TypeScript client calls. A connection belongs to the page that opened
  * it: other pages cannot use its id, and it closes when the page goes
  * away (CallContext) or the app quits.
  *
- * Values cross as mygo's wire values: {type: "null"|"integer"|"real"|
+ * Values cross as the reference implementation's wire values: {type: "null"|"integer"|"real"|
  * "text"|"blob", integer (a decimal string), real, special ("Infinity",
  * "-Infinity", "NaN"), text, blob (base64)}.
  *
@@ -122,7 +122,7 @@ final class Service
         }
     }
 
-    /** A database file name without directories (mygo's databaseName). */
+    /** A database file name without directories. */
     private static function databaseName(string $name): void
     {
         if ($name === '' || $name === '.' || $name === '..' || !mb_check_encoding($name, 'UTF-8')
@@ -136,7 +136,7 @@ final class Service
         }
     }
 
-    /** The parameters of wire values (mygo's parameters). @param list<array<string, mixed>> $values @return list<mixed> */
+    /** The parameters of wire values. @param list<array<string, mixed>> $values @return list<mixed> */
     private static function parameters(array $values): array
     {
         $args = [];

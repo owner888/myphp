@@ -9,7 +9,7 @@ use MyPHP\Platform;
 use MyPHP\Text\Style;
 
 /**
- * The system's icons on Windows (Platform\Symbols; mygo draws none of the
+ * The system's icons on Windows (Platform\Symbols; the reference implementation draws none of the
  * system's): the SF Symbol names the core asks for drawn as glyphs of
  * Windows's icon font, Segoe Fluent Icons (Windows 11's) or else Segoe MDL2
  * Assets (Windows 10's), whose code points are the same for the icons both

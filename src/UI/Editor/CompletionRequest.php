@@ -6,7 +6,7 @@ namespace MyPHP\UI\Editor;
 /**
  * Asks for the completions at $offset of the text at $version: $prefix
  * is the word before the caret, which the editor filters the completions
- * it is given by as typing goes on (mygo's CompletionRequest).
+ * it is given by as typing goes on.
  */
 final class CompletionRequest
 {

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** How a sequence of Keyframes plays (mygo's KeyframeOptions). */
+/** How a sequence of Keyframes plays. */
 final class KeyframeOptions
 {
     /** Repeats a sequence for as long as the view builds it ($repeat). */

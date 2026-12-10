@@ -1,5 +1,5 @@
 <?php
-// The shader compiler's oracle: what mygo's compiler (its internal/shader,
+// The shader compiler's oracle: what the reference implementation's compiler (its internal/shader,
 // internal/shaderir and shaderir/msl, run under Go) made of the sources its
 // own tests compile, in testdata/shader/oracle.json.gz: whether Go's
 // parser took each, the compiler's error or its program (as plain data,

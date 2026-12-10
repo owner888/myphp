@@ -1,5 +1,5 @@
 <?php
-// Keys that scroll and step (mygo's ui_test.go TestKeyboardScrolling,
+// Keys that scroll and step (the reference implementation's ui_test.go TestKeyboardScrolling,
 // list_test.go TestListPageKeys and the Page Up of
 // TestListScrollsByTheStepIntoRowsNotMeasured, primitives_test.go's slider
 // Page Up, indicators_test.go's stepper arrows): without a focus the keys

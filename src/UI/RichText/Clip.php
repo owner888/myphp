@@ -7,7 +7,7 @@ use JsonException;
 
 /**
  * The JSON of a Text, as the clipboard's RichText::FORMAT holds it and
- * Text::marshalJSON() writes it (mygo's richtext clipText): paragraphs of
+ * Text::marshalJSON() writes it: paragraphs of
  * a style each, of runs of text and attributes. Attachments keep their
  * names, URLs and sizes; images and drawings are the app's to save.
  *

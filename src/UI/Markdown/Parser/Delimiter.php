@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Markdown\Parser;
 
-/** A run of delimiters the inline parser may match (mygo's delim). @internal */
+/** A run of delimiters the inline parser may match. @internal */
 final class Delimiter
 {
     public function __construct(

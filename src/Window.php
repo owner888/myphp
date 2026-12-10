@@ -45,7 +45,7 @@ final class Window
     private bool $documentEdited = false;
     /** Whether the window was closed; whether it is maximized, as the last resize found; whether it drew, or its page got, ready to show. */
     private bool $destroyed = false, $maximized = false, $readyShown = false;
-    /** Frames asked for while nothing of the window showed, drawn once some of it shows again (mygo's held). */
+    /** Frames asked for while nothing of the window showed, drawn once some of it shows again. */
     private bool $held = false;
     /** What the view last asked of the window (answer): whether the traffic lights show, the aspect it keeps. */
     private ?bool $buttonsAsked = null;
@@ -54,7 +54,7 @@ final class Window
     private ?float $aspectAsked = null;
     /** The content's zoom the last frame drew (Context::setZoom): App::rescale rasterizes glyphs at the screen's scale times it. */
     private float $zoomDrawn = 1.0;
-    /** The root of the view the last frame built, which a frame that only paints again paints (mygo's c.root). */
+    /** The root of the view the last frame built, which a frame that only paints again paints. */
     private ?UI\Node $drawnRoot = null;
     /** The compact size the view asked for (a player's music mode): [width, height, least height, most height (0 none)], null for none; and what the window was before it, to go back to. */
     private ?array $compactAsked = null, $beforeCompact = null, $beforeFixed = null;
@@ -83,7 +83,7 @@ final class Window
     public readonly ?Input $input;
     public readonly ?Runtime $runtime;
     private array $stats = ['frames' => 0, 'ms' => 0, 'since' => 0];
-    /** The statistics of each frame MYPHP_FRAME_STATS asks for, or null (mygo's frameStats). */
+    /** The statistics of each frame MYPHP_FRAME_STATS asks for, or null. */
     private ?UI\FrameStats $frameStats = null;
     /** @var array<string, list<\Closure>> listeners by event */
     private array $listeners = [];
@@ -91,7 +91,7 @@ final class Window
     /** The last change of the window's state captured, which stateChanged() waits to settle for. */
     private int $stateChange = 0;
     public const EVENTS = ['close', 'closed', 'focus', 'blur', 'show', 'hide', 'readyToShow', 'resize', 'move', 'maximize', 'unmaximize', 'minimize', 'restore', 'enterFullScreen', 'leaveFullScreen', 'fileDrop'];
-    /** The NSVisualEffectView materials of WindowOptions::$vibrancy, as mygo's (Windows 11's backdrops as their nearest), and Node::systemMaterial's. */
+    /** The NSVisualEffectView materials of WindowOptions::$vibrancy, as the reference implementation's (Windows 11's backdrops as their nearest), and Node::systemMaterial's. */
     public const MATERIALS = [
         'titlebar' => 3, 'selection' => 4, 'menu' => 5, 'popover' => 6, 'sidebar' => 7, 'header' => 10,
         'sheet' => 11, 'window' => 12, 'hud' => 13, 'fullscreen-ui' => 15, 'tooltip' => 17, 'content' => 18,
@@ -110,7 +110,7 @@ final class Window
         $this->flyout = self::$creating;
         self::$creating = null;
         $this->panel = $o->panel && $this->flyout === null;
-        if ($this->panel) { // above all apps, out of the way of minimizing, zooming and full screen (mygo's panel options)
+        if ($this->panel) { // above all apps, out of the way of minimizing, zooming and full screen
             $o = clone $o;
             $o->disableMinimize = $o->disableMaximize = $o->disableFullScreen = true;
             $o->alwaysOnTop = true;
@@ -139,7 +139,7 @@ final class Window
                     }
                 };
                 $wire($items);
-                App::later(fn() => new Menu($items)->popupAt($this, $x, $y, $rtl)); // after the frame, as mygo's host shows it after the event
+                App::later(fn() => new Menu($items)->popupAt($this, $x, $y, $rtl)); // after the frame, as the reference implementation's host shows it after the event
             };
             $this->runtime->readClipboard = fn() => App::backend()->clipboard()->readText();
             $this->runtime->escape = $this->escape(...);
@@ -211,7 +211,7 @@ final class Window
         if (!App::isIOS() && !App::isAndroid()) {
             if ($this->flyout !== null) {
                 $this->placeFlyout();
-            } elseif ($saved !== null) { // where the state key left it, as long as it shows on a display; else at its size, as far as the display allows, centered (mygo's restoreWindowState)
+            } elseif ($saved !== null) { // where the state key left it, as long as it shows on a display; else at its size, as far as the display allows, centered
                 $r = new Rectangle($saved->x, $saved->y, $saved->width, $saved->height);
                 $this->native->restoreFrame($r, WindowStates::onDisplay($r, array_map(fn(Display $d) => $d->workArea, Screen::displays())));
                 [$fullScreen, $maximized] = [$saved->fullScreen, $saved->maximized];
@@ -222,7 +222,7 @@ final class Window
                     $b = $this->bounds();
                     $this->setBounds(new Rectangle($o->x, $o->y, $b->width, $b->height));
                 }
-                if ($this->stateKey !== '') { // the bounds it asked for, which a window that starts maximized or full screen has not shown yet (mygo's initState)
+                if ($this->stateKey !== '') { // the bounds it asked for, which a window that starts maximized or full screen has not shown yet
                     $b = $this->bounds();
                     WindowStates::set($this->stateKey, new WindowState($b->x, $b->y, $b->width, $b->height, $maximized, $fullScreen));
                 }
@@ -237,14 +237,14 @@ final class Window
         if (!$o->hidden) {
             $this->show();
         } elseif ($this->runtime !== null) {
-            $this->invalidate(); // its first frame draws while it is hidden, which makes it ready to show (mygo 0cb6d05)
+            $this->invalidate(); // its first frame draws while it is hidden, which makes it ready to show
         }
         App::windowCreated($this);
     }
 
     /**
      * Draws a frame of native UI into $list, at the content's size of $width
-     * by $height points (mygo's engine frame): the view built and laid out,
+     * by $height points: the view built and laid out,
      * or only its drawings painted again when they alone moved; then the
      * web views, videos and materials placed, the cursor, what the view
      * asked of the window, and the next frame asked for.
@@ -268,7 +268,7 @@ final class Window
         $this->runtime->occluded = !$n->showing();
         $at = [$width, $height, App::scale()];
         $repaint = $this->drawnRoot !== null && $n->repaintAsked() && $this->runtime->mayRepaint($at);
-        if ($repaint) { // only drawings moved since the last frame: its nodes painted again, the view neither built nor laid out (mygo's repaintFrame)
+        if ($repaint) { // only drawings moved since the last frame: its nodes painted again, the view neither built nor laid out
             $this->runtime->beginRepaint();
             $root = $this->drawnRoot;
         } else {
@@ -312,7 +312,7 @@ final class Window
         $list->pixels = $n->backingScale(); // its fills on whole pixels
         $paint = function () use ($root, $list, $text, $width, $height, $in, $z): void {
             $this->runtime->webPlaces = []; $this->runtime->videoPlaces = []; $this->runtime->materialPlaces = []; $this->runtime->underPaints = []; $this->runtime->overPaints = [];
-            $list->pushClip(0, 0, $width / $z, $height / $z); // what lies outside the window is not painted (mygo's visible)
+            $list->pushClip(0, 0, $width / $z, $height / $z); // what lies outside the window is not painted
             $list->cull = true; // where the nodes are where the runtime recorded them
             $this->runtime->painting = true; // what drawings ask for now are frames that only paint again
             Painter::beginParts($this->runtime, $list);
@@ -329,7 +329,7 @@ final class Window
             Painter::endParts($this->runtime, $list);
         };
         $parts = false;
-        if ($repaint) { // only the drawings that asked painted again, the rest of the last frame as it was (mygo's repaintParts)
+        if ($repaint) { // only the drawings that asked painted again, the rest of the last frame as it was
             $this->runtime->painting = true;
             try {
                 $parts = Painter::repaintParts($this->runtime, $list, $text);
@@ -359,7 +359,7 @@ final class Window
         if (($every !== null || $wake !== null) && !$n->showing()) {
             // Nothing of the window shows (covered, minimized, on another space): what moves waits until some of it
             // does (shownAgain) rather than draw frames nobody sees, as browsers pause the
-            // animation frames of windows out of sight (mygo's held). It goes on from where the time puts it.
+            // animation frames of windows out of sight. It goes on from where the time puts it.
             if (!$this->held && $this->frameStats !== null) { Logger::debug('frames held: none of the window shows (its occlusion state), until some of it does', 'frames'); }
             $this->held = true;
         } elseif ($every !== null) {
@@ -375,7 +375,7 @@ final class Window
 
     /**
      * The room the window controls take in a window with a hidden title
-     * bar (WindowOptions::$titleBarStyle), as mygo's Context.TitleBar:
+     * bar (WindowOptions::$titleBarStyle), as the reference implementation's Context.TitleBar:
      * height, left (to the right edge of the zoom button) and right, in
      * points; all zero in other windows, in full screen, where the
      * controls hide, and with WindowOptions::$hideWindowButtons. The view keeps clear of them and drags the window by
@@ -418,7 +418,7 @@ final class Window
     }
 
     /**
-     * @internal the backend tells what happened to the window (mygo's
+     * @internal the backend tells what happened to the window (the reference implementation's
      * WindowHandler): focus, blur, resize, move, minimize, restore,
      * enterFullScreen or leaveFullScreen; the listeners hear it, and the
      * view's own.
@@ -449,12 +449,12 @@ final class Window
         }
     }
 
-    /** @internal some of the window shows again (mygo's SurfaceShown): what moves goes on from now, and what was held draws */
+    /** @internal some of the window shows again: what moves goes on from now, and what was held draws */
     public function shownAgain(): void
     {
-        if ($this->runtime !== null) { $this->runtime->shownAt = hrtime(true); } // what moves goes on from now (mygo's engine.shown)
+        if ($this->runtime !== null) { $this->runtime->shownAt = hrtime(true); } // what moves goes on from now
         if ($this->held) {
-            $this->held = false; // some of it shows again: what moved goes on (mygo's SurfaceShown)
+            $this->held = false; // some of it shows again: what moved goes on
             $this->invalidate();
         }
     }
@@ -529,7 +529,7 @@ final class Window
         $this->native->close(); // the accepted close request has already run its listeners
     }
 
-    /** @internal the window closed (mygo's Closed): its children close with it, and the app quits after the last window when it should */
+    /** @internal the window closed: its children close with it, and the app quits after the last window when it should */
     public function closed(): void
     {
         if ($this->destroyed) {
@@ -588,7 +588,7 @@ final class Window
     }
 
     /**
-     * Puts a translucent, blurred material behind the content (mygo's
+     * Puts a translucent, blurred material behind the content (the reference implementation's
      * SetVibrancy), '' for none: it shows behind a page that draws no
      * background, and behind native UI where it draws none, as the root
      * does once its background is taken away (Context::vibrancy says it
@@ -603,8 +603,8 @@ final class Window
         $this->native->setVibrancy($material);
     }
 
-    /** Asks for a frame after state changed outside the view function (native UI, mygo's Invalidate). */
-    /** Whether some of the window shows on screen: not hidden, minimized, on another space or covered by other windows, which still get frames (mygo's surface visible). */
+    /** Asks for a frame after state changed outside the view function (native UI). */
+    /** Whether some of the window shows on screen: not hidden, minimized, on another space or covered by other windows, which still get frames. */
     /**
      * Does what the view asked of the window this frame (Runtime::windowAsks),
      * once for each change: closed; its title; the traffic lights shown or hidden; the aspect
@@ -703,7 +703,7 @@ final class Window
         }
     }
 
-    /** Asks for a frame after state changed outside the view function (native UI, mygo's Invalidate). */
+    /** Asks for a frame after state changed outside the view function (native UI). */
     public function invalidate(): void
     {
         if ($this->page === null && !$this->destroyed) {
@@ -889,7 +889,7 @@ final class Window
      */
     public function setVisibleOnAllWorkspaces(bool $on): void { $this->native->setVisibleOnAllWorkspaces($on); }
 
-    /** The native window (NSWindow), for native code that needs it (mygo's NativeHandle). */
+    /** The native window (NSWindow), for native code that needs it. */
     public function nativeHandle()
     {
         return $this->native->handle();
@@ -908,7 +908,7 @@ final class Window
     }
 
     /**
-     * @internal a command of the Format menu's roles (mygo's contentCommand):
+     * @internal a command of the Format menu's roles:
      * on native UI, the node taking the keyboard's input runs it, as a
      * rich text editor its selection; on a page, the editable one does
      */
@@ -923,7 +923,7 @@ final class Window
         $this->page->web->evaluate("document.execCommand(\"$exec\")");
     }
 
-    /** A PNG of what the window shows (mygo's CapturePage): its page as it shows, or its native UI as it is. */
+    /** A PNG of what the window shows: its page as it shows, or its native UI as it is. */
     public function capturePage(): string
     {
         return $this->page !== null ? $this->page->capture() : $this->native->capture();
@@ -970,7 +970,7 @@ final class Window
         return $all;
     }
 
-    /** The window that has the keyboard, or null (mygo's FocusedWindow). */
+    /** The window that has the keyboard, or null. */
     public static function focused(): ?Window
     {
         return App::running() ? App::backend()->focusedWindow() : null;
@@ -1004,7 +1004,7 @@ final class Window
         UI\Reactive\Observer::sync(); // what the listeners changed shows, in this window and the others
     }
 
-    /** Captures the window's state once it stopped changing for 0.3 s (mygo's stateChanged): zooming and full screen transitions resize it on the way. */
+    /** Captures the window's state once it stopped changing for 0.3 s: zooming and full screen transitions resize it on the way. */
     private function stateChanged(): void
     {
         if ($this->stateKey === '') {
@@ -1016,7 +1016,7 @@ final class Window
         });
     }
 
-    /** Records the window's state under its key (mygo's captureState): whether it is maximized or full screen, and its bounds while it is neither, nor minimized. */
+    /** Records the window's state under its key: whether it is maximized or full screen, and its bounds while it is neither, nor minimized. */
     private function captureState(): void
     {
         if ($this->stateKey === '') {
@@ -1034,14 +1034,14 @@ final class Window
         WindowStates::set($this->stateKey, new WindowState($b->x, $b->y, $b->width, $b->height, $max, $full));
     }
 
-    /** Runs $fn, which changes the state the view shows, and asks for a frame that shows it (mygo's Update). */
+    /** Runs $fn, which changes the state the view shows, and asks for a frame that shows it. */
     public function update(\Closure $fn): void
     {
         $fn();
         $this->invalidate();
     }
 
-    /** The window's id, unique in the app; the page sees it as window.myphp.windowId (mygo's ID). */
+    /** The window's id, unique in the app; the page sees it as window.myphp.windowId. */
     public function id(): int
     {
         return $this->id;
@@ -1076,7 +1076,7 @@ final class Window
         return $this->zoomDrawn;
     }
 
-    /** The web page the window shows, or null for a window showing native UI (mygo's Page). */
+    /** The web page the window shows, or null for a window showing native UI. */
     public function page(): ?Page
     {
         return $this->page;
@@ -1108,7 +1108,7 @@ final class Window
     }
 
     /**
-     * Creates a flyout (mygo's NewFlyout): a window without a frame, a
+     * Creates a flyout: a window without a frame, a
      * background, a shadow or a Dock presence, owned by its parent and
      * placed next to a rectangle of it, which may extend beyond the parent
      * but stays in the work area of a display; or next to a tray icon,
@@ -1154,7 +1154,7 @@ final class Window
     /**
      * @internal Page: sizes a window that takes its page's size to its
      * content's $c at its page's $zoom, as its bridge told it, unless that
-     * changes nothing (mygo's fitContentSize). A flyout is placed again at
+     * changes nothing. A flyout is placed again at
      * it, as setSize does. A window keeps in the work area of its display,
      * and changes only in the dimension its content changed in: a size the
      * user gave it holds until its content changes again; not while
@@ -1243,7 +1243,7 @@ final class Window
 
     /**
      * Starts a native drag of $data from this window's pointer gesture
-     * (mygo's StartDataDrag): the window shows native UI. $o->done hears
+     *: the window shows native UI. $o->done hears
      * how it ended, on the main thread; what is wrong with it throws, and
      * starts nothing. A node's drag is Context::dragData.
      */
@@ -1252,13 +1252,13 @@ final class Window
         $this->dragData($data, null, $o, -1, -1);
     }
 
-    /** Cancels the native drag this window sources, if any (mygo's CancelDataDrag); its source is told. */
+    /** Cancels the native drag this window sources, if any; its source is told. */
     public function cancelDataDrag(): void
     {
         DataDrag::cancel($this, fn() => $this->native->cancelDrag());
     }
 
-    /** A native drag of $data, its value $local for this process's typed targets, from ($x, $y), or the press for negative ones (mygo's startDataDrag). */
+    /** A native drag of $data, its value $local for this process's typed targets, from ($x, $y), or the press for negative ones. */
     private function dragData(Data $data, mixed $local, DragOptions $o, float $x, float $y): void
     {
         if ($this->destroyed) {
@@ -1281,7 +1281,7 @@ final class Window
 
     /**
      * A native drag over the view, 'over', 'leave' or 'drop', to the content
-     * (mygo's SurfaceEvent): files it does not take as data go to a node
+     *: files it does not take as data go to a node
      * taking files (Context::droppedFiles), then to the 'fileDrop'
      * listeners, when it has some. Whether it took it.
      *
@@ -1361,7 +1361,7 @@ final class Window
     }
 
     /**
-     * The system's Back (Android's button or gesture; not mygo's), one step at a time: a field with the
+     * The system's Back (Android's button or gesture; not the reference implementation's), one step at a time: a field with the
      * keyboard loses the focus, which closes the keyboard; else what Escape closes closes (a dialog, a
      * popover, a menu); else the router shown goes back a page (Key::BACK); and with none of these left,
      * the app ends, as Android's apps do at the first page.
@@ -1391,7 +1391,7 @@ final class Window
         }
     }
 
-    /** The open window with id $id, or null (mygo's WindowByID). */
+    /** The open window with id $id, or null. */
     public static function byId(int $id): ?Window
     {
         foreach (self::$open as $w) {
@@ -1426,7 +1426,7 @@ final class Window
         }
     }
 
-    /** @internal makes the window of window.open() (mygo's NewWindow handler): with $opts, the size the page asked for, and WebKit's configuration, whose page WebKit loads */
+    /** @internal makes the window of window.open(): with $opts, the size the page asked for, and WebKit's configuration, whose page WebKit loads */
     public static function opened(WindowOptions $opts, int $width, int $height, $configuration): self
     {
         $o = clone $opts;
@@ -1526,7 +1526,7 @@ final class Window
 
     /**
      * Creates a web view for the window's native UI, which shows it where
-     * its view places it with Context::webView (mygo's NewWebView); it
+     * its view places it with Context::webView; it
      * closes with the window. Throws for a window showing a page.
      */
     public function newWebView(WebViewOptions $o = new WebViewOptions): WebView
@@ -1582,7 +1582,7 @@ final class Window
         return $this->documentEdited;
     }
 
-    /** The pixels of a drag's image, premultiplied BGRA (mygo's dragImage): none for none. @return array{0: ?string, 1: int, 2: int} */
+    /** The pixels of a drag's image, premultiplied BGRA: none for none. @return array{0: ?string, 1: int, 2: int} */
     private static function dragImage(?Image $image): array
     {
         if ($image === null) {

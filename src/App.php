@@ -8,7 +8,7 @@ use MyPHP\UI\{Atlas, Text, Theme, ImageAtlas};
 use RuntimeException;
 
 /**
- * The application: one per process, as mygo's App. run() starts the native
+ * The application: one per process. run() starts the native
  * event loop on the main thread and blocks; windows are created from
  * whenReady() callbacks, which run once the app has finished launching.
  */
@@ -34,7 +34,7 @@ final class App
     private static ?UI\Preferences $preferences = null;
     /** Whether the backend initialized the app, which runs from then on. */
     private static bool $initialized = false;
-    /** The platform's backend, made on first use (mygo's backend()). */
+    /** The platform's backend, made on first use. */
     private static ?Platform\Backend $backend = null;
     private static ?Text $text = null;
     private static ActivationPolicy $policy = ActivationPolicy::Regular;
@@ -48,9 +48,11 @@ final class App
     private static int $nextQuit = 0;
 
     /**
-     * Adds plugins to the app (mygo's Use): binds each one's service as
+     * Adds plugins to the app: binds each one's service as
      * "plugin:<name>" and runs its setup. Call it before App::run, like
-     * Ipc::bind. It throws when a plugin is invalid, already used, or its
+     * Ipc::bind. Names must begin with a lowercase letter and contain only
+     * lowercase letters, digits and hyphens; myphp is reserved. It throws
+     * when a plugin is invalid, already used, or its
      * setup throws.
      */
     public static function use(Plugin ...$plugins): void
@@ -59,7 +61,7 @@ final class App
             if (preg_match('/^[a-z][a-z0-9-]*$/', $p->name) !== 1) {
                 throw new RuntimeException("myphp: plugin name \"{$p->name}\" must be lowercase letters, digits and hyphens, starting with a letter");
             }
-            if ($p->name === 'myphp' || $p->name === 'mygo') {
+            if ($p->name === 'myphp') {
                 throw new RuntimeException("myphp: plugin name \"{$p->name}\" is reserved");
             }
             if (Ipc::pluginUsed($p->name)) {
@@ -85,7 +87,7 @@ final class App
 
     /**
      * Calls $fn with every URL of a scheme the app handles that it is asked
-     * to open (mygo's OnOpenURL): one listed in urlSchemes in myphp.json,
+     * to open: one listed in urlSchemes in myphp.json,
      * which `myphp build` declares in the bundle, or registered with
      * registerURLScheme(). Register it before run() to get the URL the app
      * was launched with; with requestSingleInstanceLock(), the first
@@ -97,7 +99,7 @@ final class App
     }
 
     /**
-     * Calls $fn with every file opened with the app (mygo's OnOpenFile):
+     * Calls $fn with every file opened with the app:
      * one of the types of fileAssociations in myphp.json opened from the
      * Finder, a file dropped on the Dock icon, or one passed on the command
      * line. Register it before run() to get those the app was launched
@@ -109,7 +111,7 @@ final class App
     }
 
     /**
-     * Makes the app the handler of the URLs of $scheme for the user (mygo's
+     * Makes the app the handler of the URLs of $scheme for the user (the reference implementation's
      * RegisterURLScheme), as "myapp" for myapp://open?item=1: they reach
      * onOpenURL. The scheme must be listed in urlSchemes in myphp.json,
      * which registers it with the system as the app is built; this makes
@@ -121,20 +123,20 @@ final class App
         Native\DeepLink::register($scheme);
     }
 
-    /** Undoes registerURLScheme() (mygo's UnregisterURLScheme): not on macOS, where the scheme belongs to the bundle; it throws. */
+    /** Undoes registerURLScheme(): not on macOS, where the scheme belongs to the bundle; it throws. */
     public static function unregisterURLScheme(string $scheme): void
     {
         throw new RuntimeException('myphp: unregisterURLScheme is not supported on macOS: the scheme belongs to the bundle');
     }
 
-    /** Whether the system opens URLs of $scheme with this app (mygo's IsURLSchemeRegistered). */
+    /** Whether the system opens URLs of $scheme with this app. */
     public static function isURLSchemeRegistered(string $scheme): bool
     {
         return Native\DeepLink::isRegistered($scheme);
     }
 
     /**
-     * Makes sure a single instance of the app runs (mygo's
+     * Makes sure a single instance of the app runs (the reference implementation's
      * RequestSingleInstanceLock): true in the first instance; in a later
      * one, false after handing its command line and working directory to
      * the first (onSecondInstance), and that one should then exit:
@@ -149,14 +151,14 @@ final class App
         return Native\SingleInstance::request();
     }
 
-    /** Calls $fn(list<string> $args, string $workingDir) in the first instance when another started and called requestSingleInstanceLock() (mygo's OnSecondInstance): apps usually focus their main window. Returns a function that removes it. */
+    /** Calls $fn(list<string> $args, string $workingDir) in the first instance when another started and called requestSingleInstanceLock(): apps usually focus their main window. Returns a function that removes it. */
     public static function onSecondInstance(Closure $fn): Closure
     {
         return Native\DeepLink::add(Native\SingleInstance::$handlers, $fn);
     }
 
     /**
-     * Records $path as a document the user opened (mygo's
+     * Records $path as a document the user opened (the reference implementation's
      * AddRecentDocument): it goes first in recentDocuments(), and the
      * system offers it again in the app's Dock menu, whose choice opens it
      * through onOpenFile. Call it whenever the app opens a document or
@@ -168,20 +170,20 @@ final class App
         Native\RecentDocuments::add($path);
     }
 
-    /** Empties recentDocuments() and the app's recent documents of the system (mygo's ClearRecentDocuments). */
+    /** Empties recentDocuments() and the app's recent documents of the system. */
     public static function clearRecentDocuments(): void
     {
         Native\RecentDocuments::clear();
     }
 
-    /** The documents the app opened lately, newest first, up to ten, also in earlier runs (mygo's RecentDocuments): as in AppKit, files that no longer exist are left out, and come back if they do again. @return list<string> */
+    /** The documents the app opened lately, newest first, up to ten, also in earlier runs: as in AppKit, files that no longer exist are left out, and come back if they do again. @return list<string> */
     public static function recentDocuments(): array
     {
         return Native\RecentDocuments::list();
     }
 
     /**
-     * Makes the app start when the user logs in, or stops it (mygo's
+     * Makes the app start when the user logs in, or stops it (the reference implementation's
      * SetOpenAtLogin), as a setting of the app: on macOS 13 and later the
      * app becomes a login item of the user (System Settings > General >
      * Login Items), on macOS 12 a launch agent starts it. It needs an app
@@ -192,13 +194,13 @@ final class App
         Native\Login::set($open);
     }
 
-    /** Whether the app starts when the user logs in (mygo's OpenAtLogin). */
+    /** Whether the app starts when the user logs in. */
     public static function openAtLogin(): bool
     {
         return Native\Login::enabled();
     }
 
-    /** Whether the system started the app because the user logged in (mygo's WasOpenedAtLogin), as to start it in the background. */
+    /** Whether the system started the app because the user logged in, as to start it in the background. */
     public static function wasOpenedAtLogin(): bool
     {
         return Native\Login::$openedAtLogin;
@@ -222,7 +224,7 @@ final class App
 
     /**
      * Calls $fn(QuitEvent) as the app is asked to quit, by App::quit(), the
-     * Quit menu item or the system, before it quits (mygo's OnBeforeQuit):
+     * Quit menu item or the system, before it quits:
      * QuitEvent::cancel() keeps it running. Documents use it to save or ask
      * first. Returns a function that removes it.
      */
@@ -231,14 +233,14 @@ final class App
         return self::listen(self::$onBeforeQuit, $fn);
     }
 
-    /** Calls $fn(QuitEvent) once the windows closed as the app quits, right before it does (mygo's OnWillQuit): QuitEvent::cancel() keeps it running. Returns a function that removes it. */
+    /** Calls $fn(QuitEvent) once the windows closed as the app quits, right before it does: QuitEvent::cancel() keeps it running. Returns a function that removes it. */
     public static function onWillQuit(Closure $fn): Closure
     {
         return self::listen(self::$onWillQuit, $fn);
     }
 
     /**
-     * @internal the quit sequence (mygo's prepareQuit), and whether the app
+     * @internal the quit sequence, and whether the app
      * may quit: the onBeforeQuit listeners, then each window is closed as
      * the user would close it, whose 'close' listeners may keep it, then
      * the onWillQuit listeners.
@@ -277,7 +279,7 @@ final class App
         return self::$quitting;
     }
 
-    /** @internal the last window closed (mygo's lastWindowClosed): the onWindowAllClosed listeners, or without any, quitting */
+    /** @internal the last window closed: the onWindowAllClosed listeners, or without any, quitting */
     public static function lastWindowClosed(): void
     {
         if (self::$quitting) {
@@ -292,31 +294,31 @@ final class App
         self::quit();
     }
 
-    /** Calls $fn when the last window closed, unless the app is quitting (mygo's OnWindowAllClosed): without listeners the app quits; one keeps it running, as Mac apps usually do. Returns a function that removes it. */
+    /** Calls $fn when the last window closed, unless the app is quitting: without listeners the app quits; one keeps it running, as Mac apps usually do. Returns a function that removes it. */
     public static function onWindowAllClosed(Closure $fn): Closure
     {
         return self::listen(self::$onWindowAllClosed, $fn);
     }
 
-    /** Calls $fn once the app finished launching (mygo's OnReady), before the whenReady() callbacks, in a fiber of its own as they are. Returns a function that removes it. */
+    /** Calls $fn once the app finished launching, before the whenReady() callbacks, in a fiber of its own as they are. Returns a function that removes it. */
     public static function onReady(Closure $fn): Closure
     {
         return self::listen(self::$onReady, $fn);
     }
 
-    /** Calls $fn when the app becomes the active one (mygo's OnDidBecomeActive). Returns a function that removes it. */
+    /** Calls $fn when the app becomes the active one. Returns a function that removes it. */
     public static function onDidBecomeActive(Closure $fn): Closure
     {
         return self::listen(self::$onDidBecomeActive, $fn);
     }
 
-    /** Calls $fn when the app stops being the active one (mygo's OnDidResignActive). Returns a function that removes it. */
+    /** Calls $fn when the app stops being the active one. Returns a function that removes it. */
     public static function onDidResignActive(Closure $fn): Closure
     {
         return self::listen(self::$onDidResignActive, $fn);
     }
 
-    /** Calls $fn(Window) for every new window (mygo's OnWindowCreated). Returns a function that removes it. */
+    /** Calls $fn(Window) for every new window. Returns a function that removes it. */
     public static function onWindowCreated(Closure $fn): Closure
     {
         return self::listen(self::$onWindowCreated, $fn);
@@ -330,13 +332,13 @@ final class App
         }
     }
 
-    /** Calls $fn(bool $hasVisibleWindows) when the user activates the app again, by clicking its Dock icon or opening it while it runs (mygo's OnActivate): an app without windows usually opens one. Returns a function that removes it. */
+    /** Calls $fn(bool $hasVisibleWindows) when the user activates the app again, by clicking its Dock icon or opening it while it runs: an app without windows usually opens one. Returns a function that removes it. */
     public static function onActivate(Closure $fn): Closure
     {
         return self::listen(self::$onActivate, $fn);
     }
 
-    /** Calls $fn as the app quits, after its windows' state is saved (mygo's OnQuit). Returns a function that removes it. */
+    /** Calls $fn as the app quits, after its windows' state is saved. Returns a function that removes it. */
     public static function onQuit(Closure $fn): Closure
     {
         return self::listen(self::$onQuit, $fn);
@@ -363,7 +365,7 @@ final class App
     /**
      * Starts the event loop and blocks until the app quits. With
      * MYPHP_GENERATE set to a path, writes the TypeScript client for the
-     * bound services there instead and returns, as mygo generate does.
+     * bound services there instead and returns.
      */
     public static function run(): void
     {
@@ -385,7 +387,7 @@ final class App
             return;
         }
         // Run from its project in development with MYPHP_AUTOMATION set (myphp screenshot), the app is driven
-        // without adding the plugin; an app bundle only when it added it (mygo: linked, outside production builds).
+        // without adding the plugin; an app bundle only when it added it (the reference implementation: linked, outside production builds).
         if ((string)getenv('MYPHP_AUTOMATION') !== '' && self::isDev() && !self::isPackaged() && !Ipc::pluginUsed('automation')) {
             self::use(Plugins\Automation\Automation::plugin());
         }
@@ -406,7 +408,7 @@ final class App
         }
     }
 
-    /** @internal the backend finished launching the app (mygo's handleReady) */
+    /** @internal the backend finished launching the app */
     public static function ready(): void
     {
         if ((Native\Bundle::plist()['MyPHPChromium'] ?? false) === true) { Plugins\Chromium\Runtime::current()->awaitReady(); }
@@ -435,7 +437,7 @@ final class App
         });
     }
 
-    /** @internal the app is about to end (mygo's finish): the windows' state saved, the clipboard's data kept, the onQuit listeners, a relaunch */
+    /** @internal the app is about to end: the windows' state saved, the clipboard's data kept, the onQuit listeners, a relaunch */
     public static function terminating(): void
     {
         Native\WindowStates::save();
@@ -461,7 +463,7 @@ final class App
         foreach ($active ? self::$onDidBecomeActive : self::$onDidResignActive as $fn) { $fn(); }
     }
 
-    /** @internal the user activated the app again (mygo's Activated) */
+    /** @internal the user activated the app again */
     public static function activated(bool $hasVisibleWindows): void
     {
         foreach (self::$onActivate as $fn) {
@@ -491,7 +493,7 @@ final class App
         return self::$theme;
     }
 
-    /** The settings of the desktop that controls follow (mygo's Preferences): the accent color, Reduce Motion, Increase Contrast; read once until they change. */
+    /** The settings of the desktop that controls follow: the accent color, Reduce Motion, Increase Contrast; read once until they change. */
     public static function preferences(): UI\Preferences
     {
         if (self::$preferences === null) {
@@ -504,7 +506,7 @@ final class App
         return self::$preferences;
     }
 
-    /** Whether the desktop asks for less motion (System Settings' Reduce Motion, mygo's Preferences.ReduceMotion): what animates goes to its target at once (Context::animateTo). */
+    /** Whether the desktop asks for less motion (System Settings' Reduce Motion, the reference implementation's Preferences.ReduceMotion): what animates goes to its target at once (Context::animateTo). */
     public static function reduceMotion(): bool
     {
         return self::preferences()->reduceMotion;
@@ -580,7 +582,7 @@ final class App
         return $t->follow($p);
     }
 
-    /** @internal the appearance or the desktop's settings changed (mygo's ThemeChanged): what was read of them is forgotten, the theme and the windows follow, then Theme's listeners hear it */
+    /** @internal the appearance or the desktop's settings changed: what was read of them is forgotten, the theme and the windows follow, then Theme's listeners hear it */
     public static function systemChanged(): void
     {
         self::$preferences = null;
@@ -630,7 +632,7 @@ final class App
         if (self::$ready) { self::installMenu(self::$menu ?? Menu::default()); }
     }
 
-    /** @internal installs the menus in use again once their items changed (mygo's refreshMenus): the menu bar and the Dock's */
+    /** @internal installs the menus in use again once their items changed: the menu bar and the Dock's */
     public static function refreshMenus(): void
     {
         if (self::$ready) {
@@ -663,7 +665,7 @@ final class App
 
     /**
      * Serves the files of the directory $dir as the app's frontend at
-     * myphp://localhost/ (mygo's SetFrontend), which windows load with URLs
+     * myphp://localhost/, which windows load with URLs
      * without a scheme ("/", "/settings"); paths without an extension that
      * match no file serve index.html, for client-side routing. `myphp
      * build` ships myphp.json's frontendDist in the bundle, which the app
@@ -729,7 +731,7 @@ final class App
     }
 
     /**
-     * A well-known directory (mygo's Path), as where the app keeps its
+     * A well-known directory, as where the app keeps its
      * data, App::path(PathName::UserData): what setPath() set, else the
      * Mac's; UserData, Cache and Logs are made on first use. Throws when
      * one cannot be made.
@@ -765,7 +767,7 @@ final class App
 
     /**
      * A well-known directory on Windows, as Go's os.UserConfigDir and
-     * UserCacheDir give them there (mygo's defaultPath): the roaming
+     * UserCacheDir give them there: the roaming
      * AppData holds the app's data and logs, the local AppData its cache;
      * the folders are the profile's. @return array{0: string, 1: bool} the path, and whether path() makes it
      */
@@ -794,7 +796,7 @@ final class App
     }
 
     /**
-     * A well-known directory on Linux, as XDG has them (mygo's defaultPath
+     * A well-known directory on Linux, as XDG has them (the reference implementation's defaultPath
      * there): the user's configuration directory holds the app's data and
      * logs, the user dirs of user-dirs.dirs the folders. @return array{0: string, 1: bool} the path, and whether path() makes it
      */
@@ -840,7 +842,7 @@ final class App
         return $dir !== '' && self::isDev() && !self::isPackaged() ? rtrim($dir, '/') : null;
     }
 
-    /** Overrides a directory path() returns (mygo's SetPath). */
+    /** Overrides a directory path() returns. */
     public static function setPath(PathName $name, string $path): void
     {
         self::$paths[$name->value] = $path;
@@ -849,7 +851,7 @@ final class App
     /**
      * Keeps the states of windows (WindowOptions::$stateKey) in $store,
      * such as the app's own database, instead of window-state.json in
-     * PathName::UserData; null restores the file (mygo's
+     * PathName::UserData; null restores the file (the reference implementation's
      * SetWindowStateStore). Call it before the first window with a state
      * key is created.
      */
@@ -870,7 +872,7 @@ final class App
         }
     }
 
-    /** @internal runs what later() queued (mygo's loop.drain) */
+    /** @internal runs what later() queued */
     public static function dispatch(): void
     {
         $queue = self::$later;
@@ -881,7 +883,7 @@ final class App
         UI\Reactive\Observer::sync();
     }
 
-    /** Runs $fn once, $seconds from now, on the main thread (mygo's After). */
+    /** Runs $fn once, $seconds from now, on the main thread. */
     public static function after(float $seconds, Closure $fn): void
     {
         self::backend()->timer($seconds, static function () use ($fn): void {
@@ -892,7 +894,7 @@ final class App
 
     /**
      * Watches the file or directory at $path, and with $opts->recursive the
-     * directories in it, but not those symlinks point to (mygo's
+     * directories in it, but not those symlinks point to (the reference implementation's
      * WatchFiles). It returns once everything is watched; what is already
      * there is not reported. Take the changes with FileWatcher::next().
      *
@@ -924,7 +926,7 @@ final class App
     }
 
     /**
-     * The version of the app (mygo's App.Version): that of the bundle it
+     * The version of the app: that of the bundle it
      * runs from (myphp.json's "version", which `myphp build` writes in
      * Info.plist), or what setVersion() set; "" when neither says.
      */
@@ -933,26 +935,26 @@ final class App
         return self::$version ?? Native\Bundle::info('CFBundleShortVersionString') ?? '';
     }
 
-    /** Overrides the version of the app (mygo's SetVersion). */
+    /** Overrides the version of the app. */
     public static function setVersion(string $version): void
     {
         self::$version = $version;
     }
 
-    /** Whether the app runs from an app bundle that `myphp build` made, rather than from its project (mygo's IsPackaged). */
+    /** Whether the app runs from an app bundle that `myphp build` made, rather than from its project. */
     public static function isPackaged(): bool
     {
         return Native\Bundle::path() !== null;
     }
 
-    /** Whether windows can show web pages (mygo's WebViewAvailable): WKWebView is part of macOS, so wherever the app runs. */
+    /** Whether windows can show web pages: WKWebView is part of macOS, so wherever the app runs. */
     public static function webViewAvailable(): bool
     {
         return self::$initialized && self::backend()->webViewAvailable();
     }
 
     /**
-     * Whether the app runs in development (mygo's IsDev): true unless it
+     * Whether the app runs in development: true unless it
      * was built for production with `myphp build` (its Info.plist's
      * MyPHPProduction; `myphp build -debug` keeps development features), or
      * MYPHP_ENV=production is set. Development builds enable the inspector
@@ -967,7 +969,7 @@ final class App
     }
 
     /**
-     * Quits the app, then starts it again (mygo's Relaunch): the bundle
+     * Quits the app, then starts it again: the bundle
      * through Launch Services, as the Dock opens it; an update installed
      * (Update::install), once it has replaced the bundle as the app exited.
      * Under `myphp dev`, myphp dev starts it again. Nothing happens when
@@ -990,7 +992,7 @@ final class App
         }
         $bundle = Native\Bundle::path();
         $rest = array_slice($_SERVER['argv'] ?? [], 1);
-        if ($bundle !== null && PHP_OS_FAMILY === 'Darwin') { // through Launch Services, as the Dock (mygo's openBundle): a child of this process stays in its coalition, whose other processes loginwindow ends with an app the new one started
+        if ($bundle !== null && PHP_OS_FAMILY === 'Darwin') { // through Launch Services, as the Dock: a child of this process stays in its coalition, whose other processes loginwindow ends with an app the new one started
             exec('/usr/bin/open -n ' . escapeshellarg($bundle) . ($rest !== [] ? ' --args ' . implode(' ', array_map('escapeshellarg', $rest)) : ''), $out, $code);
             if ($code === 0) { return; }
             Logger::warn("open -n $bundle failed ($code): starting its executable", 'app');
@@ -999,11 +1001,11 @@ final class App
         exec("nohup $cmd > /dev/null 2>&1 &");
     }
 
-    /** The exit code with which an app under `myphp dev` asks to be started again (mygo's devRelaunchCode). */
+    /** The exit code with which an app under `myphp dev` asks to be started again. */
     public const DEV_RELAUNCH_CODE = 75;
 
     /**
-     * Runs $fn in a fiber of its own, as a goroutine of mygo's: what waits
+     * Runs $fn in a fiber of its own: what waits
      * in it, as Updater::check() and Update::install() do, suspends the
      * fiber and lets the app run until the run loop resumes it. It runs at
      * once, until its first wait.
@@ -1013,43 +1015,43 @@ final class App
         Native\Fibers::go($fn);
     }
 
-    /** Brings the app to the front, as a click on its Dock icon does (mygo's Focus). */
+    /** Brings the app to the front, as a click on its Dock icon does. */
     public static function focus(): void
     {
         self::controller('focus')->activate();
     }
 
-    /** Hides the app's windows, as Cmd+H does (mygo's Hide). */
+    /** Hides the app's windows, as Cmd+H does. */
     public static function hide(): void
     {
         self::controller('hide')->hide();
     }
 
-    /** Shows the app's windows again after hide() (mygo's Show). */
+    /** Shows the app's windows again after hide(). */
     public static function show(): void
     {
         self::controller('show')->unhide();
     }
 
-    /** Whether the app is hidden (mygo's IsHidden). */
+    /** Whether the app is hidden. */
     public static function isHidden(): bool
     {
         return self::controller('isHidden')->isHidden();
     }
 
-    /** How the app shows in the Dock and the app switcher: Regular unless setActivationPolicy() changed it (mygo's ActivationPolicy). */
+    /** How the app shows in the Dock and the app switcher: Regular unless setActivationPolicy() changed it. */
     public static function activationPolicy(): ActivationPolicy
     {
         return self::$policy;
     }
 
-    /** Whether the app is the active one, in front (mygo's IsActive). */
+    /** Whether the app is the active one, in front. */
     public static function isActive(): bool
     {
         return self::controller('isActive')->isActive();
     }
 
-    /** Changes how the app shows in the Dock and the app switcher (mygo's SetActivationPolicy); before run() too, which starts it so. Regular brings it to the front. */
+    /** Changes how the app shows in the Dock and the app switcher; before run() too, which starts it so. Regular brings it to the front. */
     public static function setActivationPolicy(ActivationPolicy $p): void
     {
         self::$policy = $p;
@@ -1062,13 +1064,13 @@ final class App
         }
     }
 
-    /** Shows $n on the app's icon; 0 clears it (mygo's SetBadgeCount). */
+    /** Shows $n on the app's icon; 0 clears it. */
     public static function setBadgeCount(int $n): void
     {
         Dock::setBadge($n > 0 ? (string)$n : '');
     }
 
-    /** Shows the standard about panel, with what $opts says in place of the bundle's (mygo's ShowAboutPanel). */
+    /** Shows the standard about panel, with what $opts says in place of the bundle's. */
     public static function showAboutPanel(AboutPanelOptions $opts = new AboutPanelOptions): void
     {
         self::controller('showAboutPanel')->showAboutPanel($opts);
@@ -1077,7 +1079,7 @@ final class App
     /**
      * Deletes what the app's pages stored: cookies, local and session
      * storage, IndexedDB, service workers and caches, as when the user
-     * signs out (mygo's ClearBrowsingData). Open pages keep what they
+     * signs out. Open pages keep what they
      * hold in memory until they reload. It returns once WebKit is done.
      */
     public static function clearBrowsingData(): void
@@ -1101,7 +1103,7 @@ final class App
         }
     }
 
-    /** Ends the process with $code at once, without the quit events or asking the windows (mygo's Exit); the windows' state is saved. */
+    /** Ends the process with $code at once, without the quit events or asking the windows; the windows' state is saved. */
     public static function exit(int $code): never
     {
         foreach (Window::all() as $w) {
@@ -1190,7 +1192,7 @@ final class App
     }
 
     /**
-     * @internal the platform's backend (mygo's backend()): Cocoa on macOS, GTK on Linux, EGL/GLES on Android, Metal/UIKit on iOS.
+     * @internal the platform's backend (the reference implementation's backend()): Cocoa on macOS, GTK on Linux, EGL/GLES on Android, Metal/UIKit on iOS.
      * Made on first use, before App::run too, as Secrets need it.
      */
     public static function backend(): Platform\Backend

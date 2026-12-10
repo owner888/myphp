@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\RichText;
 
 /**
- * What a group of RTF sets (mygo's rtfState): the formats of characters,
+ * What a group of RTF sets: the formats of characters,
  * the style of the paragraph, and what the group holds. A group starts as
  * a copy of the one around it; its attributes and style are copied before
  * they change.

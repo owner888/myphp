@@ -8,7 +8,7 @@ use MyPHP\Notification;
 use RuntimeException;
 
 /**
- * UNUserNotificationCenter (mygo's darwin notify.go): it only serves apps
+ * UNUserNotificationCenter: it only serves apps
  * running from a bundle with an identifier.
  */
 final class Notifications
@@ -65,7 +65,7 @@ final class Notifications
     }
 
     /**
-     * $content made a direct message from the sender (mygo's
+     * $content made a direct message from the sender (the reference implementation's
      * addCommunicationNotification): an incoming INSendMessageIntent of the
      * sender, as an INPerson of the app's id with the avatar, the subtitle
      * above the body, the group the conversation, donated to SiriKit, and
@@ -74,7 +74,7 @@ final class Notifications
      * the update fails, $content as it is.
      */
     /**
-     * The avatar's bytes as the Intents image service takes them (mygo's
+     * The avatar's bytes as the Intents image service takes them (the reference implementation's
      * communicationAvatar): what NSImage reads, as a PNG, since NSImage
      * reads SVG, which the service refuses; null for what it can't read,
      * which keeps the ordinary notification.
@@ -120,7 +120,7 @@ final class Notifications
         return $err[0] === null && $updated !== null ? $updated : $content;
     }
 
-    /** Whether the app may show senders: Intents has what it needs, and the app is signed with com.apple.developer.usernotifications.communication (mygo's communicationAuthorized), asked once. */
+    /** Whether the app may show senders: Intents has what it needs, and the app is signed with com.apple.developer.usernotifications.communication, asked once. */
     private static function communicationAuthorized(): bool
     {
         if (self::$communication !== null) {

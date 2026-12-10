@@ -8,7 +8,7 @@ use MyPHP\UI\{AccessNode, AccessTree, Key, Role};
 use stdClass;
 
 /**
- * The protocol of the automation plugin (mygo's plugins/automation
+ * The protocol of the automation plugin (the reference implementation's plugins/automation
  * protocol.go): a request is a JSON object on a line, {id, method,
  * params}; its answer {id, result} or {id, error: {code, message}}, on a
  * line of its own. handle() answers a line with a driver.

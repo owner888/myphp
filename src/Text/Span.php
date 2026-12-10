@@ -5,7 +5,7 @@ namespace MyPHP\Text;
 
 /**
  * Styles the runes of a text before $end, after those of the spans before
- * it (mygo's text.Span). What it sets replaces the Style of the layout;
+ * it. What it sets replaces the Style of the layout;
  * italic only turns italics on.
  */
 final class Span
@@ -26,12 +26,12 @@ final class Span
          * wide, standing that high on the baseline, which lines break
          * around and which draws no glyph (Glyph::$object). $objectDescent
          * extends the box that far below the baseline, as math's
-         * subscripts and fractions go (mygo's ObjectDescent).
+         * subscripts and fractions go.
          */
         public readonly float $objectWidth = 0,
         public readonly float $objectHeight = 0,
         public readonly float $objectDescent = 0,
-        /** Raises the span's glyphs and objects that many points above the baseline, or lowers them when negative, as superscripts and subscripts are; the line makes room for them (mygo's BaselineShift). */
+        /** Raises the span's glyphs and objects that many points above the baseline, or lowers them when negative, as superscripts and subscripts are; the line makes room for them. */
         public readonly float $baselineShift = 0,
     ) {}
 
@@ -61,7 +61,7 @@ final class Span
     }
 
     /**
-     * The spans of runes $start to $end of a text, with their ends relative to $start (mygo's spansIn).
+     * The spans of runes $start to $end of a text, with their ends relative to $start.
      * @param list<Span> $spans
      * @return list<Span>
      */

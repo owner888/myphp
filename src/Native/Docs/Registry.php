@@ -7,7 +7,7 @@ use MyPHP\{App, Document, DocumentCanceled, Documents, L10n, Logger, MenuItem, M
 use WeakMap;
 
 /**
- * The documents of every kind (mygo's document_flow.go and
+ * The documents of every kind (the reference implementation's document_flow.go and
  * document_menu.go): the windows that show them, the files the app opens
  * once it launched, asking to save as the app quits, and the File menu's
  * commands. A close or a quit that must ask is prevented, then done again
@@ -361,7 +361,7 @@ final class Registry
     public static function fileMenu(): array
     {
         $r = fn(string $role) => new MenuItem(role: $role);
-        if (PHP_OS_FAMILY !== 'Darwin') { // KStandardAction's and Notepad's (mygo's roleSubmenu)
+        if (PHP_OS_FAMILY !== 'Darwin') { // KStandardAction's and Notepad's
             return [$r('new'), $r('open'), $r('openRecent'), MenuItem::separator(), $r('save'), $r('saveAs'), $r('revert'), MenuItem::separator(), $r('close'), MenuItem::separator(), $r('quit')];
         }
         return [$r('new'), $r('open'), $r('openRecent'), MenuItem::separator(), $r('close'), $r('save'), $r('duplicate'), $r('rename'), $r('moveTo'), $r('revert')];

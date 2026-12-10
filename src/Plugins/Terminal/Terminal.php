@@ -11,7 +11,7 @@ use MyPHP\UI\{Context, Key, Node, Theme as UITheme};
 use RuntimeException;
 
 /**
- * A terminal emulator and the program it runs (mygo's plugins/terminal): a
+ * A terminal emulator and the program it runs: a
  * view that runs a shell, or any program, in a pseudo-terminal, with the
  * terminal emulator of Ghostty, libghostty-vt, and draws it with MyPHP's
  * native UI.
@@ -29,7 +29,7 @@ use RuntimeException;
  * words and a triple click lines; Option drags a rectangle.
  *
  * libghostty-vt is a native library loaded at run time through FFI, the
- * build mygo's release carries (Terminal::libraryPath()). PHP runs the app
+ * build the reference implementation's release carries (Terminal::libraryPath()). PHP runs the app
  * on one thread: the terminal polls the program's output on the run loop.
  */
 final class Terminal
@@ -100,7 +100,7 @@ final class Terminal
 
     /**
      * A terminal running $opts->command, or connected to $opts->conn
-     * (mygo's New). The program starts once a view shows the terminal, at
+     *. The program starts once a view shows the terminal, at
      * the size of the view, or half a second later at 80×24 when none does.
      */
     public static function new(Options $opts): self
@@ -180,7 +180,7 @@ final class Terminal
     }
 
     /**
-     * Loads libghostty-vt, once, from libraryPath() (mygo's Load).
+     * Loads libghostty-vt, once, from libraryPath().
      * Terminal::new calls it; call it earlier to report a missing library
      * before showing a terminal.
      */
@@ -201,17 +201,17 @@ final class Terminal
     }
 
     /**
-     * The libghostty-vt the terminal loads (mygo's LibraryPath), the first
-     * of: the file $MYGO_GHOSTTY_VT names; the one among the app's
+     * The libghostty-vt the terminal loads, the first
+     * of: the file $MYPHP_GHOSTTY_VT names; the one among the app's
      * resources (Contents/Resources of the .app); the one next to the
-     * executable; the one in the user's cache, where mygo's CLI downloads
-     * it (<cache>/mygo/natives/<sha256>/), which programs that are not
+     * executable; the one in the user's cache, where the reference implementation's CLI downloads
+     * it (<cache>/myphp/natives/<sha256>/), which programs that are not
      * packaged apps download there when it is missing, checking its
      * SHA-256. Packaged apps never download it.
      */
     public static function libraryPath(): string { return \MyPHP\Plugins\NativeLibrary::find(__DIR__ . '/myphp-plugin.json', 'libghostty-vt', 'MYPHP_GHOSTTY_VT', 'terminal'); }
 
-    /** The view of a terminal (mygo's View): see View. */
+    /** The view of a terminal: see View. */
     public static function view(Context $c, self $t): Node { return View::build($c, $t); }
 
     /** Runs $fn $seconds from now on the main thread. */
@@ -430,16 +430,16 @@ final class Terminal
         $this->redraw();
     }
 
-    /** Whether the program exited (or Conn ended) (mygo's Done, a channel closed then). */
+    /** Whether the program exited (or Conn ended) (the reference implementation's Done, a channel closed then). */
     public function done(): bool { return $this->done; }
 
-    /** The exit code of the program once it exited: 128 plus the signal's number for a program a signal killed, -1 for one that could not start (mygo's ExitCode). */
+    /** The exit code of the program once it exited: 128 plus the signal's number for a program a signal killed, -1 for one that could not start. */
     public function exitCode(): int { return $this->code; }
 
     /** The title the program set (OSC 0, OSC 2). */
     public function title(): string { return $this->term?->title() ?? ''; }
 
-    /** The working directory the shell reported (OSC 7, which the shells of macOS report), or "" (mygo's Dir). */
+    /** The working directory the shell reported (OSC 7, which the shells of macOS report), or "". */
     public function dir(): string { return self::fileURLPath($this->term?->pwd() ?? ''); }
 
     /** Changes the font, as Options::$font, and the size a reset zooms back to; the font takes its size, as zooming did not happen. */
@@ -469,13 +469,13 @@ final class Terminal
         $this->redraw();
     }
 
-    /** Changes where a selection is copied as it ends, as Options::$copyOnSelect, as when the user changes a setting (mygo's SetCopyOnSelect). */
+    /** Changes where a selection is copied as it ends, as Options::$copyOnSelect, as when the user changes a setting. */
     public function setCopyOnSelect(CopyOnSelect $c): void
     {
         $this->opts->copyOnSelect = $c;
     }
 
-    /** Changes how far the wheel and the touchpad scroll, as Options::$scrollMultiplier (mygo's SetScrollMultiplier). */
+    /** Changes how far the wheel and the touchpad scroll, as Options::$scrollMultiplier. */
     public function setScrollMultiplier(ScrollMultiplier $m): void
     {
         $this->opts->scrollMultiplier = $m;
@@ -508,7 +508,7 @@ final class Terminal
      * The link Command is held over in the view, which a click opens and
      * which shows underlined, as Options::$openLink takes it; whether it is
      * a file path; and the rectangle of its cells in points, [x, y, w, h]
-     * from the view's corner (mygo's HoveredLink). It is "" over no link,
+     * from the view's corner. It is "" over no link,
      * or while no view shows the terminal. An app shows a preview of a
      * link with it, over the view: read it in the view function, after
      * Terminal::view.
@@ -554,7 +554,7 @@ final class Terminal
 
     /**
      * Gives a terminal no view shows the colors of one that does, as a
-     * server's for the window showing its session (mygo's UseTheme):
+     * server's for the window showing its session:
      * programs asking the colors (OSC 4, 10, 11, 12), or whether they are
      * dark (CSI ? 996 n), get them. A view's own theme takes over in a
      * terminal it shows.
@@ -727,7 +727,7 @@ final class Terminal
 
     /**
      * The keys a terminal binds unless Options::$noDefaultKeybinds,
-     * Ghostty's of macOS (mygo's DefaultKeybinds): Command+C copies and
+     * Ghostty's of macOS: Command+C copies and
      * Command+V pastes, Command+A selects all, Command+K clears the screen,
      * Command+= (and +) and Command+- zoom, and Command+0 zooms back;
      * Command+Home, End, Page Up and Page Down scroll, as do Shift+Page Up
@@ -757,7 +757,7 @@ final class Terminal
         return $b;
     }
 
-    /** The colors of terminals in dark windows (mygo's DarkTheme): the window's background and text, with Visual Studio Code's palette. */
+    /** The colors of terminals in dark windows: the window's background and text, with Visual Studio Code's palette. */
     public static function darkTheme(): Theme
     {
         $t = UITheme::dark();
@@ -765,7 +765,7 @@ final class Terminal
             0x666666, 0xf14c4c, 0x23d18b, 0xf5f543, 0x3b8eea, 0xd670d6, 0x29b8db, 0xffffff]);
     }
 
-    /** The colors of terminals in light windows (mygo's LightTheme). */
+    /** The colors of terminals in light windows. */
     public static function lightTheme(): Theme
     {
         $t = UITheme::light();

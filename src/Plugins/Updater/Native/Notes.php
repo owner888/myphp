@@ -6,7 +6,7 @@ namespace MyPHP\Plugins\Updater\Native;
 use MyPHP\UI\{Context, Font, Node, ScrollState, Theme};
 
 /**
- * Release notes in native UI, in the manner of the web page's (mygo's
+ * Release notes in native UI, in the manner of the web page's (the reference implementation's
  * native/notes.go): their text is selectable, and links open in the
  * browser. Like the page's notes, whose dir is auto, they are laid out
  * from the right when the language they are written in is written from

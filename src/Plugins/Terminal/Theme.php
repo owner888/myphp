@@ -6,7 +6,7 @@ namespace MyPHP\Plugins\Terminal;
 use MyPHP\Plugins\Terminal\Vt\Terminal as VtTerminal;
 
 /**
- * The colors of a terminal, 0xRRGGBB (mygo's terminal.Theme), which
+ * The colors of a terminal, 0xRRGGBB, which
  * programs may change (OSC 4, 10, 11, 12) until the terminal resets.
  * Terminal::ghosttyTheme() returns Ghostty's themes.
  */

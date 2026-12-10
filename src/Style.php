@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** The length of a date or a time as CLDR writes them by style (mygo's i18n.Style). */
+/** The length of a date or a time as CLDR writes them by style. */
 enum Style
 {
     /** Leaves the date, or the time, out. */

@@ -7,7 +7,7 @@ use RuntimeException;
 use XMLReader;
 
 /**
- * An element of an SVG document, as mygo's internal/svg elem, with the
+ * An element of an SVG document, as the reference implementation's internal/svg elem, with the
  * parser and the cascade of its style sheets: $props are the
  * declarations of its properties, in the order they apply — attributes,
  * style sheets, then the style attribute — as [name, value].

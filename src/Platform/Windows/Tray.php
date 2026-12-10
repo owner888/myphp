@@ -12,14 +12,14 @@ use MyPHP\Platform\{Menu, TrayHandler};
 use MyPHP\Rectangle;
 
 /**
- * An icon of the notification area (mygo's windows tray.go): Shell's
+ * An icon of the notification area: Shell's
  * NOTIFYICONDATA, its messages to the app's window, by its number. It is
  * added once the call that made it gave it its number, image and tooltip
  * (the notification area keeps the user's choices for an icon by its
  * number and names it by its first tooltip); a template image shows white
  * on a dark taskbar, as macOS tints one. A left click is a click, a right
  * one a right click, which shows its menu, as Windows's icons do. The
- * app's notifications are its balloons (mygo's), which Windows 10 and
+ * app's notifications are its balloons, which Windows 10 and
  * later show as toasts: an icon shows one at a time, and an icon made
  * only to show one (temporary, of the app's icon) goes with it.
  */
@@ -42,7 +42,7 @@ final class Tray implements Platform\Tray
     /** @internal the id of the notification the icon shows, '' for none */
     public string $notification = '';
 
-    /** $h null: a temporary icon, made only to show a notification, of the app's icon (mygo's temporary). */
+    /** $h null: a temporary icon, made only to show a notification, of the app's icon. */
     public function __construct(private readonly Backend $b, private readonly ?TrayHandler $h, public int $id)
     {
         $this->dark = $this->dark();
@@ -92,7 +92,7 @@ final class Tray implements Platform\Tray
             C, 'shell32.dll');
     }
 
-    /** The icon's NOTIFYICONDATA, of $flags besides its message, icon and tooltip (mygo's data). */
+    /** The icon's NOTIFYICONDATA, of $flags besides its message, icon and tooltip. */
     private function data(int $flags = 0): CData
     {
         $f = self::f();
@@ -134,7 +134,7 @@ final class Tray implements Platform\Tray
     }
 
     /**
-     * Numbers the icon by $id (mygo's SetID): the notification area keeps
+     * Numbers the icon by $id: the notification area keeps
      * whether the user shows an icon on the taskbar by the executable's
      * path and the icon's number, which the backend otherwise gives as
      * icons come. An icon already added is added again under its new
@@ -157,7 +157,7 @@ final class Tray implements Platform\Tray
         $this->id = $n;
     }
 
-    /** Whether the taskbar is dark: Windows draws it in the system's mode, which may differ from the apps' (mygo's Dark). */
+    /** Whether the taskbar is dark: Windows draws it in the system's mode, which may differ from the apps'. */
     public function dark(): bool
     {
         return Win32::regDword(self::PERSONALIZE, 'SystemUsesLightTheme') === 0;
@@ -176,7 +176,7 @@ final class Tray implements Platform\Tray
         $this->update();
     }
 
-    /** A template image drawn white, its alpha kept (mygo's whiten). */
+    /** A template image drawn white, its alpha kept. */
     private static function whiten(string $png): string
     {
         [$w, $h, $px] = Png::decode($png);
@@ -214,7 +214,7 @@ final class Tray implements Platform\Tray
         return $this->menu;
     }
 
-    /** Shows the icon's menu at the pointer, over the app's window, and runs the item chosen (mygo's PopUpMenu). */
+    /** Shows the icon's menu at the pointer, over the app's window, and runs the item chosen. */
     public function popUpMenu(): void
     {
         if ($this->menu === null) {
@@ -226,7 +226,7 @@ final class Tray implements Platform\Tray
         $this->b->menus()->popupOver($this->menu, $this->b->hwnd(), $pt->x, $pt->y, 0, null);
     }
 
-    /** The notification area reports its clicks itself (mygo's). */
+    /** The notification area reports its clicks itself. */
     public function setActivatable(bool $on): void {}
 
     /** Where the icon is on the screen, in points of its display (Shell_NotifyIconGetRect). */
@@ -277,7 +277,7 @@ final class Tray implements Platform\Tray
         return null;
     }
 
-    /** @internal the notification area's callback message: a left button's release a click, a right one's a right click and the menu (mygo's trayMessage) */
+    /** @internal the notification area's callback message: a left button's release a click, a right one's a right click and the menu */
     public function event(int $event): void
     {
         if ($event === Win32::WM_USER + 5 || $event === Win32::WM_USER + 4) { // NIN_BALLOONUSERCLICK, NIN_BALLOONTIMEOUT
@@ -292,7 +292,7 @@ final class Tray implements Platform\Tray
         }
     }
 
-    /** @internal the taskbar turned dark or light: a template image shown again, white or black, and the handler told (mygo's traysAppearance) */
+    /** @internal the taskbar turned dark or light: a template image shown again, white or black, and the handler told */
     public function appearance(): void
     {
         if ($this->h === null) {

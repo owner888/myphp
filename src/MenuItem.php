@@ -6,7 +6,7 @@ namespace MyPHP;
 use Closure;
 
 /**
- * An entry of a Menu, as mygo's MenuItem. Fill the fields to build a menu;
+ * An entry of a Menu, as the reference implementation's MenuItem. Fill the fields to build a menu;
  * once the menu is installed, change state through the set methods so the
  * native item follows. A role gives an item the system's behavior, label
  * and accelerator ('copy', 'quit', 'editMenu', ...), see Menu::ROLES. The
@@ -19,7 +19,7 @@ final class MenuItem
     /** HEADER: the title of the group of items under it (NSMenuItem's section header, macOS 14), chosen by none; left out before macOS 14, which has none. */
     public const SEPARATOR = 'separator', CHECKBOX = 'checkbox', RADIO = 'radio', NORMAL = 'normal', SUBMENU = 'submenu', HEADER = 'header';
 
-    /** @internal identifies the item to the backend, which reports its clicks by it (mygo's uid) */
+    /** @internal identifies the item to the backend, which reports its clicks by it */
     public readonly int $uid;
     private static int $nextUid = 0;
     /** Whether a menu showed the item, whose native items follow its changes. */
@@ -28,7 +28,7 @@ final class MenuItem
     public int $webKit = 0;
     /** @internal what holds the item in its list: a Menu, or the item whose submenu it is */
     public Menu|MenuItem|null $parent = null;
-    /** The SF Symbol's name a phone's context menu shows at the item's start (UI\MenuItem::systemImage, a SwiftUI Button's systemImage), '' for none. Not mygo's. */
+    /** The SF Symbol's name a phone's context menu shows at the item's start (UI\MenuItem::systemImage, a SwiftUI Button's systemImage), '' for none. Not the reference implementation's. */
     public string $systemImage = '';
 
     /**
@@ -89,26 +89,26 @@ final class MenuItem
         $this->update();
     }
 
-    /** Whether the item is enabled (mygo's IsEnabled). */
+    /** Whether the item is enabled. */
     public function isEnabled(): bool
     {
         return !$this->disabled;
     }
 
-    /** Shows or hides the item (mygo's SetVisible). */
+    /** Shows or hides the item. */
     public function setVisible(bool $visible): void
     {
         $this->hidden = !$visible;
         $this->update();
     }
 
-    /** Whether the item shows (mygo's IsVisible). */
+    /** Whether the item shows. */
     public function isVisible(): bool
     {
         return !$this->hidden;
     }
 
-    /** Checks or unchecks a checkbox or radio item; checking a radio item unchecks the radio items next to it (mygo's SetChecked). */
+    /** Checks or unchecks a checkbox or radio item; checking a radio item unchecks the radio items next to it. */
     public function setChecked(bool $checked): void
     {
         if ($checked && $this->type === self::RADIO) {
@@ -119,7 +119,7 @@ final class MenuItem
         $this->check($checked);
     }
 
-    /** Whether a checkbox or radio item is checked (mygo's IsChecked). */
+    /** Whether a checkbox or radio item is checked. */
     public function isChecked(): bool
     {
         return $this->checked;
@@ -131,7 +131,7 @@ final class MenuItem
         $this->update();
     }
 
-    /** Replaces the image beside the label; null removes it (mygo's SetIcon). */
+    /** Replaces the image beside the label; null removes it. */
     public function setIcon(?MenuIcon $icon): void
     {
         $this->icon = $icon;
@@ -154,7 +154,7 @@ final class MenuItem
         }
     }
 
-    /** Changes the item's keyboard shortcut (mygo's SetAccelerator). */
+    /** Changes the item's keyboard shortcut. */
     public function setAccelerator(string $accelerator): void
     {
         $this->accelerator = $accelerator;
@@ -179,7 +179,7 @@ final class MenuItem
         $this->shown = true;
     }
 
-    /** Has the native items of the item follow its state (mygo's update). */
+    /** Has the native items of the item follow its state. */
     private function update(): void
     {
         if ($this->shown && App::running()) {
@@ -187,7 +187,7 @@ final class MenuItem
         }
     }
 
-    /** The run of adjacent radio items the item is in (mygo's radioGroup). @return list<MenuItem> */
+    /** The run of adjacent radio items the item is in. @return list<MenuItem> */
     private function radioGroup(): array
     {
         $items = $this->parent instanceof Menu ? $this->parent->items : ($this->parent?->submenu ?? [$this]);

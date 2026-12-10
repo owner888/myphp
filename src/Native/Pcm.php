@@ -8,9 +8,9 @@ use FFI\CData;
 use RuntimeException;
 
 /**
- * The sound output on Linux (mygo's output_linux.go): PulseAudio, which
+ * The sound output on Linux: PulseAudio, which
  * PipeWire serves as well, or else ALSA's default device, of interleaved
- * 32-bit floats. mygo writes to it from a goroutine of its own, through
+ * 32-bit floats. the reference implementation writes to it from a goroutine of its own, through
  * PulseAudio's simple API, where a write waits while the device holds
  * enough; PHP has one thread, so the callers write from a timer only what
  * it takes now (room()), which never waits. PulseAudio's simple API tells
@@ -223,7 +223,7 @@ final class Pcm implements Sound
             [$spec->format, $spec->rate, $spec->channels] = [self::PA_FLOAT32LE, $rate, $channels];
             $frame = $channels * 4;
             $attr = $pa->new('pa_buffer_attr');
-            // $frames ahead in all, asked for more every 10 ms (mygo's); it starts once 10 ms are written, not once it holds all (a short end of a film after a seek would never start).
+            // $frames ahead in all, asked for more every 10 ms; it starts once 10 ms are written, not once it holds all (a short end of a film after a seek would never start).
             [$attr->maxlength, $attr->tlength, $attr->prebuf, $attr->minreq, $attr->fragsize] = [0xFFFFFFFF, $frames * $frame, intdiv($rate, 100) * $frame, intdiv($rate, 100) * $frame, 0xFFFFFFFF];
             $out->h = $pa->pa_stream_new($out->context, $name, FFI::addr($spec), null);
             if ($out->h === null || $pa->pa_stream_connect_playback($out->h, $sink === '' ? null : $sink, FFI::addr($attr), self::PA_FLAGS, null, null) < 0) {
@@ -383,7 +383,7 @@ final class Pcm implements Sound
         self::$alsa->snd_pcm_prepare($this->h);
     }
 
-    /** ALSA's error $e (an underrun, a suspend) recovered from by preparing the device again (mygo's); throws one it does not recover from. */
+    /** ALSA's error $e (an underrun, a suspend) recovered from by preparing the device again; throws one it does not recover from. */
     private function recover(int $e): void
     {
         if (($r = self::$alsa->snd_pcm_recover($this->h, $e, 1)) < 0) {

@@ -6,7 +6,7 @@ namespace MyPHP\Audio;
 use Closure;
 
 /**
- * Plays sound (mygo's package audio): effects decoded into memory, music
+ * Plays sound: effects decoded into memory, music
  * streamed as it plays, and sound an app makes itself, mixed in PHP and
  * sent to the system's audio output:
  *
@@ -186,7 +186,7 @@ final class Audio
     }
 
     /**
-     * Sets how far ahead the output mixes (mygo's SetLatency):
+     * Sets how far ahead the output mixes:
      * Latency::Playback for music, which plays on while the system keeps
      * the app waiting, Latency::Interactive (the default) for sounds that
      * answer at once. An output open opens again, dropping what it held.

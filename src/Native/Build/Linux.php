@@ -7,7 +7,7 @@ use MyPHP\I18n;
 use RuntimeException;
 
 /**
- * A Linux app as `myphp build` lays it out (mygo's build.go for linux and
+ * A Linux app as `myphp build` lays it out (the reference implementation's build.go for linux and
  * the Linux half of deb.go): the launcher named after the slug, with
  * app/ (the app's PHP and the framework's src), frontend/, info.json, the
  * desktop entry, the icon and the MIME package next to it, and the
@@ -24,26 +24,26 @@ final class Linux
     /** What the runtime reads of the app (Native\Bundle::plist), as macOS's Info.plist: the keys it reads. */
     public const INFO = 'info.json';
 
-    /** The Debian architectures of the targets (mygo's debArch, those myphp builds). */
+    /** The Debian architectures of the targets (the reference implementation's debArch, those myphp builds). */
     public const DEB_ARCH = ['amd64' => 'amd64', 'arm64' => 'arm64'];
 
     /** The GNU triples of the targets, whose cross compilers build a launcher for another architecture. */
     public const TRIPLE = ['amd64' => 'x86_64-linux-gnu', 'arm64' => 'aarch64-linux-gnu'];
 
-    /** What linux.command names may be (mygo's commandRe). */
+    /** What linux.command names may be. */
     public const COMMAND = '/^[A-Za-z0-9][A-Za-z0-9._+-]*$/';
 
     /** The PHP extensions the framework needs beyond php-cli's own (FFI is php-common's), as Debian packages them. */
     public const PHP_PACKAGES = ['cli', 'intl', 'mbstring', 'xml', 'curl'];
 
-    /** The names in the app's directory that resources must not take (mygo's reservedNames for linux, with myphp's app/, frontend/ and info.json). @return list<string> */
+    /** The names in the app's directory that resources must not take (the reference implementation's reservedNames for linux, with myphp's app/, frontend/ and info.json). @return list<string> */
     public static function reserved(string $slug): array
     {
         return [$slug, "$slug.desktop", "$slug.png", "$slug.xml", 'app', 'frontend', self::INFO];
     }
 
     /**
-     * The Debian packages the app depends on (mygo's debDepends): GTK, the
+     * The Debian packages the app depends on: GTK, the
      * Secret Service's library (App's Secrets), WebKitGTK for an app that
      * shows pages, the app indicator for one with a tray icon, the icon
      * theme and GdkPixbuf's SVG loader for one that draws the system's
@@ -81,7 +81,7 @@ final class Linux
 
     /**
      * Whether the app shows web pages, which need WebKitGTK: linux.webview
-     * when it is set (mygo's), else whether it has a frontend or its PHP
+     * when it is set, else whether it has a frontend or its PHP
      * ($sources) makes a window of a page, a page or a web view.
      */
     public static function usesPages(array $c, string $sources): bool
@@ -109,7 +109,7 @@ final class Linux
         return preg_match('/\bnew\s+(\\\\?MyPHP\\\\)?Tray\s*\(|\bTrayOptions\b/', $sources) === 1;
     }
 
-    /** The MIME type of a file association, and whether the app defines it: an unregistered one (x-) (mygo's mimeType). @return array{string, bool} */
+    /** The MIME type of a file association, and whether the app defines it: an unregistered one (x-). @return array{string, bool} */
     public static function mimeType(array $c, array $fa): array
     {
         if (($fa['mimeType'] ?? '') !== '') {
@@ -119,7 +119,7 @@ final class Linux
         return ['application/x-' . Slug::ofConfig($c) . '-' . strtolower($fa['ext'][0]), true];
     }
 
-    /** The shared-mime-info package of the MIME types the app defines, or '' (mygo's mimePackage). */
+    /** The shared-mime-info package of the MIME types the app defines, or ''. */
     public static function mimePackage(array $c): string
     {
         $b = '';
@@ -143,7 +143,7 @@ final class Linux
     /**
      * The desktop entry of the app, which runs $exec and shows $icon, with
      * its name and comment in the languages of its catalogs ($langs: [tag,
-     * myphp.appName, myphp.appDescription]) where they differ (mygo's
+     * myphp.appName, myphp.appDescription]) where they differ (the reference implementation's
      * linuxDesktopEntry).
      *
      * @param list<array{0: string, 1: string, 2: string}> $langs
@@ -187,7 +187,7 @@ final class Linux
     }
 
     /**
-     * The locale of the localized keys of a desktop entry (mygo's
+     * The locale of the localized keys of a desktop entry (the reference implementation's
      * desktopTag): pt-BR is pt_BR, sr-Latn sr@latin, zh-Hans zh_CN and
      * zh-Hant zh_TW; a region of digits, as es-419's, is left out.
      */
@@ -216,7 +216,7 @@ final class Linux
         return $lang . (strlen($region) === 2 ? "_$region" : '') . ($modifier !== '' ? "@$modifier" : '');
     }
 
-    /** The script a language is written in where its POSIX locale names no modifier (mygo's likelyScript). */
+    /** The script a language is written in where its POSIX locale names no modifier. */
     private static function likelyScript(string $lang): string
     {
         return match ($lang) {
@@ -228,7 +228,7 @@ final class Linux
 
     /**
      * The icon of the app (a PNG) at 256 and 512 pixels, the sizes of the
-     * hicolor theme the packages install it in, by size (mygo's
+     * hicolor theme the packages install it in, by size (the reference implementation's
      * linuxIcons): scaled as Icns scales the macOS icon.
      *
      * @return array<int, string>
@@ -327,7 +327,7 @@ final class Linux
         C;
     }
 
-    /** The Debian version of a semantic one: a pre-release sorts before its release with "~" (mygo's debVersion). */
+    /** The Debian version of a semantic one: a pre-release sorts before its release with "~". */
     public static function debVersion(string $v): string
     {
         $v = ltrim($v, 'v');
@@ -337,13 +337,13 @@ final class Linux
         return str_replace('+', '~', $v);
     }
 
-    /** The entries of the app that packages install in /opt/<slug>: all but the desktop entry, the icon and the MIME package (mygo's optEntries). @param list<string> $app @return list<string> */
+    /** The entries of the app that packages install in /opt/<slug>: all but the desktop entry, the icon and the MIME package. @param list<string> $app @return list<string> */
     public static function optEntries(array $app, string $name): array
     {
         return array_values(array_filter($app, fn(string $e) => !str_ends_with($e, '.desktop') && $e !== "$name.png" && $e !== "$name.xml"));
     }
 
-    /** linux.command's names checked, as mygo's loadConfig checks them. @return list<string> */
+    /** linux.command's names checked, as the reference implementation's loadConfig checks them. @return list<string> */
     public static function commands(mixed $command): array
     {
         $names = match (true) {

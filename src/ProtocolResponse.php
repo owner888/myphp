@@ -4,10 +4,10 @@ declare(strict_types=1);
 namespace MyPHP;
 
 /**
- * What a Protocol handler answers (mygo's http.ResponseWriter): a status,
+ * What a Protocol handler answers: a status,
  * headers and a body. The body is a string, or an iterable of strings
  * (a Generator), whose chunks reach the page one run loop turn apart, as
- * a Flush of mygo's does; a body read from a file thus never sits in
+ * a Flush of the reference implementation's does; a body read from a file thus never sits in
  * memory whole. Without a Content-Type, it is sniffed from the body's
  * first bytes.
  */

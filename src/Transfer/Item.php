@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Transfer;
 
-/** A value with alternative representations, in preference order (mygo's transfer.Item): one item can offer HTML and plain text of the same content. */
+/** A value with alternative representations, in preference order: one item can offer HTML and plain text of the same content. */
 final class Item
 {
     /** @var list<Representation> */

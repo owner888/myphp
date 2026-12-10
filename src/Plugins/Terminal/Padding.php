@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-/** The room around a terminal's grid, in points (Options::$padding, mygo's terminal.Padding). */
+/** The room around a terminal's grid, in points (Options::$padding, the reference implementation's terminal.Padding). */
 final class Padding
 {
     public function __construct(

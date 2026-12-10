@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-/** The font of a terminal's text, with what Ghostty's font options set (mygo's terminal.Font). */
+/** The font of a terminal's text, with what Ghostty's font options set. */
 final class Font
 {
     /** @param list<string> $features */
@@ -26,7 +26,7 @@ final class Font
         public bool $thicken = false,
     ) {}
 
-    /** The font with its defaults, at $scale, as a key that tells fonts apart (mygo's fontKey). @internal @return array{family: string, size: float, weight: int, features: string, lineHeight: float, thicken: bool, scale: float} */
+    /** The font with its defaults, at $scale, as a key that tells fonts apart. @internal @return array{family: string, size: float, weight: int, features: string, lineHeight: float, thicken: bool, scale: float} */
     public function key(float $scale): array
     {
         return [

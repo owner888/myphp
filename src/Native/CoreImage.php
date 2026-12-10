@@ -11,7 +11,7 @@ use RuntimeException;
  * Decodes PNG, JPEG, HEIC and whatever else ImageIO reads into RGBA
  * pixels (premultiplied, top row first), upright as the file's
  * orientation says (EXIF, HEIC's), scaled down with Lanczos to fit $max
- * pixels on a side when larger (mygo's DecodeBitmap): off the main
+ * pixels on a side when larger: off the main
  * thread. An NSOperationQueue's thread makes the CIImage, which reads
  * the file, and renders it into the pixels, which decodes it; the main
  * thread only builds the two NSInvocations and the scaling, a fraction of

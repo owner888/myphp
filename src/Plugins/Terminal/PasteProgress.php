@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-/** How a paste a program reads itself goes (Options::$onPasteStatus, mygo's terminal.PasteProgress). */
+/** How a paste a program reads itself goes (Options::$onPasteStatus, the reference implementation's terminal.PasteProgress). */
 final class PasteProgress
 {
     public function __construct(

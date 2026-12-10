@@ -5,7 +5,7 @@ namespace MyPHP\UI\Editor;
 
 use MyPHP\UI\Editor\Token as T;
 
-/** The languages MyPHP knows how to highlight (mygo's languages.go), and how a file's or a name's is found. */
+/** The languages MyPHP knows how to highlight, and how a file's or a name's is found. */
 final class Languages
 {
     /** @var ?list<Language> */

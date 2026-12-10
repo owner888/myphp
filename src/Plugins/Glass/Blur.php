@@ -6,7 +6,7 @@ namespace MyPHP\Plugins\Glass;
 use MyPHP\UI\{LinearGradient, Material, Painter};
 
 /**
- * A backdrop blur, a material (mygo's glass.Blur): what was painted under
+ * A backdrop blur, a material: what was painted under
  * the node shows through it blurred, with no tint, rim or shadow. With a
  * mask, the blur fades along a gradient, a progressive blur, as under a
  * bar that content scrolls under (ScrollEdge is macOS's own effect there):

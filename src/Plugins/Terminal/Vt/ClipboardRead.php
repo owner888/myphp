@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal\Vt;
 
-/** A program's request to read the clipboard (mygo's vt.ClipboardRead). @internal */
+/** A program's request to read the clipboard. @internal */
 final class ClipboardRead
 {
     /** @param list<string> $mimes the types asked for, in order of preference */

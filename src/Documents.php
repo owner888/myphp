@@ -9,7 +9,7 @@ use RuntimeException;
 /**
  * Opens, creates and keeps track of the documents of one kind, and their
  * windows, as AppKit's NSDocumentController and SwiftUI's DocumentGroup do
- * (mygo's Documents). Create it before App::run: when the app starts it
+ *. Create it before App::run: when the app starts it
  * opens the files it was started with, the documents a crash or a quit
  * left unsaved, or else a new untitled document. An app may have several
  * kinds of documents; the first is the one the menu role 'new' creates.
@@ -113,7 +113,7 @@ final class Documents
         return $d !== null && in_array($d, $this->docs, true) ? $d : null;
     }
 
-    /** The service that gives pages their documents (mygo's Service): bind it with Ipc::bind($docs->service(), 'Note'). */
+    /** The service that gives pages their documents: bind it with Ipc::bind($docs->service(), 'Note'). */
     public function service(): DocumentService
     {
         return new DocumentService($this);

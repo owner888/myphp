@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Loading;
 
-/** How an indicator that turns moves through a turn (mygo's loading.Easing). */
+/** How an indicator that turns moves through a turn. */
 enum Easing
 {
     /** At one speed. */

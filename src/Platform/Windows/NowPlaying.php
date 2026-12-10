@@ -13,7 +13,7 @@ use MyPHP\Platform\AppHandler;
 
 /**
  * The SystemMediaTransportControls of the app's window, through
- * ISystemMediaTransportControlsInterop as desktop apps get them (mygo's
+ * ISystemMediaTransportControlsInterop as desktop apps get them (the reference implementation's
  * windows nowplaying.go): the media controls of the volume flyout and the
  * lock screen, which the media keys drive. The Windows Runtime's classes
  * are activated by their names (HSTRINGs of combase's). The controls call
@@ -126,7 +126,7 @@ final class NowPlaying implements Platform\NowPlaying
         }
     }
 
-    /** The controls of the app's window, made and hooked up on first use, or null (mygo's mediaControls). */
+    /** The controls of the app's window, made and hooked up on first use, or null. */
     private function controls(): ?CData
     {
         if ($this->controls !== null || $this->failed) {
@@ -172,7 +172,7 @@ final class NowPlaying implements Platform\NowPlaying
         return $c;
     }
 
-    /** A command of the controls, to the player showing or the app, from the queue (as mygo posts it). */
+    /** A command of the controls, to the player showing or the app, from the queue (as the reference implementation posts it). */
     private function report(int $cmd, float $position): void
     {
         $this->b->timer(0, function () use ($cmd, $position): void {
@@ -220,7 +220,7 @@ final class NowPlaying implements Platform\NowPlaying
         }
     }
 
-    /** A RandomAccessStreamReference of the image $bytes, held, or null (mygo's thumbnail). */
+    /** A RandomAccessStreamReference of the image $bytes, held, or null. */
     private static function thumbnail(string $bytes): ?CData
     {
         if ($bytes === '') {

@@ -8,7 +8,7 @@ use MyPHP\Native\ObjC;
 use MyPHP\Native\Mem;
 
 /**
- * A pad of GameController.framework (mygo's gamepad_darwin.go): a
+ * A pad of GameController.framework: a
  * GCController with an extended gamepad profile, which Xbox, PlayStation,
  * Switch Pro and MFi controllers have. The framework finds controllers on
  * the main run loop, which a running app turns.

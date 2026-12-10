@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** What the app plays, for NowPlaying::set (mygo's NowPlayingInfo); times are in seconds. */
+/** What the app plays, for NowPlaying::set; times are in seconds. */
 final class NowPlayingInfo
 {
     public function __construct(

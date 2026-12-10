@@ -5,7 +5,7 @@ namespace MyPHP\Plugins\Watch;
 
 use Closure;
 
-/** A directory, or a file, pages may watch (mygo's watch.Root). */
+/** A directory, or a file, pages may watch. */
 final class Root
 {
     /** @param ?Closure(string, bool): bool $ignore */

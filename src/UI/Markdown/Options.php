@@ -7,7 +7,7 @@ use Closure;
 use MyPHP\UI\Markdown\Parser\Extensions;
 
 /**
- * How views show Markdown (mygo's markdown.Options): their theme, what links
+ * How views show Markdown: their theme, what links
  * and images do, how blocks render, and how text being written comes in.
  * Keep one in the app's state and give it to every view of a kind, as the
  * messages of a chat.
@@ -45,10 +45,10 @@ final class Options
          * the document first shows, when another document replaces it, and
          * when $anchor changes: a reader of docs opens guide.md#install at
          * its heading. An $onLink that takes #a-heading links sets it
-         * (mygo's Anchor).
+         *.
          */
         public string $anchor = '',
-        /** Scrolls to $anchor again when it changes, for the same heading asked for twice (mygo's AnchorVersion). */
+        /** Scrolls to $anchor again when it changes, for the same heading asked for twice. */
         public int $anchorVersion = 0,
         /** Loads the image at a URL for the views to show, in a fiber of its own (App::go), so a loader that waits (Image decoding off the main thread, a download) lets the app run; until it has, they show its description, as they do without it. Markdown::fileImages loads files. */
         public ?Closure $loadImage = null,
@@ -68,7 +68,7 @@ final class Options
         /** Leaves the selection to a selectable container around the view, as one across a chat's messages, rather than giving the view one of its own. */
         public bool $shareSelection = false,
         /**
-         * Makes math within text an object of the text (mygo's InlineMath),
+         * Makes math within text an object of the text,
          * from its TeX and the size of the text around it in points: one on
          * the baseline, which wraps with the words and copies as its source,
          * as $x_i$. When it returns null, the math shows as its TeX. It is

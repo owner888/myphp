@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Terminal;
 
-/** What copied text to the clipboard (Options::$onCopy, mygo's terminal.CopySource). */
+/** What copied text to the clipboard (Options::$onCopy, the reference implementation's terminal.CopySource). */
 enum CopySource: int
 {
     /** The user's copy: ActionCopy's keys, the context menu's Copy, or a secondary click that copies (RightClickCopy, RightClickCopyOrPaste). */

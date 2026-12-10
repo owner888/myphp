@@ -6,7 +6,7 @@ namespace MyPHP\Native\Build;
 use RuntimeException;
 
 /**
- * Code signing of Windows apps (mygo's winsign.go): windows.certificate, a
+ * Code signing of Windows apps: windows.certificate, a
  * .pfx (its password in MYPHP_WINDOWS_CERTIFICATE_PASSWORD), signed with
  * signtool of the Windows SDK and a time stamp (windows.timestampUrl,
  * DigiCert's by default); or windows.signCommand, a command of the app's
@@ -72,7 +72,7 @@ final class WinSign
     /**
      * Whether the file at $path is a PE image, an executable or a DLL, and
      * whether it carries an Authenticode signature: the size of its
-     * certificate table, the fifth data directory (mygo's peImage).
+     * certificate table, the fifth data directory.
      * @return array{0: bool, 1: bool}
      */
     public static function peImage(string $path): array

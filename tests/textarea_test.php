@@ -1,5 +1,5 @@
 <?php
-// Text areas and inputs (mygo's textarea_test.go TestTextAreaUndo,
+// Text areas and inputs (the reference implementation's textarea_test.go TestTextAreaUndo,
 // TestTextAreaUndoAppChanges, TestTextAreaUndoAppLog, TestTextAreaScrolls,
 // TestTextAreaRevealsWrapped, TestTextAreaKeepsViewOnAppText,
 // TestTextAreaLinesFollowWrappedText, TestTextSelection,
@@ -148,7 +148,7 @@ check($draft->text === 'hello, world' && $draft->cursor === 6, 'typed there');
 $draft->setTextSelection(0, 99);
 same([0, strlen($draft->text)], [$draft->anchor, $draft->cursor], 'a selection past the end ends at the end');
 
-// A selection made backwards keeps its caret before its anchor, as the app reads it to extend it from its anchor (mygo's TestTextAnchorCaret), in runes.
+// A selection made backwards keeps its caret before its anchor, as the app reads it to extend it from its anchor, in runes.
 $draft = new TextState('aécde');
 $h = new Headless(fn(Context $c) => $c->textarea($draft)->label('Draft'), 400, 300);
 $h->frame();
@@ -217,7 +217,7 @@ same(6, $red(), 'the six letters of the range red');
 $styled = false; $h->frame();
 same(0, $red(), 'none red in a frame that asks for none');
 
-// A field of a form levels its label with the first line of its text area (mygo's TestTextAreaInForm).
+// A field of a form levels its label with the first line of its text area.
 $bio = new TextState('The first line');
 $h = new Headless(function (Context $c) use ($bio): void {
     $c->form(function () use ($c, $bio): void { $c->field('About you', fn() => $c->textarea($bio, '', 300, 110)); });
@@ -227,7 +227,7 @@ $label = $h->rect($h->byText('About you'));
 $area = $h->rect($h->root->kids[0]->kids[0]->kids[1]->kids[0]);
 same($area[1] + \MyPHP\UI\Runtime::FIELD_INSET_Y, $label[1], 'the label on the first line');
 
-// Placeholders: a field's stays on its line, cut at the box; a text area's wraps (mygo's TestInputPlaceholderStaysOnItsLine, TestPlaceholderWithFixedLineHeight).
+// Placeholders: a field's stays on its line, cut at the box; a text area's wraps (the reference implementation's TestInputPlaceholderStaysOnItsLine, TestPlaceholderWithFixedLineHeight).
 $line = new TextState(''); $area = new TextState('');
 $h = new Headless(function (Context $c) use ($line, $area): void {
     $c->column(10, 10);
@@ -248,7 +248,7 @@ $ys = function (string $label) use ($h, $list): array {
 same(1, count($ys('Field')), "the field's placeholder on one line");
 check(count($ys('Area')) >= 2, "the text area's placeholder wraps");
 
-// textRanges keep their style while an input method composes in their text: the composition unstyled at the caret, the runs after it past it (mygo's TestTextRangesWhileComposing).
+// textRanges keep their style while an input method composes in their text: the composition unstyled at the caret, the runs after it past it.
 $ok = true;
 foreach ([1, 3, 6, 9, 15] as $caret) {
     foreach ([true, false] as $multiline) {
@@ -269,7 +269,7 @@ foreach ([1, 3, 6, 9, 15] as $caret) {
 }
 check($ok, 'the ranges keep their letters while composing, the composition plain');
 
-// A field's own padding, radius, background and border (mygo's on a TextInput): as high as its line and its padding, its text inside the padding, no border at 0.
+// A field's own padding, radius, background and border: as high as its line and its padding, its text inside the padding, no border at 0.
 $st = new TextState('hi');
 $h = new Headless(function (Context $c) use ($st): void {
     $c->column(0, 10);
@@ -297,7 +297,7 @@ for ($i = 0; $i < $list->n; $i++) {
 }
 check($clips !== [] && $clips[0] == [$bx, $bw], 'without padding or border, clipped at its edges, the first letter whole: ' . json_encode($clips[0] ?? null));
 
-// A text area's padding, border and background are textarea()'s until a call after it changes them (mygo's textInput): no border, its own padding and face.
+// A text area's padding, border and background are textarea()'s until a call after it changes them: no border, its own padding and face.
 $plain = new TextState('Line'); $styled = new TextState('Line');
 $h = new Headless(function (Context $c) use ($plain, $styled): void {
     $c->column(10, 10);
@@ -331,7 +331,7 @@ same([$sr[0] + 20, $sr[1] + 16], $firstGlyph($sr), 'padding(16, 20) with no bord
 $h->click($sr[0] + 20 + 7 * 2, $sr[1] + 16 + 4);
 same(2, $styled->cursor, 'a click goes by its padding: after the second letter');
 
-// borderWidth() replaces border()'s, as mygo's one border: an input's own goes with borderWidth(0).
+// borderWidth() replaces border()'s, as the reference implementation's one border: an input's own goes with borderWidth(0).
 $f = new TextState('x');
 $h = new Headless(function (Context $c) use ($f): void {
     $c->column(10, 10);
@@ -348,7 +348,7 @@ for ($i = 0; $i < $list->n; $i++) {
 }
 same([$h->theme->surface], $colors, 'its face at its edge, no border under it');
 
-// textAreaBase() has no padding of its own; one given it places the text, as mygo's.
+// textAreaBase() has no padding of its own; one given it places the text, as the reference implementation's.
 $bare = new TextState('Line');
 $h = new Headless(function (Context $c) use ($bare): void {
     $c->column(0, 0, 1);

@@ -9,7 +9,7 @@ use MyPHP\Platform;
 use MyPHP\Platform\{AppHandler, Menu, MenuItem, TrayHandler};
 
 /**
- * The Linux backend: GTK 3 over FFI (mygo's internal/linux), native UI
+ * The Linux backend: GTK 3 over FFI, native UI
  * drawn with OpenGL in a GtkGLArea and text with Pango, web pages with
  * WebKitGTK 4.1 (Linux\WebView). What is not here yet throws
  * Unsupported, or, where every app reaches it (the application menu), is
@@ -49,7 +49,7 @@ final class Backend implements Platform\Backend
     public function init(\MyPHP\ActivationPolicy $policy): void
     {
         $f = Gtk::ffi();
-        // A packaged app's program name is its launcher's, which its desktop entry and icon are named after (myphp build), as mygo's is its executable's.
+        // A packaged app's program name is its launcher's, which its desktop entry and icon are named after (myphp build), as the reference implementation's is its executable's.
         $f->g_set_prgname(\MyPHP\Native\Bundle::info('CFBundleExecutable') ?? \MyPHP\App::name());
         $f->g_set_application_name(\MyPHP\App::name());
         if (!$f->gtk_init_check(null, null)) {
@@ -58,7 +58,7 @@ final class Backend implements Platform\Backend
         if (($bundle = \MyPHP\Native\Bundle::path()) !== null && ($icon = \MyPHP\Native\Bundle::info('MyPHPIcon')) !== null && is_file("$bundle/$icon")) {
             $f->gtk_window_set_default_icon_from_file("$bundle/$icon", null);
         }
-        // SIGINT and SIGTERM quit as Quit does, so the quit listeners run; a second exits right away (mygo's quitOnSignals).
+        // SIGINT and SIGTERM quit as Quit does, so the quit listeners run; a second exits right away.
         foreach ([2, 15] as $sig) {
             Gtk::onSignal($sig, function () use ($sig): void {
                 if ($this->signalQuit) {
@@ -125,7 +125,7 @@ final class Backend implements Platform\Backend
         return $this->menus ??= new Menus($this->h);
     }
 
-    /** Shows $m in the menu bar of every window that shows the application menu, and of those to come (mygo's SetApplicationMenu). */
+    /** Shows $m in the menu bar of every window that shows the application menu, and of those to come. */
     public function setApplicationMenu(?Menu $m): void
     {
         $this->menus()->appMenu = $m;
@@ -134,7 +134,7 @@ final class Backend implements Platform\Backend
         }
     }
 
-    /** Shows a context menu over $w, else the active window, and returns as it closes (mygo's PopupMenu); without a window there is nowhere to show it. */
+    /** Shows a context menu over $w, else the active window, and returns as it closes; without a window there is nowhere to show it. */
     public function popupMenu(Menu $m, ?\MyPHP\Window $w, ?array $at): void
     {
         $native = $w?->native();
@@ -303,7 +303,7 @@ final class Backend implements Platform\Backend
         return $this->notifications ??= new Notifications($this->h);
     }
 
-    /** Whether WebKitGTK 4.1 loads (mygo's WebViewAvailable). */
+    /** Whether WebKitGTK 4.1 loads. */
     public function webViewAvailable(): bool
     {
         return WebKit::available();

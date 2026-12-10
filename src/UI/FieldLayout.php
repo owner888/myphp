@@ -9,7 +9,7 @@ namespace MyPHP\UI;
  * where there is none (CJK, long words). Each line is a byte range of
  * the text; the break character, if any, belongs to the line before it.
  *
- * A paragraph is wrapped when something asks for its lines, as mygo's
+ * A paragraph is wrapped when something asks for its lines, as the reference implementation's
  * text area lays out only the paragraphs in view: until then it counts as
  * one line, so a document of a hundred thousand lines shows at once, and
  * what is below the view moves down as the paragraphs above it are

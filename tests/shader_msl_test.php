@@ -1,9 +1,9 @@
 <?php
 // The MSL backend (UI\Shader\Msl): what it writes of the oracle's programs
-// is what mygo's msl.Compile and msl.Fragment wrote, byte for byte, and the
+// is what the reference implementation's msl.Compile and msl.Fragment wrote, byte for byte, and the
 // uniforms' lanes are where msl.UniformLanes put them. The oracle's cases
-// come from mygo's compiler tests; fragment.json.gz's are real shaders
-// (mygo's examples and ui/shader's tests) as ui/shader compiles them, what
+// come from the reference implementation's compiler tests; fragment.json.gz's are real shaders
+// (the reference implementation's examples and ui/shader's tests) as ui/shader compiles them, what
 // the runtime draws with.
 declare(strict_types=1);
 
@@ -54,5 +54,5 @@ foreach ($cases as $n => $case) {
 }
 foreach ($counts as $what => [$ok, $all]) {
     echo "  $what: $ok of $all match\n";
-    check($all > 0 && $ok === $all, "$what: as mygo's ($ok of $all)");
+    check($all > 0 && $ok === $all, "$what: as the reference implementation's ($ok of $all)");
 }

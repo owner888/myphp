@@ -6,7 +6,7 @@ namespace MyPHP\Plugins\Terminal;
 use RuntimeException;
 
 /**
- * Ghostty's themes (mygo's ghostty.go): those of the user's Ghostty, and
+ * Ghostty's themes: those of the user's Ghostty, and
  * those Ghostty ships, which the plugin carries.
  *
  * @internal part of Terminal
@@ -160,7 +160,7 @@ trait TerminalGhostty
         return $th;
     }
 
-    /** Sets a color of a theme: null unsets it, as zero does in mygo (black for the foreground and background, which the defaults then fill). */
+    /** Sets a color of a theme: null unsets it, as zero does in the reference implementation (black for the foreground and background, which the defaults then fill). */
     private static function setThemeColor(Theme $th, string $field, ?int $index, ?int $c): void
     {
         if ($index !== null) {

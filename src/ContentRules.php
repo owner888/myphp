@@ -9,7 +9,7 @@ use RuntimeException;
 /**
  * Rules that block what pages load and hide parts of them, as an ad or
  * tracker blocker does, compiled by compile() for pages to apply
- * (PageOptions::$contentRules, Page::setContentRules) (mygo's
+ * (PageOptions::$contentRules, Page::setContentRules) (the reference implementation's
  * ContentRules). One serves every page that applies it.
  */
 final class ContentRules
@@ -28,7 +28,7 @@ final class ContentRules
 
     /**
      * Compiles $rules in WebKit's content blocker format, a JSON array of
-     * rules, each with a trigger and an action, applied in order (mygo's
+     * rules, each with a trigger and an action, applied in order (the reference implementation's
      * CompileContentRules):
      *
      *     [{"trigger": {"url-filter": "^https?://ads\\.example\\.com/"}, "action": {"type": "block"}},
@@ -86,7 +86,7 @@ final class ContentRules
     /**
      * The name of the list compiled from $rules for $id: the id and a hash
      * of the rules, so that a later launch with the same rules loads what
-     * it compiled before, and changed rules compile again (mygo's
+     * it compiled before, and changed rules compile again (the reference implementation's
      * platform.ContentRulesIdentifier).
      * @internal
      */
@@ -95,7 +95,7 @@ final class ContentRules
         return $id . '-' . substr(hash('sha256', $rules), 0, self::HASH);
     }
 
-    /** Whether $name is a list compiled for $id from other rules than $current, identifier()'s (mygo's platform.StaleContentRules). @internal */
+    /** Whether $name is a list compiled for $id from other rules than $current, identifier()'s. @internal */
     public static function stale(string $id, string $current, string $name): bool
     {
         return $name !== $current && str_starts_with($name, "$id-") && preg_match('/^[0-9a-f]{' . self::HASH . '}$/D', substr($name, strlen($id) + 1)) === 1;

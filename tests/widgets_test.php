@@ -25,7 +25,7 @@ foreach ([0 => 26, 1 => 25, 2 => 24] as $tab => $count) {
 $s->tab = 2; $h->rt->focus = null; $h->frame(); $stops = $h->tabStops();
 same(2, count(array_filter($stops, fn($l) => $l === 'X')), 'both knobs of the range slider are stops');
 
-// Escape: a button keeps the focus, as AppKit's and mygo's, and the window gets the key; a field keeps it and takes it.
+// Escape: a button keeps the focus, as AppKit's and the reference implementation's, and the window gets the key; a field keeps it and takes it.
 $probe = ['esc' => false];
 $h2 = new Headless(function ($c) use ($view, &$probe) { $view($c); $probe['esc'] = $probe['esc'] || $c->shortcut(Key::ESCAPE); }, 900, 700);
 $s->tab = 0; $h2->frame(); $h2->tab(); $h2->tab();

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Text;
 
-/** A line of a Layout (mygo's text.Line). */
+/** A line of a Layout. */
 final class Line
 {
     /** @var list<Glyph> */
@@ -35,7 +35,7 @@ final class Line
     /**
      * The x of every caret position of the line, from start to end:
      * inside a cluster of several runes (a ligature) the positions split
-     * the cluster evenly (mygo's lineCarets).
+     * the cluster evenly.
      *
      * @return list<float>
      */

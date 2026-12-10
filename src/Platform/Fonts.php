@@ -8,7 +8,7 @@ use MyPHP\Text\Engine;
 /**
  * The system's own glyphs, which the UI's text paints from the atlas: the
  * text engine laying out paragraphs over them, the shaping of a single
- * line, and the rasterizing of glyphs at the backing scale (mygo's text
+ * line, and the rasterizing of glyphs at the backing scale (the reference implementation's text
  * engine's glyph, positions and baseline: Core Text on macOS).
  */
 interface Fonts
@@ -21,10 +21,10 @@ interface Fonts
 
     public function setScale(float $scale): void;
 
-    /** How many horizontal positions within a pixel glyphs of $px pixels an em are drawn at; a glyph goes to the one left of its pen (mygo's positions). */
+    /** How many horizontal positions within a pixel glyphs of $px pixels an em are drawn at; a glyph goes to the one left of its pen. */
     public function positions(float $px): int;
 
-    /** The whole pixel a baseline $y device pixels from the top is drawn at (mygo's baseline). */
+    /** The whole pixel a baseline $y device pixels from the top is drawn at. */
     public function baseline(float $y): float;
 
     /** Whether the glyphs of font $fontId are bitmaps in color, which rasterize() draws in their colors. */

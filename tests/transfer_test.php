@@ -1,5 +1,5 @@
 <?php
-// The data of native drags (mygo's transfer/data_test.go): representations
+// The data of native drags: representations
 // and snapshots, materializing, providers' failures kept, files and URLs,
 // several items, the negotiation of copy and move.
 declare(strict_types=1);
@@ -44,7 +44,7 @@ try { Data::files('relative'); check(false, 'a relative path'); } catch (\Invali
 try { Data::url('no-scheme'); check(false, 'a relative URL'); } catch (\InvalidArgumentException) { check(true, 'a relative URL is refused'); }
 
 // Several items: text joined, other formats the first's; materialized, they stay apart.
-$custom = 'application/vnd.mygo.test';
+$custom = 'application/vnd.myphp.test';
 $d = new Data(new Item(Representation::bytes(Format::TEXT, 'a'), Representation::bytes($custom, "\0\1")), new Item(Representation::bytes(Format::TEXT, 'b'), Representation::bytes($custom, "\2\3")));
 same("a\nb", $d->read(Format::TEXT), 'texts joined by newlines');
 same("\0\1", $d->read($custom), "another format: the first item's");

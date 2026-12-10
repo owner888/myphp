@@ -10,7 +10,7 @@ use MyPHP\Native\Update\{Feed, Format, Http};
 use RuntimeException;
 
 /**
- * Installs new versions of the app (mygo's Updater), which `myphp build`
+ * Installs new versions of the app, which `myphp build`
  * publishes when myphp.json configures updates: signed archives and a
  * manifest per platform.
  *
@@ -22,13 +22,13 @@ use RuntimeException;
  *         }
  *     });
  *
- * check() and install() wait for the network as mygo's block on their
+ * check() and install() wait for the network as the reference implementation's block on their
  * goroutine: inside App::go() they suspend its fiber and the app runs
  * meanwhile; elsewhere they turn the run loop while they wait.
  */
 final class Updater
 {
-    /** @internal set by tests in place of the bundle's MyPHPUpdateFeed and MyPHPUpdateKey (mygo's packageUpdateFeed and packageUpdateKey) */
+    /** @internal set by tests in place of the bundle's MyPHPUpdateFeed and MyPHPUpdateKey */
     public static ?string $feed = null;
     /** @internal */
     public static ?string $key = null;
@@ -40,7 +40,7 @@ final class Updater
     /**
      * Makes check() read the manifest from $s, and Update::install()
      * download the files it names through $s, instead of from the feed of
-     * myphp.json; null restores the feed (mygo's SetSource). Updates are
+     * myphp.json; null restores the feed. Updates are
      * still enabled only in builds with updates in myphp.json (enabled()),
      * which give the key updates are checked with: an update not signed
      * with it is refused, and the app is left as it was. An Update check()
@@ -53,7 +53,7 @@ final class Updater
 
     /**
      * Makes check() offer prereleases too, as 1.3.0-beta.1, for the users
-     * of an app who chose its beta (mygo's SetPrereleases): with updates on
+     * of an app who chose its beta: with updates on
      * GitHub, check() reads the release of the highest version that is not
      * a draft through the GitHub API (usually one request a check), so that
      * a release newer than the prereleases is offered too. check() never
@@ -100,7 +100,7 @@ final class Updater
      * newer than the running one and returns it, or null when the app is up to date. It throws
      * ErrUpdatesDisabled when the app cannot update itself.
      *
-     * @param ?Closure(): bool $canceled stops it once it returns true (mygo's context)
+     * @param ?Closure(): bool $canceled stops it once it returns true
      */
     public static function check(?Closure $canceled = null): ?Update
     {
@@ -129,7 +129,7 @@ final class Updater
     /** @internal what check() asks */
     public static function checkFeed(string $feed, string $key, string $current, ?Closure $canceled = null, bool $prereleases = false): ?Update
     {
-        // Not the app's name (mygo's bae6bfc): GitHub's release assets come from a store that answers 400 to a User-Agent
+        // Not the app's name: GitHub's release assets come from a store that answers 400 to a User-Agent
         // with bytes outside ASCII, as 云音乐's, for every file its CDN has not cached yet.
         Http::$userAgent = 'myphp-updater';
         try {

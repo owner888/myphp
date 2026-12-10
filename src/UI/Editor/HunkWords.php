@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** The inline diff of a hunk (mygo's hunkWords): which line of each side pairs with which, and the ranges changed in each line. */
+/** The inline diff of a hunk: which line of each side pairs with which, and the ranges changed in each line. */
 final class HunkWords
 {
     /** How many rows the shorter side is pushed down to pair its lines with the most similar ones. */

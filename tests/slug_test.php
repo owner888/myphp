@@ -1,5 +1,5 @@
 <?php
-// Slugs (mygo's TestSlugify and TestSlug): names in Chinese, Japanese and
+// Slugs: names in Chinese, Japanese and
 // Korean take slugs of their readings, which they had none of before but
 // "app" or what Latin they have; an app's own slug names its files, and
 // is checked.
@@ -10,7 +10,7 @@ namespace MyPHP\Tests;
 use MyPHP\Native\Build\Slug;
 
 foreach ([
-    'Hello, World!' => 'hello-world', '!!!' => 'app', 'MyGo 云音乐' => 'mygo-yun-yin-le', '云音乐Pro 2' => 'yun-yin-le-pro-2',
+    'Hello, World!' => 'hello-world', '!!!' => 'app', 'MyPHP 云音乐' => 'myphp-yun-yin-le', '云音乐Pro 2' => 'yun-yin-le-pro-2',
     'ラーメン' => 'ramen', 'とうきょう' => 'toukyou', 'じゃんけん' => 'janken', 'ファイル' => 'fairu', 'ウィキ' => 'wiki', 'きって' => 'kitte', 'マッチ' => 'matchi',
     '서울' => 'seoul', '한국어 사전' => 'hangugeo-sajeon', '東京タワー' => 'dong-jing-tawa',
 ] as $name => $want) {

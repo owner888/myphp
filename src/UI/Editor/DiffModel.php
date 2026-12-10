@@ -5,7 +5,7 @@ namespace MyPHP\UI\Editor;
 
 /**
  * The hunks between the lines of two buffers, old and new, as either
- * changes (mygo's diffModel). An edit of the new text compares again only
+ * changes. An edit of the new text compares again only
  * the lines around it, from the unchanged lines before the hunks it
  * touches to those after, as each keystroke would otherwise compare the
  * whole texts; a change of the old text compares them anew.

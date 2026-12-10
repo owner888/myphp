@@ -1,5 +1,5 @@
 <?php
-// Values dragged within a window (mygo's dragdrop_test.go): a source's
+// Values dragged within a window: a source's
 // value dropped on the node taking its type, the innermost under the
 // pointer; a press that hardly moves is a click; Escape gives the drag
 // up; a button inside a source drags it, a field keeps its moves.

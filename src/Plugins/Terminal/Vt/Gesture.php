@@ -8,7 +8,7 @@ use FFI\CData;
 
 /**
  * Turns presses and drags of the pointer into selections as Ghostty does
- * (mygo's vt.Gesture): a click and a drag select cells, a double click
+ *: a click and a drag select cells, a double click
  * words and a triple click lines, and dragging past the top or the bottom
  * asks to scroll.
  *

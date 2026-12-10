@@ -9,7 +9,7 @@ use MyPHP\UI\Font;
 use RuntimeException;
 
 /**
- * The system's glyphs on Linux (mygo's pango engine's glyph, positions and
+ * The system's glyphs on Linux (the reference implementation's pango engine's glyph, positions and
  * baseline): Pango shapes a line, fontconfig finds the fonts, and cairo
  * rasterizes glyphs with FreeType, in color for color fonts. They are the
  * libraries GTK draws with. Fonts are known by their PangoFont's address,
@@ -120,7 +120,7 @@ final class Pango implements \MyPHP\Platform\Fonts
         ', 'libpangocairo-1.0.so.0');
         $this->fontMap = $this->f->pango_cairo_font_map_new() ?? throw new RuntimeException('pango_cairo_font_map_new');
         $this->context = $this->f->pango_font_map_create_context($this->fontMap);
-        // GDK's defaults on X11 without a settings daemon: grayscale antialiasing, medium hinting, metrics on whole pixels (mygo's newPango).
+        // GDK's defaults on X11 without a settings daemon: grayscale antialiasing, medium hinting, metrics on whole pixels.
         $opts = $this->f->cairo_font_options_create();
         $this->f->cairo_font_options_set_antialias($opts, self::ANTIALIAS_GRAY);
         $this->f->cairo_font_options_set_hint_style($opts, self::HINT_STYLE_MEDIUM);
@@ -187,7 +187,7 @@ final class Pango implements \MyPHP\Platform\Fonts
         return $this->colorFonts[$fontId];
     }
 
-    /** cairo's font of $fontId at $scale pixels a point, its user space in pixels (mygo's scaledFont), or null. */
+    /** cairo's font of $fontId at $scale pixels a point, its user space in pixels, or null. */
     private function scaledFont(int $fontId, float $scale): ?CData
     {
         $key = "$fontId:$scale";
@@ -382,7 +382,7 @@ final class Pango implements \MyPHP\Platform\Fonts
 
     /**
      * The outline of glyph $glyph of font $fontId in points from its
-     * origin, y up, as line segments [x0, y0, x1, y1] (mygo's
+     * origin, y up, as line segments [x0, y0, x1, y1] (the reference implementation's
      * glyphOutline), cairo's curves flattened; none for a glyph without one.
      * @return list<array{0: float, 1: float, 2: float, 3: float}>
      */

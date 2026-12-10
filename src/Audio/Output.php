@@ -7,7 +7,7 @@ use Closure;
 use MyPHP\App;
 
 /**
- * Opens the device while anything plays, and mixes into it (mygo's
+ * Opens the device while anything plays, and mixes into it (the reference implementation's
  * output.go): the system's (Platform\Media::audioDevice: an Audio Queue on
  * the default output on macOS, which follows it, PulseAudio or ALSA on
  * Linux), taking frames on the main thread, so that the mixing is in

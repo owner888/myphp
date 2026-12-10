@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP;
 
 /**
- * The user's regional formats, as mygo's Region (App::region): the locale
+ * The user's regional formats, as the reference implementation's Region (App::region): the locale
  * of the formats (a BCP 47 tag such as "en-GB" or "de-DE", or '' when the
  * system names none), the day calendars start their weeks on (0 Sunday to
  * 6 Saturday) and the hour cycle, 12 for times with AM and PM, 24 for
@@ -46,7 +46,7 @@ final class Region
         return $tag;
     }
 
-    /** The formats CLDR gives a locale: its region's first weekday and hour cycle (mygo's i18n.RegionFor). The system's settings may differ. */
+    /** The formats CLDR gives a locale: its region's first weekday and hour cycle. The system's settings may differ. */
     public static function for(string $locale): self
     {
         return new self(I18n::normalize($locale), I18n::firstWeekday($locale), I18n::hourCycle($locale));

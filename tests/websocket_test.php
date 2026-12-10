@@ -1,5 +1,5 @@
 <?php
-// The WebSocket plugin (mygo's plugins/websocket websocket_test.go):
+// The WebSocket plugin:
 // connections to a local server (testdata/ws_server.php, the plugin's
 // own Conn as the server's side) through the service's generators, run
 // here as Ipc pumps them: messages in the order the page sent them, pings,
@@ -225,7 +225,7 @@ final class WsPipe implements \MyPHP\Plugins\WebSocket\Transport
 }
 
 (function () {
-    // Frames (mygo's conn): lengths, masking, limits, invalid data.
+    // Frames: lengths, masking, limits, invalid data.
     $Conn = \MyPHP\Plugins\WebSocket\Conn::class;
     $read = function (string $bytes, int $max = 1 << 20, bool $server = false): mixed {
         $c = new \MyPHP\Plugins\WebSocket\Conn($p = new WsPipe($bytes, true), $server, $max);

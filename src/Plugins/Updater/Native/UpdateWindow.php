@@ -10,7 +10,7 @@ use MyPHP\UI\{Content, Context, Font, Image, Key, Node, ScrollState, Span, Theme
 use RuntimeException;
 
 /**
- * The update window of a session drawn in native UI (mygo's
+ * The update window of a session drawn in native UI (the reference implementation's
  * native/window.go): what the web page shows, built from the session's
  * view each frame.
  *
@@ -60,7 +60,7 @@ final class UpdateWindow
             try {
                 $icon = Image::fromBytes($png);
             } catch (RuntimeException) {
-                // no icon when it is not an image, as mygo's
+                // no icon when it is not an image, as the reference implementation's
             }
         }
         return new self($s, $s->t, $icon);
@@ -136,7 +136,7 @@ final class UpdateWindow
             }
         }
         if (($v['detail'] ?? '') !== '') {
-            self::para($c->key('detail'), $v['detail'], $small)->textColor($t->textMuted)->selectable(); // all of it (mygo's 002a1ea): the window grows to fit it, and a tooltip covered the title
+            self::para($c->key('detail'), $v['detail'], $small)->textColor($t->textMuted)->selectable(); // all of it: the window grows to fit it, and a tooltip covered the title
         }
         if (($v['notes'] ?? []) !== []) {
             $c->key('notes')->column(0, 0, 1)->margin(6, 0, 0, 0);

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Text;
 
 /**
- * A font of the system at a size (mygo's text.Font): layouts and glyphs
+ * A font of the system at a size: layouts and glyphs
  * refer to fonts by the object, the engine giving the same for the same
  * font and size; $id is the engine's key of it, which rasterizes its glyphs.
  */

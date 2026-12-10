@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * A map from drawing coordinates to the window's (mygo's scene.Affine): an
+ * A map from drawing coordinates to the window's: an
  * affine map, or, when g or h is set, a projective one, which shows a plane
  * turned in 3D in perspective, x and y going to
  *

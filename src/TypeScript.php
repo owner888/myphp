@@ -11,7 +11,7 @@ use ReflectionUnionType;
 
 /**
  * Writes the TypeScript client for the bound services and declared events,
- * as `mygo generate` does: one const per service with a typed method per
+ * as `the reference implementation generate` does: one const per service with a typed method per
  * public PHP method, interfaces for the classes they take and return.
  * Array shapes come from PHPDoc (`Note[]`, `list<Note>`, `array<string, int>`);
  * a bare `array` is `unknown`.
@@ -22,7 +22,7 @@ final class TypeScript
     private static array $interfaces = [];
     /** @var array<string, true> the types of myphp-runtime the client uses, which it imports */
     private static array $imported = [];
-    /** The npm package of the page runtime, which generated clients import (mygo's RuntimePackage). */
+    /** The npm package of the page runtime, which generated clients import. */
     public const RUNTIME_PACKAGE = 'myphp-runtime';
     /** The namespace the PHPDoc types read now are relative to: that of the method's class, or of the class whose properties they type. */
     private static string $ns = '';
@@ -70,7 +70,7 @@ final class TypeScript
             $t = self::docType($ptype);
             $events .= '  ' . self::eventKey($ename) . ': event<' . $t . '>(' . json_encode($ename) . "),\n";
         }
-        // The runtime comes from the myphp-runtime package, as mygo's clients' from mygo-runtime.
+        // The runtime comes from the myphp-runtime package, as the reference implementation's clients' from the reference runtime.
         $imports = [];
         if ($services !== '') {
             $imports[] = 'call';
@@ -146,7 +146,7 @@ final class TypeScript
         return $type;
     }
 
-    /** Declares a backed enum (once) as the union of its values, which is what JSON carries of it, as mygo's typed constants; a pure enum, which JSON has nothing of, is unknown. */
+    /** Declares a backed enum (once) as the union of its values, which is what JSON carries of it, as the reference implementation's typed constants; a pure enum, which JSON has nothing of, is unknown. */
     private static function enumType(string $class): string
     {
         $rc = new \ReflectionEnum($class);
@@ -263,7 +263,7 @@ final class TypeScript
             : "$indent/**\n" . implode('', array_map(fn($l) => "$indent * $l\n", $lines)) . "$indent */\n";
     }
 
-    /** The key of an event in the client's `events`, as mygo's eventKey: its name camel-cased at - _ : . space and /, "todos:changed" todosChanged; the name quoted where that is no identifier. */
+    /** The key of an event in the client's `events`, as the reference implementation's eventKey: its name camel-cased at - _ : . space and /, "todos:changed" todosChanged; the name quoted where that is no identifier. */
     private static function eventKey(string $name): string
     {
         $key = ''; $upper = false;

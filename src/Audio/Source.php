@@ -5,7 +5,7 @@ namespace MyPHP\Audio;
 
 /**
  * What gives a voice its frames: a sound's samples, or a stream decoding
- * ahead (mygo's source). Its methods never wait.
+ * ahead. Its methods never wait.
  * @internal
  */
 interface Source

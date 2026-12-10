@@ -5,7 +5,7 @@ namespace MyPHP\UI;
 
 /**
  * One element of a frame's tree. Trees are rebuilt every frame (immediate
- * mode, as in mygo/ui) and hold no parent pointers: without cycles, PHP
+ * mode, as in the reference implementation/ui) and hold no parent pointers: without cycles, PHP
  * frees a frame's tree by reference counting alone and the GC never runs.
  */
 final class Node
@@ -14,10 +14,10 @@ final class Node
     public const ROW = 0, COLUMN = 1;
     /** Alignments for align(), alignSelf() and justify(); AUTO is a row's CENTER and a column's STRETCH across, START along. */
     public const AUTO = -1, START = 0, CENTER = 1, END = 2, STRETCH = 3;
-    /** How justify() and alignContent() share the free room: between the children, around each, or evenly with the edges (mygo's SpaceBetween, SpaceAround, SpaceEvenly). */
+    /** How justify() and alignContent() share the free room: between the children, around each, or evenly with the edges (the reference implementation's SpaceBetween, SpaceAround, SpaceEvenly). */
     public const SPACE_BETWEEN = 4, SPACE_AROUND = 5, SPACE_EVENLY = 6;
     /**
-     * For align() and alignSelf() (mygo's Baseline): lines up the first lines of text of a row's children, as a large
+     * For align() and alignSelf(): lines up the first lines of text of a row's children, as a large
      * price beside its small unit, and of the items of each row of a grid; the row is as high as the highest baseline
      * above and the deepest descent below take. A box's baseline is its first child's (in a row, its first child's
      * aligned by its baseline); one without text lines up its bottom. Across a column it lines up the starts, as Chrome.
@@ -30,7 +30,7 @@ final class Node
 
     /** Order of creation in the build, or a hash of its key path; what Runtime remembers rects by. */
     public int $id = 0;
-    /** The key Context::key gave the node, null for none: the automation plugin finds elements by it (mygo's node key). @internal */
+    /** The key Context::key gave the node, null for none: the automation plugin finds elements by it. @internal */
     public string|int|null $key = null;
     /** Set on a container that scrolls its children, on the axes scrollX/scrollY say. */
     public ?Scrollable $scroll = null;
@@ -42,7 +42,7 @@ final class Node
     public bool $focused = false;
     /** Makes what was built before this node inert to the pointer and the keys while it shows (a modal's backdrop). */
     public bool $blocks = false;
-    /** An absolute node floating over what was built before it, which takes the pointer there, as one placed at the root does (a phone's tab bar over the page). Not mygo's. */
+    /** An absolute node floating over what was built before it, which takes the pointer there, as one placed at the root does (a phone's tab bar over the page). Not the reference implementation's. */
     public bool $floats = false;
     /** For a field: room kept clear of the text at its left and right, beyond the usual inset (a search field's glass and clear button). */
     public float $insetL = 0, $insetR = 0;
@@ -52,17 +52,17 @@ final class Node
     /** A list's header pinned at its top (ListState::$header), which paints over its rows, and the header row after it that pushes it away; Context::list sets them, Layout places it. */
     public ?Node $pinned = null, $pinStop = null;
     public const HORIZONTAL = 1, VERTICAL = 2;
-    /** The least width and height this node measures to (mygo's MinWidth, MinHeight); 0 for none. */
+    /** The least width and height this node measures to (the reference implementation's MinWidth, MinHeight); 0 for none. */
     public float $minW = 0, $minH = 0;
-    /** That min() set $minW, which is then the least width a row shrinks the container to, rather than its content's (CSS's min-width, as mygo's MinWidth). */
+    /** That min() set $minW, which is then the least width a row shrinks the container to, rather than its content's (CSS's min-width, as the reference implementation's MinWidth). */
     public bool $minSet = false;
     /** The flex basis along the parent's axis (Node::basis), or null for the content's size. */
     public ?float $basis = null;
-    /** A text kept to one line: it shrinks to the room its row or column has and ends in an ellipsis where cut (mygo's SingleLine). */
+    /** A text kept to one line: it shrinks to the room its row or column has and ends in an ellipsis where cut. */
     public bool $single = false;
     /** @internal Single-line text truncation; tail is the default. */
     public string $truncation = 'tail';
-    /** For a button or select: a chevron (mygo's, a Space(2.5) box stroked 1.5) after the label, Space(1.5) apart. */
+    /** For a button or select: a chevron (the reference implementation's, a Space(2.5) box stroked 1.5) after the label, Space(1.5) apart. */
     public bool $chevron = false;
     /** A one-point border around this colored node (a plain button, a select, a field), in $borderColor or the theme's border color. */
     public bool $bordered = false;
@@ -76,11 +76,11 @@ final class Node
     public ?float $padY = null, $padX = null;
     /** @var ?array{0: float, 1: float, 2: float, 3: float} the padding of each side, top, right, bottom and left, when padding() set them apart; null for $padY and $padX */
     public ?array $pads = null;
-    /** @var array{0: float, 1: float, 2: float, 3: float} the widths of the border on each side, inside which the content is (mygo's BorderWidth), in $borderColor */
+    /** @var array{0: float, 1: float, 2: float, 3: float} the widths of the border on each side, inside which the content is, in $borderColor */
     public array $borders = [0.0, 0.0, 0.0, 0.0];
-    /** @var array{0: float, 1: float, 2: float, 3: float} the space around the node on each side, INF for an automatic margin (mygo's Margin) */
+    /** @var array{0: float, 1: float, 2: float, 3: float} the space around the node on each side, INF for an automatic margin */
     public array $margins = [0.0, 0.0, 0.0, 0.0];
-    /** How much the node gives up of its width when its row overflows, against the others' (mygo's Shrink): 1 by default, 0 for none. */
+    /** How much the node gives up of its width when its row overflows, against the others': 1 by default, 0 for none. */
     public float $shrink = 1.0;
     /** The opacity of the background (background()). */
     public float $bgAlpha = 1.0;
@@ -95,16 +95,16 @@ final class Node
     public ?array $bleed = null, $ignoresSafeArea = null;
     /** @var ?array{0: float, 1: float, 2: float, 3: float} */
     public ?array $bleedBy = null;
-    /** Paints this node itself, given a painter and its box, before its children (mygo's Draw): icons, custom marks. */
+    /** Paints this node itself, given a painter and its box, before its children: icons, custom marks. */
     public ?\Closure $draw = null;
-    /** The pointer over this node, or null for the arrow (mygo's Cursor). */
+    /** The pointer over this node, or null for the arrow. */
     public ?Cursor $cursor = null;
     /** Takes this node's input as it comes (handleInput), and the client its text comes to from the system's input methods (handleTextInput). */
     public ?\Closure $input = null;
     public ?TextInputClient $textClient = null;
     /** This node paints its own focus ring (a slider's knob): the painter's generic ring stays off it. */
     public bool $ownRing = false;
-    /** Focused from the keyboard, so the painter rings it (mygo's FocusVisible); a press focuses without a ring. */
+    /** Focused from the keyboard, so the painter rings it; a press focuses without a ring. */
     public bool $focusVisible = false;
     /** Whether this node is a list's chosen row, painted in the selection color. */
     public bool $selected = false;
@@ -120,13 +120,13 @@ final class Node
     public bool $sizedW = false;
     /** That the app gave the node its height (height(), size()), which a row's stretch keeps: a button's own is its label's. */
     public bool $sizedH = false;
-    /** @internal a button's own padding, [top, right, bottom, left], and the size it made, [w, h]: padding() makes it as much bigger or smaller, as mygo's Padding on a button (Layout::repad). @var ?array{0: list<float>, 1: array{0: float, 1: float}} */
+    /** @internal a button's own padding, [top, right, bottom, left], and the size it made, [w, h]: padding() makes it as much bigger or smaller, as the reference implementation's Padding on a button (Layout::repad). @var ?array{0: list<float>, 1: array{0: float, 1: float}} */
     public ?array $madePad = null;
-    /** That $wrapWidth is the width layout gave the text, narrower than its lines (Layout::wrapTexts, mygo's text wrapping at its width). */
+    /** That $wrapWidth is the width layout gave the text, narrower than its lines (Layout::wrapTexts, the reference implementation's text wrapping at its width). */
     public bool $autoWrap = false;
     /** For rich text that wraps at no width: the width it was laid out across, wider than its lines, which an alignment or the direction places them in (Layout::arrange); 0 for none. */
     public float $alignWidth = 0.0;
-    /** That the node is built inside a rich text's children(), continuing its paragraph (mygo's isInline). */
+    /** That the node is built inside a rich text's children(), continuing its paragraph. */
     public bool $inline = false;
     /** That a paragraph's spans are those of the text inside it too (inlineSpans), as laid out. */
     private bool $merged = false;
@@ -158,18 +158,18 @@ final class Node
     public array $gridRows = [];
     /** A grid whose columns are counted in the width layout gives it (adaptiveGrid()): a Track each, or the least width of as many equal columns as fit; null otherwise. @var ?list<Track|float> */
     public ?array $gridAdaptive = null;
-    /** Where this node goes in its grid (mygo's gridCell): lines from 1, 0 for automatic placement, and spans, 0 for 1 and negative to the last line. */
+    /** Where this node goes in its grid: lines from 1, 0 for automatic placement, and spans, 0 for 1 and negative to the last line. */
     public int $cellCol = 0, $cellRow = 0, $colSpan = 0, $rowSpan = 0;
 
-    /** A row that wraps its children onto more lines where they overflow $wrapWidth (mygo's Wrap), the width it had last frame. */
+    /** A row that wraps its children onto more lines where they overflow $wrapWidth, the width it had last frame. */
     public bool $wraps = false;
     /** Whether this node takes the keyboard focus (Tab, a click): see focusable(). */
     public bool $focusable = false;
-    /** @internal A field's row in a form: its label and its control lined up by their first lines of text once laid out (mygo's baselines, alignBaselines). */
+    /** @internal A field's row in a form: its label and its control lined up by their first lines of text once laid out (the reference implementation's baselines, alignBaselines). */
     public bool $baselines = false;
-    /** A focusable node Tab goes past, into what is inside it, which takes the focus from code alone (a router's page, mygo's focus target). */
+    /** A focusable node Tab goes past, into what is inside it, which takes the focus from code alone (a router's page, the reference implementation's focus target). */
     public bool $focusTarget = false;
-    /** A router's page (mygo's flagPage), whose nodes' state lives while the router keeps the page; inert, what is in it takes neither the pointer nor the keyboard, and assistive technology does not see it (a page going away). */
+    /** A router's page, whose nodes' state lives while the router keeps the page; inert, what is in it takes neither the pointer nor the keyboard, and assistive technology does not see it (a page going away). */
     public bool $page = false, $inert = false;
     /** Drags $dragValue within the window once the pointer pressing it moves a few points (Context::drag); takes values of type $accepts dragged onto it (Context::drop, dragOver). */
     public bool $drags = false;
@@ -189,17 +189,17 @@ final class Node
     public bool $takesFiles = false;
     /** Moved by the pointer from its place in the layout (Context::draggable): its offset joins its pose. */
     public bool $draggable = false;
-    /** Lays a row out from right to left and a column from bottom to top, as CSS's row-reverse and column-reverse (mygo's Reverse): justify()'s START is then the right or the bottom. A check box or radio button puts its box after its label, a progress bar fills from the right. Rows that wrap and grids keep their order. */
+    /** Lays a row out from right to left and a column from bottom to top, as CSS's row-reverse and column-reverse: justify()'s START is then the right or the bottom. A check box or radio button puts its box after its label, a progress bar fills from the right. Rows that wrap and grids keep their order. */
     public bool $reverse = false;
-    /** A control that does nothing for now (mygo's Disabled): it takes no focus, and assistive technology hears it is disabled; set on a container, it is painted at half its opacity. And whether a container around it was disabled as it was built (isDisabled). */
+    /** A control that does nothing for now: it takes no focus, and assistive technology hears it is disabled; set on a container, it is painted at half its opacity. And whether a container around it was disabled as it was built (isDisabled). */
     public bool $disabled = false, $disabledIn = false;
     /** Whether the node ignores the pointer and the keyboard (ignoreInput), and whether a node around it does, as it was recorded. @internal */
     public bool $ignoreInput = false, $ignoringIn = false;
-    /** Keeps its room in the layout but paints nothing and, with what is inside it, takes neither the pointer nor the focus (mygo's Invisible); outlined with what is inside it, margins, padding and content (mygo's Debug); passes the pointer to what is under it (mygo's PassThrough). */
+    /** Keeps its room in the layout but paints nothing and, with what is inside it, takes neither the pointer nor the focus; outlined with what is inside it, margins, padding and content; passes the pointer to what is under it. */
     public bool $invisible = false, $debug = false, $passThrough = false;
     /** Taken out of the layout (hidden()); and, set by Layout, given no room, it or a node around it hidden: what is attached to it hides too. */
     public bool $hidden = false, $gone = false;
-    /** @internal A sibling, laid out in the parent's flow, whose box an absolute node's insets are measured from instead of the parent's: a split keeps its handle on its divider (mygo's placeOn). */
+    /** @internal A sibling, laid out in the parent's flow, whose box an absolute node's insets are measured from instead of the parent's: a split keeps its handle on its divider. */
     public ?Node $placeOn = null;
     /** @internal belowMaterials() */
     public bool $belowMaterials = false;
@@ -242,7 +242,7 @@ final class Node
      * @internal its ink, in the window, all that it and the nodes inside it
      * may paint, as Runtime::record found it: [x0, y0, x1, y1], null before
      * it is recorded; unless $noCull, painting skips it where its ink is
-     * clipped out (mygo's ink, noCull)
+     * clipped out (the reference implementation's ink, noCull)
      * @var ?array{0: float, 1: float, 2: float, 3: float}
      */
     public ?array $ink = null;
@@ -250,49 +250,49 @@ final class Node
     /** The effect the node draws through in place of drawing as it is (effect), or null. */
     public ?\MyPHP\UI\Shader\Effect $effect = null;
     public ?array $stripes = null;
-    /** Whether the border is solid or dashed (mygo's BorderStyle). */
+    /** Whether the border is solid or dashed. */
     public BorderStyle $borderStyle = BorderStyle::Solid;
-    /** Lines between the children (mygo's Dividers): [width, color, alpha], or null. */
+    /** Lines between the children: [width, color, alpha], or null. */
     public ?array $dividers = null;
     /** A list's rows' least width (rowWidth), past which it scrolls sideways; and the scroll container whose sideways scrolling this node's content follows (scrollWith). */
     public float $rowMinW = 0;
     /** An input without a look (Context::textInputBase, textAreaBase): no padding around its text. */
     public bool $bare = false;
-    /** An option the pointer or the arrows are on (SelectParts::item, ComboboxParts::item; mygo's Highlighted). */
+    /** An option the pointer or the arrows are on (SelectParts::item, ComboboxParts::item; the reference implementation's Highlighted). */
     public bool $highlighted = false;
     /** A step slider's tick marks (Context::stepSlider), 0 for none. */
     public int $ticks = 0;
     public ?Node $followX = null;
     /** A list built in a scrolling container: as high as its rows. @internal */
     public bool $sizedByRows = false;
-    /** Fits a table's column to its cells as the table is measured, once (mygo's colFit). @internal */
+    /** Fits a table's column to its cells as the table is measured, once. @internal */
     public ?\Closure $colFit = null;
     /** @var list<TextRange> the runs of an input's text styled this frame (textRanges) */
     public array $ranges = [];
-    /** How far a scroll container's bars keep in from its edges, top, right, bottom and left (mygo's ScrollbarInsets). @var array{0: float, 1: float, 2: float, 3: float} */
+    /** How far a scroll container's bars keep in from its edges, top, right, bottom and left. @var array{0: float, 1: float, 2: float, 3: float} */
     public array $barInsets = [0.0, 0.0, 0.0, 0.0];
     /** For a checkbox or radio: whether it is on; for a slider: its value as a share of the range, and whether it is held. */
     public bool $on = false;
-    /** Drawn over the children (mygo's DrawOver): a list's drop line. */
+    /** Drawn over the children: a list's drop line. */
     public ?\Closure $drawOver = null;
     /** Paints the inline objects of a rich text (drawObjects): fn(Painter, int $at, array $box). */
     public ?\Closure $drawObjects = null;
     /** clipMask's: the image whose coverage cuts the node and what is inside it, over its box (null: the box itself), and whether inverted. @var ?array{0: ?Image, 1: bool} */
     public ?array $clipMask = null;
 
-    /** A press on this node (not on a control inside it) drags the window, a double click zooms or minimizes it as macOS is set to (mygo's DragWindow): a view's own title bar. */
+    /** A press on this node (not on a control inside it) drags the window, a double click zooms or minimizes it as macOS is set to: a view's own title bar. */
     public bool $dragsWindow = false;
 
-    /** How an image or SVG fills its box (Node::fit): CONTAIN scales it to fit inside, keeping its aspect ratio; COVER scales it to cover the box, cropping it; FILL_BOX stretches it; SCALE_DOWN shows it at its own size, or as CONTAIN does where that is smaller; NATURAL_SIZE shows it at its own size, centered and cropped. mygo's Fit. */
+    /** How an image or SVG fills its box (Node::fit): CONTAIN scales it to fit inside, keeping its aspect ratio; COVER scales it to cover the box, cropping it; FILL_BOX stretches it; SCALE_DOWN shows it at its own size, or as CONTAIN does where that is smaller; NATURAL_SIZE shows it at its own size, centered and cropped. the reference implementation's Fit. */
     public const CONTAIN = 0, COVER = 1, FILL_BOX = 2, SCALE_DOWN = 3, NATURAL_SIZE = 4;
     public int $fit = self::CONTAIN;
-    /** An image or icon drawn in shades of gray (mygo's Grayscale). */
+    /** An image or icon drawn in shades of gray. */
     public bool $gray = false;
 
-    /** A check box over a group of them, some but not all checked: a bar instead of a check (mygo's mixed state). */
+    /** A check box over a group of them, some but not all checked: a bar instead of a check. */
     public bool $mixed = false;
     public float $fraction = 0;
-    /** How far a slider's knob is held, from 0 to 1, moving between them as it is pressed and let go (mygo's "held"). */
+    /** How far a slider's knob is held, from 0 to 1, moving between them as it is pressed and let go (the reference implementation's "held"). */
     public float $held = 0.0;
     /** The node's visual transform (transform()), its origin as parts of its box, whether it hides while turned away, and its opacity, which its children share (opacity()). */
     public Transform $transform;
@@ -335,7 +335,7 @@ final class Node
     private const LOG_PAD = 3, LOG_MARGIN = 12, LOG_BORDER = 48, LOG_INSET = 192;
     /**
      * The insets from the sides of the parent, top, right, bottom and left
-     * (mygo's Top, Right, Bottom, Left and their percentages): [points,
+     * (the reference implementation's Top, Right, Bottom, Left and their percentages): [points,
      * whether a percentage of the parent's padding box] or null. They place
      * an absolute node (absolute()); a node in the flow they move from where
      * the layout put it, relative to it, as CSS's position: relative.
@@ -356,7 +356,7 @@ final class Node
     /** Attached to a point of the parent's padding box, or of $attachTarget's box in the window (attach, attachTo): [the point there, the node's own point] as Anchor cases. @var ?array{0: Anchor, 1: Anchor} */
     public ?array $attach = null;
     public ?Node $attachTarget = null;
-    /** @internal Context (combobox, tokenField): the input a field's box gives the focus to, which autoFocus() and focusBind() on the box go to (mygo's focusTo). */
+    /** @internal Context (combobox, tokenField): the input a field's box gives the focus to, which autoFocus() and focusBind() on the box go to. */
     public ?Node $focusTo = null;
     /** Whether arrange() placed it this frame: what attachTo reads its target's box from. */
     public bool $laid = false;
@@ -388,7 +388,7 @@ final class Node
     public float $padW = 0, $padH = 0;
     /** @internal Its fixed margins across and down, automatic ones as none, as Layout::measure found them this frame. */
     public float $marW = 0, $marH = 0;
-    /** The least width the node shrinks to in a row (Layout: its min-content width, mygo's automatic minimum): a single-line text's minW, a container's children's least widths, a leaf's own width. */
+    /** The least width the node shrinks to in a row (Layout: its min-content width, the reference implementation's automatic minimum): a single-line text's minW, a container's children's least widths, a leaf's own width. */
     public float $minMw = 0;
 
     public function __construct(
@@ -420,7 +420,7 @@ final class Node
     }
 
     /**
-     * Takes this node out of its parent's flow (mygo's Absolute): its
+     * Takes this node out of its parent's flow: its
      * insets place it in the parent's padding box (top(), right(),
      * bottom(), left() and their percentages, start() and end() by the
      * direction), both of a pair setting the size between them; without
@@ -433,7 +433,7 @@ final class Node
         return $this;
     }
 
-    /** The insets (mygo's Top, Right, Bottom, Left, and their percentages of the parent's padding box). */
+    /** The insets (the reference implementation's Top, Right, Bottom, Left, and their percentages of the parent's padding box). */
     public function top(float $v): static { $this->insets[0] = [$v, false]; return $this; }
     public function right(float $v): static { $this->insets[1] = [$v, false]; $this->logical &= ~self::LOG_INSET; return $this; }
     public function bottom(float $v): static { $this->insets[2] = [$v, false]; return $this; }
@@ -442,7 +442,7 @@ final class Node
     public function rightPercent(float $p): static { $this->insets[1] = [$p / 100, true]; $this->logical &= ~self::LOG_INSET; return $this; }
     public function bottomPercent(float $p): static { $this->insets[2] = [$p / 100, true]; return $this; }
     public function leftPercent(float $p): static { $this->insets[3] = [$p / 100, true]; $this->logical &= ~self::LOG_INSET; return $this; }
-    /** The inset on the side lines start, or end: the left and the right, or the reverse right to left (mygo's Start, End and their percentages). */
+    /** The inset on the side lines start, or end: the left and the right, or the reverse right to left (the reference implementation's Start, End and their percentages). */
     public function start(float $v): static { return $this->logicalInset($this->startSide(), [$v, false], self::LOG_INSET_START); }
     public function end(float $v): static { return $this->logicalInset(4 - $this->startSide(), [$v, false], self::LOG_INSET_END); }
     public function startPercent(float $p): static { return $this->logicalInset($this->startSide(), [$p / 100, true], self::LOG_INSET_START); }
@@ -457,7 +457,7 @@ final class Node
 
     /**
      * Places this absolute node with its point $self on the point $at of
-     * its parent's padding box (mygo's Attach): Anchor::BottomRight on
+     * its parent's padding box: Anchor::BottomRight on
      * Anchor::BottomRight puts it in the corner; its insets move it from
      * there. Start and End anchors follow the direction.
      */
@@ -470,7 +470,7 @@ final class Node
 
     /**
      * Places this absolute node with its point $self on the point $at of
-     * $target's box in the window, as a popover of it (mygo's AttachTo):
+     * $target's box in the window, as a popover of it:
      * on the other side of $target, or the other way along it, where that
      * overflows the window less, then moved into the window along it, 4
      * points from its edges. Give it the window's root (Context::overlay)
@@ -483,48 +483,48 @@ final class Node
         return $this;
     }
 
-    /** Sets the width and the height, in points (mygo's Width, Height); 0 leaves one to the content. */
+    /** Sets the width and the height, in points (the reference implementation's Width, Height); 0 leaves one to the content. */
     public function width(float $v): static { $this->fw = $v; $this->wPct = null; $this->sizedW = $v > 0; return $this; }
     public function height(float $v): static { $this->fh = $v; $this->hPct = null; $this->sizedH = $v > 0; return $this; }
-    /** Sets the width or height as a percentage of the parent's content box (mygo's WidthPercent, HeightPercent); fill() is both at 100, fillWidth() and fillHeight() one. */
+    /** Sets the width or height as a percentage of the parent's content box (the reference implementation's WidthPercent, HeightPercent); fill() is both at 100, fillWidth() and fillHeight() one. */
     public function widthPercent(float $p): static { $this->wPct = $p / 100; return $this; }
     public function heightPercent(float $p): static { $this->hPct = $p / 100; return $this; }
     public function fill(): static { $this->wPct = $this->hPct = 1.0; return $this; }
     public function fillWidth(): static { $this->wPct = 1.0; return $this; }
     public function fillHeight(): static { $this->hPct = 1.0; return $this; }
-    /** The least width and height (mygo's MinWidth, MinHeight); min() sets both. */
+    /** The least width and height (the reference implementation's MinWidth, MinHeight); min() sets both. */
     public function minWidth(float $v): static { $this->minW = $v; $this->minSet = true; return $this; }
     public function minHeight(float $v): static { $this->minH = $v; return $this; }
-    /** The largest width and height, which growing, stretching and the content stop at (mygo's MaxWidth, MaxHeight). */
+    /** The largest width and height, which growing, stretching and the content stop at (the reference implementation's MaxWidth, MaxHeight). */
     public function maxWidth(float $v): static { $this->maxW = $v; return $this; }
     public function maxHeight(float $v): static { $this->maxH = $v; return $this; }
-    /** The least and largest sizes as percentages of the parent's content box (mygo's MinWidthPercent…). */
+    /** The least and largest sizes as percentages of the parent's content box (the reference implementation's MinWidthPercent…). */
     public function minWidthPercent(float $p): static { $this->minWPct = $p / 100; return $this; }
     public function minHeightPercent(float $p): static { $this->minHPct = $p / 100; return $this; }
     public function maxWidthPercent(float $p): static { $this->maxWPct = $p / 100; return $this; }
     public function maxHeightPercent(float $p): static { $this->maxHPct = $p / 100; return $this; }
-    /** The basis as a percentage of the parent's content box along its axis (mygo's BasisPercent). */
+    /** The basis as a percentage of the parent's content box along its axis. */
     public function basisPercent(float $p): static { $this->basisPct = $p / 100; $this->basis = null; return $this; }
-    /** Keeps width over height at $r, the side not given following the other (mygo's AspectRatio): 16/9 for a video. */
+    /** Keeps width over height at $r, the side not given following the other: 16/9 for a video. */
     public function aspectRatio(float $r): static { $this->aspect = max($r, 0.0); return $this; }
-    /** The gap between columns (a row's children, a grid's columns, the lines of a wrapping column) and between rows (mygo's GapX, GapY); gap() sets both. */
+    /** The gap between columns (a row's children, a grid's columns, the lines of a wrapping column) and between rows (the reference implementation's GapX, GapY); gap() sets both. */
     public function gap(float $v): static { $this->gap = $v; $this->gapX = $this->gapY = null; return $this; }
     public function gapX(float $v): static { $this->gapX = $v; return $this; }
     public function gapY(float $v): static { $this->gapY = $v; return $this; }
     /** The gap along the container's axis, and across it, between its lines. */
     public function mainGap(): float { return ($this->dir === self::ROW ? $this->gapX : $this->gapY) ?? $this->gap; }
     public function crossGap(): float { return ($this->dir === self::ROW ? $this->gapY : $this->gapX) ?? $this->gap; }
-    /** How the lines of a wrapping row share the room across it (mygo's AlignContent): START, CENTER, END, STRETCH or SPACE_*. */
+    /** How the lines of a wrapping row share the room across it: START, CENTER, END, STRETCH or SPACE_*. */
     public function alignContent(int $a): static { $this->alignContent = $a; return $this; }
 
-    /** Sets how much of the room left along its parent's axis this node takes, against its siblings (mygo's Grow): fractions share as numbers do. */
+    /** Sets how much of the room left along its parent's axis this node takes, against its siblings: fractions share as numbers do. */
     public function grow(float $g): static
     {
         $this->grow = max($g, 0.0);
         return $this;
     }
 
-    /** Fills this container with a material instead of a color, shaped by round() (mygo's Material): a MaterialBuilder builds the one it paints, following the node. */
+    /** Fills this container with a material instead of a color, shaped by round(): a MaterialBuilder builds the one it paints, following the node. */
     public function material(Material $material): static
     {
         if ($material instanceof MaterialBuilder && $this->context !== null) {
@@ -587,7 +587,7 @@ final class Node
         return $this;
     }
 
-    /** Rounds the corners (mygo's Radius): one radius for all, or top left, top right, bottom right and bottom left; $radius is then the top left's. Containers are square by default. */
+    /** Rounds the corners: one radius for all, or top left, top right, bottom right and bottom left; $radius is then the top left's. Containers are square by default. */
     public function radius(float ...$r): static
     {
         if (count($r) === 1) { $this->radius = (float)$r[0]; $this->radii = null; return $this; }
@@ -602,20 +602,20 @@ final class Node
         return $this->radii ?? [$this->radius, $this->radius, $this->radius, $this->radius];
     }
 
-    /** Fills the node with a linear gradient from $from to $to, at $angle degrees clockwise from upwards as in CSS: 180 from top to bottom, 90 from left to right (mygo's Gradient). */
+    /** Fills the node with a linear gradient from $from to $to, at $angle degrees clockwise from upwards as in CSS: 180 from top to bottom, 90 from left to right. */
     public function gradient(int $from, int $to, float $angle): static
     {
         return $this->linearGradient(new LinearGradient($from, 1.0, $to, 1.0, $angle));
     }
 
-    /** Fills the node with $g, in place of its color (mygo's LinearGradient). */
+    /** Fills the node with $g, in place of its color. */
     public function linearGradient(LinearGradient $g): static
     {
         $this->gradient = $g; $this->stripes = null;
         return $this;
     }
 
-    /** Fills the node with $g, its colors spreading out from a point, as a glow (mygo's RadialGradient, CSS's radial-gradient()), in place of its color. */
+    /** Fills the node with $g, its colors spreading out from a point, as a glow (the reference implementation's RadialGradient, CSS's radial-gradient()), in place of its color. */
     public function radialGradient(RadialGradient $g): static
     {
         $this->gradient = $g; $this->stripes = null;
@@ -624,7 +624,7 @@ final class Node
 
     /**
      * Fills the node with a conic gradient, its colors turning around a
-     * point (mygo's ConicGradient, CSS's conic-gradient()), in place of
+     * point (the reference implementation's ConicGradient, CSS's conic-gradient()), in place of
      * its color:
      *
      *     $c->box(80, 80)->radius(40)->conicGradient(new ConicGradient([
@@ -637,7 +637,7 @@ final class Node
         return $this;
     }
 
-    /** Paints the node's border (border, borderWidth) with a linear gradient across the node, in place of its color (mygo's BorderLinearGradient). */
+    /** Paints the node's border (border, borderWidth) with a linear gradient across the node, in place of its color. */
     public function borderLinearGradient(LinearGradient $g): static
     {
         $this->borderGradient = $g;
@@ -647,7 +647,7 @@ final class Node
     /**
      * Paints the node's border (border, borderWidth) with a conic gradient
      * around the node, in place of its color: a ring of colors, as
-     * SwiftUI's strokeBorder with an AngularGradient draws (mygo's
+     * SwiftUI's strokeBorder with an AngularGradient draws (the reference implementation's
      * BorderConicGradient).
      */
     public function borderConicGradient(ConicGradient $g): static
@@ -658,7 +658,7 @@ final class Node
 
     /**
      * Blurs the node, with its children, by $sigma points, the standard
-     * deviation of a Gaussian, as CSS's filter: blur() does (mygo's Blur):
+     * deviation of a Gaussian, as CSS's filter: blur() does:
      * what it draws spreads that far around, transparent beyond, on the
      * GPU. It renders into a canvas first, about 3 sigma larger each way.
      * Hit testing, focus and accessibility do not change: only what shows.
@@ -672,7 +672,7 @@ final class Node
     /**
      * Draws the node, with its children, through $fx, the effect of a
      * shader (Shader::effect), in place of drawing it as it is; null draws
-     * it as it is (mygo's Effect), as SwiftUI's colorEffect,
+     * it as it is, as SwiftUI's colorEffect,
      * distortionEffect and layerEffect do:
      *
      *     $c->text('Wavy', 24)->effect($wave->effect(new Options(uniforms: ['Time' => $t], maxSampleOffset: [0, 8])));
@@ -693,7 +693,7 @@ final class Node
 
     /**
      * Keeps what the node paints, with its children, in a bitmap of the
-     * GPU that frames draw as one image (mygo's Cache), as Flutter's
+     * GPU that frames draw as one image, as Flutter's
      * RepaintBoundary and SwiftUI's drawingGroup() do: for a still subtree
      * that costs much to draw, as a card of gradients, blurred images and
      * large shadows, under or around a drawing that moves. The window's
@@ -732,42 +732,42 @@ final class Node
         return $m;
     }
 
-    /** Draws stripes of $rgb at $alpha over the background, $width points wide with $gap points between them, at $angle degrees clockwise from upwards: 0 vertical, 90 horizontal, 45 slanting like slashes (mygo's Stripes). */
+    /** Draws stripes of $rgb at $alpha over the background, $width points wide with $gap points between them, at $angle degrees clockwise from upwards: 0 vertical, 90 horizontal, 45 slanting like slashes. */
     public function stripes(int $rgb, float $width, float $gap, float $angle, float $alpha = 1.0): static
     {
         $this->stripes = [$rgb, $alpha, $width, $gap, $angle]; $this->gradient = null;
         return $this;
     }
 
-    /** Sets whether the border is solid, as by default, or dashed (mygo's BorderStyle). */
+    /** Sets whether the border is solid, as by default, or dashed. */
     public function borderStyle(BorderStyle $s): static
     {
         $this->borderStyle = $s;
         return $this;
     }
 
-    /** Draws a line $width points thick in $rgb between each two children of a row or a column (between a list's rows), across it inside its border, in the middle of the room between them, which a gap() should give; a wrapping row draws them between the children of each line, a grid none (mygo's Dividers). */
+    /** Draws a line $width points thick in $rgb between each two children of a row or a column (between a list's rows), across it inside its border, in the middle of the room between them, which a gap() should give; a wrapping row draws them between the children of each line, a grid none. */
     public function dividers(float $width, int $rgb, float $alpha = 1.0): static
     {
         $this->dividers = $width > 0 && $alpha > 0 ? [$width, $rgb, $alpha] : null;
         return $this;
     }
 
-    /** Adds a box shadow, offset by $x and $y, blurred by $blur and grown by $spread points, in $rgb at $alpha; as CSS's box-shadow it shows only outside the box (mygo's Shadow). */
+    /** Adds a box shadow, offset by $x and $y, blurred by $blur and grown by $spread points, in $rgb at $alpha; as CSS's box-shadow it shows only outside the box. */
     public function shadow(float $x, float $y, float $blur, float $spread, int $rgb, float $alpha = 1.0): static
     {
         $this->shadows[] = [$x, $y, $blur, $spread, $rgb, $alpha, false];
         return $this;
     }
 
-    /** Adds an inner box shadow, as CSS's box-shadow: inset: offset by $x and $y, blurred by $blur, grown inward by $spread points, inside the padding edge, above the background and under the content (mygo's InsetShadow). */
+    /** Adds an inner box shadow, as CSS's box-shadow: inset: offset by $x and $y, blurred by $blur, grown inward by $spread points, inside the padding edge, above the background and under the content. */
     public function insetShadow(float $x, float $y, float $blur, float $spread, int $rgb, float $alpha = 1.0): static
     {
         $this->shadows[] = [$x, $y, $blur, $spread, $rgb, $alpha, true];
         return $this;
     }
 
-    /** Hides the node and what is inside it, which keep their room in the layout but paint nothing and take neither the pointer nor the focus, as CSS's visibility: hidden (mygo's Invisible). */
+    /** Hides the node and what is inside it, which keep their room in the layout but paint nothing and take neither the pointer nor the focus, as CSS's visibility: hidden. */
     public function invisible(): static
     {
         $this->invisible = true;
@@ -775,7 +775,7 @@ final class Node
     }
 
     /**
-     * Hides the node and takes its room away, as CSS's display: none (mygo's Hidden): it and what is inside it are
+     * Hides the node and takes its room away, as CSS's display: none: it and what is inside it are
      * still built, keeping their state (scroll offsets, local values, editors), but the layout gives them no room and
      * no gap, and they paint, take input and read to assistive technology as invisible nodes do; what is attached to
      * them (attachTo) hides too. invisible() keeps the room.
@@ -787,7 +787,7 @@ final class Node
         return $this;
     }
 
-    /** Outlines the node and every node inside it, their margins in orange, padding in green and boxes in blue, to see the layout (mygo's Debug). */
+    /** Outlines the node and every node inside it, their margins in orange, padding in green and boxes in blue, to see the layout. */
     public function debug(): static
     {
         $this->debug = true;
@@ -826,21 +826,21 @@ final class Node
         return $this;
     }
 
-    /** Lets the pointer reach what is under the node (mygo's PassThrough). */
+    /** Lets the pointer reach what is under the node. */
     public function passThrough(): static
     {
         $this->passThrough = true;
         return $this;
     }
 
-    /** Sets whether the keyboard focus rings the node, as by default; a node ringing a part of itself turns it off and paints its own (mygo's FocusRing). */
+    /** Sets whether the keyboard focus rings the node, as by default; a node ringing a part of itself turns it off and paints its own. */
     public function focusRing(bool $show): static
     {
         $this->ownRing = !$show;
         return $this;
     }
 
-    /** Disables the node and those inside it when $d (mygo's Disabled): they take no clicks and no focus, and widgets look disabled; a container paints at half its opacity. */
+    /** Disables the node and those inside it when $d: they take no clicks and no focus, and widgets look disabled; a container paints at half its opacity. */
     public function disabled(bool $d = true): static
     {
         $this->disabled = $d;
@@ -850,7 +850,7 @@ final class Node
     /**
      * Makes the node and those inside it ignore the pointer and the
      * keyboard when $ignore, while they still show and read to assistive
-     * technology (mygo's IgnoreInput). The pointer goes through to what is
+     * technology. The pointer goes through to what is
      * under them, as passThrough() lets it: hovering, pressing, scrolling,
      * dragging and the cursor are those of what is under them. Neither Tab
      * nor a click gives them the focus, and they lose it as they start
@@ -886,13 +886,13 @@ final class Node
         return $this->ignoreInput || $this->ignoringIn;
     }
 
-    /** Whether the node or a container around it, as it was built, is disabled (mygo's IsDisabled). */
+    /** Whether the node or a container around it, as it was built, is disabled. */
     public function isDisabled(): bool
     {
         return $this->disabled || $this->disabledIn;
     }
 
-    /** Gives $h this node's identity in the window built now, for each pass (mygo's Bind). */
+    /** Gives $h this node's identity in the window built now, for each pass. */
     public function bind(Handle $h): static
     {
         $rt = $this->context?->runtime;
@@ -905,7 +905,7 @@ final class Node
         return $this;
     }
 
-    /** Binds the focus to $value of the app's field $field, which holds the value of the member that should have it, null for none: setting the field asks for that control's focus, waiting while it is not built; the user moving the focus sets the field. Values are unique per field, and each window takes a field of its own (mygo's FocusBind). */
+    /** Binds the focus to $value of the app's field $field, which holds the value of the member that should have it, null for none: setting the field asks for that control's focus, waiting while it is not built; the user moving the focus sets the field. Values are unique per field, and each window takes a field of its own. */
     public function focusBind(mixed &$field, mixed $value): static
     {
         if ($value === null) { throw new \InvalidArgumentException('focusBind: null is no member, but the focus on none'); }
@@ -915,32 +915,32 @@ final class Node
         return $this;
     }
 
-    /** Runs $fn after the build when the node is clicked (mygo's OnClick): Context::clicked() without the if. */
+    /** Runs $fn after the build when the node is clicked: Context::clicked() without the if. */
     public function onClick(\Closure $fn): static { $this->context?->runtime?->addAction($this, 'click', $fn); return $this; }
 
-    /** Runs $fn after the build when the control's input changed its value, before the view builds again (mygo's OnChange). */
+    /** Runs $fn after the build when the control's input changed its value, before the view builds again. */
     public function onChange(\Closure $fn): static { $this->context?->runtime?->addAction($this, 'change', $fn); return $this; }
 
-    /** Runs $fn after the build when the input or list was submitted, Enter or a double click (mygo's OnSubmit). */
+    /** Runs $fn after the build when the input or list was submitted, Enter or a double click. */
     public function onSubmit(\Closure $fn): static { $this->context?->runtime?->addAction($this, 'submit', $fn); return $this; }
 
-    /** Runs $fn when $key with exactly $mods is pressed while the node, or one inside it, has the keyboard focus (mygo's OnShortcut). */
+    /** Runs $fn when $key with exactly $mods is pressed while the node, or one inside it, has the keyboard focus. */
     public function onShortcut(int|string $key, int $mods, \Closure $fn): static { $this->context?->runtime?->addAction($this, 'shortcut', $fn, $key, $mods); return $this; }
 
-    /** Whether the node is an option the pointer or the arrows are on (mygo's Highlighted). */
+    /** Whether the node is an option the pointer or the arrows are on. */
     public function highlighted(): bool
     {
         return $this->highlighted;
     }
 
-    /** Reports the node's value as changed this frame, as a control of your own whose input changed what it edits: Context::changed() returns true for it, as for the widgets' own (mygo's SetChanged). */
+    /** Reports the node's value as changed this frame, as a control of your own whose input changed what it edits: Context::changed() returns true for it, as for the widgets' own. */
     public function setChanged(): static
     {
         $this->changed = true;
         return $this;
     }
 
-    /** Makes a list's rows at least $w points wide, as a table's columns ask: where they are wider than the list, it scrolls sideways too, and its rows grow to its width where they are not; a header above the rows goes with them through scrollWith (mygo's RowWidth). */
+    /** Makes a list's rows at least $w points wide, as a table's columns ask: where they are wider than the list, it scrolls sideways too, and its rows grow to its width where they are not; a header above the rows goes with them through scrollWith. */
     public function rowWidth(float $w): static
     {
         $this->rowMinW = max($w, 0.0);
@@ -948,21 +948,21 @@ final class Node
         return $this;
     }
 
-    /** Moves the node's content sideways as far as $scroller, a scroll container or a list, scrolls its own, as a table's header goes with its rows; clip() the node, so that what goes out of it does not show (mygo's ScrollWith). */
+    /** Moves the node's content sideways as far as $scroller, a scroll container or a list, scrolls its own, as a table's header goes with its rows; clip() the node, so that what goes out of it does not show. */
     public function scrollWith(Node $scroller): static
     {
         $this->followX = $scroller;
         return $this;
     }
 
-    /** Keeps in $l where the text area lays out its lines (mygo's TrackLines). */
+    /** Keeps in $l where the text area lays out its lines. */
     public function trackLines(TextLines $l): static
     {
         if ($this->edit !== null) { $l->state = $this->edit; }
         return $this;
     }
 
-    /** Styles runs of an input's text in the frames that call it, in their color, the last range given winning where they overlap; a composition shows unstyled (mygo's TextRanges). */
+    /** Styles runs of an input's text in the frames that call it, in their color, the last range given winning where they overlap; a composition shows unstyled. */
     public function textRanges(TextRange ...$ranges): static
     {
         foreach ($ranges as $r) {
@@ -973,7 +973,7 @@ final class Node
 
     /**
      * Shows this scroll container's bars while the pointer is over it, as
-     * by default, or with false never, nor do they take a press (mygo's
+     * by default, or with false never, nor do they take a press (the reference implementation's
      * Scrollbars): the wheel, scrollTo, the keys and assistive technology
      * still scroll it. For Context::scroll and its kin and lists, not the
      * bars a control draws itself, as a code editor's; not inherited. A
@@ -997,7 +997,7 @@ final class Node
         return $this;
     }
 
-    /** Moves a scroll container's bars in from its edges, as padding() takes its sides: the vertical bar from top points below its top to bottom above its bottom, right in from its right, the horizontal from left to right in, bottom up; clear of what floats over the content (mygo's ScrollbarInsets). */
+    /** Moves a scroll container's bars in from its edges, as padding() takes its sides: the vertical bar from top points below its top to bottom above its bottom, right in from its right, the horizontal from left to right in, bottom up; clear of what floats over the content. */
     public function scrollbarInsets(float ...$v): static
     {
         $this->barInsets = self::edges($v);
@@ -1005,7 +1005,7 @@ final class Node
     }
 
     /**
-     * Paints this node with $fn(Painter $p, array $r, Node $n) once laid out, before its children (mygo's Draw): $r is its box,
+     * Paints this node with $fn(Painter $p, array $r, Node $n) once laid out, before its children: $r is its box,
      * [x, y, w, h], in the coordinates $p paints in, $p->theme() the theme it paints with, $n this node. $fn is static and takes
      * the node as $n, never by `use`: a callback holding the node, or the Context ($this), makes a cycle of the frame's tree,
      * garbage the collector frees only later (docs/architecture.md).
@@ -1018,7 +1018,7 @@ final class Node
 
     /**
      * Makes the focusable nodes inside this one a single stop of Tab, as a
-     * toolbar's controls, a radio group or a tab list are (mygo's
+     * toolbar's controls, a radio group or a tab list are (the reference implementation's
      * FocusGroup): Tab moves into the group, to the member that had the
      * focus last (else the one on, else the first), and on out of it; the
      * arrows $orientation names move among the members, round from the
@@ -1043,7 +1043,7 @@ final class Node
 
     /**
      * The size this node starts from along its parent's axis before the room
-     * left is shared out by grow, as mygo's Basis: 0 with grow makes the
+     * left is shared out by grow, as the reference implementation's Basis: 0 with grow makes the
      * children share the room equally, whatever their content measures,
      * and keeps the content from widening the parent; null is the content's size.
      */
@@ -1055,7 +1055,7 @@ final class Node
 
     /**
      * Turns an icon's artwork clockwise around its center by $degrees, which
-     * changes no layout sizes, as mygo's Rotate: a spinner keeps turning
+     * changes no layout sizes, as the reference implementation's Rotate: a spinner keeps turning
      * its SVG with `$spin->rotate($c->loop(...) * 360)`. Any other node it
      * turns after its transform, around its origin; transform(
      * Transform::rotation()) turns an icon's whole box.
@@ -1073,7 +1073,7 @@ final class Node
         return $this;
     }
 
-    /** Sets the node's visual transform, as mygo's Transform: it changes drawing and the pointer, not the layout. Its origin is the center of the node's box unless transformOrigin() moves it. */
+    /** Sets the node's visual transform, as the reference implementation's Transform: it changes drawing and the pointer, not the layout. Its origin is the center of the node's box unless transformOrigin() moves it. */
     public function transform(Transform $t): static
     {
         $this->transform = $t;
@@ -1153,7 +1153,7 @@ final class Node
         return $this;
     }
 
-    /** Makes the node and its children translucent, from 0 to 1 (mygo's Opacity). */
+    /** Makes the node and its children translucent, from 0 to 1. */
     public function opacity(float $o): static
     {
         $this->opacity = max(0.0, min($o, 1.0));
@@ -1162,7 +1162,7 @@ final class Node
 
     /**
      * Moves the node to pose $p as $a says, after its own transform, and
-     * fades it (mygo's AnimatePose): the cheapest motion there is, as Core
+     * fades it: the cheapest motion there is, as Core
      * Animation runs transforms and opacity. The pointer follows it as it
      * follows transforms. It starts at the first pose. While the desktop
      * asks for less motion, it moves at once, and only fades smoothly.
@@ -1186,7 +1186,7 @@ final class Node
         return $this;
     }
 
-    /** Animates the node's content as it changes, as $t says (mygo's ContentTransition): the text of a text, the icon of an icon, the picture of an image. While the desktop asks for less motion, content fades without moving. */
+    /** Animates the node's content as it changes, as $t says: the text of a text, the icon of an icon, the picture of an image. While the desktop asks for less motion, content fades without moving. */
     public function contentTransition(ContentTransition $t): static
     {
         $this->content = $t;
@@ -1207,14 +1207,14 @@ final class Node
         return Affine::translation($x, $y)->mul($m)->mul(Affine::translation(-$x, -$y));
     }
 
-    /** How this node's image or SVG fills its box: one of Node::CONTAIN, COVER, FILL_BOX, SCALE_DOWN, NATURAL_SIZE (mygo's Fit). */
+    /** How this node's image or SVG fills its box: one of Node::CONTAIN, COVER, FILL_BOX, SCALE_DOWN, NATURAL_SIZE. */
     public function fit(int $fit): static
     {
         $this->fit = $fit;
         return $this;
     }
 
-    /** Draws this node's image, or icon, in shades of gray (mygo's Grayscale). */
+    /** Draws this node's image, or icon, in shades of gray. */
     /** See $reverse. */
     public function reverse(): static
     {
@@ -1228,7 +1228,7 @@ final class Node
         return $this;
     }
 
-    /** Keeps this text to one line: where its row or column is short of its width it shrinks and ends in "…" (mygo's SingleLine). */
+    /** Keeps this text to one line: where its row or column is short of its width it shrinks and ends in "…". */
     public function singleLine(): static
     {
         $this->single = true;
@@ -1244,7 +1244,7 @@ final class Node
     /**
      * Gives the text one of UIKit's text styles (UIFont.preferredFont(forTextStyle:), SwiftUI's .font(.title2)):
      * the HIG's size and weight for it, iOS's on a touch screen and macOS's on the desktop, scaled with the theme's
-     * text size (Font::preferred). Not mygo's: a style of myphp's for apps written against Apple's names.
+     * text size (Font::preferred). Not the reference implementation's: a style of myphp's for apps written against Apple's names.
      * $style is one of Font::LARGE_TITLE … Font::CAPTION2; another throws.
      */
     public function preferredFont(string $style): static
@@ -1254,7 +1254,7 @@ final class Node
         return $this;
     }
 
-    /** Sets the size of text in points, for the node's text and its descendants' (mygo's FontSize). */
+    /** Sets the size of text in points, for the node's text and its descendants'. */
     public function fontSize(float $v): static { $this->ts()->size = $v; return $this; }
 
     /** Sets the weight of text from 100 (thin) to 900 (black). */
@@ -1270,7 +1270,7 @@ final class Node
      * Sets the font family, a comma-separated list: the first family the
      * system has draws the text, and the others, in order, what it lacks,
      * before the system's choice. "monospace" and "system-ui" are the
-     * system's own fonts (mygo's Font).
+     * system's own fonts.
      */
     public function font(string $family): static { $this->ts()->family = $family; return $this; }
 
@@ -1296,7 +1296,7 @@ final class Node
     /** Underlines text with a wave, as spell checkers mark words. */
     public function wavyUnderline(): static { $t = $this->ts(); $t->underline = true; $t->wavy = true; $t->dotted = false; return $this; }
 
-    /** Underlines text with a line of dots, as links mark hover (mygo's DottedUnderline). */
+    /** Underlines text with a line of dots, as links mark hover. */
     public function dottedUnderline(): static { $t = $this->ts(); $t->underline = true; $t->wavy = false; $t->dotted = true; return $this; }
 
     /** Sets the color of underlines and strikethroughs, the text's otherwise. */
@@ -1418,7 +1418,7 @@ final class Node
 
     /**
      * Lays out a rich text, the text inside it included, once a frame: its
-     * spans over its text style, wrapped at $wrapWidth (mygo's textLayout).
+     * spans over its text style, wrapped at $wrapWidth.
      */
     public function textLayout(): \MyPHP\Text\Layout
     {
@@ -1446,7 +1446,7 @@ final class Node
     }
 
     /**
-     * Whether the text wraps at the width layout gives it (mygo's Text): a
+     * Whether the text wraps at the width layout gives it: a
      * text or rich text not on one line (singleLine(), noWrap()), not given
      * a width to wrap at, not inside a paragraph, that a line can break in.
      */
@@ -1480,13 +1480,13 @@ final class Node
             $runes += mb_strlen($sp->text, 'UTF-8');
             $spans[] = $sp->textSpan($runes);
         }
-        $p = new \MyPHP\Text\Params($text, $this->textStyle()->style($this->fontSize), 0.001, 0, '', false, \MyPHP\Text\Params::START, rtl: $this->rtl, noBreakWords: true, spans: $spans); // broken only between words, as mygo's (p.NoBreakWords): else at every glyph, a min-content of one glyph
+        $p = new \MyPHP\Text\Params($text, $this->textStyle()->style($this->fontSize), 0.001, 0, '', false, \MyPHP\Text\Params::START, rtl: $this->rtl, noBreakWords: true, spans: $spans); // broken only between words, as the reference implementation's (p.NoBreakWords): else at every glyph, a min-content of one glyph
         $l = $this->metrics->textSystem()->layout($p);
         return count($l->lines) > 1 ? $l->width : $this->fw; // one piece: as wide as it measured
     }
 
     /**
-     * Hides what a text input holds, in the frames that call it (mygo's
+     * Hides what a text input holds, in the frames that call it (the reference implementation's
      * Password): bullets in its place, which nothing copies and neither the
      * input method nor assistive technology reads; an input that stops
      * calling it shows its text again, as a field's eye button does. It does
@@ -1494,7 +1494,7 @@ final class Node
      * hide their text.
      */
     /**
-     * Colors this input's placeholder, for this build (mygo's
+     * Colors this input's placeholder, for this build (the reference implementation's
      * PlaceholderColor): the theme's muted text color otherwise. The text
      * typed, other inputs and the theme keep theirs; an alpha of 0 hides
      * the placeholder. It does nothing to what is no text input.
@@ -1509,7 +1509,7 @@ final class Node
 
     /**
      * Paints this input's caret $width points wide, for this build
-     * (mygo's CaretWidth): one by default, on whole device pixels, one at
+     *: one by default, on whole device pixels, one at
      * least; 0 or less hides it. The text's layout, the input method's
      * place and the blinking stay; what is no text input is left alone.
      */
@@ -1532,7 +1532,7 @@ final class Node
     /**
      * Lets the user select and copy text by dragging, double-clicking a
      * word, triple-clicking a line, or using Shift with the arrows; Cmd+C
-     * copies the selection (mygo's Selectable). On a container, the text
+     * copies the selection. On a container, the text
      * built inside it shares one selection: Copy joins their selected text
      * with newlines, in the order they were built. Nested Selectable
      * containers have selections of their own; text inside controls keeps
@@ -1552,7 +1552,7 @@ final class Node
         return $this;
     }
 
-    /** Leaves text, or a container's subtree, out of the selection of a Selectable container around it; a Selectable container inside it has its own (mygo's Unselectable). For the text inside a paragraph, set it on the paragraph. */
+    /** Leaves text, or a container's subtree, out of the selection of a Selectable container around it; a Selectable container inside it has its own. For the text inside a paragraph, set it on the paragraph. */
     public function unselectable(): static
     {
         if ($this->inline) {
@@ -1567,7 +1567,7 @@ final class Node
      * The parts of the paragraphs that the selection of this Selectable
      * container holds, in the order they were built, or none, as of the
      * last frame: to copy them otherwise, as a context menu's item does
-     * (mygo's SelectedTexts).
+     *.
      * @return list<SelectedText>
      */
     public function selectedTexts(): array
@@ -1580,7 +1580,7 @@ final class Node
      * selection of this Selectable container: $fn gets its parts, as
      * selectedTexts() returns them, and returns the data, as a document
      * copies its paragraphs with blank lines between them as text, and as
-     * HTML too to keep their formatting (mygo's CopyData).
+     * HTML too to keep their formatting.
      * @param \Closure(list<SelectedText>): \MyPHP\Transfer\Data $fn
      */
     public function copyData(\Closure $fn): static
@@ -1594,7 +1594,7 @@ final class Node
      * the frame is laid out: a node added in this frame comes into view
      * with it. Call it in the frame it should come into view, as when it is
      * added or chosen: in every frame, it would keep the user from scrolling
-     * it away (mygo's ScrollIntoView).
+     * it away.
      */
     public function scrollIntoView(): static
     {
@@ -1605,7 +1605,7 @@ final class Node
     }
 
     /**
-     * Gives the node a context menu, which $build fills with items (mygo's
+     * Gives the node a context menu, which $build fills with items (the reference implementation's
      * ContextMenu). The system shows it where the node is clicked with the
      * secondary button, or Control-clicked, and, while the node or one
      * inside it has the focus, below it for the menu key or Shift+F10.
@@ -1636,7 +1636,7 @@ final class Node
     public ?object $calendar = null;
 
     /**
-     * Lets the user move about a calendar without choosing a day (mygo's
+     * Lets the user move about a calendar without choosing a day (the reference implementation's
      * Browse): its buttons and Page Up and Page Down only show other
      * months, and the arrows, Home and End only move among the days, until
      * a click, Enter or Space chooses one, as in a date input's calendar.
@@ -1654,7 +1654,7 @@ final class Node
     /**
      * Gives the node a context menu, as contextMenu() does, which myphp
      * draws in the window with the theme's look, as a popover, rather than
-     * the system showing one of its own (mygo's PopoverMenu). It opens
+     * the system showing one of its own. It opens
      * where the node is clicked with the secondary button, or
      * Control-clicked, and, while it or a node inside it has the focus,
      * below it for the menu key or Shift+F10. $build fills it with the
@@ -1681,7 +1681,7 @@ final class Node
 
     /**
      * Makes the node a menu button, as menu() does, whose menu myphp draws
-     * in the window, as popoverMenu() draws a context menu (mygo's
+     * in the window, as popoverMenu() draws a context menu (the reference implementation's
      * PopoverMenuButton): it opens below the node, or above it where the
      * window has no room, as the pointer goes down on it, and for Enter,
      * Space or Down while it has the focus. The menu has popoverMenu()'s
@@ -1706,7 +1706,7 @@ final class Node
      * Makes the node a menu button: it opens a menu below it, which $build
      * fills with items, as the pointer goes down on it, as a pop-up button
      * does, and for Enter, Space or Down while it has the focus. It takes the
-     * focus. $build runs as for contextMenu() (mygo's Menu).
+     * focus. $build runs as for contextMenu().
      * @param \Closure(Menu): void $build
      */
     public function menu(\Closure $build): static
@@ -1722,11 +1722,11 @@ final class Node
 
     /**
      * Builds the text inside a rich text: the nodes $fn builds continue
-     * its paragraph (Context::richText; mygo's Children on a text).
+     * its paragraph (Context::richText; the reference implementation's Children on a text).
      */
     public function children(\Closure $fn): static
     {
-        if ($this->kind === self::TEXT && $this->context !== null) { // a text with text inside it is a paragraph (mygo's Text with Children), as a link around a rich text
+        if ($this->kind === self::TEXT && $this->context !== null) { // a text with text inside it is a paragraph, as a link around a rich text
             $this->toRich();
             $this->fw = $this->fh = 0.0;
         }
@@ -1749,7 +1749,7 @@ final class Node
     /**
      * The spans of a rich text, its own then those of the text nodes inside
      * it (a paragraph's), each in the style that node sets over the
-     * paragraph's, and each such node given the runes of its text (mygo's
+     * paragraph's, and each such node given the runes of its text (the reference implementation's
      * inlineSpans and inlineText).
      *
      * @return list<Span>
@@ -1773,7 +1773,7 @@ final class Node
         return $out;
     }
 
-    /** The text style the node sets, as a span (mygo's spanStyle): a text node inside a paragraph its size, color and style. */
+    /** The text style the node sets, as a span: a text node inside a paragraph its size, color and style. */
     private function spanStyle(): Span
     {
         $t = $this->ts ?? new TextStyle();
@@ -1798,7 +1798,7 @@ final class Node
         return $this;
     }
 
-    /** Paints over this node's children with $fn(Painter $p, array $r, Node $n), as draw() does (mygo's DrawOver), static as it is. */
+    /** Paints over this node's children with $fn(Painter $p, array $r, Node $n), as draw() does, static as it is. */
     public function drawOver(\Closure $fn): static
     {
         $this->drawOver = $fn;
@@ -1807,7 +1807,7 @@ final class Node
 
     /**
      * Paints the inline objects of this rich text (Span::$objectWidth)
-     * after its glyphs (mygo's DrawObjects): $fn(Painter $p, int $at,
+     * after its glyphs: $fn(Painter $p, int $at,
      * array $box) gets each one that shows, its rune in the text, and its
      * box [x, y, w, h] in the window's points, its objectHeight above the
      * baseline and its objectDescent below. It paints in the text's clip;
@@ -1822,23 +1822,23 @@ final class Node
         return $this;
     }
 
-    /** Makes this node a handle that moves the window, as a title bar the view draws (mygo's DragWindow); controls inside it keep their presses. */
+    /** Makes this node a handle that moves the window, as a title bar the view draws; controls inside it keep their presses. */
     public function dragWindow(): static
     {
         $this->dragsWindow = true;
         return $this;
     }
 
-    /** Puts this node in column $n of its grid, counting from 1 (mygo's ColumnStart). */
+    /** Puts this node in column $n of its grid, counting from 1. */
     public function columnStart(int $n): static { $this->cellCol = max($n, 1); return $this; }
-    /** Puts this node in row $n of its grid, counting from 1 (mygo's RowStart). */
+    /** Puts this node in row $n of its grid, counting from 1. */
     public function rowStart(int $n): static { $this->cellRow = max($n, 1); return $this; }
-    /** Makes this node span $n columns of its grid, or, for a negative $n, to the last column (mygo's ColumnSpan). */
+    /** Makes this node span $n columns of its grid, or, for a negative $n, to the last column. */
     public function columnSpan(int $n): static { $this->colSpan = $n; return $this; }
-    /** Makes this node span $n rows of its grid, or, for a negative $n, to the last row set (mygo's RowSpan). */
+    /** Makes this node span $n rows of its grid, or, for a negative $n, to the last row set. */
     public function rowSpan(int $n): static { $this->rowSpan = $n; return $this; }
 
-    /** Lays this container's children out in a grid, as mygo's Grid: cell by cell, row by row, in columns sized by $cols and rows by $rows (those beyond fit their content); gap between tracks. @param list<Track> $cols @param list<Track> $rows */
+    /** Lays this container's children out in a grid, as the reference implementation's Grid: cell by cell, row by row, in columns sized by $cols and rows by $rows (those beyond fit their content); gap between tracks. @param list<Track> $cols @param list<Track> $rows */
     public function grid(array $cols, array $rows = []): static
     {
         $this->gridCols = $cols; $this->gridRows = $rows;
@@ -1870,21 +1870,21 @@ final class Node
         return $tracks;
     }
 
-    /** Sets a grid's column tracks, as a sidebar and the rest: columnTracks(Track::fixed(220), Track::fr()) (mygo's ColumnTracks). */
+    /** Sets a grid's column tracks, as a sidebar and the rest: columnTracks(Track::fixed(220), Track::fr()). */
     public function columnTracks(Track ...$tracks): static
     {
         $this->gridCols = array_values($tracks);
         return $this;
     }
 
-    /** Sets a grid's first rows' tracks; those it adds after fit their content (mygo's RowTracks). */
+    /** Sets a grid's first rows' tracks; those it adds after fit their content. */
     public function rowTracks(Track ...$tracks): static
     {
         $this->gridRows = array_values($tracks);
         return $this;
     }
 
-    /** Gives a grid $n columns of equal width, Track::fr() each (mygo's Columns); rows() $n rows of equal height. */
+    /** Gives a grid $n columns of equal width, Track::fr() each; rows() $n rows of equal height. */
     public function columns(int $n): static { return $this->columnTracks(...array_fill(0, max($n, 0), Track::fr())); }
     public function rows(int $n): static { return $this->rowTracks(...array_fill(0, max($n, 0), Track::fr())); }
 
@@ -1895,29 +1895,29 @@ final class Node
         return $this;
     }
 
-    /** Wraps as wrap() does, the lines going from the bottom up (mygo's WrapReverse). */
+    /** Wraps as wrap() does, the lines going from the bottom up. */
     public function wrapReverse(float $width): static
     {
         $this->wrapReverse = true;
         return $this->wrap($width);
     }
 
-    /** Draws a border $width points wide inside this container's edges, in $color or the theme's border color at $alpha, over its background if it has one (mygo's Border): it takes room within the node's size, the padding and the children inside it. */
+    /** Draws a border $width points wide inside this container's edges, in $color or the theme's border color at $alpha, over its background if it has one: it takes room within the node's size, the padding and the children inside it. */
     public function border(float $width = 1.0, ?int $color = null, float $alpha = 1.0): static
     {
         $this->bordered = true; $this->borderColor = $color; $this->borderWidth = $width; $this->borderAlpha = $alpha;
-        $this->borders = [0.0, 0.0, 0.0, 0.0]; // one border all round, in place of borderWidth()'s (mygo's one border)
+        $this->borders = [0.0, 0.0, 0.0, 0.0]; // one border all round, in place of borderWidth()'s
         return $this;
     }
 
-    /** Makes what was built before this node inert while it shows: the pointer and Tab reach only it, what is inside it and what comes after (mygo's overlays). */
+    /** Makes what was built before this node inert while it shows: the pointer and Tab reach only it, what is inside it and what comes after. */
     public function block(): static
     {
         $this->blocks = true;
         return $this;
     }
 
-    /** Shows $cursor while the pointer is over this node (mygo's Cursor). */
+    /** Shows $cursor while the pointer is over this node. */
     public function cursor(Cursor $cursor): static
     {
         $this->cursor = $cursor;
@@ -1931,7 +1931,7 @@ final class Node
         return $this;
     }
 
-    /** Pads this container $y points at its top and bottom and $x at its left and right (mygo's Padding(y, x)); row()/column()'s $pad is both. */
+    /** Pads this container $y points at its top and bottom and $x at its left and right (the reference implementation's Padding(y, x)); row()/column()'s $pad is both. */
     public function padding(float ...$v): static
     {
         $this->logical &= ~self::LOG_PAD;
@@ -1940,13 +1940,13 @@ final class Node
         return $this;
     }
 
-    /** Sets the left and right padding (mygo's PaddingX). */
+    /** Sets the left and right padding. */
     public function paddingX(float $v): static { $p = $this->sides(); return $this->padding($p[0], $v, $p[2], $v); }
 
-    /** Sets the top and bottom padding (mygo's PaddingY). */
+    /** Sets the top and bottom padding. */
     public function paddingY(float $v): static { $p = $this->sides(); return $this->padding($v, $p[1], $v, $p[3]); }
 
-    /** Sets the padding on the side lines start: the left, or the right of a node laid out right to left, as CSS's padding-inline-start (mygo's PaddingStart); paddingEnd() the other side's. */
+    /** Sets the padding on the side lines start: the left, or the right of a node laid out right to left, as CSS's padding-inline-start; paddingEnd() the other side's. */
     public function paddingStart(float $v): static { return $this->logicalPad($this->startSide(), $v, self::LOG_PAD_START); }
     public function paddingEnd(float $v): static { return $this->logicalPad(4 - $this->startSide(), $v, self::LOG_PAD_END); }
 
@@ -1968,7 +1968,7 @@ final class Node
 
     /**
      * Lays the node and what is inside it out in $d, whatever the direction
-     * around it (mygo's Direction): LeftToRight keeps a code sample, a
+     * around it: LeftToRight keeps a code sample, a
      * phone number or a player's controls left to right in a right-to-left
      * window. The nodes built inside it inherit it. Give it right after
      * creating the node, before its logical edges and children, as widgets
@@ -2017,7 +2017,7 @@ final class Node
         return $this->pads ?? [$this->padY ?? $this->pad, $this->padX ?? $this->pad, $this->padY ?? $this->pad, $this->padX ?? $this->pad];
     }
 
-    /** Four sides CSS style from one to four values: all, vertical and horizontal, top, horizontal and bottom, or top, right, bottom and left (mygo's edges). @param list<float> $v @return array{0: float, 1: float, 2: float, 3: float} */
+    /** Four sides CSS style from one to four values: all, vertical and horizontal, top, horizontal and bottom, or top, right, bottom and left. @param list<float> $v @return array{0: float, 1: float, 2: float, 3: float} */
     private static function edges(array $v): array
     {
         return match (count($v)) {
@@ -2039,13 +2039,13 @@ final class Node
 
     public function padX(): float { return ($this->padL() + $this->padR()) / 2; }
 
-    /** The room between the node's edge and its content on each side: its border and its padding; border()'s takes room as mygo's (its layout's border box). */
+    /** The room between the node's edge and its content on each side: its border and its padding; border()'s takes room as the reference implementation's (its layout's border box). */
     public function padT(): float { return ($this->pads[0] ?? $this->padY ?? $this->pad) + $this->borderSide(0); }
     public function padR(): float { return ($this->pads[1] ?? $this->padX ?? $this->pad) + $this->borderSide(1); }
     public function padB(): float { return ($this->pads[2] ?? $this->padY ?? $this->pad) + $this->borderSide(2); }
     public function padL(): float { return ($this->pads[3] ?? $this->padX ?? $this->pad) + $this->borderSide(3); }
 
-    /** @internal A text area's room between its edge and its lines, its padding and border: textarea()'s, or what the app set (mygo's on a TextArea); none for textAreaBase(). @return array{0: float, 1: float, 2: float, 3: float} top, right, bottom, left */
+    /** @internal A text area's room between its edge and its lines, its padding and border: textarea()'s, or what the app set; none for textAreaBase(). @return array{0: float, 1: float, 2: float, 3: float} top, right, bottom, left */
     public function areaInsets(): array
     {
         return [$this->padT(), $this->padR(), $this->padB(), $this->padL()];
@@ -2072,7 +2072,7 @@ final class Node
     }
 
     /**
-     * Sets the space around the node, as padding() does (mygo's Margin);
+     * Sets the space around the node, as padding() does;
      * Node::AUTO, an automatic margin, takes the free space on its side, as
      * in CSS: margin(0, Node::AUTO) centers a node horizontally, and a row's
      * child with margin(0, 0, 0, Node::AUTO) goes to the end with those
@@ -2085,22 +2085,22 @@ final class Node
         return $this;
     }
 
-    /** Sets the left and right margins (mygo's MarginX). */
+    /** Sets the left and right margins. */
     public function marginX(int|float $v): static { $m = $v === self::AUTO ? INF : (float)$v; $this->margins[1] = $this->margins[3] = $m; $this->logical &= ~self::LOG_MARGIN; return $this; }
 
-    /** Sets the margin on the side lines start (mygo's MarginStart): Node::AUTO takes the free space there, so that a row's child with marginStart(Node::AUTO) goes to its end; marginEnd() the other side's. */
+    /** Sets the margin on the side lines start: Node::AUTO takes the free space there, so that a row's child with marginStart(Node::AUTO) goes to its end; marginEnd() the other side's. */
     public function marginStart(int|float $v): static { $this->margins[$this->startSide()] = $v === self::AUTO ? INF : (float)$v; $this->logical |= self::LOG_MARGIN_START; return $this; }
     public function marginEnd(int|float $v): static { $this->margins[4 - $this->startSide()] = $v === self::AUTO ? INF : (float)$v; $this->logical |= self::LOG_MARGIN_END; return $this; }
 
-    /** Sets the top and bottom margins (mygo's MarginY). */
+    /** Sets the top and bottom margins. */
     public function marginY(int|float $v): static { $m = $v === self::AUTO ? INF : (float)$v; $this->margins[0] = $this->margins[2] = $m; return $this; }
 
-    /** Sets the widths of the border on each side, as padding() does, inside which the content is (mygo's BorderWidth), in borderColor(). */
+    /** Sets the widths of the border on each side, as padding() does, inside which the content is, in borderColor(). */
     public function borderWidth(float ...$v): static
     {
         $this->logical &= ~self::LOG_BORDER;
         $this->borders = self::edges($v);
-        if ($this->bordered) { // these widths replace border()'s, a control's own included (mygo's one border): borderWidth(0) takes a field's away
+        if ($this->bordered) { // these widths replace border()'s, a control's own included: borderWidth(0) takes a field's away
             [$a, $b, $c, $d] = $this->borders;
             $this->borderWidth = $a === $b && $b === $c && $c === $d ? $a : 0.0;
             if ($a === $b && $b === $c && $c === $d) { $this->borders = [0.0, 0.0, 0.0, 0.0]; }
@@ -2108,39 +2108,39 @@ final class Node
         return $this;
     }
 
-    /** Sets the width of the border on the side lines start, and on the other (mygo's BorderStartWidth and BorderEndWidth): a line between a sidebar and the content is borderEndWidth(1) on the sidebar. */
+    /** Sets the width of the border on the side lines start, and on the other: a line between a sidebar and the content is borderEndWidth(1) on the sidebar. */
     public function borderStartWidth(float $v): static { $this->borders[$this->startSide()] = $v; $this->logical |= self::LOG_BORDER_START; return $this; }
     public function borderEndWidth(float $v): static { $this->borders[4 - $this->startSide()] = $v; $this->logical |= self::LOG_BORDER_END; return $this; }
 
-    /** Sets the color of the border (mygo's BorderColor). */
+    /** Sets the color of the border. */
     public function borderColor(int $rgb): static { $this->borderColor = $rgb; return $this; }
 
-    /** Fills the node's box with $rgb at $alpha (mygo's Background). */
+    /** Fills the node's box with $rgb at $alpha. */
     public function background(int $rgb, float $alpha = 1.0): static
     {
         $this->color = $rgb; $this->bgAlpha = $alpha; $this->gradient = null;
         return $this;
     }
 
-    /** Sets how much the node gives up of its width when its row overflows, against the others (mygo's Shrink): 0 keeps its width. */
+    /** Sets how much the node gives up of its width when its row overflows, against the others: 0 keeps its width. */
     public function shrink(float $s): static { $this->shrink = $s; return $this; }
 
-    /** Places this container's children across its axis: a row's vertically, a column's horizontally (mygo's AlignItems); rows center by default, columns stretch. */
+    /** Places this container's children across its axis: a row's vertically, a column's horizontally; rows center by default, columns stretch. */
     public function alignItems(int $align): static
     {
         $this->align = $align;
         return $this;
     }
 
-    /** Places this node across its parent's axis, over the parent's align() (mygo's AlignSelf). */
-    /** Places the children of a grid in their cells horizontally: STRETCH (the default), START, CENTER or END, as mygo's JustifyItems. */
+    /** Places this node across its parent's axis, over the parent's align(). */
+    /** Places the children of a grid in their cells horizontally: STRETCH (the default), START, CENTER or END, as the reference implementation's JustifyItems. */
     public function justifyItems(int $align): static
     {
         $this->justifyItems = $align;
         return $this;
     }
 
-    /** Places this node in its grid cell horizontally, overriding its grid's justifyItems (mygo's JustifySelf). */
+    /** Places this node in its grid cell horizontally, overriding its grid's justifyItems. */
     public function justifySelf(int $align): static
     {
         $this->justifySelf = $align;
@@ -2153,45 +2153,45 @@ final class Node
         return $this;
     }
 
-    /** Places this container's children along its axis when none grows: packed at the START, in the CENTER, or at the END (mygo's Justify). */
+    /** Places this container's children along its axis when none grows: packed at the START, in the CENTER, or at the END. */
     public function justify(int $justify): static
     {
         $this->justify = $justify;
         return $this;
     }
 
-    /** Centers this container's children along and across its axis (mygo's Center). */
+    /** Centers this container's children along and across its axis. */
     public function center(): static
     {
         $this->justify = self::CENTER; $this->align = self::CENTER;
         return $this;
     }
 
-    /** Cuts what its children draw off at the node's edges, as mygo's Clip; what is cut off does not show in the window (Context::inView). */
+    /** Cuts what its children draw off at the node's edges, as the reference implementation's Clip; what is cut off does not show in the window (Context::inView). */
     public function clip(): static
     {
         $this->clip = self::CLIP_X | self::CLIP_Y;
         return $this;
     }
 
-    /** Cuts what its children draw off at the node's left and right only, as mygo's ClipX. */
+    /** Cuts what its children draw off at the node's left and right only, as the reference implementation's ClipX. */
     public function clipX(): static
     {
         $this->clip |= self::CLIP_X;
         return $this;
     }
 
-    /** Cuts what its children draw off at the node's top and bottom only, as mygo's ClipY: a panel growing into view. */
+    /** Cuts what its children draw off at the node's top and bottom only, as the reference implementation's ClipY: a panel growing into view. */
     public function clipY(): static
     {
         $this->clip |= self::CLIP_Y;
         return $this;
     }
 
-    /** Fixes a node's width and/or height (points) instead of its content's size; 0 leaves one to the content: a text's measured height stays, as mygo's Width() leaves it. */
+    /** Fixes a node's width and/or height (points) instead of its content's size; 0 leaves one to the content: a text's measured height stays, as the reference implementation's Width() leaves it. */
     public function size(float $w = 0, float $h = 0): static
     {
-        // A text's or button's measured side stays where 0 is given, as mygo's Width() leaves the height (a primary button of size(44, 0) took its row's height).
+        // A text's or button's measured side stays where 0 is given, as the reference implementation's Width() leaves the height (a primary button of size(44, 0) took its row's height).
         $measured = $this->kind === self::TEXT || $this->kind === self::RICH || $this->kind === self::BUTTON;
         if ($w > 0 || !$measured) { $this->fw = $w; }
         if ($h > 0 || !$measured) { $this->fh = $h; }
@@ -2199,7 +2199,7 @@ final class Node
         return $this;
     }
 
-    /** A press on this node, or inside it, leaves the keyboard focus where it is (mygo's KeepFocus): a popup's rows, which the field or editor it completes keeps typing at. */
+    /** A press on this node, or inside it, leaves the keyboard focus where it is: a popup's rows, which the field or editor it completes keeps typing at. */
     public bool $keepFocus = false;
 
     public function keepFocus(): static
@@ -2215,7 +2215,7 @@ final class Node
         return $this;
     }
 
-    /** Gives the node the keyboard focus in the frame it appears, as the first field of a dialog (mygo's AutoFocus); it makes it focusable. */
+    /** Gives the node the keyboard focus in the frame it appears, as the first field of a dialog; it makes it focusable. */
     public function autoFocus(): static
     {
         if ($this->focusTo !== null) { $this->focusTo->autoFocus(); return $this; } // a field's box: its input (combobox, tokenField)
@@ -2229,7 +2229,7 @@ final class Node
 
     /**
      * Has $fn(InputEvent): bool take the node's input as it comes, before
-     * the next frame is built (mygo's HandleInput): keys, text and edit
+     * the next frame is built: keys, text and edit
      * commands while the node has the keyboard focus, the pointer pressed
      * on it, moving over it or scrolling over it. $fn reports whether it
      * took the event; one it leaves goes on as it would without $fn, to
@@ -2251,7 +2251,7 @@ final class Node
      * Has the node take text from the system's input methods while it has
      * the keyboard focus, their composition at the caret ($x, $y, $w, $h),
      * relative to its box, where candidate windows show: its handleInput
-     * hears COMPOSE and TEXT events (mygo's TextCaret).
+     * hears COMPOSE and TEXT events.
      */
     public function textCaret(float $x, float $y, float $w, float $h): static
     {
@@ -2265,7 +2265,7 @@ final class Node
     /**
      * Sets whether the system's input methods compose text for the node
      * while it has the keyboard focus, as they do by default for one that
-     * takes text (mygo's InputMethod). Turned off, keys type the
+     * takes text. Turned off, keys type the
      * characters of the keyboard's layout, which come to its client as
      * text, and nothing is composed: a mode that reads letters as
      * commands, as Vim's normal mode, gets j as j with a Chinese input
@@ -2277,7 +2277,7 @@ final class Node
         return $this;
     }
 
-    /** Connects the node to the system's text-input services (mygo's HandleTextInput): $client takes what input methods compose and commit while the node has the focus, and places their candidate windows. */
+    /** Connects the node to the system's text-input services: $client takes what input methods compose and commit while the node has the focus, and places their candidate windows. */
     public function handleTextInput(TextInputClient $client): static
     {
         $this->textClient = $client;
@@ -2293,11 +2293,11 @@ final class Node
         return $this;
     }
 
-    // What assistive technology, such as screen readers, sees of the node (mygo's access.go): its role and name, and the states of a widget of the app's own, as ARIA's on the web.
+    // What assistive technology, such as screen readers, sees of the node: its role and name, and the states of a widget of the app's own, as ARIA's on the web.
 
     /** A Role: AUTO finds it from what the node does. */
     public int $role = Role::AUTO;
-    /** Names the node to assistive technology, as an icon button's (mygo's Label); a control with no label of its own is named by its text. */
+    /** Names the node to assistive technology, as an icon button's; a control with no label of its own is named by its text. */
     public string $label = '';
     /** Whether a check box, switch, radio button, toggle button or menu item is on: 0 unsaid, 1 off, 2 on, 3 partly on (mixed). */
     public int $checked = 0;
@@ -2331,7 +2331,7 @@ final class Node
     public array $rowStarts = [];
     /** The role of those rows: LIST_ITEM, or a table's ROW. */
     public int $rowRole = Role::LIST_ITEM;
-    /** Fills in the node of the tree for the node, after the rest (mygo's Access): what it tells that the node does not. @var ?\Closure(AccessNode): void */
+    /** Fills in the node of the tree for the node, after the rest: what it tells that the node does not. @var ?\Closure(AccessNode): void */
     public ?\Closure $accFill = null;
 
     /** Sets what the node is to assistive technology (a Role), for a node drawn as a widget it is not built from, such as a toggle of the app's own. */
@@ -2341,7 +2341,7 @@ final class Node
         return $this;
     }
 
-    /** Names the node to assistive technology (mygo's Label), as a button showing only an icon. */
+    /** Names the node to assistive technology, as a button showing only an icon. */
     public function label(string $s): static
     {
         $this->label = $s;
@@ -2398,7 +2398,7 @@ final class Node
         return $this;
     }
 
-    /** Has $fn fill in the node of the tree for this node, after the rest (mygo's Access), with what the node does not tell. @param \Closure(AccessNode): void $fn */
+    /** Has $fn fill in the node of the tree for this node, after the rest, with what the node does not tell. @param \Closure(AccessNode): void $fn */
     public function access(\Closure $fn): static
     {
         $this->accFill = $fn;

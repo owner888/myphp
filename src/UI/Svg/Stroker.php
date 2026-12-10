@@ -6,7 +6,7 @@ namespace MyPHP\UI\Svg;
 /**
  * Outlines polylines as polygons that all turn the same way, so that the
  * non-zero rule fills their union: a quadrilateral per segment, and the
- * shapes of the joins and caps (mygo's internal/svg stroker).
+ * shapes of the joins and caps.
  */
 final class Stroker
 {

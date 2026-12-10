@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Audio;
 
 /**
- * Reads a sound's samples, kept as 32-bit floats in a string (mygo's
+ * Reads a sound's samples, kept as 32-bit floats in a string (the reference implementation's
  * memSource).
  * @internal
  */

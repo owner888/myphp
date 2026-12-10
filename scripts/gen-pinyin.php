@@ -1,7 +1,7 @@
 <?php
 // Writes src/Native/Build/pinyin.bin, the Mandarin readings that slugs
 // give Chinese characters (Native\Build\Slug), from the kMandarin field of
-// Unicode's Unihan database (mygo's gen_pinyin.go), with ext-zip and
+// Unicode's Unihan database, with ext-zip and
 // ext-intl: php scripts/gen-pinyin.php [Unihan.zip]; without the file, it
 // is downloaded. Its first line is the readings without tones, separated
 // by spaces; then, for each code point of CJK Unified Ideographs (U+4E00

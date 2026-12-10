@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Ported to PHP from MyGo's internal/shaderir, MyGo's fork of Ebitengine's
+// Ported to PHP from the reference implementation's internal/shaderir, the reference implementation's fork of Ebitengine's
 // (see ../LICENSE), by the MyPHP contributors.
 declare(strict_types=1);
 

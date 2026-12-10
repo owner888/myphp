@@ -6,7 +6,7 @@ namespace MyPHP\UI\RichText;
 use Closure;
 
 /**
- * The commands of a Document (mygo's richtext commands.go): the formats of
+ * The commands of a Document: the formats of
  * the selection, and the toggles of a toolbar and a Format menu.
  *
  * @internal part of Document

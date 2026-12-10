@@ -1,5 +1,5 @@
 <?php
-// Confetti in native UI, as canvas-confetti throws it on a web page (mygo's
+// Confetti in native UI, as canvas-confetti throws it on a web page (the reference implementation's
 // examples/confetti): bursts of squares, circles, stars, hearts and emoji
 // that fly out, slow down, fall, tumble and fade. Pick one of
 // canvas-confetti's demos, or click the stage to throw a burst of your own

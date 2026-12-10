@@ -4,14 +4,14 @@ declare(strict_types=1);
 namespace MyPHP\Text;
 
 /**
- * Lays out text with the system's text engine (mygo's text.System): the
+ * Lays out text with the system's text engine: the
  * engine shapes and breaks each paragraph, and the system makes the lines
  * of a layout of them, aligned, truncated with an ellipsis, its fonts and
  * layouts cached. Main thread only.
  */
 final class System
 {
-    /** How many frames a layout no frame used stays (mygo's 240 frames), and how many the cache holds. */
+    /** How many frames a layout no frame used stays, and how many the cache holds. */
     private const KEEP_FRAMES = 240, MAX_LAYOUTS = 4096;
 
     /** @var array<string, ?Font> */
@@ -19,7 +19,7 @@ final class System
     /** @var array<string, array{0: Layout, 1: int}> layouts by their parameters, and the frame that used each last */
     private array $layouts = [];
     private int $frame = 0;
-    /** How many layouts the system made, those found in its cache left out (mygo's LayoutsMade). */
+    /** How many layouts the system made, those found in its cache left out. */
     public int $made = 0;
     /** The language of texts whose style names none (setLanguage). */
     private string $lang = '';
@@ -43,7 +43,7 @@ final class System
 
     public function language(): string { return $this->lang; }
 
-    /** Adds a TrueType or OpenType font, or collection, that text uses with its family, or with $family when given (mygo's RegisterFont); the layouts made before are made anew. */
+    /** Adds a TrueType or OpenType font, or collection, that text uses with its family, or with $family when given; the layouts made before are made anew. */
     public function registerFont(string $data, string $family = ''): void
     {
         $this->engine->register($data, $family);
@@ -52,7 +52,7 @@ final class System
         $this->marks = [];
     }
 
-    /** The font families text can use, as a font setting offers them: the app's registered ones first, then the system's, each once, sorted without regard to case (mygo's FontFamilies). @return list<\MyPHP\UI\FontFamily> */
+    /** The font families text can use, as a font setting offers them: the app's registered ones first, then the system's, each once, sorted without regard to case. @return list<\MyPHP\UI\FontFamily> */
     public function fontFamilies(): array
     {
         [$app, $system] = $this->engine->fontFamilies();
@@ -265,7 +265,7 @@ final class System
     /**
      * Breaks $text, a paragraph without newlines, into lines of at most
      * $width points (one line when 0), the first $indent narrower, and
-     * shapes them with the engine, which breaks at one width (mygo's
+     * shapes them with the engine, which breaks at one width (the reference implementation's
      * breakLines). A line that breaks at a soft hyphen ends with a hyphen,
      * for which an engine may leave no room: one that does not fit with
      * it is broken again, narrower by the hyphen. What follows the
@@ -317,7 +317,7 @@ final class System
         return $out;
     }
 
-    /** $lines an engine shaped from rune $offset of a paragraph, moved to their places in it (mygo's offsetLines). */
+    /** $lines an engine shaped from rune $offset of a paragraph, moved to their places in it. */
     private static function offsetLines(array $lines, int $offset): array
     {
         if ($offset === 0) {
@@ -341,7 +341,7 @@ final class System
      * Stretches $line, of a layout of $runes, to $width points, the
      * whitespace ending it left out, widening its spaces between words
      * and the room after its Han characters and kana but the last, by as
-     * much each (mygo's justifyLine). Returns the left of what it
+     * much each. Returns the left of what it
      * stretched, relative to the line, which whitespace ending a
      * right-to-left line may be left of; null, leaving the line as it was,
      * when it has nothing to widen or is that wide already.
@@ -398,7 +398,7 @@ final class System
         return $left;
     }
 
-    /** Whether justified lines widen the room after rune $r: a space between words, as CSS's word separators, or a Han character, kana or the punctuation written with them, which lines of Chinese and Japanese text take apart (mygo's stretches). */
+    /** Whether justified lines widen the room after rune $r: a space between words, as CSS's word separators, or a Han character, kana or the punctuation written with them, which lines of Chinese and Japanese text take apart. */
     private static function stretches(int $r): bool
     {
         if ($r === 0x20 || $r === 0xA0 || $r === 0x1361 || $r === 0x3000 || $r >= 0x3001 && $r <= 0x303F || $r >= 0xFF01 && $r <= 0xFF60) {
@@ -487,13 +487,13 @@ final class System
         return $line;
     }
 
-    // The lines drawn along text (mygo's Decoration).
+    // The lines drawn along text.
     public const UNDERLINE = 0, STRIKETHROUGH = 1;
 
     /**
      * The strokes of decoration $d of glyphs [$i, $j) of line $li of $l,
      * runes of one style, with the layout's origin at ($x, $y) points, at
-     * $scale pixels a point (mygo's Decorate): where the fonts place
+     * $scale pixels a point: where the fonts place
      * underlines and strikethroughs, with their thickness, or, if $thick is
      * positive, $thick points around their middle, rounded to whole pixels
      * (at least one) and on whole pixels. Spaces at the ends of the line
@@ -566,7 +566,7 @@ final class System
         return array_map(fn(array $p): array => [$x + $p[0], $x + $p[1], $top / $scale, $bottom / $scale], $pieces);
     }
 
-    /** Whether rune $r's glyph cuts the underlines skipping ink: Han, Kana and Hangul do not, as in AppKit (mygo's skipsInk). */
+    /** Whether rune $r's glyph cuts the underlines skipping ink: Han, Kana and Hangul do not, as in AppKit. */
     private static function skipsInk(int $r): bool
     {
         return !self::isSpace($r) && preg_match('/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u', (string)mb_chr($r, 'UTF-8')) !== 1;
@@ -575,7 +575,7 @@ final class System
     /**
      * How far left and right of its origin the outline of glyph $glyph of
      * $f reaches between $lo and $hi points above the baseline, or false
-     * where it does not (mygo's inkInBand); kept, 4096 at most.
+     * where it does not; kept, 4096 at most.
      *
      * @return array{0: float, 1: float}|false
      */
@@ -593,7 +593,7 @@ final class System
 
     /**
      * The left and right of the parts of $segments ([x0, y0, x1, y1] each)
-     * within $lo ≤ y ≤ $hi, or false where none is (mygo's bandX).
+     * within $lo ≤ y ≤ $hi, or false where none is.
      *
      * @param list<array{0: float, 1: float, 2: float, 3: float}> $segments
      * @return array{0: float, 1: float}|false
@@ -626,7 +626,7 @@ final class System
 
     /**
      * [$x0, $x1] less the intervals of $cuts, leaving out pieces no longer
-     * than $min (mygo's cut).
+     * than $min.
      *
      * @param list<array{0: float, 1: float}> $cuts
      * @return list<array{0: float, 1: float}>
@@ -651,7 +651,7 @@ final class System
         return $out;
     }
 
-    /** The span of rune $i if it makes it an inline object or shifts it off the baseline, else null (mygo's spanAt). @param list<Span> $spans */
+    /** The span of rune $i if it makes it an inline object or shifts it off the baseline, else null. @param list<Span> $spans */
     private static function spanAt(array $spans, int $i): ?Span
     {
         foreach ($spans as $sp) {
@@ -749,7 +749,7 @@ final class System
     }
 
     /** Whether a paragraph is right to left: whether its first strongly directional rune is, else $neutral. @param list<int> $para */
-    /** Whether paragraph $para (code points) reads right to left: by its first strong character, $neutral without one (mygo's paragraph direction). @param list<int> $para */
+    /** Whether paragraph $para (code points) reads right to left: by its first strong character, $neutral without one. @param list<int> $para */
     public static function isRTL(array $para, bool $neutral): bool
     {
         foreach ($para as $r) {

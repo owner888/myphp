@@ -1,5 +1,5 @@
 <?php
-// Content rules (mygo's content_rules_test.go): the ids taken, the name a
+// Content rules: the ids taken, the name a
 // list is kept under (the id and a hash of the rules), which kept lists
 // are an id's stale ones; compiling and applying them is WebKit's, with
 // the running app.

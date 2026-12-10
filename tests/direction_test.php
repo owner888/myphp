@@ -1,5 +1,5 @@
 <?php
-// Right to left (mygo's direction_test.go and direction_controls_test.go):
+// Right to left:
 // rows from the right, columns across from the right, logical edges on
 // the side lines start, a subtree's own direction, a grid's columns, a
 // scroll from the right with its offset counted from there, text from the

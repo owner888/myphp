@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Plugins\Loading;
 
-/** How a stroke ends (mygo's loading.Cap). */
+/** How a stroke ends. */
 enum Cap
 {
     /** In a half circle. */

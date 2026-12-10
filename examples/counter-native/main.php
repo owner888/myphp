@@ -1,5 +1,5 @@
 <?php
-// A counter in native UI (mygo's examples/counter-native): a window MyPHP
+// A counter in native UI: a window MyPHP
 // draws itself from PHP, with no web page. The arrow keys count too.
 // Run: myphp run -d macos examples/counter-native
 declare(strict_types=1);

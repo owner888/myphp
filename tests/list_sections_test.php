@@ -1,5 +1,5 @@
 <?php
-// More of how a list behaves (mygo's list_test.go TestListStickyHeaders,
+// More of how a list behaves (the reference implementation's list_test.go TestListStickyHeaders,
 // TestListRowsShowBelowThePinnedHeader, TestListStickyHeadersSkipTheChoice,
 // TestListPinnedHeaderHandlesAClickOnce, TestListScrollBarDragReachesTheEnd,
 // TestListScrollBarDragFollowsThePointerAsEstimatesChange,

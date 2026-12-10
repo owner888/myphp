@@ -69,7 +69,7 @@ Group, as SwiftUI's: views together for the modifiers that flow down (font, fore
 - `public function path(): string;` — The path of the page shown, as "/notes/42", without its query.
 - `public static function pathOf(string $loc): string;` — The path of a location, unescaped.
 - `public static function pathParts(string $p): array;` — The parts of a path between slashes. @return list<string>
-- `public function previousTitle(): string;` — The title of the page before the one shown, which back() shows, as its Route set it while it showed; '' with no page before, or no title (a navigationBar's "Back"). Not mygo's.
+- `public function previousTitle(): string;`
 - `public function push(string $target): void;`
 - `public function query(string $name): string;` — The value of the query parameter $name of the page shown, '' if it has none.
 - `public static function queryOf(string $loc, string $name): string;` — The value of the query parameter $name of a location, '' if it has none.

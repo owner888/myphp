@@ -13,8 +13,8 @@ use MyPHP\Transfer\{Data, Format, Item, Offer, Operation, Representation, Result
 use MyPHP\Native\Mem;
 
 /**
- * A GtkWindow (mygo's linux window): native UI draws in a GtkGLArea filling
- * it (mygo's surface), with OpenGL (Native\Gl, a renderer of the area's
+ * A GtkWindow: native UI draws in a GtkGLArea filling
+ * it, with OpenGL (Native\Gl, a renderer of the area's
  * context); GTK's frame clock paces its frames. Mouse, wheel and keys come
  * from GDK's events on the area, typing through a GtkIMContext, all into
  * the core window's Input as macOS's view gives them: the keys' macOS
@@ -43,13 +43,13 @@ final class Window implements Platform\Window
     private string $traitsKey = '';
     /** The WebKitWebView of a window whose content is a page, which the page holds. */
     private ?CData $web = null;
-    /** The overlay the area is in once it has web views, over the layout holding them (mygo's surface layers). */
+    /** The overlay the area is in once it has web views, over the layout holding them. */
     private ?CData $layers = null, $webLayout = null;
     /** @var list<SurfaceWebView> the web views of the native UI */
     private array $webViews = [];
     /** The node of the web view the content's focus went to last, whose page took the keyboard. */
     private ?int $webFocus = null;
-    /** The Tab press (a copy) the frame being built answers, which a web view tabbed into gets too (mygo's pressing). */
+    /** The Tab press (a copy) the frame being built answers, which a web view tabbed into gets too. */
     private ?CData $tabPress = null;
     /** The box the menu bar and the content are in, the window's accelerators, its menu bar, the last press or key that could bring up a context menu (a copy). */
     private CData $box, $accel;
@@ -88,7 +88,7 @@ final class Window implements Platform\Window
     private array $held = [];
     /** The size the last frame drew at, in pixels, its scale, and what it cleared to: lastFrame reads it back. */
     private array $drawn = [0, 0, 1.0, [1.0, 1.0, 1.0, 1.0]];
-    /** Whether a focusable flyout grabs the input, which it gets only so on X11: a press outside it dismisses it, as GtkMenu (mygo's flyout grab). */
+    /** Whether a focusable flyout grabs the input, which it gets only so on X11: a press outside it dismisses it, as GtkMenu. */
     private bool $grabbed = false;
     /** Whether GTK destroyed the window: what it still sends of it (a render, an unrealize) draws nothing. */
     private bool $dead = false;
@@ -169,7 +169,7 @@ final class Window implements Platform\Window
         });
         if ($flyout) {
             $f->gtk_window_set_type_hint($this->win, self::HINT_POPUP_MENU);
-            $f->gtk_window_set_resizable($this->win, 1); // its size the one asked for, smaller than its content's natural size too (mygo's initFlyout)
+            $f->gtk_window_set_resizable($this->win, 1); // its size the one asked for, smaller than its content's natural size too
             Gtk::connect($this->win, 'button-press-event', 'event', function ($widget, $event, $data): int {
                 if (!$this->grabbed) {
                     return 0;
@@ -247,7 +247,7 @@ final class Window implements Platform\Window
         return $this->win;
     }
 
-    /** Shows the page's WebKitWebView as the window's content, under the menu bar (mygo's createWebView packs it so). */
+    /** Shows the page's WebKitWebView as the window's content, under the menu bar. */
     public function setContent(Platform\Page $page, WindowOptions $o): void
     {
         $f = Gtk::ffi();
@@ -257,7 +257,7 @@ final class Window implements Platform\Window
     }
 
     /**
-     * Makes the GtkGLArea native UI draws in (mygo's newSurface): its
+     * Makes the GtkGLArea native UI draws in: its
      * renderer is made as GTK realizes it, with its context; each frame is
      * drawn in its render signal by $frame($list, $width, $height) of its
      * allocation in points.
@@ -499,7 +499,7 @@ final class Window implements Platform\Window
                     $this->pressed = $f->gdk_event_copy($event);
                 }
                 $time = hrtime(true);
-                if ($e->button === 8 || $e->button === 9) { // a mouse's back and forward buttons are keys (mygo's KeyBack, KeyForward)
+                if ($e->button === 8 || $e->button === 9) { // a mouse's back and forward buttons are keys (the reference implementation's KeyBack, KeyForward)
                     if ($e->type === self::BUTTON_PRESS) { $input->push(['key', '', $e->button === 8 ? Key::BACK : Key::FORWARD, self::mods($e->state)]); }
                     $this->requestFrame();
                     return 1;
@@ -700,7 +700,7 @@ final class Window implements Platform\Window
 
     /**
      * Shows the web views where the frame placed them and hides the others
-     * (mygo's PlaceWebViews), the area shaped so that the pointer reaches
+     *, the area shaped so that the pointer reaches
      * them there; a web view's node the focus went to gives its page the
      * keyboard, as macOS's.
      */
@@ -742,7 +742,7 @@ final class Window implements Platform\Window
      * @internal the Tab that moved the content's focus onto a web view's
      * node, which the web view then gets, as WebKitGTK focuses no element
      * of the page as the view takes the keyboard: its first, or its last
-     * going back (mygo's TabInto)
+     * going back
      */
     public function passTab(CData $web): void
     {
@@ -751,7 +751,7 @@ final class Window implements Platform\Window
 
     /**
      * Lets the pointer through the area where the web views take it: in
-     * their clips but where the content painted over them (mygo's shape).
+     * their clips but where the content painted over them.
      * A GtkGLArea draws in its parent's window, the overlay's, whose input
      * shape this is; no web view shown, no shape.
      * @param list<array{0: array{0: float, 1: float, 2: float, 3: float}, 1: list<array{0: float, 1: float, 2: float, 3: float}>}> $holes
@@ -786,7 +786,7 @@ final class Window implements Platform\Window
     }
 
     /**
-     * The layout holding the web views, made with the first (mygo's
+     * The layout holding the web views, made with the first (the reference implementation's
      * makeLayers): the area goes into an overlay where it was, over the
      * layout, with an alpha channel whose holes show the pages. GTK
      * realizes the area again, with a new GL context, which frees the
@@ -823,7 +823,7 @@ final class Window implements Platform\Window
         $this->requestFrame(); // which places the web views
     }
 
-    /** @internal Tab left the page of a web view past its last element, or Shift+Tab its first: the content takes the keyboard, and the Tab (mygo's tabOut). */
+    /** @internal Tab left the page of a web view past its last element, or Shift+Tab its first: the content takes the keyboard, and the Tab. */
     public function tabOut(bool $back): void
     {
         $this->focusContent();
@@ -837,7 +837,7 @@ final class Window implements Platform\Window
         if ($this->area !== null) { Gtk::ffi()->gtk_widget_grab_focus($this->area); }
     }
 
-    /** @internal the wheel over web view $web, which gives it to the content (mygo's cbWebViewScroll): the event is in its window, at its allocation in the layout, which is where the area is */
+    /** @internal the wheel over web view $web, which gives it to the content: the event is in its window, at its allocation in the layout, which is where the area is */
     public function scrollFrom(CData $web, CData $event): bool
     {
         if ($this->dead || $this->area === null) {
@@ -863,7 +863,7 @@ final class Window implements Platform\Window
 
     public function placeVideos(): void {}
 
-    /** A web view of native UI showing $page, under the area (mygo's Surface.NewWebView). */
+    /** A web view of native UI showing $page, under the area. */
     public function newWebView(Platform\Page $page, bool $scrollToContainer, bool $transparent): Platform\WebView
     {
         if ($this->area === null) {
@@ -1081,7 +1081,7 @@ final class Window implements Platform\Window
 
     public function setAcceptsFirstMouse(bool $on): void {}
 
-    /** Takes drops of $formats on the content (mygo's SetDropFormats). @param list<string> $formats */
+    /** Takes drops of $formats on the content. @param list<string> $formats */
     public function setDropFormats(array $formats): void
     {
         if ($this->area === null || $formats === []) {
@@ -1094,7 +1094,7 @@ final class Window implements Platform\Window
     private const COPY = 1 << 1, MOVE = 1 << 2; // GDK_ACTION_*
 
     /**
-     * The content as a drag destination and source (mygo's
+     * The content as a drag destination and source (the reference implementation's
      * surface_drop.go): it offers what the targets say, unread, and reads
      * the formats the content took once it is dropped, each GTK delivers
      * as it comes; it takes files from the start.
@@ -1151,7 +1151,7 @@ final class Window implements Platform\Window
         Gtk::connect($this->area, 'drag-data-delete', 'event', fn($widget, $context, $data): int => 0); // the app's done removes what moved
     }
 
-    /** What a drag offers, and the atom of each format (mygo's gtkOffer). @return array{0: DataDragEvent, 1: array<string, CData>} */
+    /** What a drag offers, and the atom of each format. @return array{0: DataDragEvent, 1: array<string, CData>} */
     private function offer(CData $context): array
     {
         $f = Gtk::ffi();
@@ -1272,13 +1272,13 @@ final class Window implements Platform\Window
         return (($n & self::COPY) !== 0 ? Operation::COPY : 0) | (($n & self::MOVE) !== 0 ? Operation::MOVE : 0);
     }
 
-    /** Whether the window shows the application menu in its menu bar: flyouts and panels show none (mygo's hasAppMenu). */
+    /** Whether the window shows the application menu in its menu bar: flyouts and panels show none. */
     public function hasAppMenu(): bool
     {
         return $this->w->flyoutState() === null && !$this->panel;
     }
 
-    /** Replaces the menu bar at the top of the window with one of $m, none for null (mygo's installMenu). */
+    /** Replaces the menu bar at the top of the window with one of $m, none for null. */
     public function installMenu(?\MyPHP\Platform\Menu $m): void
     {
         $f = Gtk::ffi();
@@ -1310,7 +1310,7 @@ final class Window implements Platform\Window
         });
     }
 
-    /** Whether the menu bar shows only while its menus are open: in full screen, which leaves the content the whole screen (mygo's menuHides). */
+    /** Whether the menu bar shows only while its menus are open: in full screen, which leaves the content the whole screen. */
     private function menuHides(): bool
     {
         return ($this->state & self::STATE_FULLSCREEN) !== 0;
@@ -1318,7 +1318,7 @@ final class Window implements Platform\Window
 
     /**
      * A key on the window, before GTK's accelerators and the content
-     * (mygo's cbMenuKey): the editing roles' shortcuts are the content's
+     *: the editing roles' shortcuts are the content's
      * keys too (Ctrl+C, which interrupts in a terminal), so it gets them
      * first and GTK runs those it leaves; Alt pressed and released alone,
      * or F10, show a menu bar that hides.
@@ -1351,7 +1351,7 @@ final class Window implements Platform\Window
         return 0;
     }
 
-    /** Shows a menu bar that hides and opens its first menu, as F10 does in GTK; it hides again as its menus close (mygo's revealMenu). */
+    /** Shows a menu bar that hides and opens its first menu, as F10 does in GTK; it hides again as its menus close. */
     private function revealMenu(): void
     {
         $f = Gtk::ffi();
@@ -1378,13 +1378,13 @@ final class Window implements Platform\Window
         $this->trigger = $f->gdk_event_copy($event);
     }
 
-    /** @internal the last press or key on the content, for a context menu (mygo's popupTrigger) */
+    /** @internal the last press or key on the content, for a context menu */
     public function popupTrigger(): ?CData
     {
         return $this->trigger;
     }
 
-    /** @internal the GdkWindow of the content and where the content is in it, which context menus are placed in (mygo's contentWindow) @return array{0: ?CData, 1: int, 2: int} */
+    /** @internal the GdkWindow of the content and where the content is in it, which context menus are placed in @return array{0: ?CData, 1: int, 2: int} */
     public function contentWindow(): array
     {
         $f = Gtk::ffi();
@@ -1473,7 +1473,7 @@ final class Window implements Platform\Window
         $this->commit($text);
     }
 
-    /** The item of the window's menu bar, which shows the application menu, activated by the labels along its path (mygo's linux TestActivateMenuItem). */
+    /** The item of the window's menu bar, which shows the application menu, activated by the labels along its path. */
     public function chooseMenuItem(array $path): void
     {
         if ($this->menubar === null) {
@@ -1516,7 +1516,7 @@ final class Window implements Platform\Window
 
     /**
      * Starts GTK's drag of $o's data from the last press on the content
-     * (mygo's StartDataDrag): each format a target, the session's among
+     *: each format a target, the session's among
      * them, given as a destination asks; the preview its icon.
      */
     public function startDrag(array $o): void
@@ -1715,7 +1715,7 @@ final class Window implements Platform\Window
         $this->setBounds(new Rectangle($r->x, $r->y, $r->width, $r->height + $this->contentInset()));
     }
 
-    /** The height of the menu bar above the content while it shows (mygo's contentInsets). */
+    /** The height of the menu bar above the content while it shows. */
     private function contentInset(): int
     {
         $f = Gtk::ffi();
@@ -1727,7 +1727,7 @@ final class Window implements Platform\Window
         return $natural[0];
     }
 
-    /** Where the window's content is on the screen, and its size (mygo's contentOrigin). */
+    /** Where the window's content is on the screen, and its size. */
     public function contentBounds(): Rectangle
     {
         $f = Gtk::ffi();

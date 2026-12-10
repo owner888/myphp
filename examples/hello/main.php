@@ -1,5 +1,5 @@
 <?php
-// The smallest MyPHP app (mygo's examples/hello): one window and one PHP
+// The smallest MyPHP app: one window and one PHP
 // method called from the page. A project would have `myphp dev` write a
 // typed client for it; this one calls the untyped window.myphp.call to stay
 // in a single file.

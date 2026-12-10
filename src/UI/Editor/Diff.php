@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Editor;
 
 /**
- * Compares sequences, as mygo's internal/diff: the lines of two texts,
+ * Compares sequences, as the reference implementation's internal/diff: the lines of two texts,
  * or the words of two lines. It finds the changes with the histogram
  * algorithm of git (xhistogram.c), which anchors on lines that occur
  * rarely and so keeps the matches people expect in source code, falling

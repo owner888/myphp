@@ -9,7 +9,7 @@ interface TextPainter extends TextMetrics
     /** Paints $text at $size from ($x, $y), the line's top left, in $rgb at $alpha; $style is Font bits. */
     public function paint(DisplayList $list, string $text, float $size, float $x, float $y, int $rgb, float $alpha = 1.0, int $style = 0): void;
 
-    /** Paints $text as paint does, each glyph in the color $colorAt(int $byte): array{0: int, 1: float} gives for the byte of $text its cluster starts at (mygo's TextLine with a color a cluster). */
+    /** Paints $text as paint does, each glyph in the color $colorAt(int $byte): array{0: int, 1: float} gives for the byte of $text its cluster starts at (the reference implementation's TextLine with a color a cluster). */
     public function paintRuns(DisplayList $list, string $text, float $size, float $x, float $y, int $style, \Closure $colorAt): void;
 
     /**
@@ -38,7 +38,7 @@ interface TextPainter extends TextMetrics
     /**
      * The glyph quad of $svg's shapes fitted in the rect, turned by $rotate
      * degrees around its center, from a mask cached in the atlas by the
-     * SVG, its size in pixels and the turn, as mygo's drawIcon: x, y, w, h
+     * SVG, its size in pixels and the turn, as the reference implementation's drawIcon: x, y, w, h
      * in points and the slot's u, v; null when there is nothing to draw.
      * @return array{0: float, 1: float, 2: float, 3: float, 4: int, 5: int}|null
      */
@@ -46,7 +46,7 @@ interface TextPainter extends TextMetrics
 
     /**
      * The image atlas slot of $svg drawn in its own colors at $w × $h
-     * pixels, $current (0xRRGGBB) for currentColor, as mygo's picture:
+     * pixels, $current (0xRRGGBB) for currentColor, as the reference implementation's picture:
      * drawn once at a size and color, kept while frames draw it.
      * @return array{u: int, v: int, w: int, h: int, page: int}
      */

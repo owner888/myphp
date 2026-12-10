@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 use Closure;
 
 /**
- * A value that animations move, by a node and a key (mygo's channel):
+ * A value that animations move, by a node and a key:
  * along a curve or a spring, toward $target, from $value and $velocity
  * (units per second) at $at, in nanoseconds.
  */
@@ -59,7 +59,7 @@ final class MotionChannel
         }
     }
 
-    /** Sends the value from where it is at $now to $to, as $a says (mygo's headFor). */
+    /** Sends the value from where it is at $now to $to, as $a says. */
     public function headFor(float $to, Animation $a, int $now): void
     {
         $this->advance($now);

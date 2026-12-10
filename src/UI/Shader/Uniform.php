@@ -5,7 +5,7 @@ namespace MyPHP\UI\Shader;
 
 use MyPHP\UI\Shader\Ir\Type;
 
-/** A uniform variable of a shader, found by its name once (Shader::uniform), which Values sets (mygo's Uniform). */
+/** A uniform variable of a shader, found by its name once (Shader::uniform), which Values sets. */
 final class Uniform
 {
     /** @internal Shader::uniform makes it */

@@ -1,5 +1,5 @@
 <?php
-// Widgets without a look (mygo's base.go, collapsible.go, combobox.go,
+// Widgets without a look (the reference implementation's base.go, collapsible.go, combobox.go,
 // tooltip.go, toggle.go): what each does with the pointer and the keys,
 // and what assistive technology sees, the look left to the app.
 declare(strict_types=1);

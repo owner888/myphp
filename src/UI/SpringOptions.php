@@ -6,7 +6,7 @@ namespace MyPHP\UI;
 use InvalidArgumentException;
 
 /**
- * A spring, as one perceives it or physically (mygo's SpringOptions).
+ * A spring, as one perceives it or physically.
  *
  * $duration and $bounce describe it as SwiftUI and Motion do: $duration,
  * in seconds, is about how long it takes to arrive (0.5 when zero), and

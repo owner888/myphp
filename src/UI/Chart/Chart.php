@@ -7,7 +7,7 @@ use Closure;
 use MyPHP\UI\{Context, Key, Node, Path, Track};
 
 /**
- * Charts in native UI without a look of their own (mygo's ui/chart), as
+ * Charts in native UI without a look of their own, as
  * headless libraries do on the web: scales that map data onto a plot and
  * pick round ticks (Linear, Band, Time), a plot with axes around it, marks
  * that are nodes you style as any other, paths of lines, areas and pie
@@ -357,7 +357,7 @@ final class Chart
 
     /**
      * Replaces $path with line()'s geometry and returns it, clearing its
-     * trim (mygo's LineInto): one path kept per series of a live chart.
+     * trim: one path kept per series of a live chart.
      * @param array{0: float, 1: float, 2: float, 3: float} $r
      * @param list<float> $xs
      * @param list<float> $ys
@@ -426,7 +426,7 @@ final class Chart
      * The lowest and highest of $xs and $ys in each pixel column of the
      * plot, in their order, and the ends of each run of defined points, so
      * that a line through them looks the same and narrow spikes still show
-     * (mygo's MinMax): [xs, ys]. $xs and $ys are fractions, as for line();
+     *: [xs, ys]. $xs and $ys are fractions, as for line();
      * $xs must not decrease, or the columns come out wrong, and a NaN or
      * infinite value breaks the line, where a NaN is between the runs.
      * Points left or right of the plot go, but for the nearest one on each

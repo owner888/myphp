@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * A conic gradient (mygo's ui.ConicGradient, CSS's conic-gradient(),
+ * A conic gradient (the reference implementation's ui.ConicGradient, CSS's conic-gradient(),
  * SwiftUI's AngularGradient, Flutter's SweepGradient): its $stops at their
  * places around a turn of ($centerX, $centerY), in fractions of the box's
  * width and height from its top left, its middle by default, clockwise

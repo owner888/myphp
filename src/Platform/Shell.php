@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform;
 
-/** The desktop environment (mygo's platform.Shell). */
+/** The desktop environment. */
 interface Shell
 {
     public function openExternal(string $url): void;

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI;
 
-/** Settings of the desktop that the system's own controls follow, which the default theme follows too (mygo's Preferences); Context::preferences() reads them for a theme or drawing of one's own. */
+/** Settings of the desktop that the system's own controls follow, which the default theme follows too; Context::preferences() reads them for a theme or drawing of one's own. */
 final class Preferences
 {
     public function __construct(

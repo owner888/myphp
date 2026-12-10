@@ -9,7 +9,7 @@ use MyPHP\UI\{AccessNode, AccessTree, Input, Role};
 /**
  * VoiceOver and other assistive technology see the content of a view as
  * NSAccessibilityElements, one per node of the frame's tree (AccessTree),
- * which the view contains (mygo's internal/darwin/access.go). Elements are
+ * which the view contains. Elements are
  * kept from frame to frame by node ID, so that VoiceOver's cursor stays on
  * them, and only what changed is set again. The view's content describes
  * its frames once AppKit first asks it for its children. Lists are tables
@@ -115,7 +115,7 @@ final class Access
         $s?->apply($tree);
     }
 
-    /** Releases the elements of the view, which is going (mygo's destroyAccess). */
+    /** Releases the elements of the view, which is going. */
     public static function detach($view): void
     {
         $s = self::$surfaces[Mem::addr($view)] ?? null;
@@ -337,7 +337,7 @@ final class Access
         ObjC::msg('v:', $obj, 'release');
     }
 
-    /** Sets the elements of the frame of $tree (mygo's UpdateAccessibility). */
+    /** Sets the elements of the frame of $tree. */
     private function apply(AccessTree $tree): void
     {
         $this->updating = true;
@@ -371,7 +371,7 @@ final class Access
                     ObjC::msg('v:p', $el['obj'], 'setAccessibilityParent:', $parent);
                 }
                 $ids = $children[$i] ?? []; $kids = $childObjs[$i] ?? [];
-                if ($n->webView !== null && !$n->webView->isDestroyed()) { // the page of a web view inside the element showing it (mygo's)
+                if ($n->webView !== null && !$n->webView->isDestroyed()) { // the page of a web view inside the element showing it
                     $web = $n->webView->page()->web->ns;
                     array_unshift($kids, $web); array_unshift($ids, 'web:' . Mem::addr($web));
                 }
@@ -604,7 +604,7 @@ final class Access
         ]);
     }
 
-    /** The AXFont of a text: the dictionary of the system font's name, family and size (mygo's accessFont of a run of no format). */
+    /** The AXFont of a text: the dictionary of the system font's name, family and size (the reference implementation's accessFont of a run of no format). */
     private static function font()
     {
         $size = 14.0;

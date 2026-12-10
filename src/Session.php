@@ -5,7 +5,7 @@ namespace MyPHP;
 
 
 /**
- * A website data store of pages (mygo's Session): their cookies, local and
+ * A website data store of pages: their cookies, local and
  * session storage, IndexedDB, caches and service workers, which the pages
  * of a session share and the pages of other sessions don't see, as
  * Electron's partitions. A page shows in the default session unless its
@@ -42,7 +42,7 @@ final class Session
         $this->cookies = new CookiesModule($this);
     }
 
-    /** The default session, which pages show in unless their PageOptions::$session names another: its cookies are Cookies', and App::clearBrowsingData clears all of its data (mygo's DefaultSession). */
+    /** The default session, which pages show in unless their PageOptions::$session names another: its cookies are Cookies', and App::clearBrowsingData clears all of its data. */
     public static function defaultSession(): self
     {
         return self::$default ??= new self('', false);
@@ -51,7 +51,7 @@ final class Session
     /**
      * The persistent session of $name, which keeps its data on disk from
      * one run of the app to the next, as the default one does: every call
-     * with the same name returns the same session (mygo's NewSession). The
+     * with the same name returns the same session. The
      * name is any text but "", which the app keeps from run to run to find
      * the session's data again.
      */
@@ -67,7 +67,7 @@ final class Session
      * A new session that keeps its data in memory and writes nothing to
      * disk, as a browser's private window: its data goes when the last page
      * using it closes, and the next page that uses it starts with none.
-     * Cookies set before its first page opens go to that page (mygo's
+     * Cookies set before its first page opens go to that page (the reference implementation's
      * NewEphemeralSession).
      */
     public static function newEphemeralSession(): self
@@ -90,7 +90,7 @@ final class Session
     /**
      * Deletes the data of $types (SiteData bits) the session's pages
      * stored, as SiteData::COOKIES | SiteData::LOCAL_STORAGE, or
-     * SiteData::ALL when the user signs out (mygo's ClearData). Open pages
+     * SiteData::ALL when the user signs out. Open pages
      * keep what they hold in memory until they reload. It returns once
      * WebKit is done.
      */
@@ -103,7 +103,7 @@ final class Session
 
     /**
      * The UUID of a session's name, the same at every run: the first 16
-     * bytes of its SHA-256, as a version 8 UUID (RFC 9562; mygo's
+     * bytes of its SHA-256, as a version 8 UUID (RFC 9562; the reference implementation's
      * sessionID), which names its WKWebsiteDataStore.
      * @internal
      */
@@ -119,7 +119,7 @@ final class Session
     /**
      * @internal the backend's store of the session, made if needed: null
      * for the default session; a persistent one's identified by its UUID,
-     * and on Linux kept in directories of its own (mygo's openSessionStore)
+     * and on Linux kept in directories of its own
      */
     public function dataStore(): ?Platform\DataStore
     {

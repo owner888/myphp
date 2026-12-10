@@ -9,7 +9,7 @@ use MyPHP\UI\Path as UIPath;
  * The coverage of a UI path (points, in the window) as a mask of w × h
  * device pixels starting at (x0, y0) points, one byte a pixel: filled by
  * the non-zero rule, or stroked $width points wide with the path's caps,
- * joins and dashes (round and whole unless it sets them), as mygo's
+ * joins and dashes (round and whole unless it sets them), as the reference implementation's
  * drawPath has the text system rasterize paths. The
  * rasterizer of the SVG renderer draws it, so a path looks the same on
  * every platform.
@@ -32,7 +32,7 @@ final class Mask
         $flat = new Polys;
         if ($width > 0) {
             $p->flatten($m, false, $flat);
-            if ($path->dash !== []) { // cut from the center line, each subpath from where it starts on the path trim() cut it from (mygo's d9d45f4); past 65536 dashes, the rest whole
+            if ($path->dash !== []) { // cut from the center line, each subpath from where it starts on the path trim() cut it from; past 65536 dashes, the rest whole
                 $dashed = new Polys;
                 Stroker::dash($flat, $path->dash, $path->dashOffset, $dashed, 1 << 16, $path->phases);
                 $flat = $dashed;

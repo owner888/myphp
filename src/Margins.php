@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** Page margins in inches (mygo's Margins). */
+/** Page margins in inches. */
 final class Margins
 {
     public function __construct(

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Native\Update;
 
 /**
- * A patch or delta that does not hold together (mygo's errDamagedPatch).
+ * A patch or delta that does not hold together.
  *
  * @internal
  */

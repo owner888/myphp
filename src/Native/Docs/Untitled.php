@@ -8,7 +8,7 @@ use MyPHP\{App, L10n};
 
 /**
  * The names of untitled documents, in the language the app shows:
- * "Untitled", "Untitled 2" (mygo's untitledName and untitledNumber).
+ * "Untitled", "Untitled 2".
  *
  * @internal
  */

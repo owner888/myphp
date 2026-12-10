@@ -10,7 +10,7 @@ use MyPHP\Native\Mem;
 
 /**
  * Binds libghostty-vt, the terminal emulator of Ghostty, which it loads at
- * run time through ext-ffi (mygo's plugins/terminal/internal/vt lib.go).
+ * run time through ext-ffi.
  * It declares the structs of the C API it passes, checks them against the
  * layouts the library describes (ghostty_type_json) as it loads, and reads
  * packed cells by the bit positions the library reports, so that a library

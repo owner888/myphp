@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\Platform;
 
 /**
- * Receives application level events from the backend (mygo's
+ * Receives application level events from the backend (the reference implementation's
  * platform.AppHandler), on the main thread.
  */
 interface AppHandler

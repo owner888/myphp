@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP;
 
 /**
- * How I18n::formatNumber writes a number (mygo's i18n.NumberOptions). The
+ * How I18n::formatNumber writes a number. The
  * defaults write it as Intl.NumberFormat does: grouped, with up to three
  * fraction digits, rounded half away from zero.
  */

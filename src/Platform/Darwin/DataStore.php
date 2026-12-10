@@ -6,7 +6,7 @@ namespace MyPHP\Platform\Darwin;
 use MyPHP\Native\ObjC;
 use MyPHP\Platform;
 
-/** A session's WKWebsiteDataStore, retained until close() (mygo's darwin dataStore). */
+/** A session's WKWebsiteDataStore, retained until close(). */
 final class DataStore implements Platform\DataStore
 {
     /** @param mixed $ns the WKWebsiteDataStore, retained */

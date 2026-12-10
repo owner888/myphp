@@ -9,7 +9,7 @@ use FFI;
  * Decodes what the system's decoders read (AudioToolbox's ExtAudioFile,
  * over the stream through AudioFile's callbacks): MP3, AAC and ALAC in
  * M4A, FLAC, AIFF and CAF, as 32-bit floats of the file's channels at its
- * rate. mygo decodes MP3 with go-mp3 (package audio/mp3); MyPHP takes the
+ * rate. the reference implementation decodes MP3 with go-mp3 (package audio/mp3); MyPHP takes the
  * system's, which leaves out the encoder's delay and padding.
  */
 final class SystemDecoder implements Decoder

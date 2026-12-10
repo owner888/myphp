@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Platform;
 
-/** Receives a tray icon's events (mygo's platform.TrayHandler). */
+/** Receives a tray icon's events. */
 interface TrayHandler
 {
     public function clicked(): void;

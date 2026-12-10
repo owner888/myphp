@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
-/** Whether a page captures a kind of device (Page::captureState, mygo's CaptureState): WKMediaCaptureState's values. */
+/** Whether a page captures a kind of device (Page::captureState, the reference implementation's CaptureState): WKMediaCaptureState's values. */
 enum CaptureState: int
 {
     /** The page captures no such device. */

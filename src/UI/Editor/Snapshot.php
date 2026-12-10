@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\UI\Editor;
 
-/** A version of a buffer's text, which stays as it is while the buffer changes (mygo's editor.Snapshot): what a parser reads, or what is saved. */
+/** A version of a buffer's text, which stays as it is while the buffer changes: what a parser reads, or what is saved. */
 final class Snapshot
 {
     public function __construct(public readonly RopeText $t, public readonly int $version, public readonly bool $crlf) {}

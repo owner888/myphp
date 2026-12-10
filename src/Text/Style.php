@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Text;
 
-/** The font of a text (mygo's text.Style). */
+/** The font of a text. */
 final class Style
 {
     public function __construct(
@@ -29,7 +29,7 @@ final class Style
         return $this->weight <= 0 ? 400 : min($this->weight, 999);
     }
 
-    /** The family names of a comma-separated list, without quotes (mygo's familyList). @return list<string> */
+    /** The family names of a comma-separated list, without quotes. @return list<string> */
     public static function familyList(string $family): array
     {
         $out = [];
@@ -40,7 +40,7 @@ final class Style
         return $out;
     }
 
-    /** The generic family a name stands for (mygo's generic): '' for none. */
+    /** The generic family a name stands for: '' for none. */
     public static function generic(string $family): string
     {
         return match (strtolower($family)) {
