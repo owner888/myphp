@@ -179,3 +179,15 @@ try {
         check($rejected, 'CEF: rejects incomplete or corrupt artifact before loading');
     }
 } finally { unlink($bad); }
+$locDir = sys_get_temp_dir() . '/myphp-cef-locales-' . bin2hex(random_bytes(4));
+mkdir("$locDir/en.lproj", 0700, true); mkdir("$locDir/zh_CN.lproj", 0700, true); mkdir("$locDir/ta.lproj", 0700, true); mkdir("$locDir/ml.lproj", 0700, true);
+file_put_contents("$locDir/en.lproj/locale.pak", 'en'); file_put_contents("$locDir/ta.lproj/locale.pak", 'ta');
+file_put_contents("$locDir/resources.pak", 'keep');
+try {
+    same(2, CefSdk::pruneLocales($locDir, ['zh_CN']), 'CEF: prunes unrequested .lproj packs while retaining en and requested locales');
+    check(is_dir("$locDir/en.lproj") && is_dir("$locDir/zh_CN.lproj") && !is_dir("$locDir/ta.lproj") && !is_dir("$locDir/ml.lproj") && is_file("$locDir/resources.pak"), 'CEF: locale pruning leaves non-lproj resources and en intact');
+    $badLoc = false; try { CefSdk::pruneLocales($locDir, ['../bad']); } catch (\RuntimeException) { $badLoc = true; }
+    check($badLoc, 'CEF: rejects invalid locale codes');
+} finally {
+    foreach (["$locDir/en.lproj/locale.pak", "$locDir/en.lproj", "$locDir/zh_CN.lproj", "$locDir/resources.pak", $locDir] as $p) { if (is_dir($p)) { @rmdir($p); } else { @unlink($p); } }
+}

@@ -341,6 +341,13 @@ function project(array $args): array
     $c['out'] = orElse((string)($c['out'] ?? ''), 'dist');
     $c['chromium'] ??= false;
     is_bool($c['chromium']) || $bad('chromium must be a boolean');
+    $c['chromiumLocales'] ??= null;
+    if ($c['chromiumLocales'] !== null) {
+        is_array($c['chromiumLocales']) && array_is_list($c['chromiumLocales']) && $c['chromiumLocales'] !== [] || $bad('chromiumLocales must be a non-empty list of locale codes');
+        foreach ($c['chromiumLocales'] as $loc) {
+            is_string($loc) && preg_match('/^[A-Za-z0-9_-]{2,16}$/D', $loc) === 1 || $bad('chromiumLocales entries must be locale codes like en, zh_CN');
+        }
+    }
     if (($c['icon'] ?? '') === '' && is_file("$dir/resources/icon.png")) {
         $c['icon'] = 'resources/icon.png';
     }
@@ -1424,7 +1431,7 @@ function buildPlatform(string $dir, array $c, string $arch, array $opts): array
             $home = getenv('HOME');
             is_string($home) && $home !== '' || fail('Chromium SDK cache requires HOME');
             $sdk = CefSdk::prepare("$home/Library/Caches/myphp/cef");
-            CefSdk::stageBundle($sdk, $app, $name, $c['identifier']);
+            CefSdk::stageBundle($sdk, $app, $name, $c['identifier'], locales: $c['chromiumLocales']);
         }
         $entitlements = ($m['entitlements'] ?? '') !== '' ? path($dir, $m['entitlements']) : '';
         $helpers = array_map(fn(string $f) => path($dir, $f), $m['helperEntitlements']);

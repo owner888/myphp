@@ -123,7 +123,8 @@ final class CefSdk
     }
 
     /** Stage explicitly opted-in CEF runtime before the app's outer signature. */
-    public static function stageBundle(string $sdk, string $bundle, string $name, string $identifier, bool $smoke = false): void
+    /** @param ?list<string> $locales optional .lproj locale codes to retain inside the staged framework (always keeps 'en') */
+    public static function stageBundle(string $sdk, string $bundle, string $name, string $identifier, bool $smoke = false, ?array $locales = null): void
     {
         self::requireMac();
         self::verifyDirectory($sdk);
@@ -134,6 +135,7 @@ final class CefSdk
         // Xcode 26+ signs versioned frameworks; the CEF SDK ships unversioned.
         mkdir("$framework/Versions", 0755, true);
         Cmd::run(['ditto', "$sdk/" . self::FRAMEWORK, "$framework/Versions/A"]);
+        if ($locales !== null) { self::pruneLocales("$framework/Versions/A/Resources", $locales); }
         symlink('A', "$framework/Versions/Current");
         foreach (['Chromium Embedded Framework', 'Resources', 'Libraries'] as $entry) {
             symlink("Versions/Current/$entry", "$framework/$entry");
@@ -161,6 +163,40 @@ final class CefSdk
         foreach (glob("$framework/Libraries/*.dylib") ?: [] as $library) { Cmd::run(['codesign', '--force', '--sign', '-', $library]); }
         Cmd::run(['codesign', '--force', '--sign', '-', $framework]);
         Cmd::run(['codesign', '--force', '--sign', '-', "$frameworks/myphp-cef-host.dylib"]);
+    }
+
+    /** Prunes unused Chromium *.lproj locale packs before signing; always keeps 'en'. @param list<string> $keep */
+    public static function pruneLocales(string $resourcesDir, array $keep): int
+    {
+        if (!is_dir($resourcesDir)) { return 0; }
+        $allowed = ['en' => true];
+        foreach ($keep as $code) {
+            if (!is_string($code) || preg_match('/^[A-Za-z0-9_-]{2,16}$/D', $code) !== 1) {
+                throw new RuntimeException('CEF: invalid chromiumLocales entry: ' . (string)$code);
+            }
+            $allowed[$code] = true;
+        }
+        $removed = 0;
+        foreach (glob("$resourcesDir/*.lproj") ?: [] as $dir) {
+            if (!is_dir($dir) || is_link($dir)) { continue; }
+            $code = basename($dir, '.lproj');
+            if (isset($allowed[$code])) { continue; }
+            self::removeDir($dir);
+            ++$removed;
+        }
+        return $removed;
+    }
+
+    private static function removeDir(string $dir): void
+    {
+        $items = scandir($dir);
+        if ($items === false) { return; }
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..') { continue; }
+            $p = "$dir/$item";
+            is_dir($p) && !is_link($p) ? self::removeDir($p) : unlink($p);
+        }
+        rmdir($dir);
     }
 
     /** Do not replace a bundle whose Chromium browser executable is still running. */
