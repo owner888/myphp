@@ -244,7 +244,7 @@ final class NavigationSplitView extends View
     private function asList(): bool
     {
         if ($this->sidebar->items !== null || $this->sidebar->events !== [] || $this->sidebar->mods !== []) { return true; }
-        return array_any(ListView::flat($this->sidebar->content()), static fn(View $v): bool => !$v instanceof Section && (!($v instanceof Label || $v instanceof Text) || !$v->hasTag));
+        return array_any(ListView::flat($this->sidebar->content()), static fn(View $v): bool => !$v instanceof Section && !$v instanceof Divider && !$v instanceof Button && (!($v instanceof Label || $v instanceof Text) || !$v->hasTag));
     }
 
     /** The tag of the item of $content keyed $key, null for none. @param array<mixed> $content */
@@ -260,6 +260,12 @@ final class NavigationSplitView extends View
     private static function items(Context $c, Env $env, array $content): void
     {
         foreach (ListView::flat($content) as $v) {
+            if ($v instanceof Divider || $v instanceof Button) {
+                // Actions/separators in a native sidebar are not selectable
+                // data rows; keep them in the same scrolling content.
+                $v->render($c, $env->along(Node::COLUMN));
+                continue;
+            }
             if ($v instanceof Section) {
                 $make = static fn() => new class { public bool $open = true; };
                 $own = $c->runtime?->local($c->upcomingId(), $make) ?? $make();

@@ -33,7 +33,7 @@ toolbar, where a phone shows it.
 
 ## Sidebar-first desktop chrome
 
-For a sidebar-first desktop window (for example a browser), put `->toolbar()` on the sidebar `ListView`: its controls appear beside the title-bar window buttons, with the sidebar toggle next to them. `->safeAreaInset(Edge::top, content: fn() => …)` or `Edge::bottom` adds fixed content outside the scrolled tagged rows without losing native sidebar selection. Tagged `Label`/`Text` rows can also use `->contextMenu()`. On the detail use `->toolbarVisibility(Visibility::hidden, for: ToolbarPlacement::navigationBar)` to hide its own title/toolbar; restore visible navigation controls when the sidebar is hidden if the app needs them. The default split view geometry and system appearance are unchanged when these modifiers are not used.
+For a sidebar-first desktop window (for example a browser), put `->toolbar()` on the sidebar `ListView`: its controls appear beside the title-bar window buttons, with the sidebar toggle next to them. `->safeAreaInset(Edge::top, content: fn() => …)` or `Edge::bottom` adds fixed content outside the scrolled tagged rows without losing native sidebar selection. Tagged `Label`/`Text` rows can also use `->contextMenu()`. Untagged `Button` actions and `Divider()` can be placed between these rows in the same native scrolling sidebar; they do not choose a data row. On the detail use `->toolbarVisibility(Visibility::hidden, for: ToolbarPlacement::navigationBar)` to hide its own title/toolbar; restore visible navigation controls when the sidebar is hidden if the app needs them. The default split view geometry and system appearance are unchanged when these modifiers are not used.
 
 ## A list of the app's data
 

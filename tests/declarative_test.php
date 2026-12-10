@@ -1100,9 +1100,10 @@ same([2, true, true, false], [$splitApp->chosen, $shownIdeas, in_array('Grocerie
 
 // A desktop sidebar can own its toolbar and fixed top inset while keeping
 // native tagged-row selection; hiding the detail bar does not duplicate it.
-$chrome = new class { public string $selection = 'a', $address = ''; public NavigationSplitViewVisibility $visibility = NavigationSplitViewVisibility::all; public int $clicks = 0, $closed = 0; };
+$chrome = new class { public string $selection = 'a', $address = ''; public NavigationSplitViewVisibility $visibility = NavigationSplitViewVisibility::all; public int $clicks = 0, $closed = 0, $added = 0; };
 $chromeUI = new Headless(fn() => NavigationSplitView(
-    ListView(selection: $chrome->selection)(Label('First Row', systemImage: 'globe')->tag('a')->contextMenu(Button('Close Row', action: fn() => $chrome->closed++)), Text('Second Row')->tag('b'))
+    ListView(selection: $chrome->selection)(Label('First Row', systemImage: 'globe')->tag('a')->contextMenu(Button('Close Row', action: fn() => $chrome->closed++)),
+        Divider(), Button('Add Row', action: fn() => $chrome->added++), Text('Second Row')->tag('b'))
         ->toolbar(Button('Sidebar Action', action: fn() => $chrome->clicks++))
         ->safeAreaInset(Edge::top, content: fn() => TextField('Sidebar Address', text: $chrome->address)->labelsHidden()),
     Text('Page Body')->navigationTitle('Hidden Detail Title')->toolbar(Button('Hidden Detail Action', action: fn() => null))
@@ -1115,6 +1116,7 @@ check($sidebarField !== null && $chromeUI->rect($sidebarField)[0] < 220 && $chro
 check($chromeUI->byText('Hidden Detail Title') === null && $chromeUI->byText('Hidden Detail Action') === null && $chromeUI->byText('Page Body') !== null, 'hidden detail navigation toolbar is not rendered elsewhere');
 $chromeUI->clickText('Sidebar Action'); $chromeUI->frame(2); same(1, $chrome->clicks, 'sidebar toolbar action works');
 $chromeUI->clickText('Second Row'); $chromeUI->frame(2); same('b', $chrome->selection, 'fixed inset retains native tagged sidebar selection');
+$chromeUI->clickText('Add Row'); $chromeUI->frame(2); same([1, 'b'], [$chrome->added, $chrome->selection], 'untagged action and divider share native scroll without selecting a data row');
 $row = $chromeUI->byText('First Row'); $chromeUI->rightClick(...$chromeUI->middle($row)); $chromeUI->chooseMenuItem('Close Row');
 same(1, $chrome->closed, 'tagged sidebar row context menu reaches its declarative action');
 // Realistic hidden-titlebar traffic-light reserve: three 28pt navigation
