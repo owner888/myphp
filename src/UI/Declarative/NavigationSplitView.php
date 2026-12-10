@@ -62,7 +62,10 @@ final class NavigationSplitView extends View
         $button = $touch ? 36.0 : 28.0;
         $iconSz = $touch ? 18 : 16;
         $sidebarToolbar = !$touch ? ($this->sidebar->sets['toolbar'] ?? null) : null;
-        $closed = ($inset ? $bar['left'] : $safeLeft) + 12;
+        // A sidebar-owned toolbar needs the full remaining title-band width.
+        // Place its native 28pt toggle immediately after the traffic lights,
+        // rather than reserving the separate detail-toolbar gap twice.
+        $closed = ($inset ? $bar['left'] : $safeLeft) + ($sidebarToolbar !== null ? 0 : 12);
         $open = $sidebarToolbar !== null ? $closed : $width - 12 - $button;
         $n = $c->open(new Node(Node::CONTAINER, Node::ROW))->alignItems(Node::STRETCH);
           $visible = !$this->hasVisibility || $this->visibility !== \NavigationSplitViewVisibility::detailOnly;
@@ -77,13 +80,13 @@ final class NavigationSplitView extends View
                   if ($sidebarToolbar !== null) {
                       // A sidebar's own toolbar lives beside the window controls;
                       // reserve the toggle's space just after the traffic lights.
-                      $lead = ($inset ? $bar['left'] : $safeLeft) + ($showToggle ? 12 + $button : 8);
+                      $lead = ($inset ? $bar['left'] : $safeLeft) + ($showToggle ? $button + 4 : 4);
                       $hdr = $c->open(new Node(Node::CONTAINER, Node::ROW))->size(0, $sideTop)->fillWidth()->shrink(0)->alignItems(Node::CENTER)
-                          ->padding($inset ? 0 : $topOffset, 8, 0, $lead);
+                          ->padding($inset ? 0 : $topOffset, 4, 0, $lead);
                       if ($inset) { $hdr->dragWindow(); }
                       $c->toolbar(function () use ($c, $env, $sidebarToolbar): void {
                           View::renderAll($c, $env->along(Node::ROW)->with(['buttonStyle' => \ButtonStyle::borderless, 'labelStyle' => Label::inToolbar($env)]), $sidebarToolbar);
-                      })->grow(1)->minWidth(0)->justify(Node::END);
+                      }, padding: 0, gap: 2)->grow(1)->minWidth(0)->justify(Node::END);
                       $c->end();
                   } else {
                       $hdr = $c->attach(new Node(Node::BOX, 0, 0, 0, 0, $sideTop))->fillWidth()->shrink(0);

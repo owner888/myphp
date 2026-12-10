@@ -33,7 +33,7 @@ scaled with the system's text size (Dynamic Type on a phone);
 `->bold()`, `->italic()`, `->underline()`, `->strikethrough()`,
 `->monospaced()`, `->fontWeight()`, `->foregroundStyle()`,
 `->multilineTextAlignment()` and `->lineLimit()` are SwiftUI's. Set on a
-stack, the font and the color go down to the texts in it.
+stack, the font and the color go down to the texts in it. For a plain single-line `Text(...)->lineLimit(1)`, `->truncationMode(TruncationMode::head)` keeps the end (useful for a browser's hostname), `TruncationMode::middle` keeps both ends, and `TruncationMode::tail` is the default. Multi-line rich text retains its paragraph layout.
 
 ## Runs of their own style
 

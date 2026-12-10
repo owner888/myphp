@@ -60,6 +60,8 @@ final class Node
     public ?float $basis = null;
     /** A text kept to one line: it shrinks to the room its row or column has and ends in an ellipsis where cut (mygo's SingleLine). */
     public bool $single = false;
+    /** @internal Single-line text truncation; tail is the default. */
+    public string $truncation = 'tail';
     /** For a button or select: a chevron (mygo's, a Space(2.5) box stroked 1.5) after the label, Space(1.5) apart. */
     public bool $chevron = false;
     /** A one-point border around this colored node (a plain button, a select, a field), in $borderColor or the theme's border color. */

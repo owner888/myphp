@@ -78,6 +78,9 @@ abstract class View
 
     public function lineLimit(?int $n, bool $reservesSpace = false): static { $this->sets['lineLimit'] = $n; $this->sets['linesReserved'] = $reservesSpace; return $this; }
 
+    /** Which part of a single-line Text is elided, as SwiftUI's truncationMode. */
+    public function truncationMode(\TruncationMode $mode): static { $this->sets['truncationMode'] = $mode; return $this; }
+
     // ---- the boxing modifiers ----------------------------------------------
 
     /**

@@ -7,7 +7,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\UI\{Content, Context, Key, Node};
-use View, Font, Color, ButtonStyle, KeyEquivalent, Edge, PickerStyle, DatePickerComponents, Axis, Alignment, ToggleStyle, HorizontalAlignment, GridItem, GeometryProxy, ScrollViewProxy, UnitPoint, Binding, ListStyle, ButtonRole, NavigationSplitViewVisibility, Visibility, ToolbarPlacement;
+use View, Font, Color, ButtonStyle, KeyEquivalent, Edge, PickerStyle, DatePickerComponents, Axis, Alignment, ToggleStyle, HorizontalAlignment, GridItem, GeometryProxy, ScrollViewProxy, UnitPoint, Binding, ListStyle, ButtonRole, NavigationSplitViewVisibility, Visibility, ToolbarPlacement, TruncationMode;
 
 require_once __DIR__ . '/../src/UI/Declarative/functions.php';
 require __DIR__ . '/../src/UI/Declarative/functions.php'; // regression: plain `require` (as Composer autoload.files uses) must be idempotent
@@ -1117,6 +1117,32 @@ $chromeUI->clickText('Sidebar Action'); $chromeUI->frame(2); same(1, $chrome->cl
 $chromeUI->clickText('Second Row'); $chromeUI->frame(2); same('b', $chrome->selection, 'fixed inset retains native tagged sidebar selection');
 $row = $chromeUI->byText('First Row'); $chromeUI->rightClick(...$chromeUI->middle($row)); $chromeUI->chooseMenuItem('Close Row');
 same(1, $chrome->closed, 'tagged sidebar row context menu reaches its declarative action');
+// Realistic hidden-titlebar traffic-light reserve: three 28pt navigation
+// controls must fit the standard 220pt sidebar, not become an overflow menu.
+$navChrome = new class { public string $selection = 'a'; public NavigationSplitViewVisibility $visibility = NavigationSplitViewVisibility::all; };
+$navUI = new Headless(function (Context $c) use ($navChrome): void {
+    $c->titleBar = ['height' => 44.0, 'left' => 78.0, 'right' => 0.0, 'controls' => 22.0];
+    Content::render(fn() => NavigationSplitView(
+        ListView(selection: $navChrome->selection)(Text('Tab')->tag('a'))->toolbar(
+            Button('Back', action: fn() => null, systemImage: 'arrow.left'), Button('Forward', action: fn() => null, systemImage: 'arrow.right'),
+            Button('Reload', action: fn() => null, systemImage: 'arrow.clockwise')),
+        Text('Page')->toolbarVisibility(Visibility::hidden, for: ToolbarPlacement::navigationBar), columnVisibility: $navChrome->visibility,
+    ), $c);
+}, 1120, 760);
+$navUI->frame(3);
+check($navUI->byLabel('Back') !== null && $navUI->byLabel('Forward') !== null && $navUI->byLabel('Reload') !== null, 'three navigation buttons fit beside native controls at standard sidebar width');
+
+// Head truncation keeps the host suffix visible instead of presenting a
+// misleading long prefix. Middle/tail remain ordinary single-line modes.
+$trunc = new Headless(fn() => VStack()(
+    Text(verbatim: 'long.example.evil.tld')->lineLimit(1)->truncationMode(TruncationMode::head)->frame(width: 70),
+    Text(verbatim: 'abcdefghijklmnop')->lineLimit(1)->truncationMode(TruncationMode::middle)->frame(width: 56),
+    Text(verbatim: 'abcdefghijklmnop')->lineLimit(1)->frame(width: 56),
+), 180, 150);
+$trunc->frame(2); $trunc->metrics->painted = []; $trunc->paint();
+$painted = array_column($trunc->metrics->painted, 0);
+check(array_any($painted, fn(string $s) => str_starts_with($s, '…') && str_ends_with($s, 'evil.tld')), 'head truncation preserves long host suffix');
+check(in_array('abcd…nop', $painted, true) && in_array('abcdefg…', $painted, true), 'middle and tail fit the measured width');
 
 // On a phone a NavigationSplitView collapses, as SwiftUI's on an iPhone: the sidebar alone, a choice pushing the detail,
 // Back choosing nothing; and the app choosing nothing (it deleted the note) goes back too.

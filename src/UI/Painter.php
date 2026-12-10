@@ -1246,15 +1246,30 @@ final class Painter
             $shown = $n->text;
             if ($n->single && $n->kind === Node::TEXT) {
                 [$tw] = $text->measure($shown, $n->fontSize, $n->style);
-                if ($tw > $room + 0.5) { // cut to the room, ending in an ellipsis
-                    [$ew] = $text->measure('…', $n->fontSize, $n->style);
-                    // As many characters as fit whole with it, the spaces before it left out (mygo's ellipsize).
-                    $fit = max(0.0, $room - $ew);
-                    $cut = $text->indexForX($shown, $n->fontSize, $fit, $n->style);
-                    while ($cut > 0 && $text->xForIndex($shown, $n->fontSize, $cut, $n->style) > $fit + 1e-6) {
-                        do { $cut--; } while ($cut > 0 && (ord($shown[$cut]) & 0xC0) === 0x80);
+                if ($tw > $room + 0.5) {
+                    if ($n->truncation === 'head' || $n->truncation === 'middle') {
+                        // Measure complete candidates (including the ellipsis)
+                        // so the suffix of a URL host is never lost to a tail cut.
+                        $lo = 0; $hi = max(0, mb_strlen($shown) - 1); $best = '…';
+                        while ($lo <= $hi) {
+                            $keep = intdiv($lo + $hi, 2);
+                            $first = $n->truncation === 'middle' ? intdiv($keep + 1, 2) : 0;
+                            $last = $keep - $first;
+                            $candidate = ($first > 0 ? rtrim(mb_substr($shown, 0, $first)) : '') . '…' . ($last > 0 ? ltrim(mb_substr($shown, -$last)) : '');
+                            if ($text->measure($candidate, $n->fontSize, $n->style)[0] <= $room + 1e-6) { $best = $candidate; $lo = $keep + 1; }
+                            else { $hi = $keep - 1; }
+                        }
+                        $shown = $best;
+                    } else {
+                        [$ew] = $text->measure('…', $n->fontSize, $n->style);
+                        // As many characters as fit whole with it, the spaces before it left out (mygo's ellipsize).
+                        $fit = max(0.0, $room - $ew);
+                        $cut = $text->indexForX($shown, $n->fontSize, $fit, $n->style);
+                        while ($cut > 0 && $text->xForIndex($shown, $n->fontSize, $cut, $n->style) > $fit + 1e-6) {
+                            do { $cut--; } while ($cut > 0 && (ord($shown[$cut]) & 0xC0) === 0x80);
+                        }
+                        $shown = rtrim(substr($shown, 0, $cut)) . '…';
                     }
-                    $shown = rtrim(substr($shown, 0, $cut)) . '…';
                 }
             }
             $tsAlign = ($n->ts ?? $n->inherit)?->align ?? Node::START;

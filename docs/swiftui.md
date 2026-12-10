@@ -149,7 +149,7 @@ $view = fn() => HStack(spacing: 12)(
 | `.bold()`, `.fontWeight(.semibold)` | `->bold()`, `->fontWeight(Weight::semibold)` |
 | `.italic()`, `.underline()`, `.strikethrough()`, `.monospaced()` | the same names |
 | `.foregroundStyle(.secondary)` | `->foregroundStyle(Color::secondary)` |
-| `.multilineTextAlignment(.center)`, `.lineLimit(2)` | `->multilineTextAlignment(TextAlignment::center)`, `->lineLimit(2)` |
+| `.multilineTextAlignment(.center)`, `.lineLimit(2)`, `.truncationMode(.head)` | `->multilineTextAlignment(TextAlignment::center)`, `->lineLimit(2)`, `->truncationMode(TruncationMode::head)` (plain single-line text) |
 | `.textSelection(.enabled)` | `->textSelection(TextSelectability::enabled)` |
 | Markdown | `Markdown($text)` (and `streaming: true` while it arrives) |
 | `Label("Save", systemImage: "square.and.arrow.down")` | the same: an SF Symbol on Apple platforms, the GTK theme's icon on Linux, a Material Symbol on Android; `Label('Title', image: $bitmap)` accepts a full-color `UI\Image` or SVG |

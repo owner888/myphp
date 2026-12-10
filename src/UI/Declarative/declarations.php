@@ -115,6 +115,8 @@ enum HorizontalAlignment { case leading; case center; case trailing; }
 /** SwiftUI's VerticalAlignment, an HStack's. */
 enum VerticalAlignment { case top; case center; case bottom; case firstTextBaseline; case lastTextBaseline; }
 
+enum TruncationMode { case head; case middle; case tail; }
+
 enum TextAlignment
 {
     case leading; case center; case trailing;

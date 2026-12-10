@@ -1955,16 +1955,17 @@ final class Context
      * buttons, toggles, segmented controls and menu buttons built by $fn,
      * which take no face of their own until hovered.
      */
-    public function toolbar(Closure $fn): Node
+    public function toolbar(Closure $fn, ?float $padding = null, ?float $gap = null): Node
     {
         $t = $this->theme;
         $rt = $this->runtime;
-        $n = $this->row($t->space(1), $t->space(1))->alignItems(Node::CENTER)->focusGroup(Node::HORIZONTAL)->role(Role::TOOLBAR); // one stop of Tab; Left and Right move inside
+        $padding ??= $t->space(1); $gap ??= $t->space(1);
+        $n = $this->row($padding, $gap)->alignItems(Node::CENTER)->focusGroup(Node::HORIZONTAL)->role(Role::TOOLBAR); // one stop of Tab; Left and Right move inside
         $this->toolbars++;
           $fn();
           // Controls that do not fit go, from the last, into a menu at the end (mygo's layoutToolbar): the room is the toolbar's last-frame width.
-          $cw = ($rt?->rectOf($n->id)[2] ?? INF) - 2 * $t->space(1);
-          $items = $n->kids; $gap = $t->space(1); $moreW = $t->space(3) + 2 * $t->space(2.5);
+          $cw = ($rt?->rectOf($n->id)[2] ?? INF) - 2 * $padding;
+          $items = $n->kids; $moreW = $t->space(3) + 2 * $t->space(2.5);
           $total = 0.0;
           foreach ($items as $i => $k) { Layout::measure($k); $total += $k->mw + ($i > 0 ? $gap : 0); }
           $fits = count($items);

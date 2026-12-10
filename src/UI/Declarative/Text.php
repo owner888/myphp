@@ -144,6 +144,7 @@ final class Text extends View
         if ($env->color !== null) { $n->textColor($env->color->rgb($env), $env->color->alpha); }
         if ($env->textAlign !== null) { $n->textAlign($env->textAlign->align()); }
         if ($env->lineLimit !== null) { $env->lineLimit === 1 ? $n->singleLine() : $n->maxLines($env->lineLimit); }
+        if ($env->truncationMode !== null) { $n->truncation = $env->truncationMode->name; }
         if ($env->redacted === \RedactionReasons::placeholder) {
             $bg = $env->theme->border;
             $n->textColor($bg)->background($bg)->radius(4);

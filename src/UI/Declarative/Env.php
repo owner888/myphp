@@ -36,6 +36,7 @@ final class Env
     public ?\RedactionReasons $redacted = null;
     public ?\TextAlignment $textAlign = null;
     public ?int $lineLimit = null;
+    public ?\TruncationMode $truncationMode = null;
     /** A vertical TextField as high as its lineLimit's lines however few it holds (lineLimit(n, reservesSpace: true)). */
     public bool $linesReserved = false;
     /** The axis of the stack the view is in: Node::COLUMN (a VStack, the window) or Node::ROW (an HStack). */
