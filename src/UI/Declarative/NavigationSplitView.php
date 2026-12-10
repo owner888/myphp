@@ -112,6 +112,10 @@ final class NavigationSplitView extends View
                   self::sidebarInsets($c, $env, $insets, 0);
                   $list = $c->sidebar($chosen, function () use ($c, $env, $sidebarContent): void { self::items($c, $env, $sidebarContent); }, $width)->grow(1);
                   $list->color = null;
+                  $slideX = 0.0;
+                  foreach ($this->sidebar->mods as [$mName, $mArgs]) { if ($mName === 'offset') { $slideX += (float)($mArgs[0] ?? 0.0); } }
+                  $animSlide = $c->animate($list, 'sidebarSlideX', $slideX, 0.20);
+                  if (abs($animSlide) > 0.05) { $list->left($animSlide); }
                   if ($safeBottom > 0 || $safeLeft > 0) {
                       $list->padding($t->space(2.5), $t->space(2.5), $t->space(2.5) + $safeBottom, $t->space(2.5) + $safeLeft);
                   }
@@ -252,7 +256,8 @@ final class NavigationSplitView extends View
     private function asList(?array &$flat = null): bool
     {
         $nonWheelEvents = array_filter($this->sidebar->events, static fn(array $e): bool => $e[0] !== 'scrollWheel');
-        if ($this->sidebar->items !== null || $nonWheelEvents !== [] || $this->sidebar->mods !== []) { $flat = []; return true; }
+        $nonOffsetMods = array_filter($this->sidebar->mods, static fn(array $m): bool => $m[0] !== 'offset');
+        if ($this->sidebar->items !== null || $nonWheelEvents !== [] || $nonOffsetMods !== []) { $flat = []; return true; }
         $flat = ListView::flat($this->sidebar->content());
         return array_any($flat, static fn(View $v): bool => !$v instanceof Section && !$v instanceof Divider && !$v instanceof Button && !$v instanceof TextField && !$v instanceof Stack && (!($v instanceof Label || $v instanceof Text) || !$v->hasTag));
     }
