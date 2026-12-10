@@ -114,6 +114,11 @@ final class View
             $input->mouse($x, $y);
             $input->mods = ObjC::msg('L:', $event, 'modifierFlags') & Key::MODIFIERS;
             if ($kind === 'move') {
+                // AppKit only sends mouseMoved: when no button is held; if a mouseUp: was lost
+                // (e.g. released outside the view or over an embedded WebView), end the drag cleanly.
+                if ($input->mouseDown && (ObjC::msg('L:', ObjC::cls('NSEvent'), 'pressedMouseButtons') & 1) === 0) {
+                    $input->push(['up', $x, $y, 0, 1, $input->mods, self::time($event)]);
+                }
                 $input->push(['move', $x, $y]); // to a node taking its input as it comes, under the pointer
             } else {
                 $button = ObjC::msg('l:', $event, 'buttonNumber');

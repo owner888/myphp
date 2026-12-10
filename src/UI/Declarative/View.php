@@ -1178,12 +1178,18 @@ abstract class View
             if (!$life->dragActive && sqrt($dx * $dx + $dy * $dy) >= $g->minimumDistance) { $life->dragActive = true; }
             if ($life->dragActive) {
                 $v = $value($life->dragStart, $mouse, $life->dragVelocity);
-                if ($life->dragLast === null || $v->translation != $life->dragLast->translation) { $life->dragLast = $v; if ($g->changed !== null) { ($g->changed)($v); } }
+                if ($life->dragLast === null || $v->translation != $life->dragLast->translation) {
+                    $life->dragLast = $v;
+                    if ($g->changed !== null) { ($g->changed)($v); $rt->invalidate(); }
+                }
             }
             return;
         }
         if ($life->dragStart !== null) { // let go
-            if ($life->dragActive && $g->ended !== null) { ($g->ended)($value($life->dragStart, $mouse, $p['v'] ?? $life->dragVelocity ?? [0.0, 0.0])); }
+            if ($life->dragActive && $g->ended !== null) {
+                ($g->ended)($value($life->dragStart, $mouse, $p['v'] ?? $life->dragVelocity ?? [0.0, 0.0]));
+                $rt->invalidate();
+            }
             [$life->dragStart, $life->dragVelocity, $life->dragLast, $life->dragActive] = [null, null, null, false];
         }
     }
