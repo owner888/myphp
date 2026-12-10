@@ -630,7 +630,7 @@ final class Layout
                 $s->maxY = max(0.0, $contentH - $ch);
                 $s->viewport = $ch;
                 $s->y = max(0.0, min($s->y, $s->maxY));
-                $cy -= $s->y;
+                $cy -= $s->y + $s->overscrollY;
                 if ($row) { $ch = max($ch, $contentH); } // children get their own height
             }
             if ($n->scrollX) {

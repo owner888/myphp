@@ -762,7 +762,7 @@ final class Runtime
                     }
                     break;
                 case 'scroll':
-                    $this->scrollAt($e[1], $e[2], $e[3], $e[4], $e[5] ?? true);
+                    $this->scrollAt($e[1], $e[2], $e[3], $e[4], $e[5] ?? true, $e[6] ?? false, (int)($e[7] ?? 0));
                     $this->wheeled = true;
                     if ($this->touchMode) {
                         $this->pendingTouchField = null;
@@ -3932,7 +3932,7 @@ final class Runtime
         }
     }
 
-    private function scrollAt(float $x, float $y, float $dx, float $dy, bool $precise = true): void
+    private function scrollAt(float $x, float $y, float $dx, float $dy, bool $precise = true, bool $momentum = false, int $phase = 0): void
     {
         if ($this->touch && $precise && $this->fingerScroll !== null) { // the finger scrolling a container, wherever it is now: there it may close the keyboard
             $this->dismissKeyboardAt($this->fingerScroll, $y);
@@ -3972,10 +3972,15 @@ final class Runtime
                 $this->changed();
                 if ($sy == 0) { return; }
             }
-            $was = [$state->extent()[0], $state instanceof ScrollState || $state instanceof ListState ? $state->extentX()[0] : 0.0];
-            if ($sy != 0) { $state->scrollBy($sy); }
+            $elastic = PHP_OS_FAMILY === 'Darwin' && $precise && !$this->reduceMotion && $state instanceof ScrollState && $axes[1];
+            if ($elastic && ($phase === 8 || $phase === 16)) { $state->releaseElastic(); if ($state->moving()) { $this->animating = true; } return; }
+            $was = [$state->extent()[0], $state instanceof ScrollState || $state instanceof ListState ? $state->extentX()[0] : 0.0, $state instanceof ScrollState ? $state->overscrollY : 0.0];
+            if ($sy != 0) {
+                if ($elastic) { $state->scrollByElastic($sy, $momentum); if ($state->moving()) { $this->animating = true; } }
+                else { $state->scrollBy($sy); }
+            }
             if ($sx != 0) { $state->scrollByX($sx); } // right to left as well: the offset counts from the right, so the content moves as the wheel does
-            if ($state->extent()[0] != $was[0] || (($state instanceof ScrollState || $state instanceof ListState) && $state->extentX()[0] != $was[1])) {
+            if ($state->extent()[0] != $was[0] || (($state instanceof ScrollState || $state instanceof ListState) && $state->extentX()[0] != $was[1]) || ($state instanceof ScrollState && $state->overscrollY != $was[2])) {
                 if ($this->touch && $precise) {
                     $this->fingerScroll = $id;
                     $this->dismissKeyboardAt($id, $y);

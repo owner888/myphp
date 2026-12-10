@@ -1200,6 +1200,16 @@ $wheelUI->frame(2);
 $wheelUI->wheel(80, 120, -30, 0);
 same([[30.0, 0.0]], $wheelLog->getArrayCopy(), 'sidebar onScrollWheel receives horizontal wheel delta');
 
+// macOS ScrollState elastic rubber-band overscroll & release bounce-back.
+$el = new \MyPHP\UI\ScrollState();
+$el->maxY = 200.0; $el->viewport = 300.0;
+$el->scrollByElastic(-60.0, false);
+check($el->y === 0.0 && $el->overscrollY < 0.0 && $el->overscrollY > -40.0, 'pulling past top rubber-bands with Apple c=0.55 curve');
+$el->releaseElastic();
+check($el->moving(), 'releasing elastic pull starts bounce-back animation');
+for ($i = 0; $i < 40; ++$i) { $el->glide(0.016, $i * 16_000_000); }
+same([0.0, 0.0, false], [$el->y, $el->overscrollY, $el->moving()], 'elastic overscroll settles cleanly back to 0');
+
 // An explicit split background is app-owned chrome, spanning both columns
 // rather than being hidden under the default sidebar/detail fills.
 $skin = new Headless(fn() => NavigationSplitView(
