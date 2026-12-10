@@ -319,9 +319,9 @@ final class LocalPage implements Platform\Page
         foreach (get_object_vars($this) as $name => $value) { if ($value instanceof Closure) { $this->$name = null; } }
     }
 
-    public function openDevTools(): void { $this->unsupported('DevTools'); }
-    public function closeDevTools(): void { $this->unsupported('DevTools'); }
-    public function isDevToolsOpened(): bool { return false; }
+    public function openDevTools(): void { if (!$this->closed && !$this->page->openDevTools()) { throw new RuntimeException('Chromium DevTools open refused'); } }
+    public function closeDevTools(): void { if (!$this->closed) { $this->page->closeDevTools(); } }
+    public function isDevToolsOpened(): bool { return !$this->closed && $this->page->isDevToolsOpened(); }
     public function setUserScripts(array $scripts): void { $this->unsupported('user scripts'); }
     public function setContentRules(array $lists): void { $this->unsupported('content rules'); }
     public function isAudible(): bool { $this->unsupported('audio state'); }

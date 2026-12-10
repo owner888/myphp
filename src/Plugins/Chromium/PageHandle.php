@@ -139,6 +139,9 @@ final class PageHandle
         return (bool)$this->ffi->myphp_cef_find($this->activeId(), $text, $opts->backward ? 1 : 0, $opts->matchCase ? 1 : 0, $next ? 1 : 0, $request);
     }
     public function stopFind(): bool { return (bool)$this->ffi->myphp_cef_stop_find($this->activeId()); }
+    public function openDevTools(): bool { return (bool)$this->ffi->myphp_cef_open_devtools($this->activeId()); }
+    public function closeDevTools(): bool { return (bool)$this->ffi->myphp_cef_close_devtools($this->activeId()); }
+    public function isDevToolsOpened(): bool { return (bool)$this->ffi->myphp_cef_is_devtools_opened($this->activeId()); }
     public function close(): void { $this->ffi->myphp_cef_close($this->activeId()); }
     public function closed(): bool { return (bool)$this->ffi->myphp_cef_closed($this->activeId()); }
 

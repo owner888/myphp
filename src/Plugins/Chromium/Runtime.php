@@ -104,6 +104,9 @@ final class Runtime
             double myphp_cef_get_zoom_level(uint64_t);
             int myphp_cef_find(uint64_t, const char*, int, int, int, uint64_t);
             int myphp_cef_stop_find(uint64_t);
+            int myphp_cef_open_devtools(uint64_t);
+            int myphp_cef_close_devtools(uint64_t);
+            int myphp_cef_is_devtools_opened(uint64_t);
             void myphp_cef_close(uint64_t);
             int myphp_cef_closed(uint64_t);
             int myphp_cef_release_page(uint64_t);

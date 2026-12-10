@@ -777,7 +777,7 @@ cef_request_handler_t* requestHandler(cef_client_t* client) {
 }
 // The system renders this menu. Build only supported actions from CEF's
 // validated hit-test snapshot; never pass renderer menu objects to PHP.
-enum ContextCommand { OpenLink = MENU_ID_USER_FIRST, CopyLink, OpenImage, CopyImageAddress, CopyPageAddress, SaveLink };
+enum ContextCommand { OpenLink = MENU_ID_USER_FIRST, CopyLink, OpenImage, CopyImageAddress, CopyPageAddress, SaveLink, InspectElement };
 std::string contextString(cef_string_userfree_t value) {
     const auto text = utf8(value);
     if (value) cef_string_userfree_utf16_free(value);
@@ -847,6 +847,8 @@ cef_context_menu_handler_t* contextMenuHandler(cef_client_t* client) {
                     menuItem(model, CopyPageAddress, "Copy Page Address");
                 }
             }
+            if (model->get_count(model) > 0) { model->add_separator(model); }
+            menuItem(model, InspectElement, "Inspect Element");
         }
         release(model); release(params); release(frame); release(source);
     };
@@ -887,6 +889,15 @@ cef_context_menu_handler_t* contextMenuHandler(cef_client_t* client) {
                 case MENU_ID_PASTE: if (frame && editable && (edit & CM_EDITFLAG_CAN_PASTE)) frame->paste(frame); break;
                 case MENU_ID_DELETE: if (frame && editable && (edit & CM_EDITFLAG_CAN_DELETE)) frame->del(frame); break;
                 case MENU_ID_SELECT_ALL: if (frame && editable && (edit & CM_EDITFLAG_CAN_SELECT_ALL)) frame->select_all(frame); break;
+                case InspectElement: {
+                    auto* host = source->get_host(source);
+                    cef_window_info_t wi{}; wi.size = sizeof(wi);
+                    cef_browser_settings_t bs{}; bs.size = sizeof(bs);
+                    cef_point_t pt{params->get_xcoord(params), params->get_ycoord(params)};
+                    host->show_dev_tools(host, &wi, nullptr, &bs, &pt);
+                    release(host);
+                    break;
+                }
             }
         }
         release(params); release(frame); release(source);
@@ -1652,6 +1663,36 @@ int myphp_cef_stop_find(uint64_t id) {
     host->stop_finding(host, 1);
     release(host);
     return 1;
+}
+int myphp_cef_open_devtools(uint64_t id) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    NativeCall call;
+    auto* host = page->browser->get_host(page->browser);
+    cef_window_info_t wi{}; wi.size = sizeof(wi);
+    cef_browser_settings_t bs{}; bs.size = sizeof(bs);
+    cef_point_t pt{0, 0};
+    host->show_dev_tools(host, &wi, nullptr, &bs, &pt);
+    release(host);
+    return 1;
+}
+int myphp_cef_close_devtools(uint64_t id) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    NativeCall call;
+    auto* host = page->browser->get_host(page->browser);
+    host->close_dev_tools(host);
+    release(host);
+    return 1;
+}
+int myphp_cef_is_devtools_opened(uint64_t id) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    NativeCall call;
+    auto* host = page->browser->get_host(page->browser);
+    int opened = host->has_dev_tools(host) != 0 ? 1 : 0;
+    release(host);
+    return opened;
 }
 int myphp_cef_download_decide(uint64_t pageId, uint32_t id, const char* path) {
     auto page = findPage(pageId);
