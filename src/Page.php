@@ -685,6 +685,14 @@ final class Page
         $this->web->print($this->window->nativeHandle());
     }
 
+    /** Upserts or removes an isolated CSS stylesheet by ID in the main frame (zero native bridge). */
+    public function applyStyle(string $styleId, string $css): void
+    {
+        if (!$this->destroyed && $this->web instanceof Plugins\Chromium\LocalPage) {
+            $this->web->applyStyle($styleId, $css);
+        }
+    }
+
     /**
      * The page as a PDF document, laid out for printing (its print style
      * sheets apply) on pages of the size $opts gives:

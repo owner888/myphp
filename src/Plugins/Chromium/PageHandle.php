@@ -145,6 +145,7 @@ final class PageHandle
     public function setAudioMuted(bool $muted): bool { return (bool)$this->ffi->myphp_cef_set_audio_muted($this->activeId(), $muted ? 1 : 0); }
     public function isAudioMuted(): bool { return (bool)$this->ffi->myphp_cef_is_audio_muted($this->activeId()); }
     public function printPage(): bool { return (bool)$this->ffi->myphp_cef_print($this->activeId()); }
+    public function applyStyle(string $styleId, string $css): bool { return (bool)$this->ffi->myphp_cef_apply_style($this->activeId(), $styleId, $css); }
     public function close(): void { $this->ffi->myphp_cef_close($this->activeId()); }
     public function closed(): bool { return (bool)$this->ffi->myphp_cef_closed($this->activeId()); }
 

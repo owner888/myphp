@@ -1791,6 +1791,42 @@ int myphp_cef_set_content_blocker(int enabled, const char* blocked, const char* 
     }
     return 1;
 }
+int myphp_cef_apply_style(uint64_t id, const char* styleId, const char* css) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing || !styleId || !*styleId) return 0;
+    std::string sid(styleId);
+    if (sid.size() > 48) return 0;
+    for (char c : sid) {
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_')) return 0;
+    }
+    std::string rawCss = css ? std::string(css) : std::string();
+    if (rawCss.size() > 65536) return 0;
+    std::string esc;
+    esc.reserve(rawCss.size() + 32);
+    for (unsigned char c : rawCss) {
+        if (c == '\\') esc += "\\\\";
+        else if (c == '"') esc += "\\\"";
+        else if (c == '\n') esc += "\\n";
+        else if (c == '\r') esc += "\\r";
+        else if (c == '<') esc += "\\u003c";
+        else if (c >= 0x20) esc.push_back(static_cast<char>(c));
+    }
+    std::string script = "(function(){var id=\"agc-style-" + sid + "\",css=\"" + esc + "\";"
+        "var s=document.getElementById(id);"
+        "if(!css){if(s)s.remove();return;}"
+        "if(s&&s.textContent===css)return;"
+        "if(!s){s=document.createElement('style');s.id=id;}"
+        "s.textContent=css;"
+        "var p=document.head||document.documentElement;if(p&&!s.parentNode)p.appendChild(s);"
+        "})();";
+    NativeCall call;
+    auto* frame = page->browser->get_main_frame(page->browser);
+    if (!frame) return 0;
+    String code(script.c_str()), origin("about:blank");
+    frame->execute_java_script(frame, &code.value, &origin.value, 0);
+    release(frame);
+    return 1;
+}
 int myphp_cef_download_decide(uint64_t pageId, uint32_t id, const char* path) {
     auto page = findPage(pageId);
     if (!page || page->closing || page->closed) return 0;

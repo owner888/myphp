@@ -111,6 +111,7 @@ final class Runtime
             int myphp_cef_is_audio_muted(uint64_t);
             int myphp_cef_print(uint64_t);
             int myphp_cef_set_content_blocker(int, const char*, const char*);
+            int myphp_cef_apply_style(uint64_t, const char*, const char*);
             void myphp_cef_close(uint64_t);
             int myphp_cef_closed(uint64_t);
             int myphp_cef_release_page(uint64_t);
