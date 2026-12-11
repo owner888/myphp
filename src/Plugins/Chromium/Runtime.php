@@ -113,6 +113,8 @@ final class Runtime
             int myphp_cef_set_content_blocker(int, const char*, const char*);
             int myphp_cef_apply_style(uint64_t, const char*, const char*);
             int myphp_cef_capture_png(uint64_t, const char*);
+            int myphp_cef_clear_cookies(uint64_t, const char*);
+            int myphp_cef_set_default_browser(void);
             void myphp_cef_close(uint64_t);
             int myphp_cef_closed(uint64_t);
             int myphp_cef_release_page(uint64_t);
@@ -332,6 +334,13 @@ final class Runtime
         $rt = self::$active;
         if ($rt === null || $rt->stopped) { return; }
         $rt->ffi->myphp_cef_set_content_blocker($enabled ? 1 : 0, implode("\n", $blockedDomains), implode("\n", $allowedDomains));
+    }
+    /** Requests macOS to register this app bundle as the default http/https handler. */
+    public static function setAsDefaultBrowser(): bool
+    {
+        $rt = self::$active;
+        if ($rt === null || $rt->stopped) { return false; }
+        return (bool)$rt->ffi->myphp_cef_set_default_browser();
     }
 
     private function assertProfileTeardown(): void

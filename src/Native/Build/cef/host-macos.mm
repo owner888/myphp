@@ -1848,6 +1848,39 @@ int myphp_cef_capture_png(uint64_t id, const char* path) {
         return [png writeToFile:dest atomically:YES] ? 1 : 0;
     }
 }
+int myphp_cef_clear_cookies(uint64_t id, const char* url) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    NativeCall call;
+    auto* host = page->browser->get_host(page->browser);
+    auto* ctx = host->get_request_context(host);
+    int ok = 0;
+    if (ctx) {
+        auto* cm = ctx->get_cookie_manager(ctx, nullptr);
+        if (cm) {
+            if (url && *url) {
+                String u(url);
+                ok = cm->delete_cookies(cm, &u.value, nullptr, nullptr) ? 1 : 0;
+            } else {
+                ok = cm->delete_cookies(cm, nullptr, nullptr, nullptr) ? 1 : 0;
+            }
+            release(cm);
+        }
+        releaseContext(ctx);
+    }
+    release(host);
+    return ok;
+}
+int myphp_cef_set_default_browser(void) {
+    @autoreleasepool {
+        NSString* bid = NSBundle.mainBundle.bundleIdentifier;
+        if (!bid || bid.length == 0) return 0;
+        CFStringRef cfBid = (__bridge CFStringRef)bid;
+        OSStatus r1 = LSSetDefaultHandlerForURLScheme(CFSTR("http"), cfBid);
+        OSStatus r2 = LSSetDefaultHandlerForURLScheme(CFSTR("https"), cfBid);
+        return (r1 == noErr && r2 == noErr) ? 1 : 0;
+    }
+}
 int myphp_cef_download_decide(uint64_t pageId, uint32_t id, const char* path) {
     auto page = findPage(pageId);
     if (!page || page->closing || page->closed) return 0;

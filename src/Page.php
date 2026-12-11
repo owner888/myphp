@@ -699,6 +699,12 @@ final class Page
         return !$this->destroyed && $this->web instanceof Plugins\Chromium\LocalPage && $this->web->captureToFile($path);
     }
 
+    /** Clears cookies for a single URL/origin or the entire RequestContext when $url is empty (Chromium). */
+    public function clearCookies(string $url = ''): bool
+    {
+        return !$this->destroyed && $this->web instanceof Plugins\Chromium\LocalPage && $this->web->clearCookies($url);
+    }
+
     /**
      * The page as a PDF document, laid out for printing (its print style
      * sheets apply) on pages of the size $opts gives:
