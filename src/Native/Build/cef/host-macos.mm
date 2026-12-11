@@ -2211,6 +2211,69 @@ int myphp_cef_is_quit_key_held(void) {
     bool cmdDown = (NSEvent.modifierFlags & NSEventModifierFlagCommand) != 0;
     return (qDown && cmdDown) ? 1 : 0;
 }
+int myphp_cef_show_quit_hud(const char* text, double durationSec) {
+    if (!text || !*text) return 0;
+    std::string msg(text);
+    double dur = durationSec > 0.2 ? durationSec : 1.5;
+    static NSWindow* quitHudWin = nil;
+    static uint64_t quitHudGen = 0;
+    uint64_t gen = ++quitHudGen;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        @autoreleasepool {
+            if (quitHudWin) { [quitHudWin orderOut:nil]; quitHudWin = nil; }
+            NSString* str = [NSString stringWithUTF8String:msg.c_str()];
+            if (!str) return;
+            NSTextField* label = [NSTextField labelWithString:str];
+            label.font = [NSFont boldSystemFontOfSize:28.0];
+            label.textColor = [NSColor whiteColor];
+            label.alignment = NSTextAlignmentCenter;
+            NSShadow* sh = [[NSShadow alloc] init];
+            sh.shadowColor = [NSColor colorWithWhite:0.0 alpha:0.45];
+            sh.shadowOffset = NSMakeSize(0, -1);
+            sh.shadowBlurRadius = 3.0;
+            label.shadow = sh;
+            [label sizeToFit];
+            CGFloat padX = 52.0, padY = 24.0;
+            CGFloat w = ceil(label.frame.size.width + padX * 2.0);
+            CGFloat h = ceil(label.frame.size.height + padY * 2.0);
+            NSScreen* screen = NSScreen.mainScreen ?: NSScreen.screens.firstObject;
+            NSRect sf = screen ? screen.frame : NSMakeRect(0, 0, 1440, 900);
+            NSRect frame = NSMakeRect(round(NSMidX(sf) - w / 2.0), round(NSMidY(sf) - h / 2.0), w, h);
+            NSWindow* win = [[NSWindow alloc] initWithContentRect:frame styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+            win.opaque = NO;
+            win.backgroundColor = [NSColor clearColor];
+            win.hasShadow = NO;
+            win.ignoresMouseEvents = YES;
+            win.level = NSStatusWindowLevel;
+            win.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorTransient;
+            NSView* pill = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, w, h)];
+            pill.wantsLayer = YES;
+            pill.layer.backgroundColor = [NSColor colorWithWhite:0.08 alpha:0.52].CGColor;
+            pill.layer.cornerRadius = 22.0;
+            pill.layer.masksToBounds = YES;
+            label.frame = NSMakeRect(padX, padY, ceil(label.frame.size.width), ceil(label.frame.size.height));
+            [pill addSubview:label];
+            win.contentView = pill;
+            win.alphaValue = 0.0;
+            [win orderFrontRegardless];
+            quitHudWin = win;
+            [NSAnimationContext runAnimationGroup:^(NSAnimationContext* ctx) {
+                ctx.duration = 0.12;
+                win.animator.alphaValue = 1.0;
+            } completionHandler:nil];
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(dur * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                if (quitHudGen != gen || quitHudWin != win) return;
+                [NSAnimationContext runAnimationGroup:^(NSAnimationContext* ctx) {
+                    ctx.duration = 0.35;
+                    win.animator.alphaValue = 0.0;
+                } completionHandler:^{
+                    if (quitHudWin == win) { [win orderOut:nil]; quitHudWin = nil; }
+                }];
+            });
+        }
+    });
+    return 1;
+}
 int myphp_cef_download_decide(uint64_t pageId, uint32_t id, const char* path) {
     auto page = findPage(pageId);
     if (!page || page->closing || page->closed) return 0;
