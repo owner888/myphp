@@ -1243,6 +1243,10 @@ int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* 
             // GetAuthCredentials instead of Chrome's uncontrolled prompt.
             String auth("disable-chrome-login-prompt");
             commandLine->append_switch(commandLine, &auth.value);
+            if (const char* exts = std::getenv("MYPHP_CEF_LOAD_EXTENSIONS"); exts && *exts) {
+                String sw("load-extension"), val(exts);
+                commandLine->append_switch_with_value(commandLine, &sw.value, &val.value);
+            }
 #if defined(MYPHP_CEF_SMOKE)
             // Only explicit local synthetic smoke runs use the test double.
             if (Ref<cef_app_t>::fromApi(self)->generation) {
