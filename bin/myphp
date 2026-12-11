@@ -1197,7 +1197,6 @@ function build(array $args): void
             $os === 'darwin' && $arch === 'arm64' && $with === 'micro' && hostOs() === 'darwin' && hostArch() === 'arm64'
                 || fail('Chromium preview builds only macOS arm64 on an arm64 Mac with the micro launcher');
         }
-        $opts['sign'] === '-' || fail('Chromium preview currently supports ad-hoc signing only; Developer ID/notarization is not qualified');
         (($c['macos']['entitlements'] ?? '') === '' && $c['macos']['helperEntitlements'] === []) || fail('Chromium preview custom signing entitlements are not qualified');
         realpath(frameworkOf($c)) === realpath(FRAMEWORK) || fail('Chromium preview requires the same framework checkout as the CLI');
         $name = orElse(Dmg::fsName($c['name']), 'app');
@@ -1431,7 +1430,7 @@ function buildPlatform(string $dir, array $c, string $arch, array $opts): array
             $home = getenv('HOME');
             is_string($home) && $home !== '' || fail('Chromium SDK cache requires HOME');
             $sdk = CefSdk::prepare("$home/Library/Caches/myphp/cef");
-            CefSdk::stageBundle($sdk, $app, $name, $c['identifier'], locales: $c['chromiumLocales']);
+            CefSdk::stageBundle($sdk, $app, $name, $c['identifier'], locales: $c['chromiumLocales'], sign: $opts['sign']);
         }
         $entitlements = ($m['entitlements'] ?? '') !== '' ? path($dir, $m['entitlements']) : '';
         $helpers = array_map(fn(string $f) => path($dir, $f), $m['helperEntitlements']);

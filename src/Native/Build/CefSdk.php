@@ -124,7 +124,7 @@ final class CefSdk
 
     /** Stage explicitly opted-in CEF runtime before the app's outer signature. */
     /** @param ?list<string> $locales optional .lproj locale codes to retain inside the staged framework (always keeps 'en') */
-    public static function stageBundle(string $sdk, string $bundle, string $name, string $identifier, bool $smoke = false, ?array $locales = null): void
+    public static function stageBundle(string $sdk, string $bundle, string $name, string $identifier, bool $smoke = false, ?array $locales = null, string $sign = '-'): void
     {
         self::requireMac();
         self::verifyDirectory($sdk);
@@ -155,14 +155,13 @@ final class CefSdk
             file_put_contents("$helper/Contents/Info.plist", Bundle::xml(array_replace($plist, [
                 'CFBundleName' => $helperName, 'CFBundleExecutable' => $helperName, 'CFBundleIdentifier' => $identifier . '.helper' . $id, 'LSBackgroundOnly' => true,
             ])));
-            Cmd::run(['codesign', '--force', '--sign', '-', $helper]);
+            Cmd::run(['codesign', '--force', '--sign', $sign, $helper]);
         }
         unlink($helperBinary);
-        // Local ad-hoc signature only. Preserve the CEF process sandbox; no
-        // disabling flags or entitlements that waive renderer isolation.
-        foreach (glob("$framework/Libraries/*.dylib") ?: [] as $library) { Cmd::run(['codesign', '--force', '--sign', '-', $library]); }
-        Cmd::run(['codesign', '--force', '--sign', '-', $framework]);
-        Cmd::run(['codesign', '--force', '--sign', '-', "$frameworks/myphp-cef-host.dylib"]);
+        // Preserve the CEF process sandbox; no disabling flags or entitlements that waive renderer isolation.
+        foreach (glob("$framework/Libraries/*.dylib") ?: [] as $library) { Cmd::run(['codesign', '--force', '--sign', $sign, $library]); }
+        Cmd::run(['codesign', '--force', '--sign', $sign, $framework]);
+        Cmd::run(['codesign', '--force', '--sign', $sign, "$frameworks/myphp-cef-host.dylib"]);
     }
 
     /** Prunes unused Chromium *.lproj locale packs before signing; always keeps 'en'. @param list<string> $keep */
