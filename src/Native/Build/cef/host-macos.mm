@@ -1831,6 +1831,23 @@ int myphp_cef_apply_style(uint64_t id, const char* styleId, const char* css) {
     release(frame);
     return 1;
 }
+int myphp_cef_capture_png(uint64_t id, const char* path) {
+    auto page = findPage(id);
+    if (!page || !page->parent || page->closing || !path || path[0] != '/') return 0;
+    @autoreleasepool {
+        NSView* view = page->parent;
+        NSRect bounds = view.bounds;
+        if (bounds.size.width < 1 || bounds.size.height < 1) return 0;
+        NSBitmapImageRep* rep = [view bitmapImageRepForCachingDisplayInRect:bounds];
+        if (!rep) return 0;
+        [view cacheDisplayInRect:bounds toBitmapImageRep:rep];
+        NSData* png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+        if (!png || png.length == 0) return 0;
+        NSString* dest = [NSString stringWithUTF8String:path];
+        if (!dest) return 0;
+        return [png writeToFile:dest atomically:YES] ? 1 : 0;
+    }
+}
 int myphp_cef_download_decide(uint64_t pageId, uint32_t id, const char* path) {
     auto page = findPage(pageId);
     if (!page || page->closing || page->closed) return 0;

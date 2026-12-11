@@ -693,6 +693,12 @@ final class Page
         }
     }
 
+    /** Captures the live page surface to a PNG file at $path (Chromium). */
+    public function captureToFile(string $path): bool
+    {
+        return !$this->destroyed && $this->web instanceof Plugins\Chromium\LocalPage && $this->web->captureToFile($path);
+    }
+
     /**
      * The page as a PDF document, laid out for printing (its print style
      * sheets apply) on pages of the size $opts gives:
