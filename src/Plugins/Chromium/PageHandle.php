@@ -142,6 +142,9 @@ final class PageHandle
     public function openDevTools(): bool { return (bool)$this->ffi->myphp_cef_open_devtools($this->activeId()); }
     public function closeDevTools(): bool { return (bool)$this->ffi->myphp_cef_close_devtools($this->activeId()); }
     public function isDevToolsOpened(): bool { return (bool)$this->ffi->myphp_cef_is_devtools_opened($this->activeId()); }
+    public function setAudioMuted(bool $muted): bool { return (bool)$this->ffi->myphp_cef_set_audio_muted($this->activeId(), $muted ? 1 : 0); }
+    public function isAudioMuted(): bool { return (bool)$this->ffi->myphp_cef_is_audio_muted($this->activeId()); }
+    public function printPage(): bool { return (bool)$this->ffi->myphp_cef_print($this->activeId()); }
     public function close(): void { $this->ffi->myphp_cef_close($this->activeId()); }
     public function closed(): bool { return (bool)$this->ffi->myphp_cef_closed($this->activeId()); }
 

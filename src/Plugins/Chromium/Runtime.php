@@ -107,6 +107,9 @@ final class Runtime
             int myphp_cef_open_devtools(uint64_t);
             int myphp_cef_close_devtools(uint64_t);
             int myphp_cef_is_devtools_opened(uint64_t);
+            int myphp_cef_set_audio_muted(uint64_t, int);
+            int myphp_cef_is_audio_muted(uint64_t);
+            int myphp_cef_print(uint64_t);
             void myphp_cef_close(uint64_t);
             int myphp_cef_closed(uint64_t);
             int myphp_cef_release_page(uint64_t);

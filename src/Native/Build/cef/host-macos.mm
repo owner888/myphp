@@ -1694,6 +1694,33 @@ int myphp_cef_is_devtools_opened(uint64_t id) {
     release(host);
     return opened;
 }
+int myphp_cef_set_audio_muted(uint64_t id, int muted) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    NativeCall call;
+    auto* host = page->browser->get_host(page->browser);
+    host->set_audio_muted(host, muted ? 1 : 0);
+    release(host);
+    return 1;
+}
+int myphp_cef_is_audio_muted(uint64_t id) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    NativeCall call;
+    auto* host = page->browser->get_host(page->browser);
+    int muted = host->is_audio_muted(host) != 0 ? 1 : 0;
+    release(host);
+    return muted;
+}
+int myphp_cef_print(uint64_t id) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    NativeCall call;
+    auto* host = page->browser->get_host(page->browser);
+    host->print(host);
+    release(host);
+    return 1;
+}
 int myphp_cef_download_decide(uint64_t pageId, uint32_t id, const char* path) {
     auto page = findPage(pageId);
     if (!page || page->closing || page->closed) return 0;

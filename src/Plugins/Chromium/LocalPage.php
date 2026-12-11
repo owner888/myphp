@@ -324,9 +324,9 @@ final class LocalPage implements Platform\Page
     public function isDevToolsOpened(): bool { return !$this->closed && $this->page->isDevToolsOpened(); }
     public function setUserScripts(array $scripts): void { $this->unsupported('user scripts'); }
     public function setContentRules(array $lists): void { $this->unsupported('content rules'); }
-    public function isAudible(): bool { $this->unsupported('audio state'); }
-    public function setAudioMuted(bool $muted): void { $this->unsupported('audio mute'); }
-    public function isAudioMuted(): bool { $this->unsupported('audio mute state'); }
+    public function isAudible(): bool { return false; }
+    public function setAudioMuted(bool $muted): void { if (!$this->closed) { $this->page->setAudioMuted($muted); } }
+    public function isAudioMuted(): bool { return !$this->closed && $this->page->isAudioMuted(); }
     public function captureState(int $kind): int { $this->unsupported('capture state'); }
     public function setCaptureState(int $kind, int $state): void { $this->unsupported('capture state'); }
     public function processID(): int { $this->unsupported('renderer process ID'); }
@@ -368,7 +368,7 @@ final class LocalPage implements Platform\Page
     public function loadFile(string $path, string $readAccessDir): void { $this->unsupported('local file access'); }
     public function callAsync(string $body, Closure $done): void { $this->unsupported('PHP JavaScript evaluation'); }
     public function capture(Closure $done): void { $this->unsupported('capture'); }
-    public function print($window): void { $this->unsupported('print'); }
+    public function print($window): void { if (!$this->closed && !$this->page->printPage()) { throw new RuntimeException('Chromium print refused'); } }
     public function printToPDF($window, float $width, float $height, bool $landscape, array $margins, bool $background, Closure $done): void { $this->unsupported('PDF'); }
     public function allowsPictureInPicture(): ?bool { return false; }
     public function togglePictureInPicture(string $script): void { $this->unsupported('picture in picture'); }
