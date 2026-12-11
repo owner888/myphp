@@ -110,6 +110,7 @@ final class Runtime
             int myphp_cef_set_audio_muted(uint64_t, int);
             int myphp_cef_is_audio_muted(uint64_t);
             int myphp_cef_print(uint64_t);
+            int myphp_cef_set_content_blocker(int, const char*, const char*);
             void myphp_cef_close(uint64_t);
             int myphp_cef_closed(uint64_t);
             int myphp_cef_release_page(uint64_t);
@@ -321,6 +322,14 @@ final class Runtime
     {
         if ($this->profile === null || !$this->ready()) { throw new RuntimeException('No persistent Chromium profile is running'); }
         $this->profile->ackNamedResetResult($token);
+    }
+    /** Updates the native CEF IO-thread domain content blocker (no-op when runtime is not active).
+     * @param list<string> $blockedDomains @param list<string> $allowedDomains */
+    public static function configureContentBlocker(bool $enabled, array $blockedDomains, array $allowedDomains): void
+    {
+        $rt = self::$active;
+        if ($rt === null || $rt->stopped) { return; }
+        $rt->ffi->myphp_cef_set_content_blocker($enabled ? 1 : 0, implode("\n", $blockedDomains), implode("\n", $allowedDomains));
     }
 
     private function assertProfileTeardown(): void

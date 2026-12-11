@@ -15,6 +15,7 @@
 #include <string_view>
 #include <type_traits>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include "include/cef_application_mac.h"
 #include "include/capi/cef_app_capi.h"
@@ -220,6 +221,39 @@ bool allowedDocument(const std::string& url) {
 }
 bool allowedResource(const std::string& url) {
     return url == "about:blank" || url.rfind("data:", 0) == 0 || (remoteEnabled && (httpURL(url) || url.rfind("blob:", 0) == 0));
+}
+std::mutex blockerMutex;
+std::atomic<bool> blockerEnabled{false};
+std::unordered_set<std::string> blockedDomains;
+std::unordered_set<std::string> allowedDomains;
+std::string urlHostLower(const std::string& url) {
+    auto pos = url.find("://");
+    if (pos == std::string::npos) return {};
+    size_t start = pos + 3;
+    size_t end = url.find_first_of(":/?#", start);
+    std::string h = end == std::string::npos ? url.substr(start) : url.substr(start, end - start);
+    for (char& c : h) { if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a'); }
+    return h;
+}
+bool hostMatchesSet(const std::string& host, const std::unordered_set<std::string>& set) {
+    if (host.empty() || set.empty()) return false;
+    if (set.count(host)) return true;
+    size_t dot = host.find('.');
+    while (dot != std::string::npos) {
+        if (set.count(host.substr(dot + 1))) return true;
+        dot = host.find('.', dot + 1);
+    }
+    return false;
+}
+bool blockedByContentBlocker(const std::string& reqUrl, const std::string& pageUrl) {
+    if (!blockerEnabled.load(std::memory_order_relaxed)) return false;
+    const std::string reqHost = urlHostLower(reqUrl);
+    if (reqHost.empty()) return false;
+    const std::string pageHost = urlHostLower(pageUrl);
+    std::lock_guard lock(blockerMutex);
+    if (!pageHost.empty() && hostMatchesSet(pageHost, allowedDomains)) return false;
+    if (hostMatchesSet(reqHost, allowedDomains)) return false;
+    return hostMatchesSet(reqHost, blockedDomains);
 }
 std::string requestURL(cef_request_t* request) {
     if (!request) return {};
@@ -732,10 +766,21 @@ cef_request_handler_t* requestHandler(cef_client_t* client) {
         return 1; // app owns tab creation; source browser never follows it
     };
     handler->get_resource_request_handler = [](cef_request_handler_t* self, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request,
-        int, int isDownload, const cef_string_t*, int* disableDefault) -> cef_resource_request_handler_t* {
+        int isNavigation, int isDownload, const cef_string_t*, int* disableDefault) -> cef_resource_request_handler_t* {
         const std::string url = requestURL(request);
         const auto& page = Ref<cef_request_handler_t>::fromApi(self)->page;
-        if (!allowedResource(url) || (isDownload && (!remoteEnabled || !page->downloadRequests.load() || !httpURL(url)))) { *disableDefault = 1; }
+        if (!allowedResource(url) || (isDownload && (!remoteEnabled || !page->downloadRequests.load() || !httpURL(url)))) {
+            *disableDefault = 1;
+        } else if (!isNavigation && httpURL(url)) {
+            std::string pageUrl;
+            if (auto* mainFrame = source ? source->get_main_frame(source) : nullptr) {
+                cef_string_userfree_t u = mainFrame->get_url(mainFrame);
+                pageUrl = utf8(u);
+                if (u) cef_string_userfree_utf16_free(u);
+                release(mainFrame);
+            }
+            if (blockedByContentBlocker(url, pageUrl)) { *disableDefault = 1; }
+        }
         release(request); release(frame); release(source);
         return nullptr;
     };
@@ -1719,6 +1764,31 @@ int myphp_cef_print(uint64_t id) {
     auto* host = page->browser->get_host(page->browser);
     host->print(host);
     release(host);
+    return 1;
+}
+int myphp_cef_set_content_blocker(int enabled, const char* blocked, const char* allowed) {
+    auto parseLines = [](const char* raw) {
+        std::unordered_set<std::string> out;
+        if (!raw) return out;
+        const char* p = raw;
+        while (*p) {
+            const char* nl = std::strchr(p, '\n');
+            std::string s = nl ? std::string(p, static_cast<size_t>(nl - p)) : std::string(p);
+            for (char& c : s) { if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a'); }
+            if (!s.empty() && s.size() <= 253) out.insert(std::move(s));
+            if (!nl) break;
+            p = nl + 1;
+        }
+        return out;
+    };
+    auto bSet = parseLines(blocked);
+    auto aSet = parseLines(allowed);
+    {
+        std::lock_guard lock(blockerMutex);
+        blockedDomains = std::move(bSet);
+        allowedDomains = std::move(aSet);
+        blockerEnabled.store(enabled != 0, std::memory_order_release);
+    }
     return 1;
 }
 int myphp_cef_download_decide(uint64_t pageId, uint32_t id, const char* path) {
