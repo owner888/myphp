@@ -124,6 +124,7 @@ final class Runtime
             int myphp_cef_filter_parse(const char*, size_t);
             int myphp_cef_filter_rule_count(void);
             const char* myphp_cef_filter_cosmetic_css(const char*);
+            int myphp_cef_media_control(uint64_t, int);
             void myphp_cef_close(uint64_t);
             int myphp_cef_closed(uint64_t);
             int myphp_cef_release_page(uint64_t);

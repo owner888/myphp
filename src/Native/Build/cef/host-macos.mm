@@ -2188,6 +2188,23 @@ const char* myphp_cef_filter_cosmetic_css(const char* host) {
     cssOut += " {\n  display: none !important;\n}";
     return cssOut.c_str();
 }
+int myphp_cef_media_control(uint64_t id, int action) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    const char* script = action == 0
+        ? "(function(){var m=Array.from(document.querySelectorAll('video,audio')).find(e=>!e.paused)||document.querySelector('video,audio');"
+          "if(m){if(m.paused)m.play().catch(()=>{});else m.pause();}})();"
+        : (action > 0
+            ? "(function(){var b=document.querySelector('.ytp-next-button,[data-testid=\"control-button-skip-forward\"],[aria-label*=\"Next\" i]');if(b)b.click();})();"
+            : "(function(){var b=document.querySelector('.ytp-prev-button,[data-testid=\"control-button-skip-back\"],[aria-label*=\"Previous\" i]');if(b)b.click();})();");
+    NativeCall call;
+    auto* frame = page->browser->get_main_frame(page->browser);
+    if (!frame) return 0;
+    String code(script), origin("about:blank");
+    frame->execute_java_script(frame, &code.value, &origin.value, 0);
+    release(frame);
+    return 1;
+}
 int myphp_cef_download_decide(uint64_t pageId, uint32_t id, const char* path) {
     auto page = findPage(pageId);
     if (!page || page->closing || page->closed) return 0;

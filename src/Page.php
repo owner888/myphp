@@ -732,6 +732,12 @@ final class Page
         return !$this->destroyed && $this->web instanceof Plugins\Chromium\LocalPage && $this->web->setZapMode($enabled);
     }
 
+    /** Controls HTML5 media playback on the page: 0 = play/pause, 1 = next, -1 = previous. */
+    public function mediaControl(int $action): bool
+    {
+        return !$this->destroyed && $this->web instanceof Plugins\Chromium\LocalPage && $this->web->mediaControl($action);
+    }
+
     /**
      * The page as a PDF document, laid out for printing (its print style
      * sheets apply) on pages of the size $opts gives:
