@@ -1152,3 +1152,11 @@ function UpdateCapsule(
         $automaticUpdates !== D\UpdateCapsule::UNBOUND,
     );
 }
+
+/**
+ * Floating Toast notification pill (SF symbol badge + title + optional subtitle).
+ */
+function Toast(string $title, ?string $systemImage = null, ?string $subtitle = null): D\View
+{
+    return \MyPHP\UI\ToastView::render($systemImage ?? 'info.circle', $title, $subtitle);
+}
