@@ -83,6 +83,7 @@ Generated for MyPHP 1.215.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function setTitleBarHidden(bool $on): void;` — Hides the title bar's look and title, the window moved by its background, or shows them again (IINA's hideTitleBar of a plugin's standalone window).
 - `public function setVibrancy(string $material): void;`
 - `public function setVisibleOnAllWorkspaces(bool $on): void;`
+- `public function setWindowButtonAlpha(float $alpha): void;` — How opaque the window buttons (traffic lights) are, 0...1, as an app fades them with its own chrome (Arc's Library).
 - `public function setWindowButtonVisibility(bool $visible): void;` — Shows or hides the traffic lights (Electron's setWindowButtonVisibility): a player hides them with its controls.
 - `public function show(): void;`
 - `public function showInactive(): void;` — Shows the window without giving it the keyboard.

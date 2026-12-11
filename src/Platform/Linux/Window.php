@@ -1899,6 +1899,7 @@ final class Window implements Platform\Window
     }
 
     public function setMaximizable(bool $on): void {}
+    public function setWindowButtonAlpha(float $alpha): void {} // the system or GTK header bar draws them
 
     public function isMaximizable(): bool
     {

@@ -1434,6 +1434,13 @@ final class Window implements Platform\Window, Platform\NativeTips
 
     /** Whether the zoom button can maximize the window. */
     public function setMaximizable(bool $on): void { ObjC::msg('v:b', ObjC::msg('p:l', $this->ns, 'standardWindowButton:', 2), 'setEnabled:', $on); }
+    public function setWindowButtonAlpha(float $alpha): void
+    {
+        for ($i = 0; $i < 3; $i++) {
+            $button = ObjC::msg('p:l', $this->ns, 'standardWindowButton:', $i);
+            if ($button !== null) { ObjC::msg('v:d', $button, 'setAlphaValue:', $alpha); }
+        }
+    }
 
     public function isMaximizable(): bool { return ObjC::msg('b:', ObjC::msg('p:l', $this->ns, 'standardWindowButton:', 2), 'isEnabled'); }
 

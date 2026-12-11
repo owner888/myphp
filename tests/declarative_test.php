@@ -1216,6 +1216,15 @@ $wheelUI = new Headless(fn() => NavigationSplitView(
 $wheelUI->frame(2);
 $wheelUI->wheel(80, 120, -30, 0);
 same([[30.0, 0.0]], $wheelLog->getArrayCopy(), 'sidebar onScrollWheel receives horizontal wheel delta');
+// opacity and allowsHitTesting fade or silence the sidebar's source list, as SwiftUI's List: it keeps its rows where they were.
+$plainSel = 'a';
+$plainUI = new Headless(fn() => NavigationSplitView(ListView(selection: $plainSel)(Text('Row A')->tag('a'), Text('Row B')->tag('b')), Text('Detail')), 640, 400);
+$plainUI->frame(2);
+$fadeUI = new Headless(fn() => NavigationSplitView(ListView(selection: $plainSel)(Text('Row A')->tag('a'), Text('Row B')->tag('b'))->opacity(0.5)->allowsHitTesting(false), Text('Detail')), 640, 400);
+$fadeUI->frame(2);
+same($plainUI->rect($plainUI->byText('Row A')), $fadeUI->rect($fadeUI->byText('Row A')), 'a faded, non-hit-testing sidebar stays the native source list');
+$fadeUI->click(...$fadeUI->middle($fadeUI->byText('Row B'))); $fadeUI->frame(2);
+same('a', $plainSel, 'a sidebar that does not allow hit testing chooses nothing');
 
 // macOS ScrollState elastic rubber-band overscroll & release bounce-back.
 $el = new \MyPHP\UI\ScrollState();

@@ -112,9 +112,14 @@ final class NavigationSplitView extends View
                   self::sidebarInsets($c, $env, $insets, 0);
                   $list = $c->sidebar($chosen, function () use ($c, $env, $sidebarContent): void { self::items($c, $env, $sidebarContent); }, $width)->grow(1);
                   $list->color = null;
-                  $slideX = 0.0;
-                  foreach ($this->sidebar->mods as [$mName, $mArgs]) { if ($mName === 'offset') { $slideX += (float)($mArgs[0] ?? 0.0); } }
+                  $slideX = 0.0; $fade = 1.0;
+                  foreach ($this->sidebar->mods as [$mName, $mArgs]) {
+                      if ($mName === 'offset') { $slideX += (float)($mArgs[0] ?? 0.0); }
+                      if ($mName === 'opacity') { $fade *= (float)($mArgs[0] ?? 1.0); }
+                  }
                   if (abs($slideX) > 0.05) { $list->left($slideX); }
+                  if ($fade < 1.0) { $list->opacity(max(0.0, $fade)); }
+                  foreach ($this->sidebar->events as $ev) { if ($ev[0] === 'hit') { $list->ignoreInput(!$ev[1]); } }
                   if ($safeBottom > 0 || $safeLeft > 0) {
                       $list->padding($t->space(2.5), $t->space(2.5), $t->space(2.5) + $safeBottom, $t->space(2.5) + $safeLeft);
                   }
@@ -254,8 +259,9 @@ final class NavigationSplitView extends View
      */
     private function asList(?array &$flat = null): bool
     {
-        $nonWheelEvents = array_filter($this->sidebar->events, static fn(array $e): bool => $e[0] !== 'scrollWheel');
-        $nonOffsetMods = array_filter($this->sidebar->mods, static fn(array $m): bool => $m[0] !== 'offset');
+        // offset, opacity and allowsHitTesting move, fade or silence the source list as they would SwiftUI's List: no reason to draw it as another list
+        $nonWheelEvents = array_filter($this->sidebar->events, static fn(array $e): bool => $e[0] !== 'scrollWheel' && $e[0] !== 'hit');
+        $nonOffsetMods = array_filter($this->sidebar->mods, static fn(array $m): bool => $m[0] !== 'offset' && $m[0] !== 'opacity');
         if ($this->sidebar->items !== null || $nonWheelEvents !== [] || $nonOffsetMods !== []) { $flat = []; return true; }
         $flat = ListView::flat($this->sidebar->content());
         return array_any($flat, static fn(View $v): bool => !$v instanceof Section && !$v instanceof Divider && !$v instanceof Button && !$v instanceof TextField && !$v instanceof Stack && (!($v instanceof Label || $v instanceof Text) || !$v->hasTag));

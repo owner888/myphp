@@ -924,6 +924,7 @@ final class Window implements Platform\Window
     public function setMinimizable(bool $on): void {}
     public function isMinimizable(): bool { return false; }
     public function setMaximizable(bool $on): void {}
+    public function setWindowButtonAlpha(float $alpha): void {} // no window buttons on iOS
     public function isMaximizable(): bool { return false; }
     public function setClosable(bool $on): void {}
     public function isClosable(): bool { return false; }

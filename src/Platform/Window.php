@@ -193,6 +193,9 @@ interface Window
 
     public function setMaximizable(bool $on): void;
 
+    /** How opaque the window's own close, minimize and zoom buttons are, 0...1: AppKit's standardWindowButton alphaValue. Where the system draws no such buttons over the content, nothing. */
+    public function setWindowButtonAlpha(float $alpha): void;
+
     public function isMaximizable(): bool;
 
     public function setClosable(bool $on): void;

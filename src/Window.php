@@ -853,6 +853,8 @@ final class Window
     public function isMinimizable(): bool { return $this->native->isMinimizable(); }
     /** Whether the zoom button can maximize the window. */
     public function setMaximizable(bool $on): void { $this->native->setMaximizable($on); }
+    /** How opaque the window buttons (traffic lights) are, 0...1, as an app fades them with its own chrome (Arc's Library). */
+    public function setWindowButtonAlpha(float $alpha): void { $this->native->setWindowButtonAlpha(max(0.0, min(1.0, $alpha))); }
     public function isMaximizable(): bool { return $this->native->isMaximizable(); }
     public function setClosable(bool $on): void { $this->native->setClosable($on); }
     public function isClosable(): bool { return $this->native->isClosable(); }

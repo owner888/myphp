@@ -1473,6 +1473,7 @@ final class Window implements Platform\Window
         return ($this->style() & self::WS_MINIMIZEBOX) !== 0;
     }
 
+    public function setWindowButtonAlpha(float $alpha): void {} // the system draws the caption buttons
     public function setMaximizable(bool $on): void
     {
         $this->setStyleBits(self::GWL_STYLE, self::WS_MAXIMIZEBOX, $on);
