@@ -1156,9 +1156,9 @@ function UpdateCapsule(
 /**
  * Floating Toast notification pill (SF symbol badge + title + optional subtitle).
  */
-function Toast(string $title, ?string $systemImage = null, ?string $subtitle = null): D\View
+function Toast(string $title, ?string $systemImage = null, ?string $subtitle = null): D\Toast
 {
-    return \MyPHP\UI\ToastView::render($systemImage ?? 'info.circle', $title, $subtitle);
+    return new D\Toast($title, $systemImage, $subtitle);
 }
 
 /**
@@ -1189,6 +1189,6 @@ function CanvasBoard(
     int $liveColor = 0x2563eb,
     float $liveWidth = 3.0,
     bool $showGrid = true,
-): D\View {
-    return \MyPHP\UI\CanvasBoardView::render($strokes, $shapes, $liveStroke, $liveShape, $liveColor, $liveWidth, $showGrid);
+): D\CanvasBoard {
+    return new D\CanvasBoard($strokes, $shapes, $liveStroke, $liveShape, $liveColor, $liveWidth, $showGrid);
 }

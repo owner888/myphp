@@ -1,30 +1,45 @@
 <?php
 declare(strict_types=1);
 
-namespace MyPHP\UI;
+namespace MyPHP\UI\Declarative;
 
 use CGSize;
 use Color;
 use GraphicsContext;
-use MyPHP\UI\Declarative\View;
+use MyPHP\UI\{Context, Node, Path};
 
-/** Reusable GPU-drawn vector canvas board (dot grid, freehand strokes, arrows, rounded boxes) for any MyPHP app. */
-final class CanvasBoardView
+/**
+ * GPU-drawn vector canvas board (dot grid, freehand strokes, arrows, and rounded boxes).
+ */
+final class CanvasBoard extends View
 {
     /** @param list<array{points:list<array{0:float,1:float}>,color:int,width:float}> $strokes
      * @param list<array{kind:string,color:int,x1:float,y1:float,x2:float,y2:float}> $shapes
      * @param list<array{0:float,1:float}> $liveStroke
      * @param ?array{kind:string,color:int,x1:float,y1:float,x2:float,y2:float} $liveShape */
-    public static function render(
-        array $strokes = [],
-        array $shapes = [],
-        array $liveStroke = [],
-        ?array $liveShape = null,
-        int $liveColor = 0x2563eb,
-        float $liveWidth = 3.0,
-        bool $showGrid = true,
-    ): View {
-        return Canvas(static function (GraphicsContext $g, CGSize $sz) use ($strokes, $shapes, $liveStroke, $liveShape, $liveColor, $liveWidth, $showGrid): void {
+    public function __construct(
+        public readonly array $strokes = [],
+        public readonly array $shapes = [],
+        public readonly array $liveStroke = [],
+        public readonly ?array $liveShape = null,
+        public readonly int $liveColor = 0x2563eb,
+        public readonly float $liveWidth = 3.0,
+        private bool $grid = true,
+    ) {}
+
+    public function showGrid(bool $visible = true): static
+    {
+        $this->grid = $visible;
+        return $this;
+    }
+
+    protected function build(Context $c, Env $env): ?Node
+    {
+        $strokes = $this->strokes; $shapes = $this->shapes;
+        $liveStroke = $this->liveStroke; $liveShape = $this->liveShape;
+        $liveColor = $this->liveColor; $liveWidth = $this->liveWidth;
+        $showGrid = $this->grid;
+        $view = \Canvas(static function (GraphicsContext $g, CGSize $sz) use ($strokes, $shapes, $liveStroke, $liveShape, $liveColor, $liveWidth, $showGrid): void {
             if ($showGrid) {
                 $grid = new Path();
                 for ($y = 20.0; $y < $sz->height; $y += 24.0) {
@@ -64,5 +79,6 @@ final class CanvasBoardView
             foreach ($strokes as $st) { $drawStroke($st['points'], $st['color'], $st['width']); }
             if (count($liveStroke) >= 2) { $drawStroke($liveStroke, $liveColor, $liveWidth); }
         })->frame(maxWidth: INF, maxHeight: INF);
+        return $view->render($c, $env);
     }
 }
