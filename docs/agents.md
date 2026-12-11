@@ -177,7 +177,26 @@ OpenSSH runs in Session 0) before `scp`-ing the PNG back for visual inspection.
 
 ---
 
-## 4. Feeding Full Documentation to LLMs (`llms.txt`)
+## 4. `MyPHP\Data` Performance Rule (Push Queries to SQLite)
+
+For growing collections (browsing history, archives, logs, messages, catalogs), **never** fetch the entire table into a PHP array and filter/sort with `foreach` or `usort`. Always declare `#[Index([...])]` on the `#[Model]` class and push filtering, sorting, and limits into SQLite's native C engine via `FetchDescriptor`:
+
+```php
+#[Model, Unique(['entryId']), Index(['profileId', 'lastVisited'])]
+final class HistoryRecord { use PersistentModel; /* ... */ }
+
+$rows = $context->fetch(new FetchDescriptor(
+    HistoryRecord::class,
+    predicate: fn(HistoryRecord $r) => $r->profileId === $pid
+        && str_contains(strtolower($r->title), $term),
+    sortBy: [new SortDescriptor('lastVisited', SortOrder::reverse)],
+    fetchLimit: 100,
+));
+```
+
+---
+
+## 5. Feeding Full Documentation to LLMs (`llms.txt`)
 
 If you use an AI IDE or agent that supports documentation indexing (such as
 Cursor `@Docs` or custom RAG), point it to:
