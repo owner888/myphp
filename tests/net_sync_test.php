@@ -17,5 +17,6 @@ if (!is_dir("$pig/packages/async/src")) {
     echo "  skipped: no pig checkout beside this one to compare src/Net with\n";
     return;
 }
+$lines = []; // exec() appends: tests/run.php runs every test in one process, so another's $lines would show here
 exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$root/scripts/sync-net.php") . ' --check 2>&1', $lines, $code);
 same(0, $code, "src/Net is what pig has (php scripts/sync-net.php copies it again):\n" . implode("\n", $lines));
