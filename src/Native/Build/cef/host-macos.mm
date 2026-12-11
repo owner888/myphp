@@ -48,7 +48,7 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
 enum PermissionBits { Camera = 1, Microphone = 2, Geolocation = 4, Notifications = 8 };
 enum PermissionDecision { DenyPermission = 0, AllowPermission = 1, DismissPermission = 2 };
@@ -142,6 +142,14 @@ struct PageState {
         if (overflow) return;
         if (events.size() >= maxPending) { overflow = true; return; }
         events.push_back(std::move(event));
+    }
+    void postStatus(std::string text) {
+        for (auto& queued : events) {
+            if (queued.kind == StatusMessage) {
+                queued.text = std::move(text); eventsPending = true; return;
+            }
+        }
+        post({StatusMessage, 0, 0, {}, std::move(text)});
     }
     void postDownload(Event event) {
         // One queued progress snapshot per download, including its terminal
@@ -648,6 +656,12 @@ cef_display_handler_t* displayHandler(cef_client_t* client) {
     handler->on_address_change = [](cef_display_handler_t* self, cef_browser_t* source, cef_frame_t* frame, const cef_string_t* url) {
         if (frame->is_main(frame)) Ref<cef_display_handler_t>::fromApi(self)->page->post({Address, 0, 0, utf8(url), {}});
         release(frame);
+        release(source);
+    };
+    handler->on_status_message = [](cef_display_handler_t* self, cef_browser_t* source, const cef_string_t* value) {
+        auto s = utf8(value);
+        if (s.size() > 1024) s.resize(1024);
+        Ref<cef_display_handler_t>::fromApi(self)->page->postStatus(std::move(s));
         release(source);
     };
     handler->on_favicon_urlchange = [](cef_display_handler_t* self, cef_browser_t* source, cef_string_list_t list) {

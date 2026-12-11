@@ -56,7 +56,7 @@ use RuntimeException;
  */
 final class Page
 {
-    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'faviconChanged', 'newTabRequested', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'downloadProgress', 'themeColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message'];
+    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'faviconChanged', 'newTabRequested', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'downloadProgress', 'themeColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message', 'statusMessage'];
     /** How many events wait for a page that never gets ready, as an image. */
     private const MAX_HELD = 1024;
     /** The forms Page::eval tries, an expression first: one that does not compile is no expression (the reference implementation's evalExpr, evalBody). */
@@ -1147,6 +1147,9 @@ final class Page
             $this->emit('didFailLoad', new LoadError($url, $code, $desc));
         };
         $w->onGone = fn(string $reason) => $this->emit('renderProcessGone', $reason);
+        if ($w instanceof Plugins\Chromium\LocalPage) {
+            $w->onStatusMessage = fn(string $text) => $this->emit('statusMessage', $text);
+        }
         $w->onTitle = function (string $title): void {
             if ($title === '') {
                 return;

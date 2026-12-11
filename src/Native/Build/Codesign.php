@@ -16,12 +16,19 @@ use RuntimeException;
  */
 final class Codesign
 {
+    private static function needsNotarizationFlags(string $identity): bool
+    {
+        return str_contains($identity, 'Developer ID');
+    }
+
     /** The codesign arguments that sign $path. @return list<string> */
     public static function args(string $path, string $identity, string $entitlements, bool $production): array
     {
         $args = ['--force', '--deep', '--sign', $identity];
-        if ($production && $identity !== '-') {
+        if ($production && self::needsNotarizationFlags($identity)) {
             array_push($args, '--options', 'runtime', '--timestamp');
+        } elseif ($identity !== '-') {
+            $args[] = '--timestamp=none';
         }
         if ($entitlements !== '') {
             array_push($args, '--entitlements', $entitlements);
@@ -41,8 +48,10 @@ final class Codesign
     public static function nestedArgs(string $identity, string $entitlements, bool $production): array
     {
         $args = ['--force', '--sign', $identity];
-        if ($production && $identity !== '-') {
+        if ($production && self::needsNotarizationFlags($identity)) {
             array_push($args, '--options', 'runtime', '--timestamp');
+        } elseif ($identity !== '-') {
+            $args[] = '--timestamp=none';
         }
         if ($entitlements !== '') {
             array_push($args, '--entitlements', $entitlements);
