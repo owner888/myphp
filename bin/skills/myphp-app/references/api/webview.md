@@ -1,6 +1,6 @@
 # webview
 
-Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 1.215.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## Global functions (`src/UI/Declarative/declarations.php`)
 - `function WebView(MyPHP\WebView $page): D\Representable;`
@@ -102,14 +102,20 @@ Cross-platform window creation options;  Window::flyout() takes FlyoutOptions.
 
 ## `MyPHP\Page` (`src/Page.php:57`)
 The web page a window shows: what it loads, the scripts it runs, its developer tools and its events; Window::page() returns it, null for a window showing native UI.
+- `public function applyStyle(string $styleId, string $css): void;` — Upserts or removes an isolated CSS stylesheet by ID in the main frame (zero native bridge).
 - `public function canGoBack(): bool;`
 - `public function canGoForward(): bool;`
 - `public function cancelDownload(int $id): bool;` — Chromium native download control by DownloadProgress::$id.
 - `public function capture(): string;` — A PNG of the page as it shows.
 - `public function captureState(CaptureKind $kind): CaptureState;`
+- `public function captureToFile(string $path): bool;` — Captures the live page surface to a PNG file at $path (Chromium).
+- `public function clearCookies(string $url = ''): bool;` — Clears cookies for a single URL/origin or the entire RequestContext when $url is empty (Chromium).
 - `public function clearSiteData(string $url, Closure $completion): void;`
 - `public function closeDevTools(): void;`
+- `public function cookiesSnapshot(): array;` — Returns the latest visited cookies snapshot for this page (Chromium).
+- `public function deleteCookie(string $url, string $name): bool;` — Deletes a single named cookie for $url in this page's RequestContext (Chromium).
 - `public function eval(string $code): mixed;`
+- `public function fetchCookies(string $url): bool;` — Starts an async cookie snapshot for $url in this page's RequestContext (Chromium).
 - `public function findInPage(string $text, FindOptions $opts = new FindOptions): FindResult;`
 - `public function findInPageAsync(string $text, Closure $completion, FindOptions $opts = new FindOptions): void;`
 - `public function goBack(): void;`
@@ -123,6 +129,7 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function loadFile(string $path, string $readAccess = ''): void;`
 - `public function loadHTML(string $html, string $baseURL = ''): void;` — Loads $html, whose relative URLs resolve against $baseURL; the page is at $baseURL, or about:blank. Reloading it, by reload() or from the page, loads $html again.
 - `public function loadURL(string $url): void;`
+- `public function mediaControl(int $action): bool;` — Controls HTML5 media playback on the page: 0 = play/pause, 1 = next, -1 = previous.
 - `public function on(string $event, Closure $fn): Closure;` — Calls $fn on $event, one of EVENTS (see the class). Returns a function that removes it.
 - `public function openDevTools(): void;` — Opens the web inspector, docked in the window; nothing unless PageOptions::$devTools turns it on.
 - `public function pauseDownload(int $id): bool;`
@@ -144,6 +151,7 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function setPermissionHandler(?Closure $fn): void;`
 - `public function setUserAgent(string $ua): void;` — Overrides the user agent; '' restores WebKit's.
 - `public function setWindowOpenHandler(?Closure $fn): void;`
+- `public function setZapMode(bool $enabled): bool;` — Enables or disables interactive Boost Zap element picker on the page (zero native bridge).
 - `public function setZoomFactor(float $f): void;` — Zooms the page; 1 is its own size. The title bar's room follows, in the page's pixels.
 - `public function sitePermissions(string $confirmedURL): array;` — Chromium's current-origin resolved site policy in the owning context.
 - `public function stop(): void;` — Stops loading.

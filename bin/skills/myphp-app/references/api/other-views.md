@@ -1,6 +1,6 @@
 # other-views
 
-Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 1.215.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## Global functions (`src/UI/Declarative/declarations.php`)
 - `function Accordion(mixed &$selection = D\Accordion::UNBOUND, bool $exclusive = true): D\Accordion;` — An accordion of DisclosureGroups in a bordered box, optionally keeping only one open at a time ($exclusive).
@@ -8,6 +8,7 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `function AsyncImage(?string $url, float $scale = 1.0, ?Closure $content = null, ?Closure $placeholder = null): D\AsyncImage;` — A picture loaded from $url over HTTP(S) in a fiber and cached in memory: AsyncImage('https://…').
 - `function Avatar(string $name, ?UIImage $image = null): D\Control;` — A circle of a person's $image, or their initials on a color of their name: Avatar('Ada Lovelace').
 - `function Canvas(Closure $renderer): D\Canvas;` — What $renderer draws in a GraphicsContext of the size it is given, as SwiftUI's Canvas; it takes the room.
+- `function CanvasBoard( array $strokes = [], array $shapes = [], array $liveStroke = [], ?array $liveShape = null, int $liveColor = 0x2563eb, float $liveWidth = 3.0, bool $showGrid = true, ): D\CanvasBoard;` — GPU-drawn vector canvas board (dot grid, freehand strokes, arrows, and rounded boxes).
 - `function Capsule(): D\Shape;`
 - `function Circle(): D\Shape;`
 - `function CodeEditor(MyPHP\UI\Editor\State $state): D\Representable;` — MyPHP's code editor of $state (MyPHP\UI\Editor\State): its buffer edited, highlighted, completed and diagnosed as $state says; it takes the room.
@@ -31,6 +32,7 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `function MagnifyGesture(float $minimumScaleDelta = 0.01): D\MagnifyGesture;` — A pinch-to-zoom magnification gesture, as SwiftUI's MagnifyGesture.
 - `function Markdown(string $text, ?MyPHP\UI\Markdown\Options $options = null, bool $streaming = false): D\Representable;`
 - `function MoveKeyframe(float $to): D\Keyframe;` — To $to at once.
+- `function NoiseTexture(string $kind = 'grain', float $opacity = 1.0): D\View;` — Tiled periodic noise texture surface (grain, sand, denim, tweed), FFI-accelerated when available.
 - `function OutlineGroup(iterable $data, string|Closure $children = 'children', string|Closure|null $id = null): D\OutlineGroup;` — OutlineGroup, as SwiftUI's: recursively renders tree data with DisclosureGroups. @param iterable<mixed> $data
 - `function PhotosPicker(string $title, mixed &$selection, ?int $maxSelectionCount = null, array $matching = ['jpg', 'jpeg', 'png', 'heic', 'webp'], ?string $systemImage = 'photo.on.rectangle', ?D\View $label = null): D\PhotosPicker;` — A button that opens the system photo picker and stores the chosen path(s) in $selection: PhotosPicker('Select Photo', selection: $this->photo).
 - `function RadialGradient(array $colors = [], UnitPoint $center = UnitPoint::center, float $startRadius = 0, float $endRadius = 0, array $stops = []): D\RadialGradientView;` — A radial gradient view: RadialGradient(colors: [Color::blue, Color::black], center: UnitPoint::center, startRadius: 0, endRadius: 200).
@@ -45,6 +47,7 @@ Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `function SpriteView(MyPHP\Plugins\Game\Game $scene, ?Closure $overlay = null): D\Representable;` — A game of the Game plugin, its scene, taking the room it is given, as SwiftUI's SpriteView(scene:).
 - `function TerminalView(MyPHP\Plugins\Terminal\Terminal $terminal): D\Representable;` — A terminal of the Terminal plugin, taking the room it is given.
 - `function TimelineView(bool $paused = false, array|Closure|null $explicit = null): D\TimelineView;`
+- `function Toast(string $title, ?string $systemImage = null, ?string $subtitle = null): D\Toast;` — Floating Toast notification pill (SF symbol badge + title + optional subtitle).
 - `function UpdateCapsule( string $version, string $status = 'available', float $progress = 0.0, ?Closure $onAction = null, mixed $tint = null, ?string $actionTitle = null, int $size = 0, ?string $store = null, mixed &$automaticUpdates = D\UpdateCapsule::UNBOUND, ): D\View;`
 - `function VideoPlayer(MyPHP\UI\MediaPlayerState $player, ?MyPHP\UI\MediaPlayerOptions $options = null): D\Representable;` — A film and its controls, taking the room it is given, as SwiftUI's VideoPlayer(player:).
 - `function ViewThatFits(?Axis $in = null): D\ViewThatFits;` — ViewThatFits, as SwiftUI's: renders the first candidate view that fits the available space.
@@ -65,6 +68,10 @@ AngularGradient, as SwiftUI's: fills its room with a conic gradient around $cent
 - `public function resizable(): static;`
 - `public function scaledToFill(): static;`
 - `public function scaledToFit(): static;`
+
+## `MyPHP\UI\Declarative\CanvasBoard` (`src/UI/Declarative/CanvasBoard.php:14`)
+GPU-drawn vector canvas board (dot grid, freehand strokes, arrows, and rounded boxes).
+- `public function showGrid(bool $visible = true): static;`
 
 ## `MyPHP\UI\Declarative\ControlGroup` (`src/UI/Declarative/ControlGroup.php:13`)
 ControlGroup, as SwiftUI's: groups related controls visually in a compact horizontal bar.

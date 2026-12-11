@@ -1,6 +1,6 @@
 # charts
 
-Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 1.215.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 Global aliases: `AxisMarks` = `MyPHP\UI\Declarative\AxisMarks`, `MarkDimension` = `MyPHP\UI\Declarative\MarkDimension`, `PlottableValue` = `MyPHP\UI\Declarative\PlottableValue`, `StrokeStyle` = `MyPHP\UI\Declarative\StrokeStyle`.
 

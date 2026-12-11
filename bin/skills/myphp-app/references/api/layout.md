@@ -1,6 +1,6 @@
 # layout
 
-Generated for MyPHP 1.214.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 1.215.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 Global aliases: `Animation` = `MyPHP\UI\Animation`, `AnyTransition` = `MyPHP\UI\Declarative\AnyTransition`, `GeometryProxy` = `MyPHP\UI\Declarative\GeometryProxy`, `GridItem` = `MyPHP\UI\Declarative\GridItem`.
 

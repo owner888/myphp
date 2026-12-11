@@ -88,7 +88,7 @@ foreach ([
     ['-', '', true, ['--force', '--sign', '-', '--preserve-metadata=entitlements']],
     ['Developer ID Application: X', '', true, ['--force', '--sign', 'Developer ID Application: X', '--options', 'runtime', '--timestamp', '--preserve-metadata=entitlements']],
     ['Developer ID Application: X', 'e.plist', true, ['--force', '--sign', 'Developer ID Application: X', '--options', 'runtime', '--timestamp', '--entitlements', 'e.plist']],
-    ['Apple Development: X', '', false, ['--force', '--sign', 'Apple Development: X', '--preserve-metadata=entitlements']],
+    ['Apple Development: X', '', false, ['--force', '--sign', 'Apple Development: X', '--timestamp=none', '--preserve-metadata=entitlements']],
 ] as [$id, $ent, $prod, $want]) {
     same($want, Codesign::nestedArgs($id, $ent, $prod), "nested code: $id $ent");
 }
