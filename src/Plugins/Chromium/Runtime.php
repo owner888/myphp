@@ -125,6 +125,7 @@ final class Runtime
             int myphp_cef_filter_rule_count(void);
             const char* myphp_cef_filter_cosmetic_css(const char*);
             int myphp_cef_media_control(uint64_t, int);
+            int myphp_cef_is_quit_key_held(void);
             void myphp_cef_close(uint64_t);
             int myphp_cef_closed(uint64_t);
             int myphp_cef_release_page(uint64_t);
@@ -351,6 +352,13 @@ final class Runtime
         $rt = self::$active;
         if ($rt === null || $rt->stopped) { return false; }
         return (bool)$rt->ffi->myphp_cef_set_default_browser();
+    }
+    /** Returns true while physical ⌘+Q is currently held down (macOS). */
+    public static function isQuitKeyHeld(): bool
+    {
+        $rt = self::$active;
+        if ($rt === null || $rt->stopped) { return false; }
+        return (bool)$rt->ffi->myphp_cef_is_quit_key_held();
     }
     public static function hasNativeFilter(): bool
     {

@@ -2205,6 +2205,12 @@ int myphp_cef_media_control(uint64_t id, int action) {
     release(frame);
     return 1;
 }
+int myphp_cef_is_quit_key_held(void) {
+    // kVK_ANSI_Q = 12; check physical Q key + Command modifier without needing Accessibility permission.
+    bool qDown = CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, 12);
+    bool cmdDown = (NSEvent.modifierFlags & NSEventModifierFlagCommand) != 0;
+    return (qDown && cmdDown) ? 1 : 0;
+}
 int myphp_cef_download_decide(uint64_t pageId, uint32_t id, const char* path) {
     auto page = findPage(pageId);
     if (!page || page->closing || page->closed) return 0;
