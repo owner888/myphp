@@ -196,7 +196,16 @@ $rows = $context->fetch(new FetchDescriptor(
 
 ---
 
-## 5. Feeding Full Documentation to LLMs (`llms.txt`)
+## 5. Built-in Reusable Plugins & Helpers
+
+Before hand-writing boilerplate in an app, reuse MyPHP's built-in framework modules (PSR-4 autoloaded):
+- **Declarative UI extras** (`docs/swiftui.md`): `Toast($title, systemImage:, subtitle:)`, `NoiseTexture($kind, opacity:)` (FFI-accelerated `grain`/`sand`/`denim`/`tweed`), `CanvasBoard(strokes:, shapes:, liveStroke:, liveShape:)->showGrid(bool)`.
+- **AI & MCP** (`MyPHP\Plugins\AI\ChatClient`, `MyPHP\Plugins\MCP\McpClient`, `MyPHP\Plugins\MCP\McpServer`): async Fiber-friendly OpenAI/Ollama SSE streaming chat client, JSON-RPC 2.0 MCP client, and loopback `127.0.0.1` + `0600` bearer-token MCP server.
+- **Shortcuts** (`MyPHP\Shortcuts\ShortcutRegistry`): menu accelerator normalization, conflict detection, and override resolution.
+
+---
+
+## 6. Feeding Full Documentation to LLMs (`llms.txt`)
 
 If you use an AI IDE or agent that supports documentation indexing (such as
 Cursor `@Docs` or custom RAG), point it to:

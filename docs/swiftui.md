@@ -234,7 +234,8 @@ myphp's own controls AppKit has and SwiftUI has not, SwiftUI-shaped:
 suggestions:)`, `Rating(title, value:)`, `RangeSlider(lower:, upper:,
 in:)`, `Breadcrumbs(path, selection:)`, `Avatar(name)`, `SearchField(text:)`,
 `NumberField(title, value:, in:)`, `DecimalField(title, value:, in:, step:)`,
-`EditableText(text:)`;
+`EditableText(text:)`, `Toast(title, systemImage:, subtitle:)`,
+`NoiseTexture(kind, opacity:)`, `CanvasBoard(strokes:, shapes:, liveStroke:, liveShape:)` (`->showGrid(bool)`);
 and the views of what the framework does: `VideoPlayer`, `WebView`,
 `TerminalView`, `CodeEditor`, `DiffView`, `Markdown`, `SpriteView`.
 
