@@ -115,6 +115,9 @@ final class Runtime
             int myphp_cef_capture_png(uint64_t, const char*);
             int myphp_cef_clear_cookies(uint64_t, const char*);
             int myphp_cef_delete_cookie(uint64_t, const char*, const char*);
+            int myphp_cef_fetch_cookies(uint64_t, const char*);
+            const char* myphp_cef_cookies_json(uint64_t);
+            int myphp_cef_set_zap_mode(uint64_t, int);
             int myphp_cef_set_default_browser(void);
             void myphp_cef_close(uint64_t);
             int myphp_cef_closed(uint64_t);

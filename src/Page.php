@@ -711,6 +711,27 @@ final class Page
         return !$this->destroyed && $this->web instanceof Plugins\Chromium\LocalPage && $this->web->deleteCookie($url, $name);
     }
 
+    /** Starts an async cookie snapshot for $url in this page's RequestContext (Chromium). */
+    public function fetchCookies(string $url): bool
+    {
+        return !$this->destroyed && $this->web instanceof Plugins\Chromium\LocalPage && $this->web->fetchCookies($url);
+    }
+
+    /** Returns the latest visited cookies snapshot for this page (Chromium).
+     * @return list<array{name:string,domain:string,path:string,secure:bool,httponly:bool}> */
+    public function cookiesSnapshot(): array
+    {
+        if ($this->destroyed || !$this->web instanceof Plugins\Chromium\LocalPage) { return []; }
+        $raw = json_decode($this->web->cookiesJson(), true);
+        return is_array($raw) ? array_values($raw) : [];
+    }
+
+    /** Enables or disables interactive Boost Zap element picker on the page (zero native bridge). */
+    public function setZapMode(bool $enabled): bool
+    {
+        return !$this->destroyed && $this->web instanceof Plugins\Chromium\LocalPage && $this->web->setZapMode($enabled);
+    }
+
     /**
      * The page as a PDF document, laid out for printing (its print style
      * sheets apply) on pages of the size $opts gives:

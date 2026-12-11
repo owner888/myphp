@@ -149,6 +149,9 @@ final class PageHandle
     public function capturePng(string $path): bool { return (bool)$this->ffi->myphp_cef_capture_png($this->activeId(), $path); }
     public function clearCookies(string $url = ''): bool { return (bool)$this->ffi->myphp_cef_clear_cookies($this->activeId(), $url); }
     public function deleteCookie(string $url, string $name): bool { return (bool)$this->ffi->myphp_cef_delete_cookie($this->activeId(), $url, $name); }
+    public function fetchCookies(string $url): bool { return (bool)$this->ffi->myphp_cef_fetch_cookies($this->activeId(), $url); }
+    public function cookiesJson(): string { return (string)$this->ffi->myphp_cef_cookies_json($this->activeId()); }
+    public function setZapMode(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_set_zap_mode($this->activeId(), $enabled ? 1 : 0); }
     public function close(): void { $this->ffi->myphp_cef_close($this->activeId()); }
     public function closed(): bool { return (bool)$this->ffi->myphp_cef_closed($this->activeId()); }
 

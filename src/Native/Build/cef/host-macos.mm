@@ -127,6 +127,9 @@ struct PageState {
     std::string faviconDocument;
     std::vector<std::string> faviconCandidates;
     size_t faviconIndex = 0;
+    std::mutex cookieMutex;
+    std::string cookieJson = "[]";
+    std::string cookieScratch;
     // Bound page-originated title/address churn. Overflow is an explicit
     // error when the consumer next drains, not an unnoticed loss of events.
     static constexpr size_t maxPending = 256;
@@ -1889,6 +1892,82 @@ int myphp_cef_delete_cookie(uint64_t id, const char* url, const char* name) {
     }
     release(host);
     return ok;
+}
+int myphp_cef_fetch_cookies(uint64_t id, const char* url) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing || !url || !*url) return 0;
+    {
+        std::lock_guard lock(page->cookieMutex);
+        page->cookieJson = "[]";
+        page->cookieScratch.clear();
+    }
+    NativeCall call;
+    auto* host = page->browser->get_host(page->browser);
+    auto* ctx = host->get_request_context(host);
+    int ok = 0;
+    if (ctx) {
+        auto* cm = ctx->get_cookie_manager(ctx, nullptr);
+        if (cm) {
+            auto* visitor = Ref<cef_cookie_visitor_t>::make(page);
+            visitor->visit = [](cef_cookie_visitor_t* self, const struct _cef_cookie_t* cookie, int count, int total, int*) -> int {
+                auto p = Ref<cef_cookie_visitor_t>::fromApi(self)->page;
+                if (!p || !cookie || count >= 200) return 0;
+                auto esc = [](const std::string& s) {
+                    std::string out;
+                    for (unsigned char c : s) {
+                        if (c == '\\' || c == '"') { out.push_back('\\'); out.push_back(static_cast<char>(c)); }
+                        else if (c >= 0x20) out.push_back(static_cast<char>(c));
+                    }
+                    return out;
+                };
+                std::string name = utf8(&cookie->name), domain = utf8(&cookie->domain), path = utf8(&cookie->path);
+                std::string entry = "{\"name\":\"" + esc(name) + "\",\"domain\":\"" + esc(domain) + "\",\"path\":\"" + esc(path)
+                    + "\",\"secure\":" + (cookie->secure ? "true" : "false")
+                    + ",\"httponly\":" + (cookie->httponly ? "true" : "false") + "}";
+                std::lock_guard lock(p->cookieMutex);
+                if (!p->cookieScratch.empty()) p->cookieScratch.push_back(',');
+                p->cookieScratch += entry;
+                p->cookieJson = "[" + p->cookieScratch + "]";
+                return count + 1 < total && count < 199 ? 1 : 0;
+            };
+            String u(url);
+            ok = cm->visit_url_cookies(cm, &u.value, 1, visitor) ? 1 : 0;
+            release(cm);
+        }
+        releaseContext(ctx);
+    }
+    release(host);
+    return ok;
+}
+const char* myphp_cef_cookies_json(uint64_t id) {
+    auto page = findPage(id);
+    if (!page) return "[]";
+    std::lock_guard lock(page->cookieMutex);
+    static thread_local std::string copy;
+    copy = page->cookieJson;
+    return copy.c_str();
+}
+int myphp_cef_set_zap_mode(uint64_t id, int enabled) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return 0;
+    const char* script = enabled
+        ? "(function(){if(window.__agcZapOn)return;window.__agcZapOn=true;var ov=document.createElement('div');ov.id='agc-zap-ov';"
+          "ov.style.cssText='position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #ff5f56;background:rgba(255,95,86,0.14);border-radius:4px;';"
+          "document.documentElement.appendChild(ov);var cur=null;"
+          "var selFor=function(el){if(el.id)return '#'+CSS.escape(el.id);var t=el.tagName.toLowerCase();var cls=Array.from(el.classList||[]).slice(0,2).map(c=>'.'+CSS.escape(c)).join('');return t+cls;};"
+          "var mv=function(e){var el=document.elementFromPoint(e.clientX,e.clientY);if(!el||el===ov)return;cur=el;var r=el.getBoundingClientRect();ov.style.left=r.left+'px';ov.style.top=r.top+'px';ov.style.width=r.width+'px';ov.style.height=r.height+'px';};"
+          "var ck=function(e){e.preventDefault();e.stopPropagation();if(cur){var s=selFor(cur);cur.style.setProperty('display','none','important');if(navigator.clipboard)navigator.clipboard.writeText(s).catch(()=>{});}stop();};"
+          "var kd=function(e){if(e.key==='Escape')stop();};"
+          "var stop=function(){window.__agcZapOn=false;ov.remove();window.removeEventListener('mousemove',mv,true);window.removeEventListener('click',ck,true);window.removeEventListener('keydown',kd,true);};"
+          "window.__agcZapStop=stop;window.addEventListener('mousemove',mv,true);window.addEventListener('click',ck,true);window.addEventListener('keydown',kd,true);})();"
+        : "(function(){if(window.__agcZapStop)window.__agcZapStop();})();";
+    NativeCall call;
+    auto* frame = page->browser->get_main_frame(page->browser);
+    if (!frame) return 0;
+    String code(script), origin("about:blank");
+    frame->execute_java_script(frame, &code.value, &origin.value, 0);
+    release(frame);
+    return 1;
 }
 int myphp_cef_set_default_browser(void) {
     @autoreleasepool {
