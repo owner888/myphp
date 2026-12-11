@@ -11,6 +11,7 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <random>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -1978,6 +1979,214 @@ int myphp_cef_set_default_browser(void) {
         OSStatus r2 = LSSetDefaultHandlerForURLScheme(CFSTR("https"), cfBid);
         return (r1 == noErr && r2 == noErr) ? 1 : 0;
     }
+}
+// --- M6.5: Native FFI Noise Tile Generator & ABP/uBO Filter List Engine ---
+int myphp_cef_generate_noise_tile(int kind, int n, uint8_t* outRgba) {
+    if (!outRgba || n <= 0 || n > 512) return 0;
+    std::mt19937 rng(static_cast<uint32_t>(73419 + n));
+    std::vector<uint8_t> samples(static_cast<size_t>(n) * static_cast<size_t>(n));
+    for (auto& b : samples) b = static_cast<uint8_t>(rng() & 0xffu);
+    uint8_t* dst = outRgba;
+    for (int y = 0; y < n; ++y) {
+        for (int x = 0; x < n; ++x) {
+            double v = static_cast<double>(samples[y * n + x]) / 255.0 - 0.5;
+            if (kind == 1) { // sand
+                int sum = 0;
+                for (int dy = -1; dy <= 1; ++dy) {
+                    int row = ((y + dy + n) % n) * n;
+                    for (int dx = -1; dx <= 1; ++dx) sum += samples[row + (x + dx + n) % n];
+                }
+                v = (static_cast<double>(sum) / (9.0 * 255.0) - 0.5) * 3.0;
+            } else if (kind == 2) { // denim
+                int sum = 0;
+                for (int d = -4; d <= 4; ++d) sum += samples[((y + d + n) % n) * n + (x + d + n) % n];
+                v = (static_cast<double>(sum) / (9.0 * 255.0) - 0.5) * 3.5;
+            } else if (kind == 3) { // tweed
+                int warp = (x / 4) & 1, weft = (y / 4) & 1;
+                v = (warp + weft - 1) * 0.22 + v * 0.7;
+            } else { // grain
+                v *= 1.35;
+            }
+            double mag = std::abs(v) * 2.0;
+            if (mag > 1.0) mag = 1.0;
+            uint8_t a = static_cast<uint8_t>(std::lround(255.0 * mag));
+            uint8_t p = v > 0.0 ? a : 0;
+            *dst++ = p; *dst++ = p; *dst++ = p; *dst++ = a;
+        }
+    }
+    return 1;
+}
+namespace {
+std::mutex filterEngineMutex;
+std::unordered_set<std::string> flNetBlocked;
+std::unordered_set<std::string> flNetExcept;
+std::vector<std::string> flGenericCosmetic;
+std::unordered_map<std::string, std::vector<std::string>> flDomainCosmetic;
+std::unordered_map<std::string, std::unordered_set<std::string>> flCosmeticExcept;
+int flRuleCount = 0;
+std::string normDom(std::string_view sv) {
+    while (!sv.empty() && (sv.front() == ' ' || sv.front() == '\t' || sv.front() == '*' || sv.front() == '.')) sv.remove_prefix(1);
+    while (!sv.empty() && (sv.back() == ' ' || sv.back() == '\t' || sv.back() == '\r')) sv.remove_suffix(1);
+    if (sv.size() > 4 && (sv[0]=='w'||sv[0]=='W') && (sv[1]=='w'||sv[1]=='W') && (sv[2]=='w'||sv[2]=='W') && sv[3]=='.') sv.remove_prefix(4);
+    if (sv.empty() || sv.size() > 253 || sv.find('.') == std::string_view::npos) return {};
+    std::string out; out.reserve(sv.size());
+    for (char c : sv) {
+        if (c >= 'A' && c <= 'Z') out.push_back(static_cast<char>(c - 'A' + 'a'));
+        else if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-') out.push_back(c);
+        else return {};
+    }
+    return out;
+}
+bool safeCssSel(std::string_view sv) {
+    if (sv.empty() || sv.size() > 256) return false;
+    return sv.find('{') == std::string_view::npos && sv.find('}') == std::string_view::npos && sv.find("</style") == std::string_view::npos;
+}
+}
+void myphp_cef_filter_reset(void) {
+    std::lock_guard lock(filterEngineMutex);
+    flNetBlocked.clear(); flNetExcept.clear();
+    flGenericCosmetic.clear(); flDomainCosmetic.clear(); flCosmeticExcept.clear();
+    flRuleCount = 0;
+}
+int myphp_cef_filter_parse(const char* text, size_t len) {
+    if (!text || len == 0) return flRuleCount;
+    std::lock_guard lock(filterEngineMutex);
+    std::string_view all(text, len);
+    size_t pos = 0;
+    while (pos < all.size()) {
+        size_t nl = all.find('\n', pos);
+        std::string_view line = nl == std::string_view::npos ? all.substr(pos) : all.substr(pos, nl - pos);
+        pos = nl == std::string_view::npos ? all.size() : nl + 1;
+        while (!line.empty() && (line.front() == ' ' || line.front() == '\t')) line.remove_prefix(1);
+        while (!line.empty() && (line.back() == ' ' || line.back() == '\t' || line.back() == '\r')) line.remove_suffix(1);
+        if (line.empty() || line[0] == '!' || line[0] == '[') continue;
+        if (line[0] == '#' && line.rfind("##", 0) != 0 && line.rfind("#@#", 0) != 0) continue;
+        if (auto p = line.find("#@#"); p != std::string_view::npos) {
+            std::string_view sel = line.substr(p + 3);
+            while (!sel.empty() && sel.front() == ' ') sel.remove_prefix(1);
+            if (!safeCssSel(sel)) continue;
+            std::string_view doms = line.substr(0, p);
+            if (doms.empty()) { flCosmeticExcept["*"].emplace(sel); ++flRuleCount; }
+            else {
+                size_t dp = 0;
+                while (dp <= doms.size()) {
+                    size_t cm = doms.find(',', dp);
+                    auto d = normDom(cm == std::string_view::npos ? doms.substr(dp) : doms.substr(dp, cm - dp));
+                    if (!d.empty()) { flCosmeticExcept[d].emplace(sel); ++flRuleCount; }
+                    if (cm == std::string_view::npos) break;
+                    dp = cm + 1;
+                }
+            }
+            continue;
+        }
+        if (auto p = line.find("##"); p != std::string_view::npos) {
+            if (line.find("+js(") != std::string_view::npos || line.find(":has-text(") != std::string_view::npos) continue;
+            std::string_view sel = line.substr(p + 2);
+            while (!sel.empty() && sel.front() == ' ') sel.remove_prefix(1);
+            if (!safeCssSel(sel)) continue;
+            std::string_view doms = line.substr(0, p);
+            if (doms.empty()) {
+                if (flGenericCosmetic.size() < 4000) { flGenericCosmetic.emplace_back(sel); ++flRuleCount; }
+                continue;
+            }
+            bool hasPos = false, hasNeg = false;
+            size_t dp = 0;
+            while (dp <= doms.size()) {
+                size_t cm = doms.find(',', dp);
+                std::string_view tok = cm == std::string_view::npos ? doms.substr(dp) : doms.substr(dp, cm - dp);
+                if (!tok.empty() && tok[0] == '~') {
+                    auto d = normDom(tok.substr(1));
+                    if (!d.empty()) { flCosmeticExcept[d].emplace(sel); hasNeg = true; }
+                } else {
+                    auto d = normDom(tok);
+                    if (!d.empty()) { flDomainCosmetic[d].emplace_back(sel); ++flRuleCount; hasPos = true; }
+                }
+                if (cm == std::string_view::npos) break;
+                dp = cm + 1;
+            }
+            if (!hasPos && hasNeg && flGenericCosmetic.size() < 4000) { flGenericCosmetic.emplace_back(sel); ++flRuleCount; }
+            continue;
+        }
+        if (line.rfind("@@||", 0) == 0) {
+            if (auto caret = line.find('^', 4); caret != std::string_view::npos) {
+                auto d = normDom(line.substr(4, caret - 4));
+                if (!d.empty()) { flNetExcept.insert(std::move(d)); ++flRuleCount; }
+            }
+            continue;
+        }
+        if (line.rfind("||", 0) == 0) {
+            if (auto caret = line.find('^', 2); caret != std::string_view::npos) {
+                std::string_view rest = line.substr(caret + 1);
+                if (rest.empty() || (rest[0] == '$' && rest.find("domain=") == std::string_view::npos)) {
+                    auto d = normDom(line.substr(2, caret - 2));
+                    if (!d.empty()) { flNetBlocked.insert(std::move(d)); ++flRuleCount; }
+                }
+            }
+            continue;
+        }
+        if (line.rfind("0.0.0.0 ", 0) == 0 || line.rfind("127.0.0.1 ", 0) == 0) {
+            auto sp = line.find(' ');
+            auto d = normDom(line.substr(sp + 1));
+            if (!d.empty() && d != "localhost") { flNetBlocked.insert(std::move(d)); ++flRuleCount; }
+        }
+    }
+    // Sync effective network rules directly into IO-thread blocker without FFI string marshaling.
+    {
+        std::lock_guard bLock(blockerMutex);
+        for (const auto& d : flNetBlocked) {
+            if (!flNetExcept.count(d)) blockedDomains.insert(d);
+        }
+    }
+    return flRuleCount;
+}
+int myphp_cef_filter_rule_count(void) {
+    std::lock_guard lock(filterEngineMutex);
+    return flRuleCount;
+}
+const char* myphp_cef_filter_cosmetic_css(const char* host) {
+    static thread_local std::string cssOut;
+    cssOut.clear();
+    if (!host || !*host) return "";
+    std::string h = normDom(host);
+    if (h.empty()) return "";
+    std::lock_guard lock(filterEngineMutex);
+    std::unordered_set<std::string> exempt;
+    if (auto it = flCosmeticExcept.find("*"); it != flCosmeticExcept.end()) exempt = it->second;
+    std::unordered_set<std::string> seen;
+    std::vector<std::string> active;
+    auto walkHost = [&](auto&& fn) {
+        size_t pos = 0;
+        while (true) {
+            std::string cand = h.substr(pos);
+            if (cand.find('.') == std::string::npos) break;
+            fn(cand);
+            size_t dot = h.find('.', pos);
+            if (dot == std::string::npos) break;
+            pos = dot + 1;
+        }
+    };
+    walkHost([&](const std::string& cand) {
+        if (auto it = flCosmeticExcept.find(cand); it != flCosmeticExcept.end()) {
+            exempt.insert(it->second.begin(), it->second.end());
+        }
+    });
+    walkHost([&](const std::string& cand) {
+        if (auto it = flDomainCosmetic.find(cand); it != flDomainCosmetic.end()) {
+            for (const auto& s : it->second) {
+                if (!exempt.count(s) && seen.insert(s).second && active.size() < 800) active.push_back(s);
+            }
+        }
+    });
+    for (const auto& s : flGenericCosmetic) {
+        if (!exempt.count(s) && seen.insert(s).second && active.size() < 800) active.push_back(s);
+    }
+    if (active.empty()) return "";
+    for (size_t i = 0; i < active.size(); ++i) {
+        if (i > 0) cssOut += ",\n";
+        cssOut += active[i];
+    }
+    cssOut += " {\n  display: none !important;\n}";
+    return cssOut.c_str();
 }
 int myphp_cef_download_decide(uint64_t pageId, uint32_t id, const char* path) {
     auto page = findPage(pageId);

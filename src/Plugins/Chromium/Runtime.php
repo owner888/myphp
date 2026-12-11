@@ -119,6 +119,11 @@ final class Runtime
             const char* myphp_cef_cookies_json(uint64_t);
             int myphp_cef_set_zap_mode(uint64_t, int);
             int myphp_cef_set_default_browser(void);
+            int myphp_cef_generate_noise_tile(int, int, uint8_t*);
+            void myphp_cef_filter_reset(void);
+            int myphp_cef_filter_parse(const char*, size_t);
+            int myphp_cef_filter_rule_count(void);
+            const char* myphp_cef_filter_cosmetic_css(const char*);
             void myphp_cef_close(uint64_t);
             int myphp_cef_closed(uint64_t);
             int myphp_cef_release_page(uint64_t);
@@ -345,6 +350,37 @@ final class Runtime
         $rt = self::$active;
         if ($rt === null || $rt->stopped) { return false; }
         return (bool)$rt->ffi->myphp_cef_set_default_browser();
+    }
+    public static function hasNativeFilter(): bool
+    {
+        return self::$active !== null && !self::$active->stopped;
+    }
+    public static function generateNoiseTile(string $kind, int $size): ?string
+    {
+        $rt = self::$active;
+        if ($rt === null || $rt->stopped || $size <= 0 || $size > 512) { return null; }
+        $k = match ($kind) { 'sand' => 1, 'denim' => 2, 'tweed' => 3, default => 0 };
+        $bytes = $size * $size * 4;
+        $buf = $rt->ffi->new("uint8_t[$bytes]");
+        if (!$rt->ffi->myphp_cef_generate_noise_tile($k, $size, $buf)) { return null; }
+        return FFI::string($buf, $bytes);
+    }
+    public static function filterReset(): void
+    {
+        $rt = self::$active;
+        if ($rt !== null && !$rt->stopped) { $rt->ffi->myphp_cef_filter_reset(); }
+    }
+    public static function filterParse(string $text): ?int
+    {
+        $rt = self::$active;
+        if ($rt === null || $rt->stopped) { return null; }
+        return (int)$rt->ffi->myphp_cef_filter_parse($text, strlen($text));
+    }
+    public static function filterCosmeticCss(string $host): ?string
+    {
+        $rt = self::$active;
+        if ($rt === null || $rt->stopped) { return null; }
+        return (string)$rt->ffi->myphp_cef_filter_cosmetic_css($host);
     }
 
     private function assertProfileTeardown(): void
