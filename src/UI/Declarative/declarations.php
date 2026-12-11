@@ -1160,3 +1160,35 @@ function Toast(string $title, ?string $systemImage = null, ?string $subtitle = n
 {
     return \MyPHP\UI\ToastView::render($systemImage ?? 'info.circle', $title, $subtitle);
 }
+
+/**
+ * Tiled periodic noise texture surface (grain, sand, denim, tweed), FFI-accelerated when available.
+ */
+function NoiseTexture(string $kind = 'grain', float $opacity = 1.0): D\View
+{
+    return Image(\MyPHP\UI\NoiseTexture::image($kind))
+        ->resizable(resizingMode: \ImageResizingMode::tile)
+        ->frame(maxWidth: INF, maxHeight: INF)
+        ->opacity($opacity)
+        ->allowsHitTesting(false)
+        ->accessibilityHidden();
+}
+
+/**
+ * GPU-drawn vector canvas board (dot grid, freehand strokes, arrows, and rounded boxes).
+ * @param list<array{points:list<array{0:float,1:float}>,color:int,width:float}> $strokes
+ * @param list<array{kind:string,color:int,x1:float,y1:float,x2:float,y2:float}> $shapes
+ * @param list<array{0:float,1:float}> $liveStroke
+ * @param ?array{kind:string,color:int,x1:float,y1:float,x2:float,y2:float} $liveShape
+ */
+function CanvasBoard(
+    array $strokes = [],
+    array $shapes = [],
+    array $liveStroke = [],
+    ?array $liveShape = null,
+    int $liveColor = 0x2563eb,
+    float $liveWidth = 3.0,
+    bool $showGrid = true,
+): D\View {
+    return \MyPHP\UI\CanvasBoardView::render($strokes, $shapes, $liveStroke, $liveShape, $liveColor, $liveWidth, $showGrid);
+}
