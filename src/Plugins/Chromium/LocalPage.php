@@ -372,6 +372,7 @@ final class LocalPage implements Platform\Page
     public function applyStyle(string $styleId, string $css): void { if (!$this->closed) { $this->page->applyStyle($styleId, $css); } }
     public function captureToFile(string $path): bool { return !$this->closed && $this->page->capturePng($path); }
     public function clearCookies(string $url = ''): bool { return !$this->closed && $this->page->clearCookies($url); }
+    public function deleteCookie(string $url, string $name): bool { return !$this->closed && $this->page->deleteCookie($url, $name); }
     public function printToPDF($window, float $width, float $height, bool $landscape, array $margins, bool $background, Closure $done): void { $this->unsupported('PDF'); }
     public function allowsPictureInPicture(): ?bool { return false; }
     public function togglePictureInPicture(string $script): void { $this->unsupported('picture in picture'); }

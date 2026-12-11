@@ -1871,6 +1871,25 @@ int myphp_cef_clear_cookies(uint64_t id, const char* url) {
     release(host);
     return ok;
 }
+int myphp_cef_delete_cookie(uint64_t id, const char* url, const char* name) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing || !url || !*url || !name || !*name) return 0;
+    NativeCall call;
+    auto* host = page->browser->get_host(page->browser);
+    auto* ctx = host->get_request_context(host);
+    int ok = 0;
+    if (ctx) {
+        auto* cm = ctx->get_cookie_manager(ctx, nullptr);
+        if (cm) {
+            String u(url), n(name);
+            ok = cm->delete_cookies(cm, &u.value, &n.value, nullptr) ? 1 : 0;
+            release(cm);
+        }
+        releaseContext(ctx);
+    }
+    release(host);
+    return ok;
+}
 int myphp_cef_set_default_browser(void) {
     @autoreleasepool {
         NSString* bid = NSBundle.mainBundle.bundleIdentifier;

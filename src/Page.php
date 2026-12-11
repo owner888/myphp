@@ -705,6 +705,12 @@ final class Page
         return !$this->destroyed && $this->web instanceof Plugins\Chromium\LocalPage && $this->web->clearCookies($url);
     }
 
+    /** Deletes a single named cookie for $url in this page's RequestContext (Chromium). */
+    public function deleteCookie(string $url, string $name): bool
+    {
+        return !$this->destroyed && $this->web instanceof Plugins\Chromium\LocalPage && $this->web->deleteCookie($url, $name);
+    }
+
     /**
      * The page as a PDF document, laid out for printing (its print style
      * sheets apply) on pages of the size $opts gives:

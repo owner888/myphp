@@ -148,6 +148,7 @@ final class PageHandle
     public function applyStyle(string $styleId, string $css): bool { return (bool)$this->ffi->myphp_cef_apply_style($this->activeId(), $styleId, $css); }
     public function capturePng(string $path): bool { return (bool)$this->ffi->myphp_cef_capture_png($this->activeId(), $path); }
     public function clearCookies(string $url = ''): bool { return (bool)$this->ffi->myphp_cef_clear_cookies($this->activeId(), $url); }
+    public function deleteCookie(string $url, string $name): bool { return (bool)$this->ffi->myphp_cef_delete_cookie($this->activeId(), $url, $name); }
     public function close(): void { $this->ffi->myphp_cef_close($this->activeId()); }
     public function closed(): bool { return (bool)$this->ffi->myphp_cef_closed($this->activeId()); }
 
