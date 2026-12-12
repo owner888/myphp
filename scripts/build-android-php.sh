@@ -5,7 +5,8 @@ set -euo pipefail
 # Part of myphp Android platform toolchain.
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-source "$(dirname "$0")/phone-build-dir.sh"
+source "${ROOT_DIR}/scripts/phone-build-dir.sh"
+BUILD_SCRIPT="${ROOT_DIR}/scripts/${0##*/}"
 BUILD_DIR="$(android_build_dir)"
 SYSROOT="${BUILD_DIR}/sysroot"
 JIT_FLAG=--disable-opcache-jit
@@ -94,7 +95,7 @@ runtime_jit_matches() {
 # gets it: in a checkout, whose script a developer edited, from source, as the archive does not have the edit yet.
 FROM_SOURCE="${MYPHP_BUILD_FROM_SOURCE:-0}"
 # The two modes use distinct archive names and directories.
-if runtime_is_stale "${PHP_DIR}/libs/libphp.so" "$0"; then
+if runtime_is_stale "${PHP_DIR}/libs/libphp.so" "$BUILD_SCRIPT"; then
     echo "==> This script changed since the Android runtime was made: making it again"
     rm -f "${PHP_DIR}/libs/libphp.so"
     [ -d "${ROOT_DIR}/.git" ] && FROM_SOURCE=1
@@ -112,7 +113,7 @@ if [ "$FROM_SOURCE" != "1" ]; then
         if [ -f "${PHP_DIR}/libs/libphp.so" ] && ! opcache_uses_memfd && runtime_jit_matches; then
             ensure_php_embed_headers
             touch "${PHP_DIR}/libs/libphp.so"
-            runtime_stamp "${PHP_DIR}/libs/libphp.so" "$0"
+            runtime_stamp "${PHP_DIR}/libs/libphp.so" "$BUILD_SCRIPT"
             echo "==> Prebuilt Android PHP runtime ready:"
             ls -lh "${PHP_DIR}/libs/libphp.so"
             exit 0
@@ -302,15 +303,15 @@ if [ ! -f "${PHP_DIR}/libs/libphp.so" ]; then
 
     # Patch Android bionic differences in generated php_config.h
     echo "==> Patching main/php_config.h for Android bionic..."
-    sed -i '' 's/#define HAVE_DN_EXPAND 1/\/* #undef HAVE_DN_EXPAND *\//' main/php_config.h
-    sed -i '' 's/#define HAVE_DN_SKIPNAME 1/\/* #undef HAVE_DN_SKIPNAME *\//' main/php_config.h
-    sed -i '' 's/#define HAVE_RES_NSEARCH 1/\/* #undef HAVE_RES_NSEARCH *\//' main/php_config.h
-    sed -i '' 's/#define HAVE_RES_SEARCH 1/\/* #undef HAVE_RES_SEARCH *\//' main/php_config.h
+    /usr/bin/sed -i '' 's/#define HAVE_DN_EXPAND 1/\/* #undef HAVE_DN_EXPAND *\//' main/php_config.h
+    /usr/bin/sed -i '' 's/#define HAVE_DN_SKIPNAME 1/\/* #undef HAVE_DN_SKIPNAME *\//' main/php_config.h
+    /usr/bin/sed -i '' 's/#define HAVE_RES_NSEARCH 1/\/* #undef HAVE_RES_NSEARCH *\//' main/php_config.h
+    /usr/bin/sed -i '' 's/#define HAVE_RES_SEARCH 1/\/* #undef HAVE_RES_SEARCH *\//' main/php_config.h
     # opcache's lock is a memfd by default, and fcntl() on one is denied (EACCES, "Cannot create lock") by the SELinux policy
     # of a stock Android (untrusted_app has no "lock" on a memfd's tmpfs); a phone with a permissive policy hides it. Without
     # memfd_create opcache locks a file made in opcache.lockfile_path (the launcher sets it to the app's cache folder), which
     # the app may lock.
-    sed -i '' 's/#define HAVE_MEMFD_CREATE 1/\/* #undef HAVE_MEMFD_CREATE *\//' main/php_config.h
+    /usr/bin/sed -i '' 's/#define HAVE_MEMFD_CREATE 1/\/* #undef HAVE_MEMFD_CREATE *\//' main/php_config.h
 
     # Inject getdtablesize macro before PHP_CONFIG_H guard
     php -r '
@@ -337,6 +338,6 @@ if ! runtime_jit_matches; then
     echo 'Error: Android runtime JIT mode does not match the requested mode' >&2
     exit 1
 fi
-runtime_stamp "${PHP_DIR}/libs/libphp.so" "$0"
+runtime_stamp "${PHP_DIR}/libs/libphp.so" "$BUILD_SCRIPT"
 echo "==> PHP built successfully ($JIT_FLAG)!"
 ls -lh "${PHP_DIR}/libs/libphp.so"

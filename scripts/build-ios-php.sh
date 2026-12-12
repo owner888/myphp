@@ -5,7 +5,8 @@ set -euo pipefail
 # Part of myphp iOS platform toolchain.
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-source "$(dirname "$0")/phone-build-dir.sh"
+source "${ROOT_DIR}/scripts/phone-build-dir.sh"
+BUILD_SCRIPT="${ROOT_DIR}/scripts/${0##*/}"
 # MYPHP_IOS_SDK=iphonesimulator builds the simulator's runtime (build/ios-simulator), the device's by default (build/ios)
 IOS_SDK="${MYPHP_IOS_SDK:-iphoneos}"
 BUILD_DIR="${PHONE_BUILD}/$([ "$IOS_SDK" = iphonesimulator ] && echo ios-simulator || echo ios)"
@@ -57,7 +58,7 @@ PREBUILT_URL="${MYPHP_PREBUILT_URL:-https://github.com/owner888/myphp/releases/d
 # Made again when this script changed since (an extension added, as curl was), by the prebuilt archive as a first run gets it:
 # in a checkout, whose script a developer edited, from source, as the archive does not have the edit yet.
 FROM_SOURCE="${MYPHP_BUILD_FROM_SOURCE:-0}"
-if runtime_is_stale "${BUILD_DIR}/libs/libphp.a" "$0"; then
+if runtime_is_stale "${BUILD_DIR}/libs/libphp.a" "$BUILD_SCRIPT"; then
     echo "==> This script changed since the iOS runtime was made: making it again"
     rm -f "${BUILD_DIR}/libs/libphp.a" "${PHP_BUILD_DIR}/Makefile"
     [ -d "${ROOT_DIR}/.git" ] && FROM_SOURCE=1
@@ -71,7 +72,7 @@ if [ ! -f "${BUILD_DIR}/libs/libphp.a" ] && [ "$FROM_SOURCE" != "1" ]; then
         if [ -f "${BUILD_DIR}/libs/libphp.a" ] && [ -f "${SYSROOT}/lib/libcurl.a" ] && ! curl_hidden; then
             ensure_php_headers
             touch "${BUILD_DIR}/libs/libphp.a"
-            runtime_stamp "${BUILD_DIR}/libs/libphp.a" "$0"
+            runtime_stamp "${BUILD_DIR}/libs/libphp.a" "$BUILD_SCRIPT"
             echo "==> Prebuilt iOS PHP embed runtime ready:"
             ls -lh "${BUILD_DIR}/libs/libphp.a"
             exit 0
@@ -107,7 +108,7 @@ if [ ! -f "${SYSROOT}/lib/libffi.a" ]; then
         --disable-docs \
         CC="${CC}" \
         CFLAGS="-target ${IOS_TARGET} -isysroot ${SDK_PATH} -O2 -fPIC"
-    sed -i '' 's/#define HAVE_AS_CFI_PSEUDO_OP 1/\/* #undef HAVE_AS_CFI_PSEUDO_OP *\//' fficonfig.h || true
+    /usr/bin/sed -i '' 's/#define HAVE_AS_CFI_PSEUDO_OP 1/\/* #undef HAVE_AS_CFI_PSEUDO_OP *\//' fficonfig.h || true
     make -j8
     make install
 fi
@@ -195,7 +196,7 @@ fi
 # PHP 8.3's configure only enables MAP_ANON shared memory when cross-compiling for *linux*, so --enable-opcache fails on
 # freshly extracted sources when targeting arm64-apple-darwin / arm64-apple-ios unless *darwin* is added to that case.
 if grep -q '\*linux\*)' "${PHP_SRC_DIR}/configure" 2>/dev/null; then
-    sed -i '' 's/\*linux\*)/\*linux\* | \*darwin\* | \*apple\*)/' "${PHP_SRC_DIR}/configure"
+    /usr/bin/sed -i '' 's/\*linux\*)/\*linux\* | \*darwin\* | \*apple\*)/' "${PHP_SRC_DIR}/configure"
 fi
 
 if [ ! -f "${BUILD_DIR}/libs/libphp.a" ]; then
@@ -268,10 +269,10 @@ if [ ! -f "${BUILD_DIR}/libs/libphp.a" ]; then
             ac_cv_shm_ipc=no
 
         # Patch Darwin/Apple headers
-        sed -i '' 's/#define uid_t int/\/* #undef uid_t *\//' main/php_config.h || true
-        sed -i '' 's/#define gid_t int/\/* #undef gid_t *\//' main/php_config.h || true
-        sed -i '' 's/#define HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR 1/\/* #undef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR *\//' main/php_config.h || true
-        sed -i '' 's/#define HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP 1/\/* #undef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP *\//' main/php_config.h || true
+        /usr/bin/sed -i '' 's/#define uid_t int/\/* #undef uid_t *\//' main/php_config.h || true
+        /usr/bin/sed -i '' 's/#define gid_t int/\/* #undef gid_t *\//' main/php_config.h || true
+        /usr/bin/sed -i '' 's/#define HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR 1/\/* #undef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR *\//' main/php_config.h || true
+        /usr/bin/sed -i '' 's/#define HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP 1/\/* #undef HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP *\//' main/php_config.h || true
         echo "#define HAVE_LONG_DOUBLE 1" >> main/php_config.h
     fi
 
@@ -280,7 +281,7 @@ if [ ! -f "${BUILD_DIR}/libs/libphp.a" ]; then
     mkdir -p "${BUILD_DIR}/libs"
     cp libs/libphp.a "${BUILD_DIR}/libs/libphp.a"
 fi
-runtime_stamp "${BUILD_DIR}/libs/libphp.a" "$0"
+runtime_stamp "${BUILD_DIR}/libs/libphp.a" "$BUILD_SCRIPT"
 
 echo "==> Built iOS PHP embed runtime:"
 ls -lh "${BUILD_DIR}/libs/libphp.a"

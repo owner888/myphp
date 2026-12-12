@@ -43,6 +43,8 @@ foreach (['build-ios-php.sh', 'build-android-php.sh'] as $name) {
     $text = (string)file_get_contents("$root/scripts/$name");
     check(str_contains($text, 'runtime_is_stale') && str_contains($text, 'runtime_stamp'), "$name asks whether the runtime is stale and stamps it");
     check(!str_contains($text, '-nt "$0"'), "$name does not compare the script's file time with the runtime's");
+    check(str_contains($text, 'BUILD_SCRIPT="${ROOT_DIR}/scripts/${0##*/}"')
+        && !preg_match('/runtime_(?:is_stale|stamp)[^\n]*"\$0"/', $text), "$name can stamp its own hash after changing directories when invoked by a relative path");
 }
 
 foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST) as $f) {

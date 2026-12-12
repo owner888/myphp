@@ -44,9 +44,11 @@ MYPHP_ANDROID_JIT=0 myphp run -d android
 
 The default runtime uses `build/android-jit` and the separate
 `myphp-runtime-android-jit-arm64-php-<version>.tar.gz` prebuilt archive
-(or the `MYPHP_PHONE_BUILD` / Composer cache equivalent). Until that archive
-is published, the first build compiles from source. The non-JIT `android`
-runtime and its archive remain separate. The launcher requests a 64 MiB
+(or the `MYPHP_PHONE_BUILD` / Composer cache equivalent). PHP 8.5.12 has a
+[prebuilt JIT archive](https://github.com/owner888/myphp/releases/tag/runtime-php-8.5.12)
+that `myphp build` downloads automatically if there is no cached runtime.
+Other versions build from source if there is no published archive. The
+non-JIT `android` runtime and its archive remain separate. The launcher requests a 64 MiB
 JIT buffer before PHP Embed starts and logs `Android JIT status:` with the
 actual OPcache/JIT status and a small calculation check. Inspect the log
 on a stock Android device, including `jit.enabled`, `jit.on`, and `sum`
