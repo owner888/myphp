@@ -21,6 +21,7 @@ $view = fn() => Text($app->hovered ? 'Click me!' : "Tapped {$app->taps}")
 - **`->onTapGesture(fn() => …, count: 1)`** runs on a click or tap (`count: 2` for a double-click). If the closure accepts a `CGPoint $location` parameter, it receives the tap's coordinates in `CoordinateSpace::local` (relative to the view) or `CoordinateSpace::global` (the window).
 - **`->onLongPressGesture(fn() => …)`** runs on a long press or secondary click.
 - **`->onHover(fn(bool $isHovered) => …)`** runs as the pointer enters and leaves the view.
+- **`->onContinuousHover(fn(HoverPhase $phase) => …)`** runs each time the pointer moves over the view: `$phase->location` is a `CGPoint`, where the pointer is from the view's top left (the window's with `coordinateSpace: CoordinateSpace::global`), and `null` once, as the pointer leaves. `HoverPhase` is `MyPHP\UI\Declarative\HoverPhase`.
 - **`->allowsHitTesting(false)`** lets pointer events pass through the view to what is behind it.
 - Like SwiftUI, a view that draws (`Text`, `Image`, a non-clear `Color`, a filled shape, or a `->background()`) can intercept a tap over a button. Empty stack space, stroke-only shapes, `Color.clear`, and fully transparent drawing layers let taps through. During an opacity animation, the currently displayed opacity determines whether a drawing layer blocks the tap.
 

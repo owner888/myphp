@@ -206,6 +206,23 @@ $h->clickText('Advanced'); $h->frame(2);
 check($h->byText('Hidden inside') !== null, 'and opens on a click, keeping its own state');
 $h->clickOn($h->byText('Size 2')); $h->frame(2);
 check(in_array(true, $ctl->hovers, true), 'onHover hears the pointer come over the view');
+// onContinuousHover: every move over the view with where, in the view's points or the window's, then once as the pointer leaves.
+$moves = new class { public array $local = []; public array $global = []; };
+$say = static fn(\MyPHP\UI\Declarative\HoverPhase $p): ?array => $p->location === null ? null : [$p->location->x, $p->location->y];
+$hc = new Headless(fn(Context $c) => Content::render(fn() => VStack(spacing: 0)(
+    Spacer()->frame(width: 200, height: 40),
+    Rectangle()->fill(Color::red)->frame(width: 200, height: 100)
+        ->onContinuousHover(function (\MyPHP\UI\Declarative\HoverPhase $p) use ($moves, $say) { $moves->local[] = $say($p); })
+        ->onContinuousHover(function (\MyPHP\UI\Declarative\HoverPhase $p) use ($moves, $say) { $moves->global[] = $say($p); }, coordinateSpace: \CoordinateSpace::global),
+)->frame(width: 200, height: 140), $c), 200, 140);
+$hc->frame(2);
+$hc->hover(30, 20); $hc->frame(1);
+same([], $moves->local, 'onContinuousHover says nothing while the pointer is elsewhere');
+$hc->hover(30, 50); $hc->hover(60, 90); $hc->frame(2);
+same([[30.0, 10.0], [60.0, 50.0]], $moves->local, 'it gives each place the pointer moves to over the view, from the view\'s top left, and none twice while it stands still');
+same([[30.0, 50.0], [60.0, 90.0]], $moves->global, 'or in the window, in the global coordinate space');
+$hc->hover(30, 20); $hc->frame(2);
+same([[30.0, 10.0], [60.0, 50.0], null], $moves->local, 'and ends once as the pointer leaves');
 $row = $h->byText('In a form');
 check($row !== null && $h->rect($row)[0] < 120, 'in a Form, a control is led by its title at the start of the row');
 $find = function (Node $n, \Closure $is) use (&$find): ?Node {

@@ -487,6 +487,9 @@ abstract class View
     /** Runs $action(true) as the pointer comes over the view and $action(false) as it leaves, as SwiftUI's onHover. */
     public function onHover(Closure $action): static { $this->events[] = ['hover', $action]; return $this; }
 
+    /** Runs $action(HoverPhase) each time the pointer moves over the view, active with where it is, in the view's points or the window's in $coordinateSpace global, and once ended as it leaves, as SwiftUI's onContinuousHover. */
+    public function onContinuousHover(Closure $action, \CoordinateSpace $coordinateSpace = \CoordinateSpace::local): static { $this->events[] = ['continuousHover', [$action, $coordinateSpace]]; return $this; }
+
     /** The system pointer over this interactive view, e.g. a split resize handle. */
     public function pointerStyle(\MyPHP\UI\Cursor $cursor): static { $this->events[] = ['pointerStyle', $cursor]; return $this; }
 
@@ -1234,7 +1237,7 @@ abstract class View
     /** The events and accessibility of $node, the view's own; the gestures (a tap, the pointer over it, its menus, a tip) $whole's, the frame around it with what it holds, as SwiftUI's gestures after a frame. */
     private function events(Context $c, Node $node, Node $whole, Env $env): void
     {
-        $changes = 0;
+        $changes = 0; $hovers = 0;
         foreach ($this->events as [$kind, $a]) {
             switch ($kind) {
                 case 'scrollGeo':
@@ -1259,6 +1262,12 @@ abstract class View
                 case 'hover':
                     $over = $c->hovered($whole);
                     if (Lifecycle::of($c, $whole)?->hoverChanged($over)) { ($a)($over); }
+                    break;
+                case 'continuousHover':
+                    $rt = $c->runtime;
+                    $at = $rt === null || !$c->hovered($whole) ? null : ($a[1] === \CoordinateSpace::global
+                        ? [$rt->input->mouseX, $rt->input->mouseY] : $rt->toLocal($whole->id, $rt->input->mouseX, $rt->input->mouseY));
+                    if (($phase = Lifecycle::of($c, $whole)?->hoverMoved($hovers++, $at)) !== null) { ($a[0])($phase); }
                     break;
                 case 'select':
                     $a === \TextSelectability::enabled ? $node->selectable() : $node->unselectable();

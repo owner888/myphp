@@ -21,6 +21,8 @@ final class Lifecycle
     /** @var array<int, mixed> the values onChange() saw last, by its place among the view's */
     private array $seen = [];
     private bool $hovered = false, $targeted = false;
+    /** @var array<int, array{0: float, 1: float}> where each onContinuousHover saw the pointer last, by its place among the view's; none while the pointer is not over the view */
+    private array $hoverAt = [];
     /** @var array{0: float, 1: float}|null where a DragGesture's press started, in the window; its last velocity; whether it moved far enough */
     public ?array $dragStart = null, $dragVelocity = null;
     public ?DragGestureValue $dragLast = null;
@@ -93,6 +95,15 @@ final class Lifecycle
         $was = $this->hovered;
         $this->hovered = $now;
         return $was !== $now;
+    }
+
+    /** The phase the view's onContinuousHover number $i reports for the pointer at $at, null as it is not over the view: active as it came or moved, ended as it left, null when nothing changed since the frame before. @param array{0: float, 1: float}|null $at @internal */
+    public function hoverMoved(int $i, ?array $at): ?HoverPhase
+    {
+        $was = $this->hoverAt[$i] ?? null;
+        if ($at === null) { unset($this->hoverAt[$i]); } else { $this->hoverAt[$i] = $at; }
+        if ($at === $was) { return null; }
+        return $at === null ? HoverPhase::ended() : HoverPhase::active(new CGPoint($at[0], $at[1]));
     }
 
     /** Whether the view has the keyboard focus, $wanted the binding: the app's change of it moves the focus, the user's writes it back. @internal */

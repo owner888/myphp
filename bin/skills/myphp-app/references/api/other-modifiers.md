@@ -51,6 +51,7 @@ Generated for MyPHP 1.215.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function navigationSplitViewColumnWidth(float $width): static;` — The width of the sidebar this view is, in a NavigationSplitView, as SwiftUI's navigationSplitViewColumnWidth.
 - `public function navigationSubtitle(string $subtitle): static;` — Sets the subtitle in the navigation bar while this page shows, as SwiftUI's navigationSubtitle.
 - `public function offset(float $x = 0, float $y = 0): static;` — Moves the view by $x and $y points from where it is laid out, the room it takes staying, as SwiftUI's offset.
+- `public function onContinuousHover(Closure $action, \CoordinateSpace $coordinateSpace = \CoordinateSpace::local): static;`
 - `public function onHover(Closure $action): static;` — Runs $action(true) as the pointer comes over the view and $action(false) as it leaves, as SwiftUI's onHover.
 - `public function onKeyPress(\KeyEquivalent|string $key, Closure $action): static;`
 - `public function onLongPressGesture(Closure $perform, float $minimumDuration = 0.5): static;` — Runs $action when a long press is recognized on the view, as SwiftUI's onLongPressGesture.

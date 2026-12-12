@@ -1,7 +1,7 @@
 {
     "version": "1.215.0",
     "functions": 119,
-    "view_modifiers": 122,
+    "view_modifiers": 123,
     "global_enums": 52,
     "classes": 98,
     "aliases": {
@@ -107,7 +107,7 @@
         "src/UI/Declarative/Toast.php": "3fd4cfa144725cae20b3ff5e207ce5f88e153d9154328bbd13a630556d28f15f",
         "src/UI/Declarative/Toggle.php": "f54a6a16b95338b8ba39e0f7ee164da666be736e604aa7b549b827d80ef4c75c",
         "src/UI/Declarative/VSplitView.php": "ea91a4c28eb25785484dcb787bc13e27f2352cd2635ccabfd0a209d3c3867af6",
-        "src/UI/Declarative/View.php": "d9bbc08d80c9fd5f7526a579b12b7c0518f83169d48f3cf798b294124f622f6f",
+        "src/UI/Declarative/View.php": "224cd1b0265e616fadfa41e86f2f151d46d3ee3dd4aca205ef97d04686fb0f34",
         "src/UI/Declarative/ViewThatFits.php": "d68121c12d8aa29bb79dba5cf642b0ae186af70e24ee462f19d1fde5cae8523d",
         "src/UI/Declarative/WebLink.php": "eb58c65d7234855f5fe2ba91b827f84f819dbcffc673163701a5e7b88671db7c",
         "src/UI/Declarative/ZStack.php": "611a50366b75e5bc0e61d9f62a083ca7cec8262f3c0ee4baacf2c267a4d63342",
@@ -135,7 +135,7 @@
         "webview.md": "82e3ae2cdb866ec260cc056eb5407b31c0374f15c7eeb8ec0653defbe86677f3",
         "app-runtime.md": "fffbb658f9eb96c1319e5da97df52ce39f5c813855e60d0ecba7ddb06edfaf2f",
         "other-views.md": "917db74c8dff002b76be612773516e7158a70bed083c00b4c21d528e26294ae5",
-        "other-modifiers.md": "eab485e029360a3ab823154d3bfa78efaa8b7ffc282e5c570546f1eec2730d7c",
+        "other-modifiers.md": "9d8964326485c1eda8071ff3a56937692b342f2c1ea780503bd145ed920109d3",
         "enums.md": "316ceb9b06f5b209533a8743aca69f171185142ea22fc66cd03bc9cc397d9c5d",
         "index.md": "d2b425e139609b9752c38d5d2ffd52227ae1ea5f5d732af63c99536ec43092f8"
     }
