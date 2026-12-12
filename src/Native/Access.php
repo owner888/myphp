@@ -371,8 +371,10 @@ final class Access
                     ObjC::msg('v:p', $el['obj'], 'setAccessibilityParent:', $parent);
                 }
                 $ids = $children[$i] ?? []; $kids = $childObjs[$i] ?? [];
-                if ($n->webView !== null && !$n->webView->isDestroyed()) { // the page of a web view inside the element showing it
-                    $web = $n->webView->page()->web->ns;
+                // The page of a web view inside the element showing it: its native view (Platform\Page::handle(), which every
+                // kind of page has), once there is one. A Chromium page has none until its browser is made.
+                $web = $n->webView !== null && !$n->webView->isDestroyed() ? $n->webView->page()->web->handle() : null;
+                if ($web !== null) {
                     array_unshift($kids, $web); array_unshift($ids, 'web:' . Mem::addr($web));
                 }
                 if ($el['children'] !== $ids) {
