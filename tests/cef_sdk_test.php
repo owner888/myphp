@@ -155,10 +155,17 @@ check(str_contains($localPage, '($e->code & ~63) !== 0') && CefSdk::API_VERSION 
 check(str_contains($host, 'std::getenv("MYPHP_CEF_ENABLE_FEATURES")') && str_contains($host, 'String sw("enable-features");') && str_contains($host, 'commandLine->get_switch_value(commandLine, &sw.value)')
     && str_contains($host, 'before.empty() ? std::string(features) : before + "," + features'), 'CEF: MYPHP_CEF_ENABLE_FEATURES is added to --enable-features, keeping what the command line names');
 // A PDF shows: Chromium's own viewer may load in a frame under the PDF's document, and nothing else that is not HTTP(S) may.
-check(str_contains($host, 'url.rfind("chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/", 0) == 0') && str_contains($host, 'allowedDocument(url) || (frame && !frame->is_main(frame) && pdfViewerURL(url))')
+check(str_contains($host, 'url.rfind("chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/", 0) == 0') && str_contains($host, 'const bool viewer = frame && !frame->is_main(frame) && pdfViewerURL(url);') && str_contains($host, 'const bool allowed = allowedDocument(url) || viewer;')
     && str_contains($host, '(!allowedResource(url) && !pdfViewerResource(url)) ||') && substr_count($host, 'chrome-extension://') === 1 && substr_count($host, 'pdfViewerURL(url)') === 2,
     'CEF: the PDF viewer\'s page is a document only of a frame that is not the main one; its files and chrome://resources load; no other extension or chrome: address is let in');
 check(str_contains($host, 'if (!ready || ![NSThread isMainThread] || !url || !allowedDocument(url)') && str_contains($host, '|| !url || !allowedDocument(url)) return 0;'), 'CEF: an app still navigates a page to HTTP(S) only');
+// The PDF viewer's Download: its save chooser stays refused and the document is downloaded instead, as Save Link is.
+check(str_contains($host, 'bool pdfViewer = false;') && str_contains($host, 'if (viewer) Ref<cef_request_handler_t>::fromApi(self)->page->pdfViewer = true;') && str_contains($host, 'page->pdfViewer = false; // another document'),
+    'CEF: a page knows whether its document is a PDF in the viewer, from the viewer\'s frame loading until the main frame goes elsewhere');
+check(str_contains($host, 'if (mode == FILE_DIALOG_SAVE && page->pdfViewer && remoteEnabled && page->downloadRequests.load() && !page->closing && source) {')
+    && (bool)preg_match('/if \(menuURL\(url\)\) \{\s+page->approvedDownloadURL = url;[^\n]*\n\s+auto\* host = source->get_host\(source\);\s+String address\(url\.c_str\(\)\); host->start_download\(host, &address\.value\); release\(host\);\s+\}\s+\} else if \(mode == FILE_DIALOG_SAVE\) \{\s+NSLog\(/', $host)
+    && str_contains($host, "        if (callback) { callback->cancel(callback); release(callback); }\n        release(source); return 1;\n    };\n    return handler;\n}\ncef_life_span_handler_t* lifeHandler("),
+    'CEF: a save chooser from the PDF viewer starts a download of the page\'s HTTP(S) document and is canceled; any other save chooser is canceled and told in the log');
 check(str_contains($smoke, 'verifyRestored') && str_contains($smoke, 'CEF permission smoke passed'), 'CEF: real permission lifecycle smoke');
 foreach ([0.25, 0.8, 1.0, 1.25, 2.0, 5.0] as $factor) {
     check(abs(PageHandle::zoomFactor(PageHandle::zoomLevel($factor)) - $factor) < 0.00001, 'CEF: zoom factor/level round trip');

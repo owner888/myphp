@@ -110,6 +110,7 @@ struct PageState {
     uint64_t siteDataRequest = 0;
     bool closing = false, closed = false, tabRequests = false;
     bool permissionRequests = false;
+    bool pdfViewer = false; // the main frame's document is a PDF shown by Chromium's viewer (UI thread only)
     std::unique_ptr<NativePermission> permission;
     // Auth arrives on CEF's IO thread. Only this short locked slot is
     // shared with it; native view state and the event deque remain UI-only.
@@ -779,9 +780,12 @@ cef_request_handler_t* requestHandler(cef_client_t* client) {
     auto* handler = Ref<cef_request_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
     handler->on_before_browse = [](cef_request_handler_t* self, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request, int, int) -> int {
         const auto url = requestURL(request);
-        const bool allowed = allowedDocument(url) || (frame && !frame->is_main(frame) && pdfViewerURL(url));
+        const bool viewer = frame && !frame->is_main(frame) && pdfViewerURL(url);
+        const bool allowed = allowedDocument(url) || viewer;
+        if (viewer) Ref<cef_request_handler_t>::fromApi(self)->page->pdfViewer = true;
         if (allowed && frame && frame->is_main(frame)) {
             auto page = Ref<cef_request_handler_t>::fromApi(self)->page;
+            page->pdfViewer = false; // another document: its viewer, if it is a PDF, loads after it
             cancelPermission(page); cancelFileSelection(page); changeAuthNavigation(page, httpOrigin(url));
         }
         release(request); release(frame); release(source);
@@ -1149,6 +1153,25 @@ cef_dialog_handler_t* dialogHandler(cef_client_t* client) {
             page->post({FileSelectionAsked, 0, pending->multiple ? 1 : 0, origin, fileExtensions(filters, extensions), pending->request});
             page->fileSelection = std::move(pending); callback = nullptr;
             if (page->overflow) cancelFileSelection(page);
+        }
+        // Chromium's PDF viewer saves its file through a file chooser of its own, not as a download. Its Download
+        // button becomes a download of the document the page shows, which the app is asked about as for any other
+        // (willDownload) and which is quarantined as one: the chooser itself stays refused, as every save chooser.
+        if (mode == FILE_DIALOG_SAVE && page->pdfViewer && remoteEnabled && page->downloadRequests.load() && !page->closing && source) {
+            std::string url;
+            if (auto* mainFrame = source->get_main_frame(source)) {
+                cef_string_userfree_t u = mainFrame->get_url(mainFrame);
+                url = utf8(u);
+                if (u) cef_string_userfree_utf16_free(u);
+                release(mainFrame);
+            }
+            if (menuURL(url)) {
+                page->approvedDownloadURL = url; // a click on the viewer's button: a deliberate user action, as Save Link is
+                auto* host = source->get_host(source);
+                String address(url.c_str()); host->start_download(host, &address.value); release(host);
+            }
+        } else if (mode == FILE_DIALOG_SAVE) {
+            NSLog(@"myphp-cef: a save file chooser was refused (PDF viewer: %d, downloads asked for: %d)", page->pdfViewer ? 1 : 0, page->downloadRequests.load() ? 1 : 0);
         }
         if (callback) { callback->cancel(callback); release(callback); }
         release(source); return 1;
