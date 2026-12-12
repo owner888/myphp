@@ -120,7 +120,17 @@ jobs:
         # spc asks GitHub's API for each library's releases: without a token the runner's shared address is refused (403).
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: php -d ffi.enable=1 bin/myphp micro
+          MICRO_PLATFORM: ${{ matrix.platform }}
+        run: |
+          # On the GitHub-hosted Intel runner, Clang picks up these host headers
+          # while CMake links the OpenSSL archive from StaticPHP's buildroot.
+          headers=/usr/local/include/openssl
+          if [[ "$MICRO_PLATFORM" == darwin-amd64 && ( -e "$headers" || -L "$headers" ) ]]; then
+            backup=$(mktemp -d "$RUNNER_TEMP/spc-openssl-headers.XXXXXX")
+            trap 'if [[ -e "$backup/openssl" || -L "$backup/openssl" ]]; then sudo mv "$backup/openssl" "$headers"; fi; rmdir "$backup"' EXIT
+            sudo mv "$headers" "$backup/openssl"
+          fi
+          php -d ffi.enable=1 bin/myphp micro
       - name: Collect StaticPHP build logs
         if: ${{ failure() && steps.build-micro.outcome == 'failure' }}
         env:
