@@ -166,6 +166,10 @@ $cli = (string)file_get_contents(__DIR__ . '/../bin/myphp');
 check(str_contains($cli, "const SPC_VERSION = '3.0.0';") && !str_contains($cli, 'SPC_NIGHTLY'), 'source runtime builds pin the StaticPHP release');
 check(str_contains($cli, 'SPC_TARGET=native-native-gnu.2.17') && !str_contains($cli, 'SPC_LIBC=glibc'), 'v3 Linux builds use a glibc Zig target for FFI');
 check(str_contains($cli, "'build:php-micro', MICRO_EXTENSIONS") && str_contains($cli, 'patchMicro($build);'), 'v3 micro build preserves the macOS signing patch');
+foreach (['buildMicroLauncher', 'buildLinuxMicroLauncher'] as $fn) {
+    preg_match('/^function ' . $fn . '\(.*?^}/ms', $cli, $m);
+    check(str_contains($m[0] ?? '', 'MachO::microHead(microIni())'), "$fn uses the same embedded INI");
+}
 foreach (['appPhar', 'buildMicroLauncher', 'buildLinuxMicroLauncher'] as $fn) {
     preg_match('/^function ' . $fn . '\(.*?^}/ms', $cli, $m);
     check(($m[0] ?? '') !== '' && !preg_match('/file_get_contents\(\$phar|microPayload\(/', $m[0]), "$fn does not read the app's phar into memory");
@@ -816,7 +820,9 @@ $home = bldDir();
 $myphp('init', '-name', 'Carry', "$root/c");
 $other = PHP_OS_FAMILY === 'Linux' && !in_array(php_uname('m'), ['aarch64', 'arm64'], true) ? 'arm64' : 'amd64'; // a Linux this machine is not
 $carry = function (string $url, string ...$args) use ($root, $home): array {
-    $env = ['HOME' => $home, 'MYPHP_PREBUILT_URL' => $url, 'MYPHP_PHP_VERSION' => '8.4'] + getenv();
+    $env = ['HOME' => $home, 'MYPHP_PREBUILT_URL' => $url, 'MYPHP_PHP_VERSION' => '8.5'] + getenv();
+    unset($env['MYPHP_MICRO_JIT']);
+    if (($args[0] ?? '') === 'interpreter') { $env['MYPHP_MICRO_JIT'] = '0'; array_shift($args); }
     $p = proc_open([PHP_BINARY, '-d', 'ffi.enable=1', dirname(__DIR__) . '/bin/myphp', 'build', ...$args, "$root/c"], [0 => ['file', DEVNULL, 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null, $env);
     $out = stream_get_contents($pipes[1]);
     return [proc_close($p), $out];
@@ -824,22 +830,41 @@ $carry = function (string $url, string ...$args) use ($root, $home): array {
 [$code, $out] = $carry("file://$home/none", '-platform', 'darwin/universal');
 check($code !== 0 && str_contains($out, 'darwin/universal has no static PHP') && str_contains($out, '-launcher exec'), 'a universal app has none to carry, and is told the way: ' . $out);
 [$code, $out] = $carry("file://$home/none", '-platform', "linux/$other");
-check($code !== 0 && str_contains($out, "no static PHP of linux/$other at file://$home/none/myphp-micro-linux-$other-php-8.4.sfx") && str_contains($out, '-launcher exec'), 'none published for the platform: the build stops and says where it looked: ' . $out);
+check($code !== 0 && str_contains($out, "no static PHP of linux/$other at file://$home/none/myphp-micro-linux-$other-php-8.5.sfx") && str_contains($out, '-launcher exec'), 'none published for the platform: the build stops and says where it looked: ' . $out);
 check(!is_dir("$root/c/build/linux-$other") && glob("$home/.myphp/*") === [], 'with nothing built and nothing kept');
 mkdir("$home/rel");
-file_put_contents("$home/rel/myphp-micro-linux-$other-php-8.4.sfx", "\x7fELF static php");
+$asset = "$home/rel/myphp-micro-linux-$other-php-8.5.sfx";
+$legacy = "\x7fELF static php";
+file_put_contents($asset, $legacy);
+[$code, $out] = $carry("file://$home/rel", '-platform', "linux/$other");
+check($code !== 0 && str_contains($out, 'does not support desktop OPcache/JIT') && str_contains($out, 'MYPHP_MICRO_JIT=0'), 'an old runtime is rejected with JIT on');
+[$code, $out] = $carry("file://$home/rel", 'interpreter', '-platform', "linux/$other");
+same(0, $code, 'an old runtime works with the explicit interpreter opt-out');
+$dir = "$root/c/build/linux-$other";
+$microIniFrom = static function (string $sfx) use ($dir): array {
+    $iniAt = strlen($sfx . "\xfd\xf6\x69\xe6");
+    $launcher = (string)file_get_contents("$dir/carry");
+    $iniLen = unpack('N', substr($launcher, $iniAt, 4))[1];
+    return parse_ini_string(substr($launcher, $iniAt + 4, $iniLen), scanner_mode: INI_SCANNER_RAW);
+};
+$ini = $microIniFrom($legacy);
+same(['0', 'disable'], [$ini['opcache.enable'] ?? null, $ini['opcache.jit'] ?? null], 'the interpreter opt-out disables both');
+$jitSfx = $legacy . "MYPHP_MICRO_JIT_READY_V1\0";
+file_put_contents($asset, $jitSfx);
 [$code, $out] = $carry("file://$home/rel", '-platform', "linux/$other");
 same(0, $code, 'myphp build, the static PHP of another platform downloaded: ' . $out);
-$dir = "$root/c/build/linux-$other";
 $launcher = (string)file_get_contents("$dir/carry");
-check(str_starts_with($launcher, "\x7fELF static php") && strlen($launcher) > 1000, 'the launcher is that PHP, with the app after it');
+check(str_starts_with($launcher, $jitSfx) && strlen($launcher) > 1000, 'the cached legacy runtime was replaced before packaging');
+$ini = $microIniFrom($jitSfx);
+same(['1', '1', 'tracing', '64M', '0'], array_map(fn(string $k) => $ini['opcache.' . $k] ?? null,
+    ['enable', 'enable_cli', 'jit', 'jit_buffer_size', 'file_update_protection']), 'desktop micro defaults to OPcache and tracing JIT for a freshly built app');
 $held = array_keys(bldTar(\MyPHP\Native\Zlib::inflate(file_get_contents(glob("$dir/*.tar.gz")[0]), 31)));
 check(!file_exists("$dir/app") && array_filter($held, fn(string $f) => str_starts_with(ltrim($f, './'), 'app/')) === [] && str_contains($launcher, 'app.php'), 'which holds the app once: no app directory beside it, nor in its archive');
 $dctl = bldTar(\MyPHP\Native\Zlib::inflate(bldAr(file_get_contents(glob("$dir/*.deb")[0]))['control.tar.gz'], 31))['./control'][2];
 check(!str_contains($dctl, '-cli'), 'and its package depends on no PHP: ' . $dctl);
-unlink("$home/rel/myphp-micro-linux-$other-php-8.4.sfx");
+unlink($asset);
 [$code, $out] = $carry("file://$home/rel", '-platform', "linux/$other");
 check($code === 0 && !str_contains($out, 'downloading'), 'downloaded once: ' . $out);
-file_put_contents("$home/.myphp/micro-linux-$other-php-8.4.sfx", 'not it');
-[$code, $out] = $carry("file://$home/rel", '-platform', "linux/$other");
+file_put_contents("$home/.myphp/micro-linux-$other-php-8.5.sfx", 'not it');
+[$code, $out] = $carry("file://$home/rel", 'interpreter', '-platform', "linux/$other");
 check($code !== 0 && str_contains($out, "is no micro.sfx of linux/$other"), 'one that is no program of that system is refused: ' . $out);

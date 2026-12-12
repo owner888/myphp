@@ -305,7 +305,7 @@ machine, downloaded from MyPHP's releases, else built here once, which
 compiles PHP. `myphp build` does the same the first time it needs one.
 Source builds use pinned StaticPHP 3.0.0; Linux uses its Zig toolchain
 with `SPC_TARGET=native-native-gnu.2.17` to retain glibc FFI loading.
-Cross-platform app packaging still uses prebuilt runtimes; a direct macOS-to-Linux source build is not supported yet. `MYPHP_BUILD_FROM_SOURCE=1 myphp micro` rebuilds the host runtime even when a cached one exists. OPcache/JIT remain off in the micro launcher (the PHP 8.5.13 micro runtime still crashes when enabled).
+Cross-platform app packaging still uses prebuilt runtimes; a direct macOS-to-Linux source build is not supported yet. `MYPHP_BUILD_FROM_SOURCE=1 myphp micro` rebuilds the host runtime even when a cached one exists. macOS/Linux micro packages enable OPcache and tracing JIT by default. Use `MYPHP_MICRO_JIT=0 myphp build` to turn both off or use an older runtime. With JIT on, MyPHP replaces an older host runtime with a patched prebuilt or source build. Cross-packaging requires a patched prebuilt for the target; until it is published, build on the target or explicitly turn both off. The desktop runtime publication workflow verifies plain scripts and PHARs with `php -d phar.readonly=0 scripts/check-micro-opcache.php <micro.sfx>`, including Hardened Runtime on macOS. Android and iOS are unchanged.
 
 ## myphp generate
 

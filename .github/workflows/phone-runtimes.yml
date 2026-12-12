@@ -124,6 +124,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: php -d ffi.enable=1 bin/myphp micro
+      - name: Verify the micro runtime with OPcache and JIT
+        run: php -d phar.readonly=0 scripts/check-micro-opcache.php "$HOME/.myphp/micro.sfx"
       - name: Upload to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

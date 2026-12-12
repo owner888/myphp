@@ -1433,9 +1433,21 @@ function buildPlatform(string $dir, array $c, string $arch, array $opts): array
             CefSdk::stageBundle($sdk, $app, $name, $c['identifier'], locales: $c['chromiumLocales'], sign: $opts['sign']);
         }
         $entitlements = ($m['entitlements'] ?? '') !== '' ? path($dir, $m['entitlements']) : '';
+        if ($opts['launcher'] === 'micro' && microJit()) {
+            $jitPlist = "$stage/.myphp-jit-entitlements.plist";
+            if ($entitlements === '') {
+                file_put_contents($jitPlist, Bundle::xml(['com.apple.security.cs.allow-jit' => true])) !== false
+                    || fail('cannot write PHP JIT entitlements');
+            } else {
+                copy($entitlements, $jitPlist) && sh(['plutil', '-replace', 'com\.apple\.security\.cs\.allow-jit', '-bool', 'YES', $jitPlist]) === 0
+                    || fail('cannot merge PHP JIT into macos.entitlements');
+            }
+            $entitlements = $jitPlist;
+        }
         $helpers = array_map(fn(string $f) => path($dir, $f), $m['helperEntitlements']);
         embedProfile($dir, $m, $contents, $opts['sign'], true);
         Codesign::sign($app, $opts['sign'], $entitlements, $helpers, !$opts['debug'], $c['configFile']);
+        if (isset($jitPlist)) { unlink($jitPlist); }
         if ($c['chromium']) { CefSdk::verifyBundle($app, $name); }
         logf('Signed ' . basename($app) . ($opts['sign'] === '-' ? ' (ad hoc)' : ''));
         $artifacts = [$app];
@@ -1874,7 +1886,7 @@ function buildLinuxMicroLauncher(string $out, string $appDir, string $entry, str
         copy($micro, $out) || fail("cannot write $out");
         $f = fopen($out, 'ab') ?: fail("cannot write $out");
         try {
-            fwrite($f, MachO::microHead(implode("\n", MICRO_INI)));
+            fwrite($f, MachO::microHead(microIni()));
             MachO::append($f, $phar, (int)filesize($phar), $out);
         } catch (RuntimeException $e) {
             fail($e->getMessage());
@@ -2218,7 +2230,7 @@ function buildMicroLauncher(string $out, string $appDir, string $entry, string $
     $sfx !== false || fail("cannot read $micro");
     $phar = appPhar($appDir, $entry);
     try {
-        MachO::embed($sfx, MachO::microHead(implode("\n", MICRO_INI)), $out, $phar); // the phar copied, not read: it is as large as the app
+        MachO::embed($sfx, MachO::microHead(microIni()), $out, $phar); // the phar copied, not read: it is as large as the app
     } catch (RuntimeException $e) {
         fail("$micro: " . $e->getMessage());
     } finally {
@@ -2241,18 +2253,31 @@ function appPhar(string $appDir, string $entry): string
 }
 
 // ---- micro --------------------------------------------------------------
-// No opcache in the static launcher: the micro SAPI's opcache crashes on
-// phar:// timestamps (SIGBUS in zend_get_file_handle_timestamp) and its JIT
-// segfaults on arm64 macOS, so the micro build runs the plain interpreter.
-// Tried again with a static PHP 8.5.12, where OPcache is part of PHP: enabling it still stops the app before its
-// first line, a plain script after micro.sfx too, with no phar (docs/architecture.md).
-const MICRO_INI = ['ffi.enable=1', 'memory_limit=512M'];
+const MICRO_INTERPRETER_INI = ['ffi.enable=1', 'memory_limit=512M', 'opcache.enable=0', 'opcache.jit=disable'];
+const MICRO_JIT_MARKER = 'MYPHP_MICRO_JIT_READY_V1';
+
+function microJit(): bool { return getenv('MYPHP_MICRO_JIT') !== '0'; }
+
+function microIni(): string
+{
+    // A fresh bundle is immutable; do not exclude its PHAR from the first request's cache.
+    return implode("\n", microJit() ? ['ffi.enable=1', 'memory_limit=512M', 'opcache.enable=1', 'opcache.enable_cli=1',
+        'opcache.file_update_protection=0', 'opcache.jit_buffer_size=64M', 'opcache.jit=tracing'] : MICRO_INTERPRETER_INI);
+}
+
+function microSupportsJit(string $path): bool
+{
+    $sfx = file_get_contents($path);
+    return $sfx !== false && str_contains($sfx, MICRO_JIT_MARKER . "\0");
+}
 // What the framework calls: xmlreader/dom/simplexml for SVG icons, curl+openssl for URLSession/fetch/updates, sockets for single-instance, filter, tokenizer for the views' closures (Reactive\Observer, ViewFile: PhpToken); LocalePolyfill covers I18n without the 34 MB ICU table.
 const MICRO_EXTENSIONS = 'ffi,mbstring,ctype,phar,json,xml,xmlreader,xmlwriter,dom,simplexml,curl,openssl,sockets,filter,zlib,tokenizer';
 const MICRO_PHP = '8.5'; // the phones' runtimes are 8.5 too
 /**
- * The patch MyPHP applies to the extracted phpmicro source as `myphp micro`
- * builds it: a __DATA,__micro_sfxsize section, which phpmicro reads for
+ * Patch extracted phpmicro to open its entry through the PHP stream wrapper
+ * that already exposes only the payload and use the executable's mtime for
+ * its PHAR entries when their packer wrote zero. On macOS also add the
+ * __DATA,__micro_sfxsize section, which phpmicro reads for
  * where its payload starts and ends when it is set, so that the payload
  * can be inside __LINKEDIT, which codesign signs (MachO::embed). All zeros,
  * as linked, it leaves phpmicro to the end of __LINKEDIT, so spc's checks
@@ -2260,7 +2285,73 @@ const MICRO_PHP = '8.5'; // the phones' runtimes are 8.5 too
  */
 function patchMicro(string $build): void
 {
-    $f = $build . '/source/php-src/sapi/micro/php_micro_fileinfo.c';
+    $micro = $build . '/source/php-src/sapi/micro/';
+    $main = $micro . 'php_micro.c';
+    $src = file_get_contents($main);
+    if ($src === false) { throw new RuntimeException("myphp: cannot read $main"); }
+    if (!str_contains($src, 'zend_stream_init_filename(&file_handle, self_filename_mb);')) {
+        $c = str_replace("\r\n", "\n", $src);
+        $edits = [
+            'zend_file_handle file_handle;' => 'zend_file_handle file_handle = {0};',
+            'char *translated_path;' => 'char *translated_path = NULL;',
+            <<<'C'
+                    FILE *fp = VCWD_FOPEN(self_filename_mb, "rb");
+
+                    dbgprintf("fin opening self\n");
+                    if (!fp) {
+                        dbgprintf("Could not open self.\n");
+                        goto err;
+                    }
+
+            C => '',
+            "        zend_stream_init_fp(&file_handle, fp, self_filename_mb);\n        micro_hook_file_handle(&file_handle);" => <<<'C'
+                    // The plain-files wrapper already presents just the payload. Open it as a PHP stream
+                    // so OPcache can stat it; the old Zend stream stored a FILE* instead.
+                    zend_stream_init_filename(&file_handle, self_filename_mb);
+            C,
+            "            fclose(file_handle.handle.fp);\n" => '',
+        ];
+        foreach ($edits as $find => $replace) {
+            if (substr_count($c, $find) !== 1) { throw new RuntimeException("myphp: $main is not the phpmicro patch knows"); }
+            $c = str_replace($find, $replace, $c);
+        }
+        if (str_contains($src, "\r\n")) { $c = str_replace("\n", "\r\n", $c); }
+        if (file_put_contents($main, $c) === false) { throw new RuntimeException("myphp: cannot patch $main"); }
+    }
+    $phar = $build . '/source/php-src/ext/phar/stream.c';
+    $src = file_get_contents($phar);
+    if ($src === false) { throw new RuntimeException("myphp: cannot read $phar"); }
+    if (!str_contains($src, '#include "sapi/micro/php_micro_fileinfo.h"')) {
+        $find = "\tif (!phar->is_writeable) {";
+        if (substr_count($src, $find) !== 1) { throw new RuntimeException("myphp: $phar is not the phpmicro patch knows"); }
+        $fix = <<<'C'
+            /* For a bundled PHAR with omitted timestamps, its containing executable is the source. */
+            if (ssb->sb.st_mtime == 0 && strcmp(phar->fname, micro_get_filename()) == 0) {
+                zend_stat_t self;
+                if (VCWD_STAT(phar->fname, &self) == 0) {
+                    ssb->sb.st_mtime = self.st_mtime;
+                }
+            }
+        C;
+        $c = str_replace('#include "phar_internal.h"', "#include \"phar_internal.h\"\n#include \"sapi/micro/php_micro_fileinfo.h\"", $src);
+        if ($c === $src || file_put_contents($phar, str_replace($find, $fix . "\n" . $find, $c)) === false) {
+            throw new RuntimeException("myphp: cannot patch $phar");
+        }
+    }
+    $c = file_get_contents($main);
+    if (!str_contains($c, MICRO_JIT_MARKER)) {
+        $find = '        php_execute_script(&file_handle);';
+        if (substr_count($c, $find) !== 1) { throw new RuntimeException("myphp: $main has no micro execution entry"); }
+        $marker = MICRO_JIT_MARKER;
+        $probe = "#ifdef HAVE_JIT\n        zend_register_bool_constant(ZEND_STRL(\"$marker\"), true, CONST_CS, 0);\n#endif\n";
+        if (str_contains($c, "\r\n")) { $probe = str_replace("\n", "\r\n", $probe); }
+        if (file_put_contents($main, str_replace($find, $probe . $find, $c)) === false) {
+            throw new RuntimeException("myphp: cannot patch $main");
+        }
+    }
+    if (PHP_OS_FAMILY !== 'Darwin') { return; }
+    patchMicroMacJit($build . '/source/php-src/ext/opcache/');
+    $f = $micro . 'php_micro_fileinfo.c';
     $c = file_get_contents($f);
     if ($c === false) { throw new RuntimeException("myphp: cannot read $f"); }
     if (!str_contains($c, 'myphp_micro_sfxsize')) {
@@ -2272,6 +2363,44 @@ function patchMicro(string $build): void
         }
     }
 }
+function patchMicroMacJit(string $opcache): void
+{
+    // Hardened Runtime permits PHP to generate code only in a MAP_JIT mapping;
+    // the Opcode Cache's shared data must stay in ordinary non-executable memory.
+    $patch = static function (string $path, string $marker, array $edits): void {
+        $src = file_get_contents($path);
+        if ($src === false) { throw new RuntimeException("myphp: cannot read $path"); }
+        if (str_contains($src, $marker)) { return; }
+        foreach ($edits as $find => $replace) {
+            if (substr_count($src, $find) !== 1) { throw new RuntimeException("myphp: $path is not the PHP JIT patch knows"); }
+            $src = str_replace($find, $replace, $src);
+        }
+        if (file_put_contents($path, $src) === false) { throw new RuntimeException("myphp: cannot patch $path"); }
+    };
+    $patch($opcache . 'ZendAccelerator.c', 'MAP_PRIVATE | MAP_ANON | MAP_JIT', [
+        "static zend_result accel_post_startup(void)\n{" => "#include <sys/mman.h>\n\nstatic zend_result accel_post_startup(void)\n{",
+        "\t\t\tshm_size += jit_size;" => '',
+        'zend_shared_alloc_startup(shm_size, jit_size)' => 'zend_shared_alloc_startup(shm_size, 0)',
+        "\t\t\t} else if (!ZSMMG(reserved)) {\n"
+        . "\t\t\t\tzend_accel_error_noreturn(ACCEL_LOG_FATAL, \"Could not enable JIT: could not use reserved buffer!\");\n"
+        . "\t\t\t} else {\n\t\t\t\tzend_jit_startup(ZSMMG(reserved), jit_size, reattached);" => <<<'C'
+                    } else {
+                        void *jit_buffer = mmap(NULL, jit_size, PROT_READ | PROT_WRITE | PROT_EXEC,
+                            MAP_PRIVATE | MAP_ANON | MAP_JIT, -1, 0);
+                        if (jit_buffer == MAP_FAILED) {
+                            zend_accel_error_noreturn(ACCEL_LOG_FATAL, "Could not allocate MAP_JIT memory for PHP JIT.");
+                        }
+                        zend_jit_startup(jit_buffer, jit_size, reattached);
+        C,
+    ]);
+    $patch($opcache . 'jit/zend_jit.c', 'munmap(dasm_buf, dasm_size);', [
+        "void zend_jit_unprotect(void)\n{" => "void zend_jit_unprotect(void)\n{\n#ifdef HAVE_PTHREAD_JIT_WRITE_PROTECT_NP\n\tif (zend_write_protect) { pthread_jit_write_protect_np(0); return; }\n#endif",
+        "void zend_jit_protect(void)\n{" => "void zend_jit_protect(void)\n{\n#ifdef HAVE_PTHREAD_JIT_WRITE_PROTECT_NP\n\tif (zend_write_protect) { pthread_jit_write_protect_np(1); return; }\n#endif",
+        "\tif (zend_write_protect) {\n\t\tpthread_jit_write_protect_np(1);\n\t}\n#endif\n\tif (JIT_G(debug)" => "\tif (zend_write_protect) {\n\t\tpthread_jit_write_protect_np(1);\n\t} else\n#endif\n\tif (JIT_G(debug)",
+        "\tdasm_ptr = NULL;\n\tdasm_buf = NULL;" => "\tif (dasm_buf != NULL) { munmap(dasm_buf, dasm_size); }\n\tdasm_ptr = NULL;\n\tdasm_buf = NULL;",
+    ]);
+}
+
 const SPC_VERSION = '3.0.0';
 
 function spcUrl(): string
@@ -2347,12 +2476,10 @@ function ensureMicro(?string $phpVersion = null, ?string $os = null, ?string $ar
     }
     sh([$spc, 'doctor', '--auto-fix'], $build) === 0 || fail('spc doctor found problems it could not fix');
     echo "myphp: building phpmicro $php with " . MICRO_EXTENSIONS . " in $build (once; this compiles PHP and takes a while)\n";
-    if (PHP_OS_FAMILY === 'Darwin') {
-        // v3 no longer executes the legacy -P hook. Patch the extracted sources before building.
-        sh([$spc, 'download', '--for-packages=php-micro', "--with-php=$php"], $build) === 0 || fail('spc download failed');
-        sh([$spc, 'extract', 'php-src,php-micro'], $build) === 0 || fail('spc extract failed');
-        patchMicro($build);
-    }
+    // v3 no longer executes the legacy -P hook. Patch the extracted sources before building.
+    sh([$spc, 'download', '--for-packages=php-micro', "--with-php=$php"], $build) === 0 || fail('spc download failed');
+    sh([$spc, 'extract', 'php-src,php-micro'], $build) === 0 || fail('spc extract failed');
+    patchMicro($build);
     sh([$spc, 'build:php-micro', MICRO_EXTENSIONS, "--dl-with-php=$php"], $build) === 0 || fail('spc build failed');
     $built = "$build/buildroot/bin/micro.sfx";
     is_file($built) || fail("spc built nothing at $built");
@@ -2377,13 +2504,17 @@ function microUrl(string $os, string $arch, string $php): string
 function foreignMicro(string $os, string $arch, string $php): string
 {
     $micro = getenv('HOME') . "/.myphp/micro-$os-$arch-php-$php.sfx";
-    if (!is_file($micro)) {
+    if (!is_file($micro) || (microJit() && !microSupportsJit($micro))) {
         $url = microUrl($os, $arch, $php);
         @mkdir(dirname($micro), 0755, true);
         echo "myphp: downloading the static PHP of $os/$arch from $url\n";
         if (quiet(['curl', '-fsSL', '--connect-timeout', '10', '--max-time', '300', '-o', "$micro.part", $url]) !== 0) {
             @unlink("$micro.part");
             fail("no static PHP of $os/$arch at $url: build $os/$arch on such a machine, or pass -launcher exec, whose app runs a PHP installed where it runs");
+        }
+        if (microJit() && !microSupportsJit("$micro.part")) {
+            @unlink("$micro.part");
+            fail("the prebuilt $os/$arch micro runtime at $url does not support desktop OPcache/JIT: build on the target platform or set MYPHP_MICRO_JIT=0 to use the interpreter");
         }
         rename("$micro.part", $micro) || fail("cannot write $micro");
         chmod($micro, 0755);
@@ -2406,12 +2537,16 @@ function microLacks(string $path, ?string $php = null): string
     if (PHP_OS_FAMILY !== 'Linux' && !MachO::hasMicroSection($path)) {
         return 'has no __DATA,' . MachO::MICRO_SECTION . ' section, which a signed app needs';
     }
+    if (microJit() && !microSupportsJit($path)) {
+        return 'does not support desktop OPcache/JIT (set MYPHP_MICRO_JIT=0 to use the interpreter)';
+    }
     $probe = tempnam(sys_get_temp_dir(), 'myphp-micro');
     $script = '<?php echo implode(",", get_loaded_extensions()), ",php", PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;';
     if (PHP_OS_FAMILY === 'Linux') {
-        $script = MachO::microPayload('ffi.enable=1', $script . ' try { FFI::cdef("int getpid(void);", "libc.so.6"); echo ",dlopen"; } catch (Throwable) {}');
+        $script .= ' try { FFI::cdef("int getpid(void);", "libc.so.6"); echo ",dlopen"; } catch (Throwable) {}';
     }
-    copy($path, $probe) && file_put_contents($probe, $script, FILE_APPEND) || fail("cannot write $probe");
+    // This is an unsigned extension/version probe, not a JIT qualification run.
+    copy($path, $probe) && file_put_contents($probe, MachO::microPayload(implode("\n", MICRO_INTERPRETER_INI), $script), FILE_APPEND) || fail("cannot write $probe");
     chmod($probe, 0755);
     $loaded = array_map('strtolower', explode(',', (string)shell_exec(escapeshellarg($probe) . ' 2>/dev/null')));
     unlink($probe);
@@ -2439,16 +2574,16 @@ function micro(array $args): void
           cd ~/.myphp/build-spc-$version-$php
           # On Linux: export SPC_TARGET=native-native-gnu.2.17
           ~/.myphp/spc-$version/spc doctor --auto-fix
-          # On macOS only, run these two commands, then apply patchMicro() in bin/myphp to the extracted source:
+          # On both platforms, extract the runtime and apply patchMicro() in bin/myphp before building:
           ~/.myphp/spc-$version/spc download --for-packages=php-micro --with-php=$php
           ~/.myphp/spc-$version/spc extract php-src,php-micro
-          # On both platforms:
           ~/.myphp/spc-$version/spc build:php-micro $ext --dl-with-php=$php
           cp buildroot/bin/micro.sfx ~/.myphp/micro.sfx
 
         MYPHP_BUILD_FROM_SOURCE=1 myphp micro runs these steps automatically, even with a cached runtime.
         \$MYPHP_MICRO points `myphp build` at another micro.sfx,
         \$MYPHP_PHP_VERSION or --php picks the PHP version to build.
+        MYPHP_MICRO_JIT=0 packages with OPcache and JIT off and permits older runtimes.
 
         TXT;
         return;

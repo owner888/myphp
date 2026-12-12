@@ -22,9 +22,11 @@ Native iOS/iPadOS GPU UI support via Metal and CoreText, powered by an embedded 
 
 ## OPcache and JIT
 
-Both iOS device and simulator runtimes are built with OPcache (`--enable-opcache`) but without PHP tracing JIT (`--disable-opcache-jit`) or PCRE JIT. The launcher places OPcache's lock in the app's own `TMPDIR`, not `/tmp`. A compiled-in extension does not prove that it is active or that PHP scripts have entered its cache.
+OPcache is enabled by default on iOS and iPadOS. Its lock lives in the app's own `TMPDIR`, not `/tmp`. The launcher sets `opcache.file_update_protection=0` so PHP files written at startup can enter the cache during MyPHP's single long-lived Embed request. Timestamp validation stays on, and hot reload invalidates the edited view script explicitly.
 
-Use `myphp run -d ios examples/jit-benchmark` on a stock iPhone/iPad, tap Run Benchmark, and inspect `opcache_loaded`, `opcache`, `script_cached`, `jit` and the `ini` fields in the benchmark status log. These distinguish extension availability, actual script caching, timestamp/file-update protection, and JIT status. Repeat after an app restart; simulator measurements are not evidence of device behavior. The iOS production runtime deliberately does not require dynamically generated executable code permissions; do not use development-only JIT permissions as a distribution assumption.
+Both device and simulator runtimes build without PHP tracing JIT (`--disable-opcache-jit`) or PCRE JIT. Ordinary iOS apps cannot rely on permission to execute dynamically generated machine code; see [Apple Platform Security](https://support.apple.com/guide/security/security-of-runtime-process-sec15bfe098e/web). The macOS Hardened Runtime entitlement and running with a debugger are not a supported iOS distribution path for this feature.
+
+Use `myphp run -d ios examples/jit-benchmark` on a stock iPhone/iPad, tap Run Benchmark, and inspect `opcache_loaded`, `opcache`, `script_cached`, `jit` and the `ini` fields in the benchmark status log. Repeat after an app restart. Simulator results do not qualify the device or the release package.
 
 ## Building
 

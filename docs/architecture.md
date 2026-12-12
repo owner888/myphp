@@ -8155,8 +8155,8 @@ something to build); another's only prebuilt (`foreignMicro`, kept as
 run here, so it is checked by what can be read of it (ELF's magic, the
 Mach-O section) and a platform with none published stops the build rather
 than falling back to exec. `darwin/universal` has no micro (the payload
-goes inside one thin binary's __LINKEDIT) and stops too. What it costs: the
-static PHP runs without OPcache and the JIT (`MICRO_INI`'s note).
+goes inside one thin binary's __LINKEDIT) and stops too. At the time of
+these measurements, static PHP ran without OPcache and JIT.
 
 What that costs, measured with `tests/bench.php` on the developer's Mac
 (Apple Silicon, v1.200) with the plain interpreter and with the flags
@@ -8195,14 +8195,14 @@ with the payload in __LINKEDIT. `scripts/probe-opcache.php` reports actual
 OPcache/JIT status, a hot integer loop, Fiber and FFI; PHP 8.5.13 micro on
 both ARM64 platforms still crashes with OPcache alone, function JIT or
 tracing JIT (plain script and PHAR), while the interpreter works. Ordinary
-CLI on macOS, Linux and Windows passes with either JIT mode. Keep
-MICRO_INI unchanged; mobile builds still compile without JIT, and their
-runtime behavior needs device verification. Direct macOS-to-Linux x86_64
+CLI on macOS, Linux and Windows passes with either JIT mode. Direct macOS-to-Linux x86_64
 cross compilation with an explicitly selected v3 Zig toolchain was tried
 separately: libffi configure failed (exit 77) with conflicting Darwin and
 Linux target/linker flags. Keep native Linux builds (including a Linux
 container on macOS) and prebuilt foreign runtimes rather than advertising
 that cross-host source build as supported.
+
+Desktop micro follow-up: PHP 8.5.12 on macOS and Linux ARM64 crashes before the first PHP line with OPcache enabled and JIT disabled, with both a plain payload and a PHAR. The macOS backtrace reaches `zend_get_file_handle_timestamp`: micro's `micro_hook_file_handle` sets `ZEND_HANDLE_STREAM` but stores a `FILE*`, where OPcache's timestamp code expects a `php_stream*`. In a diagnostic run, disabling both timestamp validation and its file-update protection avoided that lookup and let the PHAR probe run with OPcache alone and with tracing JIT (the hot loop, Fiber and FFI checks passed and JIT buffer use increased). That bypass did not fix the stream mismatch. The source build now initializes the entry as a Zend filename so PHP's regular opener returns a real `php_stream` through micro's existing offset-aware wrapper. Linux then exposed a separate issue: a reproducible PHAR made by Debian's PHP 8.4 records zero member mtimes, which makes OPcache skip those scripts even though the stub is cached. Only for zero mtimes in the embedded PHAR, use the executable's real mtime; leave external PHARs and nonzero member times alone. The publication workflow requires the native runtime to pass both timestamp checks with plain PHP, PHAR and zero-mtime PHAR payloads, each with neither feature, OPcache alone and tracing JIT. Desktop packages now enable OPcache and tracing JIT. Cache/download selection requires a marker compiled only under `HAVE_JIT`, so older runtimes cannot slip through before the bundle is written; `MYPHP_MICRO_JIT=0` deliberately accepts them and embeds the interpreter INI. Release builds may launch within the normal file-update protection window, so the immutable bundle sets protection to zero while timestamp validation stays on. On macOS an ad-hoc executable signed with `--options runtime` was killed with `CODESIGNING / Invalid Page` even with `allow-jit`: upstream put JIT code in the shared OPcache mapping without `MAP_JIT`. The macOS micro source build now separates the JIT mapping from the non-executable cache data, uses `MAP_JIT` and uses per-thread write protection where available. Only the app's main executable receives the narrow `allow-jit` entitlement. The runtime publication gate tests Hardened Runtime on macOS, including FFI callback execution. Android and iOS use PHP Embed, not micro: Android ARM64 tracing JIT remains the default and iOS still builds OPcache without JIT.
 
 Android PHP JIT experiment: `MYPHP_ANDROID_JIT=1` selects a separate
 `android-jit` build and package staging directory, forces a source build,
@@ -9870,6 +9870,7 @@ What ran on the developer's phone and the simulator did not run on a user's. Eac
 - **The app bundle (`-format aab`).** No Gradle and no bundletool: `aapt2 link --proto-format`, the base module laid out as `manifest/ dex/ lib/ assets/ res/ resources.pb`, `BundleConfig.pb` (11 bytes: the version string bundletool writes by default), zipped and signed with `jarsigner`. `extractNativeLibs="true"` stays in the manifest, as an app's `libxray.so` is run as a program. Checked with bundletool (`validate`, `build-apks --mode=universal`, installed).
 - **No 32-bit runtime, and none can be made yet.** The framework takes a 64-bit PHP integer: `hrtime(true)` is a float on a 32-bit PHP (`Runtime::$now` is a typed `int`, so a `TypeError` at the first frame), constants over 2^31 are floats, `pack('P'|'J'|'q'|'Q')` is unavailable. Android builds `arm64-v8a` only.
 - **Android TV.** The app starts and the wide layout is right (sidebar), but nothing moves the focus by the remote: D-pad keys arrive as `Key::UP/DOWN/LEFT/RIGHT` and scroll; there is no directional focus engine, `Tab` goes to a text field and opens the keyboard, and a view that is an `onTapGesture` is not focusable.
+- **Fresh PHP files and JIT are separate on iOS.** OPcache was already loaded and active, but its two-second file-update protection excludes a file written close to or after the start of the single Embed request. The iOS launcher now explicitly enables OPcache, sets `opcache.file_update_protection=0`, and keeps timestamp validation and the lock in the app's `TMPDIR`; `ViewFile` forces invalidation before reloading an edited view. On the simulator, a newly written script changed from uncached to cached and an explicit invalidation loaded the replacement. Apple limits writable executable pages to processes with approved dynamic code-signing entitlements, so ordinary signed iOS/iPadOS builds, including the simulator variant, still compile without PHP or PCRE JIT. macOS's entitlement does not transfer to iOS distribution.
 
 ## Data: SwiftData's models over SQLite (`src/Data`)
 

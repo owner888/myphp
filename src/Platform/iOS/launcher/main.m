@@ -1206,10 +1206,12 @@ static void myphp_log_message(const char *message, int syslog_type_int) {
  * the ffi.enable configuration directive") on a PHP whose php_embed.c was not patched. OPcache makes its lock file in
  * opcache.lockfile_path as it starts, /tmp by default, which a device's sandbox refuses ("Unable to create opcache lock
  * file in /tmp: Operation not permitted", exit 254; the simulator's is the Mac's): the app's own tmp, the TMPDIR
- * php_worker_thread sets before php_embed_init. */
+ * php_worker_thread sets before php_embed_init. Embed keeps a single request: a PHP file written just before or during
+ * it would otherwise remain too new to cache. Timestamp validation stays on, and ViewFile invalidates a file on reload. */
 static void myphp_ini_defaults(HashTable *configuration_hash)
 {
-    const char *const ini[][2] = {{"ffi.enable", "1"}, {"memory_limit", "512M"}, {"opcache.lockfile_path", getenv("TMPDIR")}};
+    const char *const ini[][2] = {{"ffi.enable", "1"}, {"memory_limit", "512M"}, {"opcache.enable", "1"},
+        {"opcache.lockfile_path", getenv("TMPDIR")}, {"opcache.file_update_protection", "0"}};
     for (size_t i = 0; i < sizeof ini / sizeof ini[0]; i++) {
         zval v;
         ZVAL_NEW_STR(&v, zend_string_init(ini[i][1], strlen(ini[i][1]), 1));

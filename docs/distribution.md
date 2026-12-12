@@ -41,10 +41,13 @@ the prebuilt micro.sfx of the platform, downloaded once from MyPHP's
 releases to `~/.myphp`, or for this machine's platform built once by
 `myphp micro` from static-php-cli when none is published; `-php` picks the
 PHP version. A platform that is not this machine's and has no prebuilt one
-stops the build, as does `darwin/universal`, which has none. The static PHP
-runs without OPcache and its JIT (they crash in it), so code runs slower in
-it than under `myphp run`. A Windows app holds the PHP that builds it, a
-phone's its own runtime.
+stops the build, as does `darwin/universal`, which has none. macOS/Linux
+micro packages enable OPcache and tracing JIT by default and require a
+patched runtime; `MYPHP_MICRO_JIT=0 myphp build` turns both off and permits
+older runtimes. On macOS only, a JIT-enabled micro app's main executable
+gets `com.apple.security.cs.allow-jit`, merged with `macos.entitlements`
+without changing the nested helpers. A Windows app holds the PHP that
+builds it; Android and iOS use separate Embed runtimes.
 
 `-launcher exec` makes instead a small launcher that runs the PHP that
 built the app, by its path, with OPcache and the JIT: on macOS an app for

@@ -55,7 +55,7 @@ Android supports rectangularly clipped embedded system web views with activity l
 
 Use `App::setIdleTimerDisabled(true)` inside `App::whenReady()` to keep the display awake on all five platforms; turn it off when no longer needed. See [Power](docs/native.md#power).
 
-Desktop micro runtime source builds use StaticPHP 3.0.0 (Zig + glibc on Linux); app packaging still uses prebuilt runtimes by default. See [myphp micro](docs/cli.md#myphp-micro). Android ARM64 enables [Tracing JIT](docs/android.md#php-jit-arm64) by default; set `MYPHP_ANDROID_JIT=0` to disable it. Compare both runtimes with [`examples/jit-benchmark`](docs/android.md#php-jit-arm64), including repeated runtime and memory samples via Start Monitor. Use `MYPHP_STATS=30` with INFO logging for real-app draw-rate and memory summaries. [iOS](docs/ios.md#opcache-and-jit) builds include OPcache but disable JIT; verify actual caching with the same benchmark.
+Desktop micro runtime source builds use StaticPHP 3.0.0 (Zig + glibc on Linux); app packaging still uses prebuilt runtimes by default. macOS/Linux micro apps enable OPcache and tracing JIT by default on patched runtimes; set `MYPHP_MICRO_JIT=0` to turn both off. See [myphp micro](docs/cli.md#myphp-micro). Android ARM64 enables [Tracing JIT](docs/android.md#php-jit-arm64) by default; set `MYPHP_ANDROID_JIT=0` to disable it. Compare both runtimes with [`examples/jit-benchmark`](docs/android.md#php-jit-arm64), including repeated runtime and memory samples via Start Monitor. Use `MYPHP_STATS=30` with INFO logging for real-app draw-rate and memory summaries. [iOS](docs/ios.md#opcache-and-jit) and iPadOS enable OPcache by default but keep PHP JIT off for ordinary app distribution; verify actual caching with the same benchmark.
 
 ### Status
 
@@ -464,7 +464,7 @@ Android 支持按可见矩形裁剪、同步 Activity 生命周期及键盘焦�
 
 在 `App::whenReady()` 内调用 `App::setIdleTimerDisabled(true)` 可在五平台保持亮屏，不再需要时关闭。参见 [Power](docs/native.md#power)。
 
-桌面 micro 运行时源码构建使用 StaticPHP 3.0.0（Linux 使用 Zig + glibc），应用默认仍使用预编译运行时。Android ARM64 默认开启 Tracing JIT，可通过 `MYPHP_ANDROID_JIT=0` 关闭；`examples/jit-benchmark` 可对比两套独立运行时，并通过 Start Monitor 定时采集耗时和内存指标。真实应用可使用 `MYPHP_STATS=30` 和 INFO 日志记录绘制帧率及内存。iOS 已编译 OPcache、关闭 JIT，可用同一基准验证实际脚本缓存。
+桌面 micro 运行时源码构建使用 StaticPHP 3.0.0（Linux 使用 Zig + glibc），应用默认仍使用预编译运行时。macOS 和 Linux 的 micro 包默认开启 OPcache 和 Tracing JIT，需要修复后的运行时；可用 `MYPHP_MICRO_JIT=0` 关闭两者。Android ARM64 默认开启 Tracing JIT，可通过 `MYPHP_ANDROID_JIT=0` 关闭；`examples/jit-benchmark` 可对比两套独立运行时，并通过 Start Monitor 定时采集耗时和内存指标。真实应用可使用 `MYPHP_STATS=30` 和 INFO 日志记录绘制帧率及内存。iOS 和 iPadOS 默认开启 OPcache；普通发行仍关闭 PHP JIT，可用同一基准验证实际脚本缓存。
 
 | 部分 | 状态 |
 |---|---|
