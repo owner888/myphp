@@ -220,3 +220,50 @@ foreach (['Metal' => 'v.pos.xy', 'GlShader' => 'pos', 'D3dShader' => 'pos'] as $
         "$name: the dither added to the paint of a gradient where it paints, not to a plain color's nor to stripes'");
 }
 check($shaders['Metal'] !== '' && $shaders['Metal'] === $shaders['GlShader'] && $shaders['GlShader'] === $shaders['D3dShader'], 'ditherAt: the same in Metal\'s, OpenGL\'s and Direct3D\'s shaders');
+
+// A gradient's colors animate: under animation(_:value:) or withAnimation they go to the new ones as a pose goes to its
+// new place, in a gradient view, in a background and in a shape's fill; with neither, they show at once.
+$app = new \stdClass();
+$app->on = false; $app->animated = true;
+$top = static fn(): \MyPHP\UI\Declarative\ColorValue => $app->on ? \Color::rgb(0xff0000) : \Color::rgb(0x000000);
+$with = static fn(\MyPHP\UI\Declarative\View $v): \MyPHP\UI\Declarative\View => $v->animation($app->animated ? \MyPHP\UI\Animation::linear(0.2) : null, value: $app->on);
+/** The first color of the gradient in $t's frame, [rgb, alpha], and the place of its last. @return array{0: int, 1: float, 2: float} */
+$firstColor = static function (Headless $t): array {
+    $todo = [$t->root];
+    while ($todo !== []) {
+        $n = array_pop($todo);
+        if ($n->gradient !== null) {
+            $g = $n->gradient;
+            return $g->stops === [] ? [$g->from, $g->fromAlpha, 1.0] : [$g->stops[0]->color, $g->stops[0]->alpha, array_last($g->stops)->at];
+        }
+        array_push($todo, ...$n->kids);
+    }
+    return [-1, 0.0, 0.0];
+};
+$views = [
+    'a gradient view' => static fn() => $with(\LinearGradient(colors: [$top(), \Color::rgb(0x202020)], startPoint: \UnitPoint::top, endPoint: \UnitPoint::bottom)),
+    'a background' => static fn() => $with(\Spacer()->frame(width: 50, height: 50)->background(\LinearGradient(colors: [$top(), \Color::rgb(0x202020)], startPoint: \UnitPoint::top, endPoint: \UnitPoint::bottom))),
+    'a shape\'s fill, of two colors' => static fn() => $with(\Rectangle()->fill(new LinearGradient($app->on ? 0xff0000 : 0x000000, 1.0, 0x202020, 1.0))),
+    'a radial gradient' => static fn() => $with(\RadialGradient(colors: [$top(), \Color::rgb(0x202020)], center: \UnitPoint::center, startRadius: 0, endRadius: 50)),
+];
+foreach ($views as $what => $view) {
+    $app->on = false; $app->animated = true;
+    $now = 0;
+    $t = poseTester($view, $now, 200, 100);
+    same([0x000000, 1.0, 1.0], $firstColor($t), "$what: its colors as given");
+    $app->on = true; $t->frame(1);
+    same([0x000000, 1.0, 1.0], $firstColor($t), "$what: the frame its value changes in, still where it was");
+    $now += 100_000_000; $t->frame(1);
+    same([0x800000, 1.0, 1.0], $firstColor($t), "$what: half of the way to the new color at half of the time, the places of its stops as they are");
+    $now += 150_000_000; $t->frame(1);
+    same([0xff0000, 1.0, 1.0], $firstColor($t), "$what: at the new color when the time is up");
+    $app->on = false; $app->animated = false; $t->frame(1);
+    same([0x000000, 1.0, 1.0], $firstColor($t), "$what: with no animation, the new colors at once");
+}
+$app->on = false; $app->animated = false;
+$now = 0;
+$t = poseTester(static fn() => \LinearGradient(colors: [$top(), \Color::rgb(0x202020)], startPoint: \UnitPoint::top, endPoint: \UnitPoint::bottom), $now, 200, 100);
+\withAnimation(\MyPHP\UI\Animation::linear(0.2), function () use ($app): void { $app->on = true; });
+$t->frame(1);
+$now += 100_000_000; $t->frame(1);
+same([0x800000, 1.0, 1.0], $firstColor($t), 'withAnimation: a gradient\'s colors changed inside it go to the new ones as it says');

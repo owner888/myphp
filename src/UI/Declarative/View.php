@@ -246,8 +246,9 @@ abstract class View
 
     /**
      * Animates the changes of the view and of those inside it with $animation while $value changes, as SwiftUI's
-     * animation(_:value:): its offset, scale, rotation and opacity, and the place and size of views coming, going
-     * (transition) and matched (matchedGeometryEffect). A null animation makes them change at once.
+     * animation(_:value:): its offset, scale, rotation and opacity, the colors of a gradient, and the place and size
+     * of views coming, going (transition) and matched (matchedGeometryEffect). A null animation makes them change at
+     * once.
      */
     public function animation(?\MyPHP\UI\Animation $animation, mixed $value): static { $this->animated = [$animation, $value]; return $this; }
 
@@ -1077,7 +1078,7 @@ abstract class View
                 case 'background': $n->background($a[0]->rgb($env), $a[0]->alpha); $n->bleed = self::safeAreaReach($n, \SafeAreaRegions::all, $a[1]); if ($a[0]->alpha > 0) { $n->hitTestable = true; } break; // a background takes taps, as SwiftUI's
                 case 'gradient':
                     $g = $a[0] instanceof LinearGradientView || $a[0] instanceof RadialGradientView || $a[0] instanceof AngularGradientView ? $a[0]->toGradient($env) : $a[0];
-                    $n->gradient = $g;
+                    $n->gradient = $n->context === null ? $g : self::movingGradient($n->context, $n, $g, $anim);
                     $n->bleed = self::safeAreaReach($n, \SafeAreaRegions::all, $a[1]);
                     $n->hitTestable = true;
                     break;
@@ -1115,6 +1116,34 @@ abstract class View
         if ($pose !== null) {
             $n->animatePose(new \MyPHP\UI\Pose($pose['x'], $pose['y'], $pose['scale'] == 0 ? 1e-4 : $pose['scale'], $pose['rotate'], $pose['fade']), $anim ?? self::instant());
         }
+    }
+
+    /**
+     * $g as node $n shows it in this frame: where its colors were others a frame before, on their way to $g's as $anim
+     * says (animation(_:value:), withAnimation), as SwiftUI animates a gradient's colors; with no animation in effect,
+     * $g at once. The places of its stops, its line and its kind are not animated: they show as they are.
+     * @internal
+     */
+    protected static function movingGradient(Context $c, Node $n, \MyPHP\UI\LinearGradient|\MyPHP\UI\RadialGradient|\MyPHP\UI\ConicGradient $g, ?\MyPHP\UI\Animation $anim): \MyPHP\UI\LinearGradient|\MyPHP\UI\RadialGradient|\MyPHP\UI\ConicGradient
+    {
+        $anim ??= self::instant();
+        $shown = null; // a copy, once a color of it is on its way
+        foreach ($g->stops as $i => $stop) {
+            [$rgb, $alpha] = $c->animateColor($n, "gradient:$i", $stop->color, $anim, $stop->alpha);
+            if ($rgb !== $stop->color || $alpha !== $stop->alpha) {
+                $shown ??= clone $g;
+                $shown->stops[$i] = new \MyPHP\UI\GradientStop($rgb, $stop->at, $alpha);
+            }
+        }
+        if ($g->stops === [] && !$g instanceof \MyPHP\UI\ConicGradient) { // of two colors
+            [$from, $fromAlpha] = $c->animateColor($n, 'gradient:from', $g->from, $anim, $g->fromAlpha);
+            [$to, $toAlpha] = $c->animateColor($n, 'gradient:to', $g->to, $anim, $g->toAlpha);
+            if ($from !== $g->from || $fromAlpha !== $g->fromAlpha || $to !== $g->to || $toAlpha !== $g->toAlpha) {
+                $shown = clone $g;
+                [$shown->from, $shown->fromAlpha, $shown->to, $shown->toAlpha] = [$from, $fromAlpha, $to, $toAlpha];
+            }
+        }
+        return $shown ?? $g;
     }
 
     private static ?\MyPHP\UI\Animation $instant = null;

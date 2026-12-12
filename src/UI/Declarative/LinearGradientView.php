@@ -57,6 +57,7 @@ final class LinearGradientView extends View
 
     protected function build(Context $c, Env $env): ?Node
     {
-        return $c->attach(new Node(Node::CONTAINER, Node::COLUMN, 0, 0, 0, 0, 1))->alignSelf(Node::STRETCH)->linearGradient($this->toGradient($env));
+        $n = $c->attach(new Node(Node::CONTAINER, Node::COLUMN, 0, 0, 0, 0, 1))->alignSelf(Node::STRETCH);
+        return $n->linearGradient(self::movingGradient($c, $n, $this->toGradient($env), $env->animation ?? Transaction::current($c)));
     }
 }

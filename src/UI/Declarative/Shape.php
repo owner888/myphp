@@ -37,8 +37,9 @@ final class Shape extends View
     {
         $color = $this->fill ?? ($this->stroke === null ? ($env->color ?? new ColorValue(\Color::primary)) : null);
         $n = $c->attach(new Node(Node::CONTAINER, Node::COLUMN, 0, 0, 0, 0, 1))->alignSelf(Node::STRETCH);
-        if ($color instanceof LinearGradientView) { $n->linearGradient($color->toGradient($env)); }
-        elseif ($color instanceof \MyPHP\UI\LinearGradient) { $n->linearGradient($color); }
+        if ($color instanceof LinearGradientView || $color instanceof \MyPHP\UI\LinearGradient) { // its colors animate, as a gradient view's
+            $n->linearGradient(self::movingGradient($c, $n, $color instanceof LinearGradientView ? $color->toGradient($env) : $color, $env->animation ?? Transaction::current($c)));
+        }
         elseif ($color !== null) { $n->background($color->rgb($env), $color->alpha); }
         if ($this->stroke !== null && $this->stroke[0] instanceof \MyPHP\UI\ConicGradient) { $n->border($this->stroke[1])->borderConicGradient($this->stroke[0]); }
         elseif ($this->stroke !== null && ($this->stroke[0] instanceof LinearGradientView || $this->stroke[0] instanceof \MyPHP\UI\LinearGradient)) {
