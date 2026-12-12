@@ -375,6 +375,20 @@ final class Metal
         }
         return v;
     }
+    // Where the pixel px stands among the 64 of the 8 by 8 pixels it is in (Bayer's ordered dither), as a part of one of the 255 steps a channel of an 8-bit target has: from half a step under to half a step over.
+    // A gradient adds it to its color (box()): around each step the pixels then take the level on either side, as many of each as the color lies between the two, and the steps no longer show as bands.
+    float ditherAt(float2 px) {
+        float2 q = floor(px);
+        q -= 8.0 * floor(q / 8.0);
+        float2 b = q - 2.0 * floor(q / 2.0);   // a bit of x and of y at a time: the lowest, which weigh the most, first
+        float m = 16.0 * (2.0 * abs(b.x - b.y) + b.y);
+        q = floor(q / 2.0);
+        b = q - 2.0 * floor(q / 2.0);
+        m += 4.0 * (2.0 * abs(b.x - b.y) + b.y);
+        q = floor(q / 2.0);
+        m += 2.0 * abs(q.x - q.y) + q.y;
+        return ((m + 0.5) / 64.0 - 0.5) / 255.0;
+    }
     float4 box(V v, constant Uniforms& u, texture2d<float> atlas, const device Inst* in) {   // the slot after: radii (or, for a mask, its place in the glyph atlas), border widths (top right bottom left), the border's rgb (packed), its alpha, the paint + 16 when dashed + 32 for a mask + 64 for a border the gradient paints, the paint's g; u: its stops, which follow the slot
         constexpr sampler s(filter::linear);
         float scale = u.scale;
@@ -390,6 +404,7 @@ final class Metal
         if (dashed) { flags -= 16.0; }
         float outer = mask ? atlas.sample(s, (rad.xy + p * u.atlasScale) / u.atlas).r : shapeCover(p, size, rad, scale);
         float4 pc = paintAt(p, flags, v.color, float4(unpackRGB(v.uv.x), v.uv.y), v.g4, scale, in, v.inst + 2, flags > 3.5 ? int(v.uv.x + 0.5) : 0);
+        if (flags > 0.5 && (flags < 2.5 || flags > 3.5) && pc.a > 0.0) { pc.rgb += ditherAt(v.pos.xy); }   // a gradient, where it paints: neither a plain color nor stripes
         float4 res = (borderPaint ? premul(v.color) : pc) * outer;
         float4 bw = v.b4;
         if (!mask && any(bw > 0.0)) {

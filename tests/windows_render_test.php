@@ -62,6 +62,27 @@ use MyPHP\UI\Shader\{Options, Shader};
     check($near($px($pix, 128, 21, 21), [0, 0, 255, 255]) && $near($px($pix, 128, 58, 58), [0, 0, 255, 255]) && $near($px($pix, 128, 61, 61), [0, 0, 0, 0]),
         'two pixels a point, on a transparent clear: ' . json_encode([$px($pix, 128, 21, 21), $px($pix, 128, 61, 61)]));
 
+    // A gradient, drawn: dithered (the shader's ditherAt; its arithmetic is gradient_test's). Down the 256 pixels between two
+    // grays 16 levels apart a row would be one level all across, a band; dithered, most rows hold the two levels their color
+    // lies between, no pixel is as far as a level from its color, and the plain fill beside it stays the one color.
+    $list = $r->nextList();
+    $list->box(0, 0, 32, 256, [0.0, 0.0, 0.0, 0.0], 0, 0.0, paint: \MyPHP\UI\DisplayList::PAINT_LINEAR_STOPS, g: [0.0, 0.0, 0.0, 256.0], stops: [[0x202020, 1.0, 0.0], [0x303030, 1.0, 1.0]]);
+    $list->rect(32, 0, 32, 256, 0x202020);
+    $pix = $r->readBack($list, 64, 256, 1.0, [0.0, 0.0, 0.0, 1.0]);
+    $mixed = 0; $far = 0.0; $plain = [];
+    for ($y = 0; $y < 256; $y++) {
+        $levels = [];
+        for ($x = 0; $x < 32; $x++) {
+            $level = $px($pix, 64, $x, $y)[1];
+            $levels[$level] = true;
+            $far = max($far, abs($level - (32 + 16 * ($y + 0.5) / 256)));
+        }
+        if (count($levels) > 1) { $mixed++; }
+        for ($x = 32; $x < 64; $x += 8) { $plain[json_encode($px($pix, 64, $x, $y))] = true; }
+    }
+    check($mixed > 128 && $far < 1.0, "a gradient's steps are dithered: $mixed of 256 rows hold two levels, no pixel further than " . round($far, 4) . ' of a level from its color');
+    same(1, count($plain), 'and the plain fill beside it is one color: ' . implode(' ', array_keys($plain)));
+
     // The glass: what was drawn before it copied and blurred at half size, which the quads after it read.
     $list = $r->nextList();
     $list->rect(0, 0, 32, 32, 0xff0000);

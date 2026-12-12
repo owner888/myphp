@@ -449,6 +449,20 @@ final class GlShader
         }
         return v;
     }
+    // Where the pixel px stands among the 64 of the 8 by 8 pixels it is in (Bayer's ordered dither), as a part of one of the 255 steps a channel of an 8-bit target has: from half a step under to half a step over.
+    // A gradient adds it to its color (box()): around each step the pixels then take the level on either side, as many of each as the color lies between the two, and the steps no longer show as bands.
+    float ditherAt(vec2 px) {
+        vec2 q = floor(px);
+        q -= 8.0 * floor(q / 8.0);
+        vec2 b = q - 2.0 * floor(q / 2.0);   // a bit of x and of y at a time: the lowest, which weigh the most, first
+        float m = 16.0 * (2.0 * abs(b.x - b.y) + b.y);
+        q = floor(q / 2.0);
+        b = q - 2.0 * floor(q / 2.0);
+        m += 4.0 * (2.0 * abs(b.x - b.y) + b.y);
+        q = floor(q / 2.0);
+        m += 2.0 * abs(q.x - q.y) + q.y;
+        return ((m + 0.5) / 64.0 - 0.5) / 255.0;
+    }
     vec4 box() {
         float scale = uScale;
         vec2 size = 2.0 * vExtent;
@@ -463,6 +477,7 @@ final class GlShader
         if (dashed) { flags -= 16.0; }
         float outer = mask ? texture(uAtlasTex, (rad.xy + p * uAtlasScale) / uAtlas).r : shapeCover(p, size, rad, scale);
         vec4 pc = paintAt(p, flags, vColor, vec4(unpackRGB(vUV.x), vUV.y), vG4, scale, vInst + 2, flags > 3.5 ? int(vUV.x + 0.5) : 0);
+        if (flags > 0.5 && (flags < 2.5 || flags > 3.5) && pc.a > 0.0) { pc.rgb += ditherAt(pos); }   // a gradient, where it paints: neither a plain color nor stripes
         vec4 res = (borderPaint ? premul(vColor) : pc) * outer;
         vec4 bw = vB4;
         if (!mask && any(greaterThan(bw, vec4(0.0)))) {

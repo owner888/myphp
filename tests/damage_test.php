@@ -112,4 +112,25 @@ if (PHP_OS_FAMILY === 'Darwin') { // on the GPU: a frame drawn in part over the 
     same(0, $off, 'drawn in part over the last frame: the frame drawn whole, pixel for pixel');
     $old = $pixels($part); $draw($part, 0, null);
     check($pixels($part) !== $old, 'and the test tells frames apart');
+    // A gradient, drawn: dithered (the shader's ditherAt; its arithmetic is gradient_test's). Down the 600 pixels between two
+    // grays 16 levels apart a row would be one level all across, a band; dithered, most rows hold the two levels their color
+    // lies between, no pixel is as far as a level from its color, and the plain fill beside it stays the one color.
+    $l = $lists[0]; $l->reset(); $l->pushClip(0, 0, 400, 300);
+    $l->box(0, 0, 200, 300, [0.0, 0.0, 0.0, 0.0], 0, 0.0, paint: DisplayList::PAINT_LINEAR_STOPS, g: [0.0, 0.0, 0.0, 300.0], stops: [[0x202020, 1.0, 0.0], [0x303030, 1.0, 1.0]]);
+    $l->rect(200, 0, 200, 300, 0x202020);
+    $shown = $target(); $draw($shown, 0, null); $q = $pixels($shown);
+    $mixed = 0; $far = 0.0; $plain = [];
+    for ($y = 0; $y < 2 * $H; $y++) {
+        $row = substr($q, $y * 8 * $W, 8 * $W); // BGRA, 2 W pixels: the gradient's half, then the fill's
+        $levels = [];
+        for ($x = 0; $x < $W; $x++) {
+            $level = ord($row[$x * 4 + 1]);
+            $levels[$level] = true;
+            $far = max($far, abs($level - (32 + 16 * ($y + 0.5) / (2 * $H))));
+        }
+        if (count($levels) > 1) { $mixed++; }
+        for ($x = $W; $x < 2 * $W; $x += 16) { $plain['#' . bin2hex(substr($row, $x * 4, 3))] = true; }
+    }
+    check($mixed > $H && $far < 1.0, "a gradient's steps are dithered: $mixed of " . 2 * $H . ' rows hold two levels, no pixel further than ' . round($far, 4) . ' of a level from its color');
+    same(1, count($plain), 'and the plain fill beside it is one color: ' . implode(' ', array_keys($plain)));
 }

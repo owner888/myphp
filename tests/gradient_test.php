@@ -180,3 +180,43 @@ $h = new Headless(fn(Context $c) => $c->box(3000, 40, 0x000000)->at(0, 0)->blur(
 $h->frame(); $l = $h->paint();
 $layer = array_values($h->rt->blurLayers)[0] ?? null;
 check($layer?->loose() && count($l->shaders) === 1 && $l->shaders[0][3][0] === $layer->bitmap(), 'wider than a page: its own texture, a shader drawing it');
+
+// A gradient is dithered where it is drawn. Its color lies between two of the 255 levels a channel of the target has, and with
+// every pixel taking the nearer one the level changes along a line across the whole gradient: a band at each level. The shaders
+// add to a gradient's color the pixel's place in an 8 by 8 ordered dither (Bayer's), from half a level under to half a level over.
+/** What the shaders' ditherAt gives the pixel ($x, $y), in levels: (m + 0.5) / 64 - 0.5, m its place among the 64 of its cell. */
+$ditherAt = static function (int $x, int $y): float {
+    [$qx, $qy] = [$x % 8, $y % 8];
+    $m = 0;
+    foreach ([16, 4, 1] as $weight) { // a bit of x and of y at a time: the lowest, which weigh the most, first
+        [$bx, $by] = [$qx % 2, $qy % 2];
+        $m += $weight * (2 * abs($bx - $by) + $by);
+        [$qx, $qy] = [intdiv($qx, 2), intdiv($qy, 2)];
+    }
+    return ($m + 0.5) / 64 - 0.5;
+};
+$cell = [];
+for ($y = 0; $y < 8; $y++) { for ($x = 0; $x < 8; $x++) { $cell[] = $ditherAt(800 + $x, 1600 + $y); } }
+$places = array_map(static fn(float $d): int => (int)round(($d + 0.5) * 64 - 0.5), $cell);
+same([[0, 32, 8, 40, 2, 34, 10, 42], [48, 16, 56, 24, 50, 18, 58, 26]], [array_slice($places, 0, 8), array_slice($places, 8, 8)], 'the dither: Bayer\'s 8 by 8, its first two rows');
+$sorted = $places; sort($sorted);
+check($sorted === range(0, 63) && abs(array_sum($cell)) < 1e-9 && max($cell) < 0.5 && min($cell) > -0.5, 'each of the 64 places once: nothing added on the whole, under half a level either way');
+/** The levels the 64 pixels of a cell take for the color $v, as an 8-bit target rounds it. @return list<float> */
+$drawn = static fn(float $v): array => array_map(static fn(float $d): float => floor($v + $d + 0.5), $cell);
+$off = 0.0; $far = 0.0;
+foreach ([40.0, 40.25, 40.3, 40.5, 40.77, 40.999] as $v) {
+    $off = max($off, abs(array_sum($drawn($v)) / 64 - $v));
+    $far = max($far, max(array_map(static fn(float $level): float => abs($level - $v), $drawn($v))));
+}
+check($off <= 1 / 128 + 1e-9 && $far < 1.0, 'a cell\'s pixels average the color to within 1/128 of a level, each within a level of it: ' . round($off, 5) . ', ' . round($far, 4));
+same([40.0], array_values(array_unique($drawn(40.0))), 'a color that is a level stays that level in every pixel: plain where it was plain');
+// The three shaders: the same ditherAt but for a vector's name, added to a gradient's paint and to nothing else.
+$shaders = [];
+foreach (['Metal' => 'v.pos.xy', 'GlShader' => 'pos', 'D3dShader' => 'pos'] as $name => $pixel) {
+    $src = file_get_contents(__DIR__ . "/../src/Native/$name.php");
+    preg_match('/float ditherAt\((?:float2|vec2) px\) \{\n(.*?)\n    \}\n/s', $src, $m) || check(false, "$name: no ditherAt");
+    $shaders[$name] = str_replace('float2', 'vec2', $m[1] ?? '');
+    check(substr_count($src, 'ditherAt(') === 2 && str_contains($src, "if (flags > 0.5 && (flags < 2.5 || flags > 3.5) && pc.a > 0.0) { pc.rgb += ditherAt($pixel); }"),
+        "$name: the dither added to the paint of a gradient where it paints, not to a plain color's nor to stripes'");
+}
+check($shaders['Metal'] !== '' && $shaders['Metal'] === $shaders['GlShader'] && $shaders['GlShader'] === $shaders['D3dShader'], 'ditherAt: the same in Metal\'s, OpenGL\'s and Direct3D\'s shaders');
