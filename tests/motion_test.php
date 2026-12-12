@@ -336,3 +336,21 @@ $open = false; $t->frame(1); $now += 100 * MS; $t->frame(1);
 check(count($coll->kids) === 2 && $coll->h < $h + 1, "closing, the panel shrinks: {$coll->h}");
 $now += 200 * MS; $t->frame(2);
 check(count($coll->kids) === 1, 'closed, the panel is gone');
+
+// An interpolating spring adds its initial velocity, a rate of the change itself, to the value's own, as SwiftUI's interpolatingSpring(initialVelocity:).
+$target = 0.0; $value = 0.0; $velocity = 0.0; $e = null;
+$anim = Animation::interpolatingSpring(duration: 0.25, initialVelocity: 2.0);
+$t = motionTester(function (Context $c) use (&$target, &$value, &$velocity, &$e, &$anim) {
+    $e = $c->box(10, 10, 0); $value = $c->animateTo($e, 'x', $target, $anim); $velocity = $c->velocity($e, 'x');
+}, $now);
+$target = 100.0; $t->frame(1);
+closeFloat(200.0, $velocity, 'two changes a second of a change of 100: 200 a second as it starts');
+$now += 50 * MS; $t->frame(1);
+$w = 2 * M_PI / 0.25;
+closeFloat(100 + (-100 + (200 - $w * 100) * 0.05) * exp(-$w * 0.05), $value, 'along the critically damped spring from there');
+$was = $velocity;
+$anim = Animation::interpolatingSpring(duration: 0.25, initialVelocity: 1.0);
+$target = 300.0; $t->frame(1);
+closeFloat($was + 200.0, $velocity, 'retargeted on the way, its own velocity and the new change\'s add up');
+same(1.5, Animation::interpolatingSpring(initialVelocity: 1.5)->delay(0.1)->initialVelocity, 'a delay keeps the initial velocity');
+check(rejects(fn() => Animation::interpolatingSpring(initialVelocity: NAN)), 'an initial velocity that is no number is refused');

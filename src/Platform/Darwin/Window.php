@@ -1599,6 +1599,9 @@ final class Window implements Platform\Window, Platform\NativeTips
         $this->underNew = false;
     }
 
+    /** @var array<int, ?array{0: array, 1: array}> where the last frame placed each web view (its frame and its clip in the window), by the view's object id; null for one it hid */
+    private array $webPlaced = [];
+
     /**
      * Shows the web views where the frame showed them, in its paint order
      * under the native view, and hides the others;
@@ -1619,9 +1622,18 @@ final class Window implements Platform\Window, Platform\NativeTips
         $layer = ObjC::msg('p:', $this->view, 'layer');
         ObjC::msg('v:b', $layer, 'setOpaque:', $places === [] && $this->w->runtime->videoPlaces === [] && $this->w->runtime->materialPlaces === [] && !$this->transparent && $this->effect === null); // its holes let the web views, videos and materials show
         $shown = [];
+        $placed = [];
         foreach ($this->w->webViewList() as $v) {
             $p = $places[spl_object_id($v)] ?? null;
-            $v->place($p === null ? null : $this->w->runtime->windowRect($p['frame']), $p === null ? null : $this->w->runtime->windowRect($p['clip']), $height); // in the window's points: zoomed, the content's times the zoom
+            $at = $p === null ? null : [$this->w->runtime->windowRect($p['frame']), $this->w->runtime->windowRect($p['clip'])]; // in the window's points: zoomed, the content's times the zoom
+            $v->place($at[0] ?? null, $at[1] ?? null, $height);
+            $placed[spl_object_id($v)] = $at;
+        }
+        // A web view moved, shown or hidden by this frame shows so with the frame's hole, in one transaction (a page
+        // under a view sliding aside): the frame presents with it, as a frame for a new size does.
+        if ($placed !== $this->webPlaced) {
+            $this->webPlaced = $placed;
+            Metal::presentWithTransaction($this->view);
         }
         foreach ($places as $p) {
             if (in_array($p['view'], $this->w->webViewList(), true)) { $shown[] = [$p['seq'], $p['view']->clipView()]; }

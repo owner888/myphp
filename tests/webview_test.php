@@ -79,6 +79,19 @@ $h = new Headless(function (Context $c) use ($page): void {
 $h->frame(); $h->paint();
 same(1, count($h->rt->webPlaces), 'a translucent web view is placed');
 
+// Moved by an offset around it (a browser sliding aside), the hole opens where the page is placed: the window's bounds
+// of the box, upright, not through the box's map a second time.
+$h = new Headless(function (Context $c) use ($page): void {
+    $c->column(20, 0, 1)->alignItems(Node::STRETCH)->animatePose(new \MyPHP\UI\Pose(x: 60.0), new \MyPHP\UI\Animation(\MyPHP\UI\Animation::NONE));
+      $c->webView($page)->grow(1);
+    $c->end();
+}, 300, 140);
+$h->frame(); $list = $h->paint();
+$at = $list->holes[0][0] * 16;
+same([[80.0, 20.0, 260.0, 100.0]], array_map(fn($p) => array_map('floatval', $p['frame']), $h->rt->webPlaces), 'the page placed where the offset shows its box');
+same([80.0, 20.0, 260.0, 100.0], [$list->buf[$at], $list->buf[$at + 1], $list->buf[$at + 2], $list->buf[$at + 3]], 'the hole there too');
+check($list->buf[$at + 9] < \MyPHP\UI\DisplayList::KIND_STRIDE, 'drawn through no map: it is the window\'s already');
+
 // Tab stops at a web view, to give its page the keyboard, both ways.
 $beforeField = new \MyPHP\UI\TextState(''); $afterField = new \MyPHP\UI\TextState(''); $wv = null;
 $h = new Headless(function (Context $c) use ($page, $beforeField, $afterField, &$wv): void {

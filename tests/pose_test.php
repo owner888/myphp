@@ -118,3 +118,50 @@ check($n === 2 * $n0 && $scaled === $n, "replacing, $n pictures ($n0 at rest), $
 $now += 1_000_000_000; $t->frame(1);
 [$n, $scaled] = $count($t->paint());
 check($n === $n0 && $scaled === 0, "replaced, $n pictures, $scaled scaled");
+
+// withAnimation with an interpolating spring: each value of the pose starts at the same rate of its own change, so what
+// a finger let go carries on at its speed whatever the value's units, as SwiftUI's interpolatingSpring(initialVelocity:).
+require_once __DIR__ . '/../src/UI/Declarative/functions.php';
+$out = false;
+$t = poseTester(function (Context $c) use (&$out): void {
+    \MyPHP\UI\Content::render(fn() => Rectangle()->frame(width: 20, height: 20)->offset(x: $out ? 200.0 : 0.0)->opacity($out ? 0.5 : 1.0), $c);
+}, $now, 400, 100);
+$t->frame(1);
+same(1, count($t->rt->poses), 'the view with an offset and an opacity is posed');
+withAnimation(Animation::interpolatingSpring(duration: 0.25, initialVelocity: 3.0), function () use (&$out): void { $out = true; });
+$t->frame(1);
+$ch = array_first($t->rt->poses)['ch'];
+closeFloat(600.0, $ch[0]->velocity, 'three changes a second of 200 points');
+closeFloat(1.5, $ch[4]->velocity, 'three changes a second of half the opacity');
+$now += 40_000_000; $t->frame(1);
+$w = 2 * M_PI / 0.25; $left = (1 + ($w - 3.0) * 0.04) * exp(-$w * 0.04); // what is left of the way, the same for both
+$ch = array_first($t->rt->poses)['ch'];
+closeFloat(200.0 * (1 - $left), $ch[0]->value, 'the offset along the spring');
+closeFloat(0.5 * (1 - $left), $ch[4]->value, 'the opacity the same part of its way');
+
+// Outside withAnimation a pose is where the view says in the same frame, not the one after: what follows a finger keeps up with it.
+$at = 0.0;
+$t = poseTester(function (Context $c) use (&$at): void {
+    \MyPHP\UI\Content::render(fn() => Rectangle()->frame(width: 20, height: 20)->offset(x: $at), $c);
+}, $now, 400, 100);
+$at = 37.0; $t->frame(1);
+$ch = array_first($t->rt->poses)['ch'][0];
+check($ch->value === 37.0 && !$ch->moving && $ch->velocity === 0.0, "moved outside an animation, it is there in that frame: {$ch->value}");
+
+// withAnimation in the action of a view taking its input as it comes (a swipe let go) is its own window's, though
+// another window built a frame since: the view that changed animates.
+$wins = [new \stdClass, new \stdClass];
+foreach ($wins as $win) {
+    $win->open = false;
+    $win->t = poseTester(function (Context $c) use ($win): void {
+        \MyPHP\UI\Content::render(fn() => Rectangle()->frame(width: 20, height: 20)->offset(x: $win->open ? 100.0 : 0.0)
+            ->onScrollWheel(function () use ($win): bool { withAnimation(Animation::linear(0.1), fn() => $win->open = true); return true; }), $c);
+    }, $now, 200, 100);
+}
+foreach ($wins as $win) { $win->t->rt->clock = function () use (&$now): int { return $now; }; }
+$wins[0]->t->frame(1); $wins[1]->t->frame(1); // the other window built the last frame
+$wins[0]->t->input->mouse(100, 50);
+$wins[0]->t->input->push(['scroll', 100.0, 50.0, -5.0, 0.0, true, false, \MyPHP\UI\InputEvent::PHASE_CHANGED]);
+$wins[0]->t->frame(1); $now += 50_000_000; $wins[0]->t->frame(1);
+$ch = array_first($wins[0]->t->rt->poses)['ch'][0];
+check($wins[0]->open && $ch->value > 40.0 && $ch->value < 60.0, "let go in the first window, its view is half way after half the time: {$ch->value}");

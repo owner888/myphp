@@ -30,6 +30,11 @@ final class InputEvent
     public const ZOOM = 10;
     /** Assistive technology selecting characters $start to $end of the text a node taking its input as it comes shows, as a rich text editor. */
     public const SELECT = 11;
+    /**
+     * A SCROLL's $phase on a touchpad, as AppKit's NSEventPhase: fingers resting on it that may swipe, the swipe beginning,
+     * going on, the fingers lifted, or the swipe taken from them. 0 for a wheel, and for the momentum after a swipe ($momentum).
+     */
+    public const PHASE_MAY_BEGIN = 32, PHASE_BEGAN = 1, PHASE_CHANGED = 4, PHASE_ENDED = 8, PHASE_CANCELLED = 16;
 
     public function __construct(
         public int $kind,
@@ -53,7 +58,7 @@ final class InputEvent
         public float $scale = 1.0,
         /** Marks a SCROLL a touchpad sends on its own, its momentum, once the fingers left it. */
         public bool $momentum = false,
-        /** macOS trackpad gesture phase (NSEventPhase: 1 began, 4 changed, 8 ended, 16 cancelled; 0 mouse wheel). */
+        /** A SCROLL's touchpad phase, one of the PHASE_ constants; 0 for a mouse wheel and for momentum. */
         public int $phase = 0,
         /** The characters SELECT selects, from $start to $end. */
         public int $start = 0, public int $end = 0,

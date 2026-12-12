@@ -352,6 +352,8 @@ final class Runtime
     /** @var array<int, Closure> the nodes taking their input as it comes (Node::handleInput), from last frame, and the one that took a press, which the pointer's moves and release go to wherever they are */
     private array $inputs = [];
     private ?int $captured = null;
+    /** The node that took a touchpad swipe's scrolling, which the rest of the swipe and its momentum go to first, wherever the pointer is by then. */
+    private ?int $scrollTaker = null;
     /** The button of the press the captured node took. */
     private int $capturedButton = 0;
     /** The node the last press was counted on (countPress), and the system's count its clicks start after. */
@@ -2527,6 +2529,7 @@ final class Runtime
      */
     private function deliver(array &$e): bool
     {
+        Declarative\Transaction::input($this); // withAnimation in what takes this event is this window's
         $id = null; $ev = null;
         if ($e[0] === 'down') {
             $e[4] = $this->pressClicks[$e[3]] = $this->countPress($e[1], $e[2], max(1, $e[4]));
@@ -2554,16 +2557,28 @@ final class Runtime
                 $ev = new InputEvent(InputEvent::POINTER_UP, mods: ($e[5] ?? 0) & Key::MODIFIERS, button: $e[3], clicks: max(1, $e[4] ?? 1));
                 break;
             case 'scroll': // from the innermost node taking input out, the first to take it: one that leaves it passes it to those around it, as an editor scrolls under what shields its presses; scroll containers move only when none takes it
+                // A touchpad's swipe stays with the node that took it, to its end and through its momentum, as AppKit keeps a
+                // gesture's scrolling with the view it began over: what the swipe itself moves from under the pointer, or
+                // makes stop taking the pointer, still hears the rest of it. A swipe beginning, or a wheel's notch, starts over.
+                $phase = (int)($e[7] ?? 0); $momentum = (bool)($e[6] ?? false);
+                if ($phase === InputEvent::PHASE_BEGAN || $phase === InputEvent::PHASE_MAY_BEGIN || ($phase === 0 && !$momentum)) { $this->scrollTaker = null; }
+                $held = $this->scrollTaker;
+                if ($held !== null && $momentum && !isset($this->inputs[$held])) { return true; } // its taker gone (a panel the swipe shut), the swipe's momentum is nobody's: it scrolls nothing that came under the pointer
                 $under = [];
+                if ($held !== null && isset($this->inputs[$held], $this->rects[$held]) && !isset($this->disabledIds[$held])) { $under[$held] = 0.0; } // first
                 foreach ($this->inputs as $id => $_) {
                     $r = $this->rects[$id] ?? null;
-                    if ($r !== null && !isset($this->disabledIds[$id]) && $this->under($id, $e[1], $e[2])) { $under[$id] = $r[2] * $r[3]; }
+                    if ($id !== $held && $r !== null && !isset($this->disabledIds[$id]) && $this->under($id, $e[1], $e[2])) { $under[$id] = $r[2] * $r[3]; }
                 }
                 asort($under);
                 foreach ($under as $id => $_) {
-                    $ev = new InputEvent(InputEvent::SCROLL, mods: $this->input->mods, dx: -$e[3], dy: -$e[4], precise: $e[5] ?? false, momentum: $e[6] ?? false, phase: (int)($e[7] ?? 0));
+                    $ev = new InputEvent(InputEvent::SCROLL, mods: $this->input->mods, dx: -$e[3], dy: -$e[4], precise: $e[5] ?? false, momentum: $momentum, phase: $phase);
                     [$ev->x, $ev->y] = $this->toLocal($id, $e[1], $e[2]) ?? [0.0, 0.0];
-                    if (($this->inputs[$id])($ev)) { $this->needsFrame = true; return true; }
+                    if (($this->inputs[$id])($ev)) {
+                        if ($phase !== 0 && !$momentum) { $this->scrollTaker = $id; }
+                        $this->needsFrame = true;
+                        return true;
+                    }
                 }
                 return false;
             case 'magnify': // a pinch, to the innermost node under the pointer taking input that takes it; what none takes goes on to Context::magnified

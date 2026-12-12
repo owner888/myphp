@@ -1120,9 +1120,9 @@ abstract class View
     private static ?\MyPHP\UI\Animation $instant = null;
 
     /** An animation that is none: a pose changed outside withAnimation and animation(_:value:) goes there at once. */
-    private static function instant(): \MyPHP\UI\Animation
+    protected static function instant(): \MyPHP\UI\Animation
     {
-        return self::$instant ??= new \MyPHP\UI\Animation(0.0001);
+        return self::$instant ??= new \MyPHP\UI\Animation(\MyPHP\UI\Animation::NONE);
     }
 
     /** Flexibility: the room across (1) and down (2) node $n takes in a stack along $axis, as SwiftUI's flexible views take what they are offered. */

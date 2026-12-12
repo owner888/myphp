@@ -44,7 +44,8 @@ final class LazyVStack extends View
         $rowEnv = $env->along(Node::COLUMN);
         $align = match ($this->alignment) { \HorizontalAlignment::leading => Node::START, \HorizontalAlignment::trailing => Node::END, default => Node::CENTER };
         $n = $c->list($state, count($views), function (int $i) use ($c, $rowEnv, $views, $align): void {
-            $views[$i]->render($c, $rowEnv)?->alignSelf($align);
+            $row = $views[$i]->render($c, $rowEnv);
+            if ($row !== null && $row->self !== Node::STRETCH) { $row->alignSelf($align); } // one that takes the width (frame(maxWidth: .infinity)) keeps it: the alignment is of those narrower
         })->gap($this->spacing);
         if ($bottom) { $n->justify(Node::END); } // shorter than its room, it sits at its end, as SwiftUI's anchored at the bottom
         View::takeRoom($n, $env->axis, View::FLEX_X | View::FLEX_Y);

@@ -1035,11 +1035,16 @@ final class Painter
         }
         $inner = [max(0.0, $radii[0] - max($bt, $bl)), max(0.0, $radii[1] - max($bt, $br)), max(0.0, $radii[2] - max($bb, $br)), max(0.0, $radii[3] - max($bb, $bl))];
         $picture = $n->movie?->out->frame(); // the renderers' picture as an image (Linux), else none: the system shows it under the hole (macOS)
+        // The bounds above are the window's already: drawn through the node's map again, the hole of a box moved by an
+        // offset() around it opened twice as far as the view under it had moved, and the page showed cut off or not at all.
+        $world = $list->world();
+        if ($world->set) { $list->setWorld(Affine::identity()); }
         if ($picture === null) {
             if (!($n->systemMaterial !== null && $rt->overLayer)) { $list->hole($x, $y, $w, $h, $inner); } // a material over the view (iOS) blurs what the view shows: no hole
         } else {
             self::moviePicture($list, $text, $n->movie, $picture, $x, $y, $w, $h, $inner);
         }
+        if ($world->set) { $list->setWorld($world); }
         $seq = count($rt->webPlaces) + count($rt->materialPlaces); // the web views' and materials' order, painted
         $place = ['view' => $n->webView ?? $n->movie, 'id' => $n->id, 'frame' => [$x, $y, $w, $h], 'clip' => [$cx, $cy, $cw, $ch], 'seq' => $seq];
         if ($n->webView !== null) {

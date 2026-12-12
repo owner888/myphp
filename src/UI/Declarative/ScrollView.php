@@ -43,7 +43,8 @@ final class ScrollView extends View
             $n = $c->open(new Node(Node::CONTAINER, Node::ROW, 0, 8))->alignItems(Node::CENTER)->scroll($state, horizontal: true, vertical: false);
               View::renderAll($c, $env->along(Node::ROW), $this->content);
             $c->end();
-            View::takeRoom($n, $env->axis, View::FLEX_X);
+            // What it shows taking all the height it is offered (columns with frame(maxHeight: .infinity)), it is as high as its room, and they with it.
+            View::takeRoom($n, $env->axis, View::FLEX_X | (View::flexOfKids($n) & View::FLEX_Y));
             return View::scrollTraits($c, $env, $n);
         }
         return self::scroller($c, $env, function (Env $env) use ($c): void {

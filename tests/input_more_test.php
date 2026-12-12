@@ -125,6 +125,59 @@ $zoom = false;
 $h->input->push(['scroll', $x, $y, 0, -30]); $h->frame();
 check($h->byLabel('scroller')->scroll->y > 0, 'left by it: the container scrolls');
 
+// A touchpad's swipe stays with the handler that took it, as AppKit keeps a gesture's scrolling with the view it began
+// over: moved from under the pointer by the swipe itself, or made to take the pointer no more, it hears the rest of
+// the swipe and its momentum. The next swipe, and a wheel's notch, go to what is under the pointer.
+$heard = []; $at = 0.0; $quiet = false; $leave = false; $gone = false;
+$h = new Headless(function (Context $c) use (&$heard, &$at, &$quiet, &$leave, &$gone): void {
+    if (!$gone) {
+        $pager = $c->key('pager')->column()->absolute()->at($at, 0)->size(100, 100)->label('pager')->handleInput(function (\MyPHP\UI\InputEvent $e) use (&$heard, &$at, &$leave): bool {
+            if ($e->kind !== \MyPHP\UI\InputEvent::SCROLL) { return false; }
+            $heard[] = 'pager ' . $e->phase . ($e->momentum ? ' momentum' : '');
+            if ($leave) { return false; }
+            $at += $e->dx; return true;
+        });
+        if ($quiet) { $pager->ignoreInput(); }
+        $c->end();
+    }
+    $c->key('other')->column()->absolute()->at(300, 0)->size(100, 100)->label('other')->handleInput(function (\MyPHP\UI\InputEvent $e) use (&$heard): bool {
+        if ($e->kind !== \MyPHP\UI\InputEvent::SCROLL) { return false; }
+        $heard[] = 'other ' . $e->phase; return true;
+    });
+    $c->end();
+}, 400, 100);
+$h->frame();
+$swipe = function (float $x, int $phase, float $dx = 0.0, bool $momentum = false) use ($h): bool {
+    $took = $h->input->push(['scroll', $x, 50.0, $dx, 0.0, true, $momentum, $phase]);
+    $h->frame();
+    return $took;
+};
+$swipe(50, \MyPHP\UI\InputEvent::PHASE_BEGAN); $swipe(50, \MyPHP\UI\InputEvent::PHASE_CHANGED, -150);
+same(150.0, $h->rect($h->byLabel('pager'))[0], 'the swipe moved its handler from under the pointer');
+$swipe(50, \MyPHP\UI\InputEvent::PHASE_CHANGED, -10);
+$quiet = true; $h->frame();
+$swipe(50, \MyPHP\UI\InputEvent::PHASE_CHANGED, -10);
+$swipe(50, \MyPHP\UI\InputEvent::PHASE_ENDED); $swipe(50, 0, -5, true);
+same(['pager 1', 'pager 4', 'pager 4', 'pager 4', 'pager 8', 'pager 0 momentum'], $heard, 'the handler that took the swipe hears all of it, and its momentum');
+$heard = []; $quiet = false; $h->frame();
+check(!$swipe(50, \MyPHP\UI\InputEvent::PHASE_BEGAN) && $heard === [], 'the next swipe begins with what is under the pointer: nothing there');
+$swipe(350, \MyPHP\UI\InputEvent::PHASE_BEGAN); $swipe(350, \MyPHP\UI\InputEvent::PHASE_CHANGED, -10);
+$h->input->push(['scroll', 200.0, 50.0, -10.0, 0.0, false]); $h->frame();
+same(['other 1', 'other 4', 'pager 0'], $heard, 'a wheel\'s notch goes to what is under the pointer, whoever took the swipe before');
+$heard = []; $at = 250.0; $h->frame(); // the pager under where the other is not, the other swipe begins on the pager
+$swipe(260, \MyPHP\UI\InputEvent::PHASE_BEGAN); $leave = true;
+$swipe(350, \MyPHP\UI\InputEvent::PHASE_CHANGED, -10);
+same(['pager 1', 'pager 4', 'other 4'], $heard, 'what the handler holding the swipe leaves goes to those under the pointer, and to it once');
+// The view that took a swipe gone when its momentum comes (a panel the swipe shut): the momentum is nobody's, and what
+// is under the pointer by then does not scroll with it. The next swipe is its own.
+$heard = []; $leave = false; $at = 0.0; $h->frame();
+$swipe(50, \MyPHP\UI\InputEvent::PHASE_BEGAN); $swipe(50, \MyPHP\UI\InputEvent::PHASE_CHANGED, -1); $swipe(50, \MyPHP\UI\InputEvent::PHASE_ENDED);
+$gone = true; $h->frame();
+check($swipe(350, 0, -5, true) && $swipe(350, 0, -3, true), 'the momentum of a swipe whose taker is gone is taken');
+same(['pager 1', 'pager 4', 'pager 8'], $heard, 'and heard by nothing else, though the pointer is over another handler by then');
+$swipe(350, \MyPHP\UI\InputEvent::PHASE_BEGAN);
+same('other 1', array_last($heard), 'the next swipe begins with what is under the pointer');
+
 // The Edit menu's Paste, which takes Command+V before the window sees it, runs the window's Cmd+V where no field has the
 // focus, and pastes into one that does.
 $typed = new TextState(''); $pastes = 0;

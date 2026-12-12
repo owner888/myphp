@@ -76,6 +76,7 @@ final class NavigationSplitView extends View
           $w = $width * $shown; // it slides out to the left as it hides
           $c->open(new Node(Node::CONTAINER, Node::ROW))->size($w, 0)->shrink(0)->alignItems(Node::STRETCH)->clip();
             $side = $c->open(new Node(Node::CONTAINER, Node::COLUMN))->size($width, 0)->shrink(0)->margin(0, 0, 0, $w - $width);
+            $fade = null; $quiet = false; // a source list's opacity() and allowsHitTesting(false)
             if (!$vibrant && !$customBackground) { $side->background($t->dark ? \MyPHP\UI\Theme::mix($t->background, $t->surface, 0.55) : $t->surface); }
             if ($this->sidebar->scrollWheelAction !== null) {
                 $wheel = $this->sidebar->scrollWheelAction;
@@ -112,14 +113,15 @@ final class NavigationSplitView extends View
                   self::sidebarInsets($c, $env, $insets, 0);
                   $list = $c->sidebar($chosen, function () use ($c, $env, $sidebarContent): void { self::items($c, $env, $sidebarContent); }, $width)->grow(1);
                   $list->color = null;
-                  $slideX = 0.0; $fade = 1.0;
+                  // The source list's modifiers: offset() slides its rows; opacity() and allowsHitTesting() are the column's
+                  // (below), which is what shows of the sidebar here.
+                  $slideX = 0.0;
                   foreach ($this->sidebar->mods as [$mName, $mArgs]) {
                       if ($mName === 'offset') { $slideX += (float)($mArgs[0] ?? 0.0); }
-                      if ($mName === 'opacity') { $fade *= (float)($mArgs[0] ?? 1.0); }
+                      if ($mName === 'opacity') { $fade = ($fade ?? 1.0) * max(0.0, min(1.0, (float)($mArgs[0] ?? 1.0))); }
                   }
                   if (abs($slideX) > 0.05) { $list->left($slideX); }
-                  if ($fade < 1.0) { $list->opacity(max(0.0, $fade)); }
-                  foreach ($this->sidebar->events as $ev) { if ($ev[0] === 'hit') { $list->ignoreInput(!$ev[1]); } }
+                  foreach ($this->sidebar->events as $ev) { if ($ev[0] === 'hit') { $quiet = !$ev[1]; } }
                   if ($safeBottom > 0 || $safeLeft > 0) {
                       $list->padding($t->space(2.5), $t->space(2.5), $t->space(2.5) + $safeBottom, $t->space(2.5) + $safeLeft);
                   }
@@ -136,6 +138,13 @@ final class NavigationSplitView extends View
                   }
               }
             $c->end();
+            // A source list faded or made to take no pointer is so as a column: its toolbar, the views pinned over and
+            // under its rows, the rows, the accessory and, below, its toggle, together. The fade is a pose, as any
+            // view's opacity(): withAnimation and animation(_:value:) take it there.
+            $pose = $fade === null ? null : new \MyPHP\UI\Pose(fade: 1.0 - $fade);
+            $poseWith = $env->animation ?? Transaction::current($c) ?? self::instant();
+            if ($pose !== null) { $side->animatePose($pose, $poseWith); }
+            if ($quiet) { $side->ignoreInput(); }
           $c->end();
           if (!$asList && $chosen !== (string)($selection ?? '')) { $selection = self::tagOf($sidebarContent, $chosen) ?? $chosen; $this->sidebar->commitBinding(); } // chosen in the sidebar, the tag itself (an int id stays an int, as SwiftUI's Hashable): before the detail, whose actions may choose too
           if ($w > 0 && !$customBackground) { $c->attach(new Node(Node::BOX, 0, 0, 0, 1, 0, 0, null, $t->dark ? 0x000000 : $t->border)); }
@@ -199,6 +208,8 @@ final class NavigationSplitView extends View
                 ->left($closed + ($open - $closed) * $shown)->top($topOffset + ($barH - $button) / 2)->size($button, $button)->radius($touch ? $button / 2 : 6)
                 ->label($label)->tooltip($label)->center();
             $toggle->floats = true;
+            if ($pose !== null) { $toggle->animatePose($pose, $poseWith); }
+            if ($quiet) { $toggle->ignoreInput(); }
             $hovered = $c->hovered($toggle);
             if ($hovered) {
                 $pressed = $c->runtime?->input->mouseDown ?? false;

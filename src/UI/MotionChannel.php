@@ -46,7 +46,12 @@ final class MotionChannel
     /** Heads the value, as it is at $at, for $target as $a says. */
     public function retarget(float $target, Animation $a): void
     {
+        $change = $target - $this->target; // how far the target moves: what an interpolating spring's initial velocity is a rate of
         $this->target = $target; $this->moving = true; $this->jumped = false;
+        if ($a->duration > 0 && $a->duration <= Animation::NONE) { // none: there in this frame, not the one after, as what follows a finger must be
+            $this->value = $target; $this->velocity = 0.0; $this->moving = false; $this->curve = false;
+            return;
+        }
         if ($a->duration > 0) {
             $this->curve = true; $this->from = $this->value; $this->start = $this->at;
             $this->duration = Motion::ns($a->duration); $this->ease = $a->ease ?? Easing::easeOut(...);
@@ -56,6 +61,9 @@ final class MotionChannel
         [$this->m, $this->k, $this->c, $this->eps] = $a->spring->physics();
         if ($a->spring->velocity != 0) {
             $this->velocity = $a->spring->velocity;
+        }
+        if ($a->initialVelocity != 0) {
+            $this->velocity += $a->initialVelocity * $change; // added, as SwiftUI's interpolating springs add up
         }
     }
 

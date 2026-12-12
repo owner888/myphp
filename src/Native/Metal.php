@@ -599,6 +599,8 @@ final class Metal
     private array $backdropSize = [0, 0, 0];
     /** @var array<int, string> each view's drawable size as its last frame drew it: a frame for a new size presents with the transaction */
     private array $drawn = [];
+    /** @var array<int, true> views whose frame being drawn moved the system's views under its holes (presentWithTransaction), by their address */
+    private static array $withTransaction = [];
     /** @var array<int, true> views adopted from another thread (iOS): their layer is the UI thread's */
     private array $adopted = [];
     private $blurParams;
@@ -907,6 +909,17 @@ final class Metal
         return $win === null || (ObjC::msg('L:', $win, 'occlusionState') & 2) !== 0; // NSWindowOcclusionStateVisible
     }
 
+    /**
+     * The frame $view is drawing presents with the Core Animation transaction, as one for a new size does: it moved a
+     * system view that shows through a hole of it (a web view under a view sliding aside), and the hole and the view
+     * under it have to show at their new place in the same refresh. Presented as soon as the GPU had it, the hole was
+     * a refresh ahead of the view, and a strip of the window showed beside a page that moved fast.
+     */
+    public static function presentWithTransaction($view): void
+    {
+        self::$withTransaction[Mem::addr($view)] = true;
+    }
+
     public static function requestFrame($view, int $every = 1, bool $repaint = false): void
     {
         $key = Mem::addr($view);
@@ -1097,7 +1110,9 @@ final class Metal
         $ds = ObjC::msg('z:', $view, 'drawableSize');
         $size = "{$ds->w}x{$ds->h}";
         $key = Mem::addr($view);
-        $sync = ($this->drawn[$key] ?? '') !== $size;
+        $resized = ($this->drawn[$key] ?? '') !== $size;
+        $sync = $resized || isset(self::$withTransaction[$key]); // a new size, or system views moved under its holes
+        unset(self::$withTransaction[$key]);
         $this->drawn[$key] = $size;
         if (!isset($this->adopted[$key])) {
             ObjC::msg('v:b', ObjC::msg('p:', $view, 'layer'), 'setPresentsWithTransaction:', $sync);
@@ -1105,7 +1120,7 @@ final class Metal
         $list->showWide($this->useWide($view, $list)); // its wide colors, as its drawables show them
         $this->viewUniforms($view, $list);
         $damage = self::$damage[$key] ??= new FrameDamage();
-        if ($sync) { self::letGo($key); } // a new size: new drawables, drawn whole
+        if ($resized) { self::letGo($key); } // a new size: new drawables, drawn whole
         $canvases = $this->imagesTexture !== null ? CanvasAtlas::take() : [];
         $pages = false;
         foreach ($this->images?->pages ?? [] as $page) { $pages = $pages || $page->dirty; }
@@ -1116,7 +1131,7 @@ final class Metal
         $changed = $damage->diff($list->copyOut(0, $list->n), $list->transformBytes(), [$cc->r, $cc->g, $cc->b, $cc->a, $this->uniforms[5], $this->uniforms[6], $list->glass, $list->holes,
             ObjC::msg('L:', $view, 'colorPixelFormat')], $this->uniforms[4], (int)$ds->w, (int)$ds->h);
         if ($list->glass !== [] || $list->shaders !== [] || $pages || $canvases !== [] || !(self::$partial ??= getenv('MYPHP_PARTIAL') !== '0')) { $changed = null; }
-        if ($changed === [] && !$sync) {
+        if ($changed === [] && !$resized) {
             self::$redrew[$key] = 'nothing';
             return; // the same frame: the drawable shows it
         }

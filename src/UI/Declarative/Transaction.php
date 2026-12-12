@@ -24,12 +24,18 @@ final class Transaction
         self::$runtime = $c->runtime;
     }
 
+    /** An event of $rt's window goes to a view that takes its input as it comes, between frames: withAnimation in its action is that window's, not the window's that built a frame last. */
+    public static function input(Runtime $rt): void
+    {
+        self::$runtime = $rt;
+    }
+
     /** Runs $body, the views animating what it changes with $animation (null: none, at once). */
     public static function with(?Animation $animation, \Closure $body): mixed
     {
         $rt = self::$runtime;
         [$was, $wasSet, $wasUntil] = [self::$animation, self::$set, self::$until];
-        self::$animation = $animation ?? new Animation(0.0001);
+        self::$animation = $animation ?? new Animation(Animation::NONE);
         self::$set = $rt;
         self::$until = ($rt?->frameNumber ?? 0) + 1;
         try {

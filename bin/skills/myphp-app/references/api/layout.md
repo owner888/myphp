@@ -98,13 +98,14 @@ What a GeometryReader gives its content: its size, and the title bar's controls'
 - `public function __construct(public readonly array $size, public readonly array $titleBar);`
 
 ## `MyPHP\UI\Animation` (`src/UI/Animation.php:17`)
-- `public function __construct(  public readonly float $duration = 0.0, public readonly ?Closure $ease = null,  public readonly SpringOptions $spring = new SpringOptions(),  public readonly float $delay = 0.0, );`
+- `public function __construct(  public readonly float $duration = 0.0, public readonly ?Closure $ease = null,  public readonly SpringOptions $spring = new SpringOptions(),  public readonly float $delay = 0.0,  public readonly float $initialVelocity = 0.0, );`
 - `public static function bouncy(): self;` — A spring with a visible bounce, as SwiftUI's bouncy.
 - `public static function default(): self;` — SwiftUI's default animation, a smooth spring (withAnimation without one).
 - `public function delay(float $seconds): self;` — This animation, after $seconds, as SwiftUI's .delay().
 - `public static function easeIn(float $duration = 0.35): self;` — Easing in over $duration seconds, along SwiftUI's curve (0.42, 0, 1, 1).
 - `public static function easeInOut(float $duration = 0.35): self;` — Easing in and out over $duration seconds, along SwiftUI's curve (a cubic Bézier of 0.42, 0, 0.58, 1).
 - `public static function easeOut(float $duration = 0.35): self;` — Easing out over $duration seconds, along SwiftUI's curve (0, 0, 0.58, 1).
+- `public static function interpolatingSpring(float $duration = SpringOptions::DEFAULT_DURATION, float $bounce = 0.0, float $initialVelocity = 0.0): self;` — A spring whose initial velocity is a rate of the change, as SwiftUI's interpolatingSpring(duration:bounce:initialVelocity:).
 - `public static function linear(float $duration = 0.35): self;` — At an even pace over $duration seconds.
 - `public static function smooth(): self;` — A spring that settles without bouncing, as SwiftUI's smooth; new Animation()'s.
 - `public static function snappy(): self;` — A spring with a little bounce, as SwiftUI's snappy.

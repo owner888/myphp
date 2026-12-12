@@ -274,6 +274,21 @@ $h = new Headless(fn(Context $c) => Content::render(fn() => ScrollView()(VStack(
 )), $c), 400, 300);
 $h->frame(2);
 check($h->rect($h->byText('Tag 0'))[3] > 0 && $h->rect($h->byText('Tag 0'))[1] < 50, 'a horizontal ScrollView shows its content inside a vertical one: ' . json_encode($h->rect($h->byText('Tag 0'))));
+// What a horizontal ScrollView shows taking the height it is offered (columns with frame(maxHeight: .infinity)), it is as
+// high as its room and they with it, as SwiftUI's; a LazyVStack's row that takes the width keeps it, whatever its alignment.
+$tall = new Headless(fn(Context $c) => Content::render(fn() => ScrollView(Axis::horizontal)(HStack(spacing: 10)(
+    Text('Column')->frame(width: 120)->frame(maxHeight: INF, alignment: Alignment::top),
+    Text('Beside'),
+)->padding(10)), $c), 400, 300);
+$tall->frame(2);
+same([10.0, 142.0], [$tall->rect($tall->byText('Column'))[1], $tall->rect($tall->byText('Beside'))[1]], 'a column asking for all the height reaches the top of the room; what is beside it sits in its middle');
+$wide = new Headless(fn(Context $c) => Content::render(fn() => ScrollView()(LazyVStack(spacing: 2)(
+    Text('Wide')->frame(maxWidth: INF, alignment: Alignment::leading)->padding(Edge::horizontal, 8),
+    Text('Narrow'),
+)), $c), 400, 300);
+$wide->frame(2);
+same([8.0, 179.0], [$wide->rect($wide->byText('Wide'))[0], $wide->rect($wide->byText('Narrow'))[0]], 'a row that takes the width is across the list, one that does not in its middle');
+
 $card = $h->byText('A card');
 $face = null;
 $up = function (Node $n) use (&$up, $card, &$face): bool { foreach ($n->kids as $k) { if ($k === $card || $up($k)) { if ($face === null && $n->role === \MyPHP\UI\Role::BUTTON) { $face = $n; } return true; } } return false; };
@@ -1216,6 +1231,35 @@ $wheelUI = new Headless(fn() => NavigationSplitView(
 $wheelUI->frame(2);
 $wheelUI->wheel(80, 120, -30, 0);
 same([[30.0, 0.0]], $wheelLog->getArrayCopy(), 'sidebar onScrollWheel receives horizontal wheel delta');
+// A source list faded or silenced is so as a column: its toolbar, the rows, the accessory and its toggle together, the
+// fade a pose that withAnimation takes there, as any view's opacity().
+$col = new class { public string $sel = 'a'; public mixed $vis = \NavigationSplitViewVisibility::all; public float $fade = 1.0; public bool $hit = true; public int $taps = 0; };
+$colUI = new Headless(fn() => NavigationSplitView(
+    columnVisibility: $col->vis,
+    sidebar: ListView(selection: $col->sel)(Text('Row A')->tag('a'), Text('Row B')->tag('b'))
+        ->toolbar(Button('Back', action: fn() => $col->taps++))
+        ->opacity($col->fade)->allowsHitTesting($col->hit),
+    detail: Text('Detail'),
+)->bottomAccessory(fn() => Button('Dock', action: fn() => $col->taps++)), 640, 400);
+$colNow = 1_000 * 1_000_000_000;
+$colUI->rt->clock = function () use (&$colNow): int { return $colNow; };
+$colUI->frame(2);
+$colUI->clickLabel('Back'); $colUI->clickLabel('Dock');
+same(2, $col->taps, 'the sidebar\'s toolbar and accessory take their clicks');
+$fades = fn(): array => array_map(fn(array $p): float => round($p['ch'][4]->value, 3), array_values($colUI->rt->poses));
+same([0.0, 0.0], $fades(), 'the column and its toggle are posed, opaque');
+$col->hit = false; $colUI->frame(2);
+$colUI->clickLabel('Back'); $colUI->clickLabel('Dock'); $colUI->clickLabel('Row B'); $colUI->clickLabel('Hide Sidebar'); $colUI->frame(2);
+same([2, 'a', \NavigationSplitViewVisibility::all], [$col->taps, $col->sel, $col->vis], 'not hit-testable: neither its toolbar, its rows, its accessory nor its toggle takes a click');
+$col->fade = 0.5; $colUI->frame(1);
+same([0.5, 0.5], $fades(), 'faded outside an animation: the column and the toggle, at once, in the same frame');
+$colNow += 16_000_000; $colUI->frame(1);
+withAnimation(\MyPHP\UI\Animation::linear(0.1), fn() => $col->fade = 0.0);
+$colUI->frame(1); $colNow += 50_000_000; $colUI->frame(1);
+same([0.75, 0.75], $fades(), 'faded in withAnimation: half way after half its time');
+$colNow += 60_000_000; $colUI->frame(1);
+same([1.0, 1.0], $fades(), 'and gone');
+
 // opacity and allowsHitTesting fade or silence the sidebar's source list, as SwiftUI's List: it keeps its rows where they were.
 $plainSel = 'a';
 $plainUI = new Headless(fn() => NavigationSplitView(ListView(selection: $plainSel)(Text('Row A')->tag('a'), Text('Row B')->tag('b')), Text('Detail')), 640, 400);

@@ -329,6 +329,7 @@ $view = fn() => Button('Delete…', role: ButtonRole::destructive, action: fn() 
 | `.animation(.spring, value: x)` | `->animation(Animation::smooth(), value: $app->x)` |
 | `.spring(duration: 0.5, bounce: 0.2)` | `new Animation(spring: new SpringOptions(duration: 0.5, bounce: 0.2))` |
 | `.smooth`, `.snappy`, `.bouncy` | `Animation::smooth()`, `::snappy()`, `::bouncy()` |
+| `.interpolatingSpring(duration: 0.25, bounce: 0, initialVelocity: v)`, `.interpolatingSpring(Spring(response: 0.25, dampingRatio: 1), initialVelocity: v)` | `Animation::interpolatingSpring(duration: 0.25, bounce: 0, initialVelocity: $v)` |
 | `.transition(.opacity)`, `.matchedGeometryEffect` | `->transition(AnyTransition::opacity())`, `->matchedGeometryEffect(id: 'card', in: 'ns')` |
 | `.scaleEffect`, `.rotationEffect`, `.offset` | the same names |
 | `TimelineView(.animation)`, `.keyframeAnimator` | `TimelineView()(fn(TimelineViewContext $context) => …)`, `KeyframeAnimator(…)` |
