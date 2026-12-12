@@ -151,6 +151,14 @@ foreach (['PageHandle' => $pageHandle, 'LocalPage' => $localPage] as $name => $s
     check((bool)preg_match('/16 => \\\\?(?:MyPHP\\\\)?PermissionRequest::LOCAL_NETWORK, 32 => \\\\?(?:MyPHP\\\\)?PermissionRequest::LOOPBACK_NETWORK\]/', $source), "CEF: $name names the host's bits 16 and 32");
 }
 check(str_contains($localPage, '($e->code & ~63) !== 0') && CefSdk::API_VERSION >= 15000, 'CEF: a request with a bit the host does not send is denied; the SDK\'s API has the split permissions (15000)');
+// Chromium features an app turns on reach the browser process's command line, after those it has.
+check(str_contains($host, 'std::getenv("MYPHP_CEF_ENABLE_FEATURES")') && str_contains($host, 'String sw("enable-features");') && str_contains($host, 'commandLine->get_switch_value(commandLine, &sw.value)')
+    && str_contains($host, 'before.empty() ? std::string(features) : before + "," + features'), 'CEF: MYPHP_CEF_ENABLE_FEATURES is added to --enable-features, keeping what the command line names');
+// A PDF shows: Chromium's own viewer may load in a frame under the PDF's document, and nothing else that is not HTTP(S) may.
+check(str_contains($host, 'url.rfind("chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/", 0) == 0') && str_contains($host, 'allowedDocument(url) || (frame && !frame->is_main(frame) && pdfViewerURL(url))')
+    && str_contains($host, '(!allowedResource(url) && !pdfViewerResource(url)) ||') && substr_count($host, 'chrome-extension://') === 1 && substr_count($host, 'pdfViewerURL(url)') === 2,
+    'CEF: the PDF viewer\'s page is a document only of a frame that is not the main one; its files and chrome://resources load; no other extension or chrome: address is let in');
+check(str_contains($host, 'if (!ready || ![NSThread isMainThread] || !url || !allowedDocument(url)') && str_contains($host, '|| !url || !allowedDocument(url)) return 0;'), 'CEF: an app still navigates a page to HTTP(S) only');
 check(str_contains($smoke, 'verifyRestored') && str_contains($smoke, 'CEF permission smoke passed'), 'CEF: real permission lifecycle smoke');
 foreach ([0.25, 0.8, 1.0, 1.25, 2.0, 5.0] as $factor) {
     check(abs(PageHandle::zoomFactor(PageHandle::zoomLevel($factor)) - $factor) < 0.00001, 'CEF: zoom factor/level round trip');

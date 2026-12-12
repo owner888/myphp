@@ -44,6 +44,10 @@ require remote mode. Unsupported options/operations throw. No silent
 fallback to the system engine. Chromium destruction is asynchronous: destroying a WebView removes/hides it immediately, and native ownership is retained until CEF acknowledges close. Window and app quit defer native teardown until all CEF pages acknowledge; do not spin a nested Cocoa event loop waiting for pages. See the [browser roadmap](../browser-roadmap.md)
 and `examples/chromium-preview` (`myphp run -d macos examples/chromium-preview --smoke`) for normal CLI packaging/HTTPS verification; `scripts/cef-sdk.php` still supplies internal fixture tests.
 
+Chromium features that are off by default are turned on by naming them in the environment variable `MYPHP_CEF_ENABLE_FEATURES` before the runtime starts (`putenv('MYPHP_CEF_ENABLE_FEATURES=ParallelDownloading')` in the app's entry file), as Chromium's `--enable-features` takes them, with parameters if any (`ParallelDownloading:request_count/4`); they are added to those the command line already names. `ParallelDownloading` fetches a large download over several connections, three by default, when the server gives its length, a validator (`ETag` or `Last-Modified`) and byte ranges. These are Chromium's own features: what a name does, and whether it still exists, follows the bundled Chromium.
+
+A PDF a page navigates to shows in Chromium's own viewer, with its toolbar (zoom, download, print): the host lets that viewer, and nothing else that is not HTTP(S), load in a frame under the PDF's document. Its download button asks through `willDownload` as any download does.
+
 ## Creating and controlling a `WebView`
 
 Create the `MyPHP\WebView` instance once in your state or `App::whenReady` callback (not inside the per-frame view closure) with `$window->newWebView(new WebViewOptions(url: 'https://…'))`.

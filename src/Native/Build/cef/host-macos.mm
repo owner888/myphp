@@ -234,6 +234,15 @@ bool allowedDocument(const std::string& url) {
 bool allowedResource(const std::string& url) {
     return url == "about:blank" || url.rfind("data:", 0) == 0 || (remoteEnabled && (httpURL(url) || url.rfind("blob:", 0) == 0));
 }
+// Chromium's own PDF viewer (extensions::kPdfExtensionId): the page that a frame under a PDF's document shows the PDF
+// with, and what that page loads, its own files and Chromium's shared ones. Never the main frame's document, and no
+// other extension's or chrome: page.
+bool pdfViewerURL(const std::string& url) {
+    return remoteEnabled && url.rfind("chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/", 0) == 0;
+}
+bool pdfViewerResource(const std::string& url) {
+    return pdfViewerURL(url) || (remoteEnabled && url.rfind("chrome://resources/", 0) == 0);
+}
 std::mutex blockerMutex;
 std::atomic<bool> blockerEnabled{false};
 std::unordered_set<std::string> blockedDomains;
@@ -770,7 +779,7 @@ cef_request_handler_t* requestHandler(cef_client_t* client) {
     auto* handler = Ref<cef_request_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
     handler->on_before_browse = [](cef_request_handler_t* self, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request, int, int) -> int {
         const auto url = requestURL(request);
-        const bool allowed = allowedDocument(url);
+        const bool allowed = allowedDocument(url) || (frame && !frame->is_main(frame) && pdfViewerURL(url));
         if (allowed && frame && frame->is_main(frame)) {
             auto page = Ref<cef_request_handler_t>::fromApi(self)->page;
             cancelPermission(page); cancelFileSelection(page); changeAuthNavigation(page, httpOrigin(url));
@@ -787,7 +796,7 @@ cef_request_handler_t* requestHandler(cef_client_t* client) {
         int isNavigation, int isDownload, const cef_string_t*, int* disableDefault) -> cef_resource_request_handler_t* {
         const std::string url = requestURL(request);
         const auto& page = Ref<cef_request_handler_t>::fromApi(self)->page;
-        if (!allowedResource(url) || (isDownload && (!remoteEnabled || !page->downloadRequests.load() || !httpURL(url)))) {
+        if ((!allowedResource(url) && !pdfViewerResource(url)) || (isDownload && (!remoteEnabled || !page->downloadRequests.load() || !httpURL(url)))) {
             *disableDefault = 1;
         } else if (!isNavigation && httpURL(url)) {
             std::string pageUrl;
@@ -1266,6 +1275,16 @@ int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* 
             commandLine->append_switch(commandLine, &auth.value);
             if (const char* exts = std::getenv("MYPHP_CEF_LOAD_EXTENSIONS"); exts && *exts) {
                 String sw("load-extension"), val(exts);
+                commandLine->append_switch_with_value(commandLine, &sw.value, &val.value);
+            }
+            // Chromium features the app turns on, as --enable-features names them ("ParallelDownloading"), after any
+            // the command line has already: the switch's last value is the one Chromium reads.
+            if (const char* features = std::getenv("MYPHP_CEF_ENABLE_FEATURES"); features && *features) {
+                String sw("enable-features");
+                cef_string_userfree_t had = commandLine->get_switch_value(commandLine, &sw.value);
+                const std::string before = utf8(had);
+                if (had) cef_string_userfree_utf16_free(had);
+                String val((before.empty() ? std::string(features) : before + "," + features).c_str());
                 commandLine->append_switch_with_value(commandLine, &sw.value, &val.value);
             }
 #if defined(MYPHP_CEF_SMOKE)
