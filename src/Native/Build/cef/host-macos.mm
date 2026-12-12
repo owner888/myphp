@@ -50,7 +50,7 @@
 namespace {
 enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused };
 // Why a permission prompt was answered here, the app not asked (PermissionRefused's code).
-enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16, RefusedFrames = 32 };
+enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16 };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
 enum PermissionBits { Camera = 1, Microphone = 2, Geolocation = 4, Notifications = 8, LocalNetwork = 16, LoopbackNetwork = 32 };
 enum PermissionDecision { DenyPermission = 0, AllowPermission = 1, DismissPermission = 2 };
@@ -359,8 +359,7 @@ void cancelPermission(const std::shared_ptr<PageState>& page) { finishPermission
 void authorizeMediaPermission(std::shared_ptr<PageState> page, uint64_t request) {
     NativeCall call;
     if (!page->permission || page->permission->request != request || page->closing || page->closed) return;
-    if (mainOrigin(page) != page->permission->origin || !page->parent || page->parent.hidden
-        || (page->permission->prompt && page->browser->get_frame_count(page->browser) != 1)) { cancelPermission(page); return; }
+    if (mainOrigin(page) != page->permission->origin || !page->parent || page->parent.hidden) { cancelPermission(page); return; }
     const auto kinds = page->permission->kinds;
     for (unsigned kind : {unsigned(Camera), unsigned(Microphone)}) {
         if (!(kinds & kind)) continue;
@@ -1138,14 +1137,13 @@ cef_permission_handler_t* permissionHandler(cef_client_t* client) {
         // A public page reaching for the local network, or any page for this device's own services (Local Network Access): two permissions since Chromium 145.
         constexpr unsigned supported = CEF_PERMISSION_TYPE_CAMERA_STREAM | CEF_PERMISSION_TYPE_MIC_STREAM | CEF_PERMISSION_TYPE_GEOLOCATION | CEF_PERMISSION_TYPE_NOTIFICATIONS
             | CEF_PERMISSION_TYPE_LOCAL_NETWORK | CEF_PERMISSION_TYPE_LOOPBACK_NETWORK;
-        // CEF's generic prompt does not expose the initiating frame. For
-        // top-origin scoped permissions it may report the main origin even
-        // when a cross-origin iframe made the request. Fail closed when any
-        // subframe exists instead of attributing that request to the main site.
+        // CEF's generic prompt does not say which frame asks. Chromium names the main page's origin for a frame the page
+        // itself handed the permission to (allow="…"; no other cross-origin frame may ask), and asks in that site's name;
+        // so does this. Refusing every page that has a frame left most sites never asked, and Chromium counts each
+        // unseen dismissal as the user's: three, and it stops asking for that site for a week.
         const bool eligible = remoteEnabled && page->permissionRequests && !page->closing && !page->permission && !page->overflow
             && permissionOrigin(origin) && origin == mainOrigin(page) && mask && !(mask & ~supported);
-        const bool unambiguous = source && source->get_frame_count(source) == 1;
-        if (eligible && unambiguous) {
+        if (eligible) {
             const unsigned kinds = ((mask & CEF_PERMISSION_TYPE_CAMERA_STREAM) ? Camera : 0) | ((mask & CEF_PERMISSION_TYPE_MIC_STREAM) ? Microphone : 0)
                 | ((mask & CEF_PERMISSION_TYPE_GEOLOCATION) ? Geolocation : 0) | ((mask & CEF_PERMISSION_TYPE_NOTIFICATIONS) ? Notifications : 0)
                 | ((mask & CEF_PERMISSION_TYPE_LOCAL_NETWORK) ? LocalNetwork : 0) | ((mask & CEF_PERMISSION_TYPE_LOOPBACK_NETWORK) ? LoopbackNetwork : 0);
@@ -1157,11 +1155,10 @@ cef_permission_handler_t* permissionHandler(cef_client_t* client) {
         } else {
             // Answered here, the app not asked: it is told why, for its log, since nothing else says.
             const int why = ((!remoteEnabled || !page->permissionRequests || page->closing) ? RefusedOff : 0) | ((page->permission || page->overflow) ? RefusedBusy : 0)
-                | (!permissionOrigin(origin) ? RefusedOrigin : 0) | (origin != mainOrigin(page) ? RefusedNotMain : 0) | ((!mask || (mask & ~supported)) ? RefusedKinds : 0)
-                | (!unambiguous ? RefusedFrames : 0);
-            page->post({PermissionRefused, why, static_cast<int>(mask), origin, {}, 0, source ? static_cast<int64_t>(source->get_frame_count(source)) : 0});
+                | (!permissionOrigin(origin) ? RefusedOrigin : 0) | (origin != mainOrigin(page) ? RefusedNotMain : 0) | ((!mask || (mask & ~supported)) ? RefusedKinds : 0);
+            page->post({PermissionRefused, why, static_cast<int>(mask), origin});
         }
-        if (callback) { callback->cont(callback, eligible && !unambiguous ? CEF_PERMISSION_RESULT_DISMISS : CEF_PERMISSION_RESULT_DENY); release(callback); }
+        if (callback) { callback->cont(callback, CEF_PERMISSION_RESULT_DENY); release(callback); }
         release(source); return 1;
     };
     handler->on_dismiss_permission_prompt = [](cef_permission_handler_t* self, cef_browser_t* source, uint64_t prompt, cef_permission_request_result_t) {
@@ -1525,8 +1522,7 @@ int myphp_cef_decide_permission(uint64_t id, uint64_t request, int decision) {
     if (!page || !page->permission || page->permission->request != request || page->permission->deciding || page->closing || page->closed
         || decision < DenyPermission || decision > DismissPermission) return 0;
     NativeCall call;
-    if (!page->permissionRequests || page->permission->origin != mainOrigin(page)
-        || (page->permission->prompt && page->browser->get_frame_count(page->browser) != 1)) { cancelPermission(page); return 0; }
+    if (!page->permissionRequests || page->permission->origin != mainOrigin(page)) { cancelPermission(page); return 0; }
     page->permission->deciding = true;
     if (decision == AllowPermission && (page->permission->kinds & (Camera | Microphone))) authorizeMediaPermission(page, request);
     else finishPermission(page, static_cast<PermissionDecision>(decision));

@@ -1522,7 +1522,8 @@ final class CefPermissionSmoke
         $this->state('default', PermissionRequest::NOTIFICATIONS, SitePermissionState::Ask);
         $this->state('default', PermissionRequest::GEOLOCATION, SitePermissionState::Ask);
         $this->state('named', PermissionRequest::NOTIFICATIONS, SitePermissionState::Block);
-        $this->answer('default', PermissionDecision::Deny);
+        // A frame of another origin the page handed the permission to (allow="geolocation") asks in the page's name, as in Chromium: the app is asked.
+        $this->answer('default', PermissionDecision::Dismiss);
         $this->visit('default', 'cross', 'Child location error 1');
         // Leave independent real native choices for the restart check. Run
         // repeated dismissal tests in another store: Chromium may embargo
@@ -1534,12 +1535,13 @@ final class CefPermissionSmoke
         $this->state('named', PermissionRequest::NOTIFICATIONS, SitePermissionState::Block);
         if ($this->unexpectedRequest || $this->requests !== [['default', PermissionRequest::NOTIFICATIONS, PermissionDecision::Allow], ['default', PermissionRequest::GEOLOCATION, PermissionDecision::Deny],
             ['named', PermissionRequest::NOTIFICATIONS, PermissionDecision::Dismiss], ['named', PermissionRequest::NOTIFICATIONS, PermissionDecision::Deny],
+            ['default', PermissionRequest::GEOLOCATION, PermissionDecision::Dismiss],
             ['default', PermissionRequest::NOTIFICATIONS, PermissionDecision::Allow], ['default', PermissionRequest::GEOLOCATION, PermissionDecision::Deny],
             ['stale', PermissionRequest::NOTIFICATIONS, PermissionDecision::Allow], ['close', PermissionRequest::NOTIFICATIONS, PermissionDecision::Allow],
             ['sibling-reset', PermissionRequest::NOTIFICATIONS, PermissionDecision::Allow]]) {
             throw new RuntimeException('Unexpected permission requests: ' . json_encode(array_map(static fn($r) => [$r[0], $r[1], $r[2]->name], $this->requests)) . '; invalid=' . (int)$this->unexpectedRequest);
         }
-        Logger::info('CEF permission decisions, cross-origin denial, isolation, reset and stale/close cancellation verified', 'chromium');
+        Logger::info('CEF permission decisions, a delegated frame asking in the page\'s name, isolation, reset and stale/close cancellation verified', 'chromium');
     }
     private function verifyCancellation(): void
     {
