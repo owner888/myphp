@@ -76,7 +76,7 @@ final class NavigationSplitView extends View
           $w = $width * $shown; // it slides out to the left as it hides
           $c->open(new Node(Node::CONTAINER, Node::ROW))->size($w, 0)->shrink(0)->alignItems(Node::STRETCH)->clip();
             $side = $c->open(new Node(Node::CONTAINER, Node::COLUMN))->size($width, 0)->shrink(0)->margin(0, 0, 0, $w - $width);
-            $fade = null; $quiet = false; // a source list's opacity() and allowsHitTesting(false)
+            $fade = null; $quiet = false; $unread = false; // a source list's opacity(), allowsHitTesting(false) and accessibilityHidden()
             if (!$vibrant && !$customBackground) { $side->background($t->dark ? \MyPHP\UI\Theme::mix($t->background, $t->surface, 0.55) : $t->surface); }
             if ($this->sidebar->scrollWheelAction !== null) {
                 $wheel = $this->sidebar->scrollWheelAction;
@@ -121,7 +121,7 @@ final class NavigationSplitView extends View
                       if ($mName === 'opacity') { $fade = ($fade ?? 1.0) * max(0.0, min(1.0, (float)($mArgs[0] ?? 1.0))); }
                   }
                   if (abs($slideX) > 0.05) { $list->left($slideX); }
-                  foreach ($this->sidebar->events as $ev) { if ($ev[0] === 'hit') { $quiet = !$ev[1]; } }
+                  foreach ($this->sidebar->events as $ev) { if ($ev[0] === 'hit') { $quiet = !$ev[1]; } if ($ev[0] === 'accessHidden') { $unread = $ev[1]; } }
                   if ($safeBottom > 0 || $safeLeft > 0) {
                       $list->padding($t->space(2.5), $t->space(2.5), $t->space(2.5) + $safeBottom, $t->space(2.5) + $safeLeft);
                   }
@@ -145,6 +145,7 @@ final class NavigationSplitView extends View
             $poseWith = $env->animation ?? Transaction::current($c) ?? self::instant();
             if ($pose !== null) { $side->animatePose($pose, $poseWith); }
             if ($quiet) { $side->ignoreInput(); }
+            if ($unread) { $side->accessHidden = true; }
           $c->end();
           if (!$asList && $chosen !== (string)($selection ?? '')) { $selection = self::tagOf($sidebarContent, $chosen) ?? $chosen; $this->sidebar->commitBinding(); } // chosen in the sidebar, the tag itself (an int id stays an int, as SwiftUI's Hashable): before the detail, whose actions may choose too
           if ($w > 0 && !$customBackground) { $c->attach(new Node(Node::BOX, 0, 0, 0, 1, 0, 0, null, $t->dark ? 0x000000 : $t->border)); }
@@ -210,6 +211,7 @@ final class NavigationSplitView extends View
             $toggle->floats = true;
             if ($pose !== null) { $toggle->animatePose($pose, $poseWith); }
             if ($quiet) { $toggle->ignoreInput(); }
+            if ($unread) { $toggle->accessHidden = true; }
             $hovered = $c->hovered($toggle);
             if ($hovered) {
                 $pressed = $c->runtime?->input->mouseDown ?? false;
@@ -270,8 +272,8 @@ final class NavigationSplitView extends View
      */
     private function asList(?array &$flat = null): bool
     {
-        // offset, opacity and allowsHitTesting move, fade or silence the source list as they would SwiftUI's List: no reason to draw it as another list
-        $nonWheelEvents = array_filter($this->sidebar->events, static fn(array $e): bool => $e[0] !== 'scrollWheel' && $e[0] !== 'hit');
+        // offset, opacity, allowsHitTesting and accessibilityHidden move, fade, silence or hide the source list as they would SwiftUI's List: no reason to draw it as another list
+        $nonWheelEvents = array_filter($this->sidebar->events, static fn(array $e): bool => $e[0] !== 'scrollWheel' && $e[0] !== 'hit' && $e[0] !== 'accessHidden');
         $nonOffsetMods = array_filter($this->sidebar->mods, static fn(array $m): bool => $m[0] !== 'offset' && $m[0] !== 'opacity');
         if ($this->sidebar->items !== null || $nonWheelEvents !== [] || $nonOffsetMods !== []) { $flat = []; return true; }
         $flat = ListView::flat($this->sidebar->content());

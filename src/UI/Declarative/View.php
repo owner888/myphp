@@ -246,9 +246,9 @@ abstract class View
 
     /**
      * Animates the changes of the view and of those inside it with $animation while $value changes, as SwiftUI's
-     * animation(_:value:): its offset, scale, rotation and opacity, the colors of a gradient, and the place and size
-     * of views coming, going (transition) and matched (matchedGeometryEffect). A null animation makes them change at
-     * once.
+     * animation(_:value:): its offset, scale, rotation and opacity, a frame's fixed width and height, the colors of a
+     * gradient, of a solid background, of a shape's fill and of a Color, and the place and size of views coming, going
+     * (transition) and matched (matchedGeometryEffect). A null animation makes them change at once.
      */
     public function animation(?\MyPHP\UI\Animation $animation, mixed $value): static { $this->animated = [$animation, $value]; return $this; }
 
@@ -1044,6 +1044,7 @@ abstract class View
         // Offset, scale, rotation and opacity: its pose, which an animation in effect takes it to (at once otherwise), as SwiftUI animates them.
         $pose = null;
         $glass = false;
+        $backgrounds = 0; // each solid background of the node animates as its own
         foreach ($mods as [$name, $a]) {
             if ($name === 'glass') { $glass = true; }
             if (in_array($name, ['offset', 'scale', 'rotate', 'opacity'], true)) { $pose ??= ['x' => 0.0, 'y' => 0.0, 'scale' => 1.0, 'rotate' => 0.0, 'fade' => 0.0]; }
@@ -1070,6 +1071,11 @@ abstract class View
                 case 'frame':
                     [$w, $h, $minW, $maxW, $minH, $maxH, $align] = $a;
                     // A fixed size is the frame's, as SwiftUI's: neither grown nor shrunk along the stack it is in.
+                    // Its size goes over to a new one under an animation in effect; a view with a transition or a match has that move it.
+                    if ($n->context !== null && $this->moves === null) {
+                        if ($w !== null) { $w = self::movingLength($n->context, $n, 'frame:width', (float)$w, $anim); }
+                        if ($h !== null) { $h = self::movingLength($n->context, $n, 'frame:height', (float)$h, $anim); }
+                    }
                     if ($w !== null) { $n->width($w); $env->axis === Node::ROW ? $n->shrink(0)->grow = 0 : ($n->self === Node::STRETCH && $n->alignSelf(Node::AUTO)); }
                     if ($h !== null) { $n->height($h); $env->axis === Node::COLUMN ? $n->shrink(0)->grow = 0 : ($n->self === Node::STRETCH && $n->alignSelf(Node::AUTO)); }
                     if ($minW !== null) { $n->minWidth($minW); }
@@ -1081,7 +1087,9 @@ abstract class View
                     if ($maxH !== null && $maxH < INF && $env->axis === Node::ROW && $n->self === Node::STRETCH) { $n->heightPercent(100)->alignSelf(Node::CENTER); }
                     if ($align !== \Alignment::center || $maxW === INF || $maxH === INF || $w !== null || $h !== null) { $align->place($n); }
                     break;
-                case 'background': $n->background($a[0]->rgb($env), $a[0]->alpha); $n->bleed = self::safeAreaReach($n, \SafeAreaRegions::all, $a[1]); if ($a[0]->alpha > 0) { $n->hitTestable = true; } break; // a background takes taps, as SwiftUI's
+                case 'background':
+                    [$rgb, $alpha] = $n->context === null ? [$a[0]->rgb($env), $a[0]->alpha] : self::movingColor($n->context, $n, 'background:' . $backgrounds++, $a[0]->rgb($env), $a[0]->alpha, $anim);
+                    $n->background($rgb, $alpha); $n->bleed = self::safeAreaReach($n, \SafeAreaRegions::all, $a[1]); if ($a[0]->alpha > 0) { $n->hitTestable = true; } break; // a background takes taps, as SwiftUI's
                 case 'gradient':
                     $g = $a[0] instanceof LinearGradientView || $a[0] instanceof RadialGradientView || $a[0] instanceof AngularGradientView ? $a[0]->toGradient($env) : $a[0];
                     $n->gradient = $n->context === null ? $g : self::movingGradient($n->context, $n, $g, $anim);
@@ -1150,6 +1158,46 @@ abstract class View
             }
         }
         return $shown ?? $g;
+    }
+
+    /**
+     * The length $value (a frame's width or height) as node $n takes it in this frame under $key: where the view gave
+     * another the last time it was built, on its way to $value as $anim says (animation(_:value:), withAnimation), as
+     * SwiftUI animates a frame's size, what is around it laid out at each size on the way; with no animation in
+     * effect, $value at once. Never under 0, where a spring that bounces would take it.
+     * @internal
+     */
+    protected static function movingLength(Context $c, Node $n, string $key, float $value, ?\MyPHP\UI\Animation $anim): float
+    {
+        $rt = $c->runtime;
+        if ($rt === null || $value === INF) { return $value; }
+        $was = $rt->given[$n->id][$key] ?? null;
+        $rt->given[$n->id][$key] = $value;
+        if (!isset($rt->motions[$n->id][$key])) { // not one that has moved: nothing to keep of it until an animation finds it changed
+            if ($anim === null || $was === null || $was === $value) { return $value; }
+            $c->animateTo($n, $key, $was, self::instant()); // from what the frame before showed
+        }
+        return max(0.0, $c->animateTo($n, $key, $value, $anim ?? self::instant()));
+    }
+
+    /**
+     * The solid color $rgb with $alpha as node $n shows it in this frame under $key, as movingLength() a length: on
+     * its way from the color the view gave before as $anim says, as SwiftUI animates a background's or a shape's
+     * color; with no animation in effect, at once.
+     * @return array{0: int, 1: float}
+     * @internal
+     */
+    protected static function movingColor(Context $c, Node $n, string $key, int $rgb, float $alpha, ?\MyPHP\UI\Animation $anim): array
+    {
+        $rt = $c->runtime;
+        if ($rt === null) { return [$rgb, $alpha]; }
+        $was = $rt->given[$n->id][$key] ?? null;
+        $rt->given[$n->id][$key] = [$rgb, $alpha];
+        if (!isset($rt->colorMotions[$n->id][$key])) {
+            if ($anim === null || $was === null || $was === [$rgb, $alpha]) { return [$rgb, $alpha]; }
+            $c->animateColor($n, $key, $was[0], self::instant(), $was[1]);
+        }
+        return $c->animateColor($n, $key, $rgb, $anim ?? self::instant(), $alpha);
     }
 
     private static ?\MyPHP\UI\Animation $instant = null;

@@ -115,19 +115,79 @@ final class Shell implements Platform\Shell
             }
         }
         $add('/System/Library/CoreServices/Finder.app');
-        $fm = ObjC::msg('p:', ObjC::cls('NSFileManager'), 'defaultManager');
         $apps = [];
         foreach ($paths as $p) {
-            $ns = ObjC::str($p);
-            $bundle = ObjC::msg('p:p', ObjC::cls('NSBundle'), 'bundleWithPath:', $ns);
-            if ($bundle === null) { continue; }
-            $id = ObjC::msg('p:', $bundle, 'bundleIdentifier');
-            $apps[] = new InstalledApp(preg_replace('/\.app$/', '', ObjC::phpStr(ObjC::msg('p:p', $fm, 'displayNameAtPath:', $ns))), $id === null ? $p : ObjC::phpStr($id), $p);
+            if (($app = self::appAt($p)) !== null) { $apps[] = $app; }
         }
         usort($apps, fn(InstalledApp $a, InstalledApp $b) => [mb_strtolower($a->name), $a->path] <=> [mb_strtolower($b->name), $b->path]);
         return $apps;
     }
 
+
+    /** The application whose bundle is at $p, as installedApps() lists it; null for what is no bundle. */
+    private static function appAt(string $p): ?InstalledApp
+    {
+        $ns = ObjC::str($p);
+        $bundle = ObjC::msg('p:p', ObjC::cls('NSBundle'), 'bundleWithPath:', $ns);
+        if ($bundle === null) { return null; }
+        $id = ObjC::msg('p:', $bundle, 'bundleIdentifier');
+        $fm = ObjC::msg('p:', ObjC::cls('NSFileManager'), 'defaultManager');
+        return new InstalledApp(preg_replace('/\.app$/', '', ObjC::phpStr(ObjC::msg('p:p', $fm, 'displayNameAtPath:', $ns))), $id === null ? $p : ObjC::phpStr($id), $p);
+    }
+
+    /** The application that opens the file at $path by default (URLForApplicationToOpenURL:), or null. */
+    public static function defaultApp(string $path): ?InstalledApp
+    {
+        $url = ObjC::msg('p:p', self::workspace(), 'URLForApplicationToOpenURL:', self::fileURL($path));
+        return $url === null ? null : self::appAt(ObjC::phpStr(ObjC::msg('p:', $url, 'path')));
+    }
+
+    /** Opens the file at $path with the application at $app. What comes of it the system says on another thread, where PHP cannot run: it is not heard. */
+    public static function openPathWith(string $path, string $app): void
+    {
+        ObjC::msg('v:pppp', self::workspace(), 'openURLs:withApplicationAtURL:configuration:completionHandler:',
+            ObjC::msg('p:p', ObjC::cls('NSArray'), 'arrayWithObject:', self::fileURL($path)), self::fileURL($app),
+            ObjC::msg('p:', ObjC::cls('NSWorkspaceOpenConfiguration'), 'configuration'), null);
+    }
+
+    /** How long fileThumbnail() waits for the system's thumbnail, and how often it looks for it, in seconds. */
+    private const THUMBNAIL_WAIT = 3.0, THUMBNAIL_LOOK = 0.05;
+    /** QLThumbnailGenerationRequestRepresentationTypeThumbnail: what the file shows, not its icon. */
+    private const THUMBNAIL_TYPE = 1 << 2;
+
+    /**
+     * Quick Look's thumbnail of the file at $path as a PNG no larger than
+     * $size by $size pixels, or null when none came in time. The generator
+     * answers on another thread, where PHP cannot run, so it is asked to
+     * save the thumbnail to a file, and the file is the answer: looked
+     * for until it is there and no longer grows.
+     */
+    public static function fileThumbnail(string $path, int $size): ?string
+    {
+        ObjC::boot(['QuickLookThumbnailing']);
+        $box = ObjC::$c->new('CGSize');
+        $box->w = $size; $box->h = $size;
+        $request = ObjC::msg('p:pzdL', ObjC::alloc('QLThumbnailGenerationRequest'), 'initWithFileAtURL:size:scale:representationTypes:',
+            self::fileURL($path), $box, 1.0, self::THUMBNAIL_TYPE) ?? throw new RuntimeException("myphp: no thumbnail request for \"$path\"");
+        $out = sys_get_temp_dir() . '/myphp-thumbnail-' . bin2hex(random_bytes(8)) . '.png';
+        ObjC::msg('v:pppp', ObjC::msg('p:', ObjC::cls('QLThumbnailGenerator'), 'sharedGenerator'), 'saveBestRepresentationForRequest:toFileAtURL:withContentType:completionHandler:',
+            $request, self::fileURL($out), ObjC::str('public.png'), ObjC::noopBlock());
+        ObjC::msg('p:', $request, 'autorelease'); // the generator keeps it while it works
+        $had = -1;
+        for ($waited = 0.0; $waited < self::THUMBNAIL_WAIT; $waited += self::THUMBNAIL_LOOK) {
+            \MyPHP\App::sleep(self::THUMBNAIL_LOOK);
+            clearstatcache(true, $out);
+            $has = is_file($out) ? (int)filesize($out) : -1;
+            if ($has > 0 && $has === $had) { // there, and as large as a look ago: written
+                $png = file_get_contents($out);
+                unlink($out);
+                return $png === false ? null : $png;
+            }
+            $had = $has;
+        }
+        if (is_file($out)) { unlink($out); } // one that came late
+        return null;
+    }
 
     /** @return list<string> */
     private static function entries(string $dir): array

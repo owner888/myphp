@@ -40,7 +40,7 @@ final class Shape extends View
         if ($color instanceof LinearGradientView || $color instanceof \MyPHP\UI\LinearGradient) { // its colors animate, as a gradient view's
             $n->linearGradient(self::movingGradient($c, $n, $color instanceof LinearGradientView ? $color->toGradient($env) : $color, $env->animation ?? Transaction::current($c)));
         }
-        elseif ($color !== null) { $n->background($color->rgb($env), $color->alpha); }
+        elseif ($color !== null) { $n->background(...self::movingColor($c, $n, 'fill', $color->rgb($env), $color->alpha, $env->animation ?? Transaction::current($c))); } // a solid fill's color too
         if ($this->stroke !== null && $this->stroke[0] instanceof \MyPHP\UI\ConicGradient) { $n->border($this->stroke[1])->borderConicGradient($this->stroke[0]); }
         elseif ($this->stroke !== null && ($this->stroke[0] instanceof LinearGradientView || $this->stroke[0] instanceof \MyPHP\UI\LinearGradient)) {
             $g = $this->stroke[0] instanceof LinearGradientView ? $this->stroke[0]->toGradient($env) : $this->stroke[0];

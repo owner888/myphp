@@ -165,3 +165,60 @@ $wins[0]->t->input->push(['scroll', 100.0, 50.0, -5.0, 0.0, true, false, \MyPHP\
 $wins[0]->t->frame(1); $now += 50_000_000; $wins[0]->t->frame(1);
 $ch = array_first($wins[0]->t->rt->poses)['ch'][0];
 check($wins[0]->open && $ch->value > 40.0 && $ch->value < 60.0, "let go in the first window, its view is half way after half the time: {$ch->value}");
+
+// A frame's size and a solid color animate as a pose does: under animation(_:value:) or withAnimation they go over to
+// the new ones, what is beside the frame laid out at each size on the way; with neither, they are there at once.
+$grow = new \stdClass(); $grow->on = false; $grow->animated = true;
+$sized = static function (Headless $t): array {
+    $found = [];
+    $todo = [$t->root];
+    while ($todo !== []) {
+        $n = array_pop($todo);
+        if ($n->key === 'sized' || $n->key === 'beside') { $found[$n->key] = [$t->rect($n)[0], $t->rect($n)[2], $n->color, $n->bgAlpha]; }
+        array_push($todo, ...$n->kids);
+    }
+    return $found;
+};
+$views = [
+    'a background' => static fn() => HStack(spacing: 0)(
+        Spacer()->frame(width: $grow->on ? 100 : 20, height: 20)->background($grow->on ? \Color::rgb(0xff0000) : \Color::rgb(0x000000))->id('sized')
+            ->animation($grow->animated ? Animation::linear(0.2) : null, value: $grow->on),
+        Rectangle()->fill(\Color::rgb(0x00ff00))->frame(width: 10, height: 20)->id('beside'), Spacer()),
+    'a shape\'s fill' => static fn() => HStack(spacing: 0)(
+        Rectangle()->fill($grow->on ? \Color::rgb(0xff0000) : \Color::rgb(0x000000))->frame(width: $grow->on ? 100 : 20, height: 20)->id('sized')
+            ->animation($grow->animated ? Animation::linear(0.2) : null, value: $grow->on),
+        Rectangle()->fill(\Color::rgb(0x00ff00))->frame(width: 10, height: 20)->id('beside'), Spacer()),
+];
+$colorOf = static function (Headless $t): array { // the color the view shows: of the keyed box, or of the shape in it
+    $todo = [$t->root];
+    while ($todo !== []) {
+        $n = array_pop($todo);
+        if ($n->key === 'sized') { $in = [$n]; while ($in !== []) { $m = array_shift($in); if ($m->color !== null) { return [$m->color, $m->bgAlpha]; } array_push($in, ...$m->kids); } }
+        array_push($todo, ...$n->kids);
+    }
+    return [-1, 0.0];
+};
+foreach ($views as $what => $view) {
+    $grow->on = false; $grow->animated = true;
+    $t = poseTester(fn(Context $c) => \MyPHP\UI\Content::render($view, $c), $now, 300, 100);
+    same([[0.0, 20.0], [20.0, 10.0], [0x000000, 1.0]], [array_slice($sized($t)['sized'], 0, 2), array_slice($sized($t)['beside'], 0, 2), $colorOf($t)], "$what: its size and color as given");
+    $grow->on = true; $t->frame(1);
+    same([[0.0, 20.0], [0x000000, 1.0]], [array_slice($sized($t)['sized'], 0, 2), $colorOf($t)], "$what: the frame its value changes in, still as it was");
+    $now += 100_000_000; $t->frame(1);
+    same([[0.0, 60.0], [60.0, 10.0], [0x800000, 1.0]], [array_slice($sized($t)['sized'], 0, 2), array_slice($sized($t)['beside'], 0, 2), $colorOf($t)], "$what: half the way to the new width and color at half the time, the view beside it moved along");
+    $now += 150_000_000; $t->frame(1);
+    same([[0.0, 100.0], [100.0, 10.0], [0xff0000, 1.0]], [array_slice($sized($t)['sized'], 0, 2), array_slice($sized($t)['beside'], 0, 2), $colorOf($t)], "$what: there when the time is up");
+    $grow->on = false; $grow->animated = false; $t->frame(1);
+    same([[0.0, 20.0], [0x000000, 1.0]], [array_slice($sized($t)['sized'], 0, 2), $colorOf($t)], "$what: with no animation, the new size and color at once");
+}
+$grow->on = false; $grow->animated = false;
+$t = poseTester(fn(Context $c) => \MyPHP\UI\Content::render(static fn() => Spacer()->frame(width: $grow->on ? 100 : 20, height: 20)->background(\Color::rgb($grow->on ? 0xff0000 : 0x000000))->id('sized'), $c), $now, 300, 100);
+\withAnimation(Animation::linear(0.2), function () use ($grow): void { $grow->on = true; });
+$t->frame(1); $now += 100_000_000; $t->frame(1);
+same([60.0, [0x800000, 1.0]], [$sized($t)['sized'][1], $colorOf($t)], 'withAnimation: a frame\'s size and a color changed inside it go over as it says');
+// A view with a transition or a match has that move its size: the frame's own size is the new one at once, not eased twice.
+$grow->on = false;
+$t = poseTester(fn(Context $c) => \MyPHP\UI\Content::render(static fn() => Capsule()->fill(\Color::white)->frame(width: $grow->on ? 100 : 20, height: 4)
+    ->matchedGeometryEffect(id: 'c', in: 'n')->animation(Animation::linear(0.2), value: $grow->on)->id('sized'), $c), $now, 300, 100);
+$grow->on = true; $t->frame(1); $now += 100_000_000; $t->frame(1);
+same([60.0, []], [$sized($t)['sized'][1], array_filter($t->rt->motions, static fn(array $m): bool => isset($m['frame:width']))], 'a matched view\'s width is on its way once, by its match alone');

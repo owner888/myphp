@@ -16,7 +16,7 @@ $view = fn() => VStack(spacing: 12)(
 
 ## Springs and timing curves
 
-An `Animation` describes how properties (`offset`, `scaleEffect`, `rotationEffect`, `rotation3DEffect`, `opacity`, the colors of a gradient, and layout transitions) move to a new target:
+An `Animation` describes how properties (`offset`, `scaleEffect`, `rotationEffect`, `rotation3DEffect`, `opacity`, a `frame`'s fixed width and height, the colors of a gradient, of a solid `background`, of a shape's `fill` and of a `Color`, and layout transitions) move to a new target. A `frame(width:height:)` that changes under an animation lays out what is beside it at each size on the way; a view with a `transition` or a `matchedGeometryEffect` is moved by that instead:
 
 - **Springs**: `Animation::smooth()` (no bounce), `Animation::snappy()` (a small bounce), `Animation::bouncy()`, or `Animation::spring(duration: 0.5, bounce: 0.2)`. Springs are solved analytically and preserve velocity when retargeted mid-flight.
 - **A spring that carries a gesture on**: `Animation::interpolatingSpring(duration: 0.25, bounce: 0, initialVelocity: $v / $left)`, as SwiftUI's. `initialVelocity` is in changes per second, so every property the transaction moves (an `offset` in points, an `opacity` from 0 to 1) starts at the same rate of its own change: a panel a finger lets go at `$v` points a second with `$left` points to go carries on at that speed. SwiftUI's `Spring(response:dampingRatio:)` is `duration: response, bounce: 1 - dampingRatio`.

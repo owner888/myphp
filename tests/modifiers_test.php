@@ -91,6 +91,18 @@ $h->frame(2);
 $read = array_map(fn($n) => $n->label, $h->rt->automationTree()[0]->nodes);
 check(in_array('Read', $read, true) && !in_array('Decoration', $read, true) && !in_array('Inner', $read, true), 'hidden texts are not read: ' . json_encode($read));
 check($h->byText('Decoration') !== null && $h->byText('Inner') !== null, 'but they show');
+// A split view's source list takes accessibilityHidden as it takes opacity and allowsHitTesting: its column is not read, and it is the same list.
+$side = new \stdClass(); $side->page = 'inbox'; $side->hidden = false;
+$h = new Headless(fn(Context $c) => Content::render(fn() => NavigationSplitView(
+    sidebar: ListView(selection: $side->page)(Label('Inbox', systemImage: 'tray')->tag('inbox'), Label('Sent', systemImage: 'paperplane')->tag('sent'))->accessibilityHidden($side->hidden),
+    detail: Text('Detail')), $c), 600, 300);
+$h->frame(2);
+$count = static function (Node $n) use (&$count): int { return 1 + array_sum(array_map($count, $n->kids)); };
+$shown = [$count($h->root), in_array('Sent', array_map(fn($n) => $n->label, $h->rt->automationTree()[0]->nodes), true)];
+$side->hidden = true; $h->frame(2);
+$read = array_map(fn($n) => $n->label, $h->rt->automationTree()[0]->nodes);
+same([[$shown[0], true], false, false, true, true], [$shown, in_array('Inbox', $read, true), in_array('Sent', $read, true), in_array('Detail', $read, true), $h->byText('Sent') !== null && $count($h->root) === $shown[0]],
+    'a sidebar hidden from assistive technology is not read, the detail is, and the sidebar is built as it was');
 
 // listRowBackground, listRowInsets, listRowSeparator: of a row of a Form's section and of a ListView's.
 $h = new Headless(fn(Context $c) => Content::render(fn() => Form()(Section()(

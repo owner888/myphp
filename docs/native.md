@@ -149,6 +149,16 @@ and the `path` whose icon `fileIcon()` draws: the `.app` bundles of
 their id; the desktop entries menus show on Linux, with the desktop file
 ID. `Shell::appIcon($size)` is the app's own icon.
 
+On macOS, `Shell::defaultApp($path)` is the application that opens a file
+(an `InstalledApp`, or `null` when the system knows none),
+`Shell::openPathWith($path, $app)` opens the file with another, and
+`Shell::fileThumbnail($path, $size)` is Quick Look's picture of the file, a
+PDF's first page or a film's frame, as a PNG no larger than `$size` pixels
+a side, or `null` when the system makes none within a few seconds. The
+system makes the thumbnail elsewhere and the call waits for it: call it in
+a fiber (`App::go`), where the app runs on meanwhile. The three throw
+`Platform\Unsupported` on other systems.
+
 ## Displays
 
 `Screen` describes the connected displays, in points with the origin at

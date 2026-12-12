@@ -176,6 +176,8 @@ final class Runtime
     public array $motions = [];
     /** @var array<int, array<string|int, object>> colors moving: from, to, shown ([rgb, alpha]) and k, a MotionChannel from 0 to 1 */
     public array $colorMotions = [];
+    /** @var array<int, array<string, float|array{0: int, 1: float}>> what the declarative views last gave each node, by key (a frame's width and height, a solid color): where an animation of it starts */
+    public array $given = [];
     /** @var array<int, array<string|int, KeyframeSequence>> */
     public array $sequences = [];
     /** @var array<int, array<string|int, int>> when each Context::loop started */
@@ -965,7 +967,7 @@ final class Runtime
             ($this->cancelDataDrag)(); // its source went: its end clears it
         }
         $this->syncDropFormats();
-        foreach ([&$this->motions, &$this->colorMotions, &$this->sequences, &$this->loops, &$this->timelines, &$this->poses, &$this->contents, &$this->dragRecs] as &$moving) {
+        foreach ([&$this->motions, &$this->colorMotions, &$this->given, &$this->sequences, &$this->loops, &$this->timelines, &$this->poses, &$this->contents, &$this->dragRecs] as &$moving) {
             if ($moving !== []) {
                 $moving = array_intersect_key($moving, $this->rects); // a node not built takes its values with it
             }
