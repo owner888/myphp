@@ -719,6 +719,14 @@ function VideoPlayer(MyPHP\UI\MediaPlayerState $player, ?MyPHP\UI\MediaPlayerOpt
 /** A terminal of the Terminal plugin, taking the room it is given. */
 function TerminalView(MyPHP\Plugins\Terminal\Terminal $terminal): D\Representable { return new D\Representable(static fn(MyPHP\UI\Context $c) => MyPHP\Plugins\Terminal\Terminal::view($c, $terminal), true); }
 
+/**
+ * The file at $path as the system's Quick Look shows it (a PDF, a picture, a movie, a text: macOS's QLPreviewView, as an
+ * NSViewRepresentable of it in SwiftUI), taking the room it is given: what shows over it (menus, sheets, overlays) shows
+ * over the preview, which takes the pointer where it shows. background() colors it around what it shows. Empty where the
+ * system has no such view (Context::quickLook).
+ */
+function QuickLookView(string $path): D\Representable { return new D\Representable(static fn(MyPHP\UI\Context $c) => $c->quickLook($path), true); }
+
 /** A web view's page (MyPHP\WebView, Window::newWebView) among the views, taking the room it is given, as SwiftUI's WebView(page): what shows over it (menus, sheets, overlays) shows over the page. */
 function WebView(MyPHP\WebView $page): D\Representable { return new D\Representable(static fn(MyPHP\UI\Context $c) => $c->webView($page), true); }
 

@@ -1,6 +1,6 @@
 {
     "version": "1.215.0",
-    "functions": 118,
+    "functions": 119,
     "view_modifiers": 122,
     "global_enums": 52,
     "classes": 98,
@@ -112,7 +112,7 @@
         "src/UI/Declarative/WebLink.php": "eb58c65d7234855f5fe2ba91b827f84f819dbcffc673163701a5e7b88671db7c",
         "src/UI/Declarative/ZStack.php": "611a50366b75e5bc0e61d9f62a083ca7cec8262f3c0ee4baacf2c267a4d63342",
         "src/UI/Declarative/ZoomableView.php": "4f5298badc84bfb120608e5992295ae18587b038db1890f295f3b4c91bbbfd67",
-        "src/UI/Declarative/declarations.php": "d26d74ed49b0f97b5d802d12cf20f0787eafbc6dfe355cebb325129a168f8f93",
+        "src/UI/Declarative/declarations.php": "7d46e0e28f7e151117a0dcfa675e407a76880de3a1450992d005476b38846386",
         "src/UI/Declarative/functions.php": "5d5be0dca10f641dea42a843112ca8f3a2c2b28cae517f9b09310161ffadf4f5",
         "src/UI/Reactive/Observer.php": "61e69937e07ca1208fc64d648166d3a72b02d9caafac107c1550730cfd553512",
         "src/UI/Reactive/State.php": "2bb63f04e7ad10ae01f445f64865ed51e0276578d7ddae59f9d15d8d6da7d80e",
@@ -120,7 +120,7 @@
         "src/UI/SortOrder.php": "9f7a99fa3e1cd3962f7edc3d23d2f00ee57e3d80e03d89a644d5917046a5af03",
         "src/WebEngine.php": "3d5d0d560cce319ca045d2e7351bd3c2300ef6d6e9a77cf1e26fe9c1b17439e4",
         "src/WebView.php": "5bff1f8fa19f2493001a32ea88c976e807e5c1b252520e8c9e7b53ca03208999",
-        "src/Window.php": "8573b09131341fde68ef40c9881d29d746d04ff6c703e5fd02517e3c473e0caf",
+        "src/Window.php": "0a6bad1ccc39a0c77c06e80119a36ac6c8cfaaf4c832f4b81ea40819a1087850",
         "src/WindowOptions.php": "ffc232b9bb5d2668f298855f33e00ef46b13f7db3822bb2f6b4720721b9611de",
         "src/autoload.php": "cc4f9255e9a01b0cdecc06d6c5adca9fb0c8d06434e20a63567403aed63c6930"
     },
@@ -134,7 +134,7 @@
         "charts.md": "7d0f6453f85ccdce3c45598d75c48c09bde7cf6a68d5f14bc7f160d14015b827",
         "webview.md": "a2ad2d9c62e5cb75a509d29145c5cb7a6226b7ef372997be7b82bdfa275a1749",
         "app-runtime.md": "fffbb658f9eb96c1319e5da97df52ce39f5c813855e60d0ecba7ddb06edfaf2f",
-        "other-views.md": "e0c84c772560f9b9066008f0bb7fe649c41438fc4021ce2c124b5af7e31cf415",
+        "other-views.md": "917db74c8dff002b76be612773516e7158a70bed083c00b4c21d528e26294ae5",
         "other-modifiers.md": "eab485e029360a3ab823154d3bfa78efaa8b7ffc282e5c570546f1eec2730d7c",
         "enums.md": "316ceb9b06f5b209533a8743aca69f171185142ea22fc66cd03bc9cc397d9c5d",
         "index.md": "d2b425e139609b9752c38d5d2ffd52227ae1ea5f5d732af63c99536ec43092f8"

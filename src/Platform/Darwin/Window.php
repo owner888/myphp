@@ -78,6 +78,8 @@ final class Window implements Platform\Window, Platform\NativeTips
     private array $videoHosts = [];
     /** @var array<int, array{view: mixed, kind: string}> the system materials the window showed (Node::systemMaterial), by node: an NSVisualEffectView or NSGlassEffectView under the native view, over the videos, and what it is */
     private array $materials = [];
+    /** @var array<int, array{view: mixed, path: ?string}> the Quick Look views the window shows (Context::quickLook), by node: a QLPreviewView and the file it shows */
+    private array $previews = [];
     /** The node of a web view the runtime's focus was on last frame, which gave its page the keyboard. */
     private ?int $webFocus = null;
     private \MyPHP\UI\Cursor $cursorShown = \MyPHP\UI\Cursor::Default;
@@ -247,7 +249,7 @@ final class Window implements Platform\Window, Platform\NativeTips
         if ($rt->underPaints !== [] && $this->under === null) {
             $this->under = $this->underView();
         }
-        if ($this->w->webViewList() !== [] || $this->videoHosts !== [] || $rt->videoPlaces !== [] || $this->materials !== [] || $rt->materialPlaces !== [] || $this->underNew) {
+        if ($this->w->webViewList() !== [] || $this->videoHosts !== [] || $rt->videoPlaces !== [] || $this->materials !== [] || $rt->materialPlaces !== [] || $this->previews !== [] || $rt->previewPlaces !== [] || $this->underNew) {
             $this->placeViews(ObjC::msg('r:', $this->view, 'bounds')->h);
         }
         // An explicit native FocusState request must make the native
@@ -431,6 +433,10 @@ final class Window implements Platform\Window, Platform\NativeTips
             ObjC::msg('v:', $m['view'], 'release');
         }
         $this->materials = [];
+        foreach ($this->previews as $q) {
+            $this->releasePreview($q['view']);
+        }
+        $this->previews = [];
         if ($this->toolbar !== null) {
             ObjC::msg('v:', $this->toolbar, 'release');
             $this->toolbar = null;
@@ -1612,6 +1618,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     {
         $added = $this->placeVideoViews($height);
         $materials = $this->placeMaterials($height, $added);
+        $previews = $this->placePreviews($height);
         if ($this->under !== null && ($added || $this->underNew)) {
             $this->stackUnder();
         }
@@ -1620,7 +1627,7 @@ final class Window implements Platform\Window, Platform\NativeTips
             $places[spl_object_id($p['view'])] = $p; // a web view built twice shows where it was built last
         }
         $layer = ObjC::msg('p:', $this->view, 'layer');
-        ObjC::msg('v:b', $layer, 'setOpaque:', $places === [] && $this->w->runtime->videoPlaces === [] && $this->w->runtime->materialPlaces === [] && !$this->transparent && $this->effect === null); // its holes let the web views, videos and materials show
+        ObjC::msg('v:b', $layer, 'setOpaque:', $places === [] && $this->w->runtime->videoPlaces === [] && $this->w->runtime->materialPlaces === [] && $this->w->runtime->previewPlaces === [] && !$this->transparent && $this->effect === null); // its holes let the web views, videos, materials and Quick Look views show
         $shown = [];
         $placed = [];
         foreach ($this->w->webViewList() as $v) {
@@ -1638,7 +1645,7 @@ final class Window implements Platform\Window, Platform\NativeTips
         foreach ($places as $p) {
             if (in_array($p['view'], $this->w->webViewList(), true)) { $shown[] = [$p['seq'], $p['view']->clipView()]; }
         }
-        $this->stackPlaced($shown, $added || $materials);
+        $this->stackPlaced($shown, $added || $materials || $previews);
         $focus = $this->w->runtime->focus;
         $node = null;
         foreach ($places as $p) {
@@ -1817,6 +1824,60 @@ final class Window implements Platform\Window, Platform\NativeTips
         return $added;
     }
 
+    /**
+     * Shows the system's Quick Look views where the frame showed their nodes (Context::quickLook), under the native
+     * view, and closes the others: a QLPreviewView for each node, kept while the node is built, showing the file of
+     * its path, in the node's color around what the file shows and at its opacity. Whether one was made, to be
+     * stacked.
+     */
+    private function placePreviews(float $height): bool
+    {
+        $shown = [];
+        $added = false;
+        foreach ($this->w->runtime->previewPlaces as $p) {
+            $id = $p['id'];
+            $q = $this->previews[$id] ?? null;
+            if ($q === null) {
+                ObjC::boot(['Quartz']); // QLPreviewView's framework, loaded as a first preview shows
+                $view = ObjC::msg('p:rl', ObjC::alloc('QLPreviewView'), 'initWithFrame:style:', ObjC::rect(0, 0, 0, 0), 0); // QLPreviewViewStyleNormal
+                if ($view === null) {
+                    throw new RuntimeException('myphp: the system made no Quick Look view');
+                }
+                ObjC::msg('v:b', $view, 'setAutostarts:', true); // a movie plays as it shows
+                ObjC::msg('v:b', $view, 'setWantsLayer:', true);
+                $q = ['view' => $view, 'path' => null];
+                $added = true;
+            }
+            if ($q['path'] !== $p['path']) {
+                ObjC::msg('v:p', $q['view'], 'setPreviewItem:', ObjC::msg('p:p', ObjC::cls('NSURL'), 'fileURLWithPath:', ObjC::str($p['path'])));
+                $q['path'] = $p['path'];
+            }
+            $this->previews[$id] = $q;
+            [$x, $y, $w, $h] = $this->w->runtime->windowRect($p['frame']);
+            ObjC::msg('v:r', $q['view'], 'setFrame:', ObjC::rect($x, $height - $y - $h, $w, $h));
+            $color = $p['color'] === null ? null : ObjC::msg('p:', ObjC::msg('p:dddd', ObjC::cls('NSColor'), 'colorWithSRGBRed:green:blue:alpha:',
+                (($p['color'][0] >> 16) & 0xff) / 255, (($p['color'][0] >> 8) & 0xff) / 255, ($p['color'][0] & 0xff) / 255, $p['color'][1]), 'CGColor');
+            ObjC::msg('v:p', ObjC::msg('p:', $q['view'], 'layer'), 'setBackgroundColor:', $color);
+            ObjC::msg('v:d', $q['view'], 'setAlphaValue:', $p['alpha']); // the node's opacity: the preview fades with it
+            $shown[$id] = true;
+        }
+        foreach ($this->previews as $id => $q) {
+            if (!isset($shown[$id])) {
+                $this->releasePreview($q['view']);
+                unset($this->previews[$id]);
+            }
+        }
+        return $added;
+    }
+
+    /** Closes a Quick Look view and lets go of it: close() ends what it was showing, as a movie playing. */
+    private function releasePreview(mixed $view): void
+    {
+        ObjC::msg('v:', $view, 'close');
+        ObjC::msg('v:', $view, 'removeFromSuperview');
+        ObjC::msg('v:', $view, 'release');
+    }
+
     /** A view of system material $material, blending within the window: an NSGlassEffectView for glass (macOS 26), else an NSVisualEffectView. */
     private function materialView(string $material)
     {
@@ -1856,6 +1917,9 @@ final class Window implements Platform\Window, Platform\NativeTips
         $order = $shown;
         foreach ($this->w->runtime->materialPlaces as $p) {
             $order[] = [$p['seq'], $this->materials[$p['id']]['view']];
+        }
+        foreach ($this->w->runtime->previewPlaces as $p) {
+            $order[] = [$p['seq'], $this->previews[$p['id']]['view']];
         }
         if ($order === [] || (count($order) < 2 && !$added)) {
             return;

@@ -1196,6 +1196,15 @@ final class Runtime
      * @var list<array{id: int, frame: array{0: float, 1: float, 2: float, 3: float}, clip: array{0: float, 1: float, 2: float, 3: float}, material: string, dark: ?bool, radius: float, alpha: float, seq: int}>
      */
     public array $materialPlaces = [];
+    /**
+     * Where the last frame showed Quick Look views (Context::quickLook): the node, its frame and the part of it that
+     * shows, the file's path, the color around what it shows ([rgb, alpha], null for none) and its opacity, for the
+     * window to place them; seq: where it was painted among the web views, the materials and these.
+     * @var list<array{id: int, frame: array{0: float, 1: float, 2: float, 3: float}, clip: array{0: float, 1: float, 2: float, 3: float}, path: string, color: ?array{0: int, 1: float}, alpha: float, seq: int}>
+     */
+    public array $previewPlaces = [];
+    /** Whether the window's system has a Quick Look view to place (macOS; set as each frame builds); false: Context::quickLook's box is empty, told once in the log ($noQuickLookTold). */
+    public bool $quickLookViews = false, $noQuickLookTold = false;
     /** Whether the window's system draws Node::systemMaterial's materials (Platform\Window::hasSystemMaterials, set as each frame builds); false: myphp's own stand in, told once in the log ($ownMaterialsTold). */
     public bool $systemMaterials = true, $ownMaterialsTold = false;
     /** @internal Window: whether it paints the nodes belowMaterials() in a layer of their own, under its materials (else they paint where they are) */
@@ -1237,6 +1246,19 @@ final class Runtime
             }
         }
         return null;
+    }
+
+    /** Whether a Quick Look view takes the pointer at ($x, $y): one shown there, whose node is what takes the pointer there, nothing painted over it taking it. */
+    public function previewAt(float $x, float $y): bool
+    {
+        $top = $this->pressTarget($x, $y);
+        foreach ($this->previewPlaces as $p) {
+            [$cx, $cy, $cw, $ch] = $p['clip'];
+            if ($p['id'] === $top && $x >= $cx && $x < $cx + $cw && $y >= $cy && $y < $cy + $ch) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

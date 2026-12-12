@@ -178,6 +178,8 @@ final class Node
     public ?object $webView = null;
     /** The player whose picture the node shows (Context::movie): a MyPHP\Media\Player, which the window places. */
     public ?object $movie = null;
+    /** The file the node shows in the system's Quick Look view (Context::quickLook): its path. */
+    public ?string $quickLook = null;
     /** The system's material the node's box shows (systemMaterial()): its name and appearance, dark, light or null for the app's. @var ?array{0: string, 1: ?bool} */
     public ?array $systemMaterial = null;
     /** Whether a menu button inside opens its menu at this node's corner, not its own: a toolbar's capsule of glass, which the menu of the button in it grows from. */

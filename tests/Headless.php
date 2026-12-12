@@ -281,7 +281,7 @@ final class Headless
         $this->list ??= new DisplayList($ffi->new('float[' . ($capacity * DisplayList::FLOATS_PER_RECT) . ']'), $capacity, $ffi->new('float[' . (4096 * DisplayList::FLOATS_PER_TRANSFORM) . ']'), 4096);
         $this->list->pathQuad ??= fn(Path $p, float $w, ?Closure $visible = null) => ($b = $p->bounds()) === null ? [] : [[$b[0], $b[1], $b[2] - $b[0], $b[3] - $b[1], 0, 0]]; // a path's quad is its bounds; no mask
         $this->list->reset(); $this->list->zoom = $this->rt->frameZoom;
-        $this->rt->webPlaces = []; $this->rt->videoPlaces = []; $this->rt->materialPlaces = []; $this->rt->underPaints = []; $this->rt->overPaints = []; // as the window's paint
+        $this->rt->webPlaces = []; $this->rt->videoPlaces = []; $this->rt->materialPlaces = []; $this->rt->previewPlaces = []; $this->rt->underPaints = []; $this->rt->overPaints = []; // as the window's paint
         $this->list->pushClip(0, 0, $this->w / $this->rt->frameZoom, $this->h / $this->rt->frameZoom);
         $root = $this->root ?? $this->frame();
         $this->list->cull = !$this->noCull; // as the window's paint, which skips what shows nowhere

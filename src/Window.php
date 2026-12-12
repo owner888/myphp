@@ -285,6 +285,7 @@ final class Window
                     return $c;
                 };
                 $this->runtime->systemMaterials = $this->native->hasSystemMaterials(); // else Node::systemMaterial draws myphp's
+                $this->runtime->quickLookViews = App::isMacOS(); // else Context::quickLook's box is empty
                 if (App::isDev()) { // a view that throws shows its error, the app and its state kept, until a hot reload fixes it (UI\ViewError)
                     $c = UI\ViewError::guard($make, $content->view);
                 } else {
@@ -311,7 +312,7 @@ final class Window
         $list->zoom = $z; // drawn at the window's scale times it, in a viewport 1/z the window's
         $list->pixels = $n->backingScale(); // its fills on whole pixels
         $paint = function () use ($root, $list, $text, $width, $height, $in, $z): void {
-            $this->runtime->webPlaces = []; $this->runtime->videoPlaces = []; $this->runtime->materialPlaces = []; $this->runtime->underPaints = []; $this->runtime->overPaints = [];
+            $this->runtime->webPlaces = []; $this->runtime->videoPlaces = []; $this->runtime->materialPlaces = []; $this->runtime->previewPlaces = []; $this->runtime->underPaints = []; $this->runtime->overPaints = [];
             $list->pushClip(0, 0, $width / $z, $height / $z); // what lies outside the window is not painted
             $list->cull = true; // where the nodes are where the runtime recorded them
             $this->runtime->painting = true; // what drawings ask for now are frames that only paint again
@@ -348,6 +349,7 @@ final class Window
         }
         $in?->lap(2);
         if ($this->frameStats !== null) { $this->frameStats->passes = $this->runtime->passes; $this->frameStats->lap(UI\FrameStats::PAINT); }
+        if ($this->runtime->previewPlaces !== [] && !$this->pointerPasses) { $this->passPointer(); } // a first Quick Look view: the pointer reaches it
         $n->placeWebViews();
         if (!$repaint) {
             $n->showCursor($this->runtime->cursor);
@@ -1541,9 +1543,22 @@ final class Window
         }
         $v = new WebView($this, $o);
         $this->webViews[] = $v;
-        $this->native->passThrough(fn(float $x, float $y): bool => $this->runtime->webViewAt($x / $this->runtime->frameZoom, $y / $this->runtime->frameZoom) !== null); // the content's points
+        $this->passPointer();
         $this->invalidate();
         return $v;
+    }
+
+    /** Whether the native window asks where the pointer goes through the content (passPointer). */
+    private bool $pointerPasses = false;
+
+    /** Lets the pointer through the native UI to the web views and Quick Look views under it, where one takes it. */
+    private function passPointer(): void
+    {
+        $this->pointerPasses = true;
+        $this->native->passThrough(function (float $x, float $y): bool {
+            $z = $this->runtime->frameZoom; // the content's points
+            return $this->runtime->webViewAt($x / $z, $y / $z) !== null || $this->runtime->previewAt($x / $z, $y / $z);
+        });
     }
 
     /** @internal a web view was destroyed */

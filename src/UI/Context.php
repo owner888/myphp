@@ -5088,6 +5088,34 @@ final class Context
     }
 
     /**
+     * The file at $path as the system's Quick Look shows it (macOS's QLPreviewView: a PDF, a picture, a movie, a
+     * text, any kind the system has a previewer for), in a box that has no size of its own, as a web view's: the
+     * node stretches across its container and takes the room along it with grow() or a size. The window places the
+     * system's view under its content and the node paints a hole over it, as for a web view, so what paints after
+     * it shows over the preview; the preview takes the pointer where it shows and nothing painted over it does, to
+     * scroll a document or play a movie. The node's background color is the preview's, around what it shows, and
+     * its opacity fades it. A node of the same place in the next frame keeps its view; another path changes what it
+     * shows. Where the system has no such view (all but macOS), the box is empty, told once in the log.
+     */
+    public function quickLook(string $path): Node
+    {
+        $n = $this->add(new Node(Node::BOX, 0, 0, 0, 0, 0, 0, null, null));
+        $n->self = Node::STRETCH;
+        $rt = $this->runtime;
+        if ($rt !== null && !$rt->quickLookViews) {
+            if (!$rt->noQuickLookTold) {
+                $rt->noQuickLookTold = true;
+                \MyPHP\Logger::verbose('the system has no Quick Look view: Context::quickLook shows an empty box', 'ui');
+            }
+            return $n;
+        }
+        $n->quickLook = $path;
+        $n->focusable = true; // takes the pointer, which goes to the preview under it
+        $n->ownRing = true;
+        return $n;
+    }
+
+    /**
      * Shows the picture of a player (MyPHP\Media\Player) in the node's
      * content box, fitted and centered in it, black around it. Like a web
      * view's node, it has no size of its own and stretches across its

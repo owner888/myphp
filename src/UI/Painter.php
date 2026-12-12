@@ -1045,12 +1045,14 @@ final class Painter
             self::moviePicture($list, $text, $n->movie, $picture, $x, $y, $w, $h, $inner);
         }
         if ($world->set) { $list->setWorld($world); }
-        $seq = count($rt->webPlaces) + count($rt->materialPlaces); // the web views' and materials' order, painted
+        $seq = count($rt->webPlaces) + count($rt->materialPlaces) + count($rt->previewPlaces); // the web views', materials' and Quick Look views' order, painted
         $place = ['view' => $n->webView ?? $n->movie, 'id' => $n->id, 'frame' => [$x, $y, $w, $h], 'clip' => [$cx, $cy, $cw, $ch], 'seq' => $seq];
         if ($n->webView !== null) {
             $rt->webPlaces[] = $place;
         } elseif ($n->movie !== null) {
             $rt->videoPlaces[] = $place;
+        } elseif ($n->quickLook !== null) {
+            $rt->previewPlaces[] = ['id' => $n->id, 'frame' => [$x, $y, $w, $h], 'clip' => [$cx, $cy, $cw, $ch], 'path' => $n->quickLook, 'color' => $n->color === null ? null : [$n->color, $n->alpha], 'alpha' => $list->opacity(), 'seq' => $seq];
         } else {
             $rt->materialPlaces[] = ['id' => $n->id, 'frame' => [$x, $y, $w, $h], 'clip' => [$cx, $cy, $cw, $ch], 'material' => $n->systemMaterial[0], 'dark' => $n->systemMaterial[1], 'radius' => max($inner), 'alpha' => $list->opacity(), 'seq' => $seq];
         }
@@ -1225,7 +1227,7 @@ final class Painter
         }
         if ($n->systemMaterial !== null && $rt !== null && $rt->overLayer && !$rt->paintingOver && !$rt->reachable($n->id)) { // under a modal: myphp's glass in place of the system's, which would show over the modal
             new \MyPHP\Plugins\Glass\Glass()->paintMaterial(new self($list, $text, $t, $rt), [$n->x, $n->y, $n->w, $n->h], $n->radius);
-        } elseif (($n->webView !== null || $n->movie !== null || $n->systemMaterial !== null) && $rt !== null) {
+        } elseif (($n->webView !== null || $n->movie !== null || $n->systemMaterial !== null || $n->quickLook !== null) && $rt !== null) {
             $radii ??= $n->radii ?? [$radius, $radius, $radius, $radius];
             self::nativeHole($n, $list, $text, $radii, $rt);
         }
