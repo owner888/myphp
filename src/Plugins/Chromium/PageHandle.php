@@ -68,6 +68,11 @@ final class PageHandle
     public function permissionPending(int $request): bool { return (bool)$this->ffi->myphp_cef_permission_pending($this->activeId(), $request); }
     public function decidePermission(int $request, \MyPHP\PermissionDecision $decision): bool { return (bool)$this->ffi->myphp_cef_decide_permission($this->activeId(), $request, $decision->value); }
     public function setDownloadRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_download_requests($this->activeId(), $enabled ? 1 : 0); }
+    public function downloadURL(string $url): bool
+    {
+        $this->requireHttpURL($url);
+        return (bool)$this->ffi->myphp_cef_download_url($this->activeId(), $url);
+    }
     public function setFaviconRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_favicon_requests($this->activeId(), $enabled ? 1 : 0); }
     private function requireHttpURL(string $url): void
     {

@@ -238,6 +238,11 @@ final class LocalPage implements Platform\Page
     {
         if (!$this->closed && !$this->page->setDownloadRequests($enabled)) { throw new RuntimeException('Chromium download request policy refused'); }
     }
+
+    public function downloadURL(string $url): void
+    {
+        if ($this->closed || !$this->page->downloadURL($url)) { throw new RuntimeException('Chromium download refused: the page takes no download requests, or is closing'); }
+    }
     public function setFaviconRequests(bool $enabled): void
     {
         if (!$this->closed && !$this->page->setFaviconRequests($enabled)) { throw new RuntimeException('Chromium favicon request policy refused'); }

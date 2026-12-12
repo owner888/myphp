@@ -155,17 +155,35 @@ check(str_contains($localPage, '($e->code & ~63) !== 0') && CefSdk::API_VERSION 
 check(str_contains($host, 'std::getenv("MYPHP_CEF_ENABLE_FEATURES")') && str_contains($host, 'String sw("enable-features");') && str_contains($host, 'commandLine->get_switch_value(commandLine, &sw.value)')
     && str_contains($host, 'before.empty() ? std::string(features) : before + "," + features'), 'CEF: MYPHP_CEF_ENABLE_FEATURES is added to --enable-features, keeping what the command line names');
 // A PDF shows: Chromium's own viewer may load in a frame under the PDF's document, and nothing else that is not HTTP(S) may.
-check(str_contains($host, 'url.rfind("chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/", 0) == 0') && str_contains($host, 'const bool viewer = frame && !frame->is_main(frame) && pdfViewerURL(url);') && str_contains($host, 'const bool allowed = allowedDocument(url) || viewer;')
+check(str_contains($host, 'url.rfind("chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/", 0) == 0') && str_contains($host, 'allowedDocument(url) || (frame && !frame->is_main(frame) && pdfViewerURL(url))')
     && str_contains($host, '(!allowedResource(url) && !pdfViewerResource(url)) ||') && substr_count($host, 'chrome-extension://') === 1 && substr_count($host, 'pdfViewerURL(url)') === 2,
     'CEF: the PDF viewer\'s page is a document only of a frame that is not the main one; its files and chrome://resources load; no other extension or chrome: address is let in');
 check(str_contains($host, 'if (!ready || ![NSThread isMainThread] || !url || !allowedDocument(url)') && str_contains($host, '|| !url || !allowedDocument(url)) return 0;'), 'CEF: an app still navigates a page to HTTP(S) only');
-// The PDF viewer's Download: its save chooser stays refused and the document is downloaded instead, as Save Link is.
-check(str_contains($host, 'bool pdfViewer = false;') && str_contains($host, 'if (viewer) Ref<cef_request_handler_t>::fromApi(self)->page->pdfViewer = true;') && str_contains($host, 'page->pdfViewer = false; // another document'),
-    'CEF: a page knows whether its document is a PDF in the viewer, from the viewer\'s frame loading until the main frame goes elsewhere');
-check(str_contains($host, 'if (mode == FILE_DIALOG_SAVE && page->pdfViewer && remoteEnabled && page->downloadRequests.load() && !page->closing && source) {')
-    && (bool)preg_match('/if \(menuURL\(url\)\) \{\s+page->approvedDownloadURL = url;[^\n]*\n\s+auto\* host = source->get_host\(source\);\s+String address\(url\.c_str\(\)\); host->start_download\(host, &address\.value\); release\(host\);\s+\}\s+\} else if \(mode == FILE_DIALOG_SAVE\) \{\s+NSLog\(/', $host)
-    && str_contains($host, "        if (callback) { callback->cancel(callback); release(callback); }\n        release(source); return 1;\n    };\n    return handler;\n}\ncef_life_span_handler_t* lifeHandler("),
-    'CEF: a save chooser from the PDF viewer starts a download of the page\'s HTTP(S) document and is canceled; any other save chooser is canceled and told in the log');
+// An app downloads an address for the user (Page::downloadURL): HTTP(S) only, while it answers download requests, approved once.
+check(str_contains($host, "int myphp_cef_download_url(uint64_t id, const char* url) {\n    auto page = findPage(id);\n    if (!remoteEnabled || !page || !page->browser || page->closing || page->closed || !url || !page->downloadRequests.load() || !menuURL(url)) return 0;")
+    && (bool)preg_match('/page->approvedDownloadURL = url;\s+String address\(url\); host->start_download\(host, &address\.value\); release\(host\);\s+return 1;/', $host),
+    'CEF: downloadURL starts a download of an HTTP(S) address on a page that answers download requests, approving that address once');
+check(str_contains((string)file_get_contents(__DIR__ . '/../src/Plugins/Chromium/Runtime.php'), 'int myphp_cef_download_url(uint64_t, const char*);') && str_contains($pageHandle, '$this->requireHttpURL($url);' . "\n" . '        return (bool)$this->ffi->myphp_cef_download_url($this->activeId(), $url);')
+    && str_contains($localPage, 'if ($this->closed || !$this->page->downloadURL($url)) { throw new RuntimeException(') && method_exists(\MyPHP\Page::class, 'downloadURL'),
+    'CEF: Page::downloadURL reaches the host through the page handle, and a refusal throws');
+// The viewer without its toolbar, for an app with PDF controls of its own: a PDF's address loads again with "toolbar=0".
+check(str_contains($host, 'std::getenv("MYPHP_CEF_HIDE_PDF_TOOLBAR")') && str_contains($host, 'hidesPdfToolbar() && httpURL(url) && pdfAddress(url) && url.find("toolbar=") == std::string::npos')
+    && (bool)preg_match('/if \(method == "GET"\) \{[^\n]*\n\s+String address\(withoutPdfToolbar\(url\)\.c_str\(\)\);\s+frame->load_url\(frame, &address\.value\);\s+release\(request\); release\(frame\); release\(source\);\s+return 1;/', $host),
+    'CEF: asked to, the host cancels a main-frame GET to a PDF\'s address and loads it with the viewer\'s toolbar parameter, once');
+/** withoutPdfToolbar and pdfAddress, as the host has them. */
+$withoutPdfToolbar = static function (string $url): string {
+    $hash = strpos($url, '#');
+    if ($hash === false) { return $url . '#toolbar=0'; }
+    $fragment = substr($url, $hash + 1);
+    if ($fragment === '') { return $url . 'toolbar=0'; }
+    if (!str_contains($fragment, '=')) { return substr($url, 0, $hash + 1) . 'nameddest=' . $fragment . '&toolbar=0'; }
+    return $url . '&toolbar=0';
+};
+check(str_contains($host, 'if (hash == std::string::npos) return url + "#toolbar=0";') && str_contains($host, 'if (fragment.empty()) return url + "toolbar=0";')
+    && str_contains($host, 'if (fragment.find(\'=\') == std::string::npos) return url.substr(0, hash + 1) + "nameddest=" + fragment + "&toolbar=0";') && str_contains($host, 'return url + "&toolbar=0";'),
+    'CEF: the parameter is added to the fragment: alone, after other parameters, or after a bare name made a named destination');
+same(['https://a.example/x.pdf#toolbar=0', 'https://a.example/x.pdf?v=1#page=3&toolbar=0', 'https://a.example/x.pdf#nameddest=intro&toolbar=0', 'https://a.example/x.pdf#toolbar=0'],
+    array_map($withoutPdfToolbar, ['https://a.example/x.pdf', 'https://a.example/x.pdf?v=1#page=3', 'https://a.example/x.pdf#intro', 'https://a.example/x.pdf#']), 'CEF: the addresses that rule gives');
 check(str_contains($smoke, 'verifyRestored') && str_contains($smoke, 'CEF permission smoke passed'), 'CEF: real permission lifecycle smoke');
 foreach ([0.25, 0.8, 1.0, 1.25, 2.0, 5.0] as $factor) {
     check(abs(PageHandle::zoomFactor(PageHandle::zoomLevel($factor)) - $factor) < 0.00001, 'CEF: zoom factor/level round trip');

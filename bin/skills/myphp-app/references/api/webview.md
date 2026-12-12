@@ -115,6 +115,7 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function closeDevTools(): void;`
 - `public function cookiesSnapshot(): array;` — Returns the latest visited cookies snapshot for this page (Chromium).
 - `public function deleteCookie(string $url, string $name): bool;` — Deletes a single named cookie for $url in this page's RequestContext (Chromium).
+- `public function downloadURL(string $url): void;`
 - `public function eval(string $code): mixed;`
 - `public function fetchCookies(string $url): bool;` — Starts an async cookie snapshot for $url in this page's RequestContext (Chromium).
 - `public function findInPage(string $text, FindOptions $opts = new FindOptions): FindResult;`

@@ -110,7 +110,6 @@ struct PageState {
     uint64_t siteDataRequest = 0;
     bool closing = false, closed = false, tabRequests = false;
     bool permissionRequests = false;
-    bool pdfViewer = false; // the main frame's document is a PDF shown by Chromium's viewer (UI thread only)
     std::unique_ptr<NativePermission> permission;
     // Auth arrives on CEF's IO thread. Only this short locked slot is
     // shared with it; native view state and the event deque remain UI-only.
@@ -243,6 +242,29 @@ bool pdfViewerURL(const std::string& url) {
 }
 bool pdfViewerResource(const std::string& url) {
     return pdfViewerURL(url) || (remoteEnabled && url.rfind("chrome://resources/", 0) == 0);
+}
+// An app that brings PDF controls of its own asks for the viewer without its toolbar (MYPHP_CEF_HIDE_PDF_TOOLBAR,
+// read as the first page navigates, after the app has set it). The viewer hides its toolbar for the open parameter
+// "toolbar=0" in the address's fragment, which it reads once, as the document loads: so a PDF's address is loaded
+// again with it. A PDF is known here by its address alone, a path ending in ".pdf".
+bool hidesPdfToolbar() {
+    static const bool hides = [] { const char* v = std::getenv("MYPHP_CEF_HIDE_PDF_TOOLBAR"); return v && *v && std::string(v) != "0"; }();
+    return hides;
+}
+bool pdfAddress(const std::string& url) {
+    const auto path = std::string_view(url).substr(0, url.find_first_of("?#"));
+    if (path.size() < 4) return false;
+    const auto end = path.substr(path.size() - 4);
+    return end[0] == '.' && (end[1] | 0x20) == 'p' && (end[2] | 0x20) == 'd' && (end[3] | 0x20) == 'f';
+}
+std::string withoutPdfToolbar(const std::string& url) {
+    const auto hash = url.find('#');
+    if (hash == std::string::npos) return url + "#toolbar=0";
+    const std::string fragment = url.substr(hash + 1);
+    if (fragment.empty()) return url + "toolbar=0";
+    // A bare name is a named destination, which the viewer takes as one only while it stands alone.
+    if (fragment.find('=') == std::string::npos) return url.substr(0, hash + 1) + "nameddest=" + fragment + "&toolbar=0";
+    return url + "&toolbar=0";
 }
 std::mutex blockerMutex;
 std::atomic<bool> blockerEnabled{false};
@@ -780,12 +802,20 @@ cef_request_handler_t* requestHandler(cef_client_t* client) {
     auto* handler = Ref<cef_request_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
     handler->on_before_browse = [](cef_request_handler_t* self, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request, int, int) -> int {
         const auto url = requestURL(request);
-        const bool viewer = frame && !frame->is_main(frame) && pdfViewerURL(url);
-        const bool allowed = allowedDocument(url) || viewer;
-        if (viewer) Ref<cef_request_handler_t>::fromApi(self)->page->pdfViewer = true;
+        const bool allowed = allowedDocument(url) || (frame && !frame->is_main(frame) && pdfViewerURL(url));
+        if (allowed && frame && frame->is_main(frame) && hidesPdfToolbar() && httpURL(url) && pdfAddress(url) && url.find("toolbar=") == std::string::npos) {
+            cef_string_userfree_t m = request->get_method(request);
+            const std::string method = utf8(m);
+            if (m) cef_string_userfree_utf16_free(m);
+            if (method == "GET") { // this navigation is canceled and the address loads again, with the parameter
+                String address(withoutPdfToolbar(url).c_str());
+                frame->load_url(frame, &address.value);
+                release(request); release(frame); release(source);
+                return 1;
+            }
+        }
         if (allowed && frame && frame->is_main(frame)) {
             auto page = Ref<cef_request_handler_t>::fromApi(self)->page;
-            page->pdfViewer = false; // another document: its viewer, if it is a PDF, loads after it
             cancelPermission(page); cancelFileSelection(page); changeAuthNavigation(page, httpOrigin(url));
         }
         release(request); release(frame); release(source);
@@ -1154,25 +1184,6 @@ cef_dialog_handler_t* dialogHandler(cef_client_t* client) {
             page->fileSelection = std::move(pending); callback = nullptr;
             if (page->overflow) cancelFileSelection(page);
         }
-        // Chromium's PDF viewer saves its file through a file chooser of its own, not as a download. Its Download
-        // button becomes a download of the document the page shows, which the app is asked about as for any other
-        // (willDownload) and which is quarantined as one: the chooser itself stays refused, as every save chooser.
-        if (mode == FILE_DIALOG_SAVE && page->pdfViewer && remoteEnabled && page->downloadRequests.load() && !page->closing && source) {
-            std::string url;
-            if (auto* mainFrame = source->get_main_frame(source)) {
-                cef_string_userfree_t u = mainFrame->get_url(mainFrame);
-                url = utf8(u);
-                if (u) cef_string_userfree_utf16_free(u);
-                release(mainFrame);
-            }
-            if (menuURL(url)) {
-                page->approvedDownloadURL = url; // a click on the viewer's button: a deliberate user action, as Save Link is
-                auto* host = source->get_host(source);
-                String address(url.c_str()); host->start_download(host, &address.value); release(host);
-            }
-        } else if (mode == FILE_DIALOG_SAVE) {
-            NSLog(@"myphp-cef: a save file chooser was refused (PDF viewer: %d, downloads asked for: %d)", page->pdfViewer ? 1 : 0, page->downloadRequests.load() ? 1 : 0);
-        }
         if (callback) { callback->cancel(callback); release(callback); }
         release(source); return 1;
     };
@@ -1420,6 +1431,19 @@ int myphp_cef_download_requests(uint64_t id, int enabled) {
     if (!page || page->closing || page->closed) return 0;
     page->downloadRequests.store(enabled != 0);
     if (!enabled) page->approvedDownloadURL.clear();
+    return 1;
+}
+// A download the app asks for on the user's behalf, as the context menu's Save Link: of an HTTP(S) address, with
+// the page's own session, and only while the app answers download requests. start_download does not invoke
+// can_download, so the address is approved here, once.
+int myphp_cef_download_url(uint64_t id, const char* url) {
+    auto page = findPage(id);
+    if (!remoteEnabled || !page || !page->browser || page->closing || page->closed || !url || !page->downloadRequests.load() || !menuURL(url)) return 0;
+    NativeCall call;
+    auto* host = page->browser->get_host(page->browser);
+    if (!host) return 0;
+    page->approvedDownloadURL = url;
+    String address(url); host->start_download(host, &address.value); release(host);
     return 1;
 }
 // Narrow current-origin permission settings API; never set an ALLOW

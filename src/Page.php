@@ -610,6 +610,18 @@ final class Page
         if ($this->web instanceof Plugins\Chromium\LocalPage) { $this->web->setPermissionRequests($fn !== null); }
     }
 
+    /**
+     * Downloads $url, an HTTP or HTTPS address, with the page's own session (its profile, cookies and proxy), as a
+     * click on Save Link in its context menu does: 'willDownload' then asks where to save it and 'downloadProgress'
+     * follows it. For a button of the app's that saves what the page shows, as a PDF. Throws when the page has no
+     * 'willDownload' listener, or is closing. Chromium only.
+     */
+    public function downloadURL(string $url): void
+    {
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Downloading an address requires Chromium'); }
+        $this->web->downloadURL($url);
+    }
+
     /** Chromium's current-origin resolved site policy in the owning context.
      * @return array<string,SitePermissionState> */
     public function sitePermissions(string $confirmedURL): array
