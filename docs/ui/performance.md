@@ -70,6 +70,8 @@ To keep frames cheap:
 
 A development run (`myphp dev`, `myphp run`) logs memory every 10 seconds after collecting cycles (`MemoryWatch`), warning if memory grows steadily or if closures form reference cycles. All reactive `Observer` and `Scope` subscriptions use `WeakMap` and `WeakReference`, leaving `0` reference cycles (`gc_collect_cycles() === 0`).
 
+The cycle an app most often makes itself is a closure that calls itself: `$walk = function (…) use (&$walk) { … }` holds itself, and everything else it captured, until the collector runs. Built every frame, that is what the warning counts. Set it to `null` after its last call (`$walk = null;`), or write it as a method.
+
 ## Offscreen caching (`drawingGroup`)
 
 Use `->drawingGroup()` on a static subtree that is expensive to paint to rasterize and cache it as a single GPU texture across frames.

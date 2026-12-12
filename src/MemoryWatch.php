@@ -95,7 +95,7 @@ final class MemoryWatch
             }
         }
         if ($freed >= self::CYCLES) {
-            $warnings[] = "$freed cycles collected in " . (int)self::EVERY . ' s: something makes a cycle over and over, such as a callback a node keeps (draw, drawOver) that holds the node or the Context';
+            $warnings[] = "$freed cycles collected in " . (int)self::EVERY . ' s: something makes a cycle over and over, such as a closure that calls itself (use (&$f)) and is not set to null after its last call, or a callback a node keeps (draw, drawOver) that holds the node or the Context';
         }
         foreach ($warnings as $w) {
             Logger::warn($w, 'memory');

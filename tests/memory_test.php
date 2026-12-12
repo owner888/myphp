@@ -45,6 +45,7 @@ same(1, count($near(90)), 'again once it went back under 60%');
 
 // many cycles collected in a sample
 check(str_contains((new MemoryWatch(-1))->sample(10 << 20, 5000)[0] ?? '', 'makes a cycle over and over'), 'a sample collecting thousands of cycles warns');
+check(str_contains((new MemoryWatch(-1))->sample(10 << 20, 5000)[0] ?? '', 'a closure that calls itself (use (&$f))'), 'and names the cycle an app makes itself most often, before a node\'s callback');
 
 // frames leave no cycles: examples whose trees were cycles every frame (a callback a node keeps that holds it)
 foreach (['mobile' => [390, 844], 'router' => [760, 460], 'gallery' => [820, 720], 'markdown-chat' => [820, 720]] as $name => [$width, $height]) {
