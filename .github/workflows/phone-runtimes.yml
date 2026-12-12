@@ -16,7 +16,7 @@ on:
       targets:
         description: "What to build"
         type: choice
-        options: [all, phones, desktop]
+        options: [all, phones, desktop, darwin-amd64]
         default: all
   push:
     tags: ["runtime-php-*"]
@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   build-runtimes:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.targets != 'desktop' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.targets == 'all' || inputs.targets == 'phones' }}
     runs-on: macos-15
     timeout-minutes: 90
     env:
@@ -100,11 +100,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { runner: macos-15, platform: darwin-arm64 }
-          - { runner: macos-15-intel, platform: darwin-amd64 }
-          - { runner: ubuntu-24.04, platform: linux-amd64 }
-          - { runner: ubuntu-24.04-arm, platform: linux-arm64 }
+        include: ${{ fromJSON(inputs.targets == 'darwin-amd64' && '[{"runner":"macos-15-intel","platform":"darwin-amd64"}]' || '[{"runner":"macos-15","platform":"darwin-arm64"},{"runner":"macos-15-intel","platform":"darwin-amd64"},{"runner":"ubuntu-24.04","platform":"linux-amd64"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
@@ -120,10 +116,33 @@ jobs:
           ini-values: ffi.enable=1
           coverage: none
       - name: Build micro.sfx
+        id: build-micro
         # spc asks GitHub's API for each library's releases: without a token the runner's shared address is refused (403).
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: php -d ffi.enable=1 bin/myphp micro
+      - name: Collect StaticPHP build logs
+        if: ${{ failure() && steps.build-micro.outcome == 'failure' }}
+        env:
+          SPC_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p spc-diagnostics
+          php -r '
+            foreach (glob(getenv("HOME") . "/.myphp/build-spc-*/log/spc.*.log") as $path) {
+                $log = file_get_contents($path);
+                if ($log === false) { exit(1); }
+                $token = getenv("SPC_GITHUB_TOKEN");
+                if (is_string($token) && $token !== "") { $log = str_replace($token, "[redacted]", $log); }
+                if (file_put_contents("spc-diagnostics/" . basename($path), $log) === false) { exit(1); }
+            }
+          '
+      - name: Upload StaticPHP build logs
+        if: ${{ failure() && steps.build-micro.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: spc-diagnostics-${{ matrix.platform }}
+          path: spc-diagnostics/*.log
+          retention-days: 7
       - name: Verify the micro runtime with OPcache and JIT
         run: php -d phar.readonly=0 scripts/check-micro-opcache.php "$HOME/.myphp/micro.sfx"
       - name: Upload to GitHub Release
