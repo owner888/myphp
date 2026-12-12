@@ -68,7 +68,7 @@ try { new PageHandle(\FFI::cdef(''), 0); }
 catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'Invalid Chromium page handle'); }
 check($rejected, 'CEF: typed page rejects zero native handle');
 check(!str_contains($smoke, 'FFI::cdef') && str_contains($smoke, 'ChromiumRuntime::start'), 'CEF: smoke uses the reusable PHP runtime rather than its own FFI declarations');
-same([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
+same([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
 check(str_contains($host, 'method("Storage.clearDataForOrigin")') && str_contains($host, 'current != origin') && str_contains($host, 'release(page->siteDataObserver);') && !str_contains($host, 'send_dev_tools_message('), 'CEF: fixed origin cleanup only, with confirmation check and observer teardown');
 check(str_contains($host, 'if (page->overflow) return -2;') && str_contains($host, 'maxPending = 256'), 'CEF: event queue overflow is bounded and explicit');
 check(str_contains($host, 'if (eventsPending && eventWakeup)') && str_contains($host, 'eventWakeup = nullptr;'), 'CEF: native wakeup only after pump and cleared at shutdown');
@@ -137,6 +137,14 @@ check(str_contains($host, 'myphp_cef_test_file_input_click') && str_contains($sm
 check(method_exists(\MyPHP\Page::class, 'setFileSelectionHandler') && method_exists(\MyPHP\Page::class, 'setAuthHandler')
     && property_exists(\MyPHP\AuthRequest::class, 'origin'), 'CEF: typed auth and explicit file-selection APIs');
 same([0, 1, 2], array_map(fn(\MyPHP\PermissionDecision $decision) => $decision->value, \MyPHP\PermissionDecision::cases()), 'CEF: permission decision ABI distinguishes dismissal');
+// A prompt the host answers itself is told to the app's log with its reasons: the app is not asked, and nothing else said why a page's request failed.
+check(str_contains($host, 'StatusMessage, PermissionRefused };') && \MyPHP\Plugins\Chromium\PageEventKind::PermissionRefused->value === 21
+    && str_contains($host, 'page->post({PermissionRefused, why, static_cast<int>(mask), origin, {}, 0, source ? static_cast<int64_t>(source->get_frame_count(source)) : 0});')
+    && str_contains($host, 'enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16, RefusedFrames = 32 };'),
+    'CEF: a permission prompt answered without the app posts why, with the kinds asked, the origin and the page\'s count of frames');
+same([['the page has 3 frames, and Chromium does not say which one asks'], ['the origin is not the main page\'s', 'a kind the host does not pass on'], ['reason 0']],
+    [\MyPHP\Plugins\Chromium\LocalPage::permissionRefusals(32, 3), \MyPHP\Plugins\Chromium\LocalPage::permissionRefusals(8 | 16, 1), \MyPHP\Plugins\Chromium\LocalPage::permissionRefusals(0, 1)],
+    'CEF: the log names each reason');
 check(str_contains($host, 'frame->is_main(frame)') && str_contains($host, 'source->get_frame_count(source) == 1') && str_contains($host, 'origin == mainOrigin(page)'), 'CEF: only unambiguous secure main-origin prompts are offered');
 check(str_contains($host, 'AVAuthorizationStatusAuthorized') && str_contains($host, 'requestAccessForMediaType:type') && str_contains($host, 'authorizeMediaPermission(std::shared_ptr<PageState> page'), 'CEF: media allow requires real macOS authorization, native async ownership');
 check(str_contains($host, 'CEF_CONTENT_SETTING_VALUE_DEFAULT') && str_contains($host, 'other->contextId == page->contextId') && str_contains($host, 'PermissionCanceled'), 'CEF: reset only current origin/context, cancels pending sibling decisions');

@@ -48,7 +48,9 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused };
+// Why a permission prompt was answered here, the app not asked (PermissionRefused's code).
+enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16, RefusedFrames = 32 };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
 enum PermissionBits { Camera = 1, Microphone = 2, Geolocation = 4, Notifications = 8, LocalNetwork = 16, LoopbackNetwork = 32 };
 enum PermissionDecision { DenyPermission = 0, AllowPermission = 1, DismissPermission = 2 };
@@ -1152,6 +1154,12 @@ cef_permission_handler_t* permissionHandler(cef_client_t* client) {
             page->post({PermissionAsked, static_cast<int>(kinds), 0, origin, {}, pending->request});
             page->permission = std::move(pending); callback = nullptr;
             if (page->overflow) cancelPermission(page);
+        } else {
+            // Answered here, the app not asked: it is told why, for its log, since nothing else says.
+            const int why = ((!remoteEnabled || !page->permissionRequests || page->closing) ? RefusedOff : 0) | ((page->permission || page->overflow) ? RefusedBusy : 0)
+                | (!permissionOrigin(origin) ? RefusedOrigin : 0) | (origin != mainOrigin(page) ? RefusedNotMain : 0) | ((!mask || (mask & ~supported)) ? RefusedKinds : 0)
+                | (!unambiguous ? RefusedFrames : 0);
+            page->post({PermissionRefused, why, static_cast<int>(mask), origin, {}, 0, source ? static_cast<int64_t>(source->get_frame_count(source)) : 0});
         }
         if (callback) { callback->cont(callback, eligible && !unambiguous ? CEF_PERMISSION_RESULT_DISMISS : CEF_PERMISSION_RESULT_DENY); release(callback); }
         release(source); return 1;

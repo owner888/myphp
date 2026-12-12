@@ -87,6 +87,9 @@ final class LocalPage implements Platform\Page
             case PageEventKind::PermissionCanceled:
                 if ($this->permissionToken === $e->request) { $this->permissionToken = 0; }
                 break;
+            case PageEventKind::PermissionRefused: // the host answered a prompt itself: the app is not asked, so the log says why
+                Logger::warn(sprintf('Chromium answered a site permission request without asking the app (%s, kinds 0x%x): %s', $e->url === '' ? 'no HTTP origin' : $e->url, $e->flags, implode('; ', self::permissionRefusals($e->code, $e->received))), 'chromium');
+                break;
             case PageEventKind::SiteDataCleared:
                 if ($e->request === $this->siteDataRequest) { $this->finishSiteData($e->code === 1); }
                 break;
@@ -175,6 +178,18 @@ final class LocalPage implements Platform\Page
     {
         if (!$enabled) { $this->authToken = 0; }
         if (!$this->closed && !$this->page->setAuthRequests($enabled)) { throw new RuntimeException('Chromium authentication policy refused'); }
+    }
+
+    /** Why the host answered a permission prompt without asking the app, from PermissionRefused's code (the host's PermissionRefusal) and the page's count of frames. @return list<string> */
+    public static function permissionRefusals(int $why, int $frames): array
+    {
+        $said = [];
+        foreach ([1 => 'permission requests are off for the page, or it is closing', 2 => 'another request is waiting, or the page\'s events overflowed',
+            4 => 'the origin may not ask (neither HTTPS nor loopback over HTTP)', 8 => 'the origin is not the main page\'s', 16 => 'a kind the host does not pass on',
+            32 => "the page has $frames frames, and Chromium does not say which one asks"] as $bit => $text) {
+            if ($why & $bit) { $said[] = $text; }
+        }
+        return $said === [] ? ["reason $why"] : $said;
     }
 
     private function permissionRequested(PageEvent $e): void
