@@ -685,6 +685,9 @@ abstract class View
      * Runs $action(KeyPress) for $key pressed while the view shows and no
      * field takes it — an arrow, Escape, Space, or a character with its
      * modifiers in the KeyPress — as SwiftUI's onKeyPress of a focused view.
+     * The action answering KeyPressResult::ignored leaves the key to the
+     * next view that asks for it, in the order they are built, and to what
+     * a key no view took does; any other answer takes it.
      */
     public function onKeyPress(\KeyEquivalent|string $key, Closure $action): static
     {
@@ -1261,7 +1264,7 @@ abstract class View
                     break;
                 case 'hover':
                     $over = $c->hovered($whole);
-                    if (Lifecycle::of($c, $whole)?->hoverChanged($over)) { ($a)($over); }
+                    if (Lifecycle::of($c, $whole)?->hoverChanged($hovers++, $over)) { ($a)($over); }
                     break;
                 case 'continuousHover':
                     $rt = $c->runtime;
@@ -1366,7 +1369,10 @@ abstract class View
                 case 'accValue': $node->value(Localized::string($a, $env)); break;
                 case 'key':
                     foreach ([0, \MyPHP\UI\Key::SHIFT, \MyPHP\UI\Key::COMMAND, \MyPHP\UI\Key::OPTION, \MyPHP\UI\Key::CONTROL] as $mods) {
-                        if ($c->shortcut($a[0], $mods)) { ($a[1])(\KeyPress::of($mods)); break; }
+                        if ($c->shortcut($a[0], $mods)) {
+                            if (($a[1])(\KeyPress::of($mods)) === \KeyPressResult::ignored) { $c->leaveShortcut(); } // as SwiftUI's .ignored: the key goes on
+                            break;
+                        }
                     }
                     break;
                 case 'shortcut':

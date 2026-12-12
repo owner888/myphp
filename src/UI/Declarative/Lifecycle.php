@@ -20,7 +20,9 @@ final class Lifecycle
     private bool $noted = false;
     /** @var array<int, mixed> the values onChange() saw last, by its place among the view's */
     private array $seen = [];
-    private bool $hovered = false, $targeted = false;
+    private bool $targeted = false;
+    /** @var array<int, bool> whether the pointer was over the view as each onHover saw it last, by its place among the view's */
+    private array $hovered = [];
     /** @var array<int, array{0: float, 1: float}> where each onContinuousHover saw the pointer last, by its place among the view's; none while the pointer is not over the view */
     private array $hoverAt = [];
     /** @var array{0: float, 1: float}|null where a DragGesture's press started, in the window; its last velocity; whether it moved far enough */
@@ -89,11 +91,11 @@ final class Lifecycle
         return $known && $old !== $value;
     }
 
-    /** Whether the pointer's being over the view changed to $now since the frame before. @internal */
-    public function hoverChanged(bool $now): bool
+    /** Whether the pointer's being over the view changed to $now since the frame before, as the view's onHover number $i saw it. @internal */
+    public function hoverChanged(int $i, bool $now): bool
     {
-        $was = $this->hovered;
-        $this->hovered = $now;
+        $was = $this->hovered[$i] ?? false;
+        $this->hovered[$i] = $now;
         return $was !== $now;
     }
 

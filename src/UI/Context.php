@@ -2034,6 +2034,12 @@ final class Context
         return $this->runtime?->shortcut($key, $mods) ?? false;
     }
 
+    /** Gives back the key the shortcut() just answered true for: the next that asks has it. */
+    public function leaveShortcut(): void
+    {
+        $this->runtime?->leaveShortcut();
+    }
+
     /** Whether Escape or a press outside closed the dialog or popover $n (modal, popover) this frame, setting its $open false: one that must stay open sets it back to true. */
     public function dismissed(Node $n): bool
     {

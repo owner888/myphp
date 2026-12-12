@@ -223,6 +223,29 @@ same([[30.0, 10.0], [60.0, 50.0]], $moves->local, 'it gives each place the point
 same([[30.0, 50.0], [60.0, 90.0]], $moves->global, 'or in the window, in the global coordinate space');
 $hc->hover(30, 20); $hc->frame(2);
 same([[30.0, 10.0], [60.0, 50.0], null], $moves->local, 'and ends once as the pointer leaves');
+// Two onHover on one view each hear the pointer: they shared one memory of it, and the second heard nothing.
+$twice = new class { public array $first = []; public array $second = []; };
+$ht = new Headless(fn(Context $c) => Content::render(fn() => VStack(spacing: 0)(
+    Spacer()->frame(width: 200, height: 40),
+    Rectangle()->fill(Color::red)->frame(width: 200, height: 100)
+        ->onHover(function (bool $over) use ($twice) { $twice->first[] = $over; })
+        ->onHover(function (bool $over) use ($twice) { $twice->second[] = $over; }),
+)->frame(width: 200, height: 140), $c), 200, 140);
+$ht->frame(2); $ht->hover(30, 90); $ht->frame(2); $ht->hover(30, 20); $ht->frame(2);
+same([[true, false], [true, false]], [$twice->first, $twice->second], 'two onHover on one view both hear the pointer come and leave');
+// onKeyPress: an action answering ignored leaves the key to the next view that asks, and to what a key no view took does.
+$keys = new class { public array $heard = []; public bool $firstTakes = false; public bool $secondTakes = true; public int $closed = 0; };
+$hk = new Headless(fn(Context $c) => Content::render(fn() => VStack()(
+    Text('under')->onKeyPress(\KeyEquivalent::escape, function () use ($keys) { $keys->heard[] = 'first'; return $keys->firstTakes ? \KeyPressResult::handled : \KeyPressResult::ignored; }),
+    Text('over')->onKeyPress(\KeyEquivalent::escape, function () use ($keys) { $keys->heard[] = 'second'; return $keys->secondTakes ? \KeyPressResult::handled : \KeyPressResult::ignored; }),
+    Button('Close', action: function () use ($keys) { $keys->closed++; })->keyboardShortcut(\KeyEquivalent::escape, modifiers: []),
+), $c), 300, 200);
+$hk->frame(2); $hk->escape(); $hk->frame(2);
+same([['first', 'second'], 0], [$keys->heard, $keys->closed], 'a key the first view ignores goes to the second, which takes it: the button\'s shortcut does not run');
+$keys->heard = []; $keys->firstTakes = true; $hk->escape(); $hk->frame(2);
+same([['first'], 0], [$keys->heard, $keys->closed], 'a key the first view takes goes no further');
+$keys->heard = []; $keys->firstTakes = false; $keys->secondTakes = false; $hk->escape(); $hk->frame(2);
+same([['first', 'second'], 1], [$keys->heard, $keys->closed], 'a key both ignore is asked of each once, and then does what it would have: the button\'s shortcut');
 $row = $h->byText('In a form');
 check($row !== null && $h->rect($row)[0] < 120, 'in a Form, a control is led by its title at the start of the row');
 $find = function (Node $n, \Closure $is) use (&$find): ?Node {

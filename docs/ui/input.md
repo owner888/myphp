@@ -55,7 +55,7 @@ $view = fn() => Circle()
 
 - **`->keyboardShortcut('s', modifiers: [EventModifiers::command])`** triggers a `Button` when the shortcut is pressed (`KeyEquivalent::return`, `escape`, `delete`, `space`, or a character). `EventModifiers::command` maps to `Cmd` on macOS/iOS and `Ctrl` on Windows/Linux/Android.
 - **`->pointerStyle(MyPHP\UI\Cursor::ResizeColumn)`** asks the platform for its resize cursor while the pointer is over a view. Other controls keep their default pointer behavior.
-- **`->onKeyPress(KeyEquivalent::upArrow, fn(KeyPress $p) => …)`** handles key presses when the view or its subtree has focus. While a text field has marked IME text, the native text input context gets candidate-selection/commit keys before the app's field handlers.
+- **`->onKeyPress(KeyEquivalent::upArrow, fn(KeyPress $p) => …)`** handles a key pressed while the view shows, unless a focused text field takes it for its typing, moves or deletes. An action that returns `KeyPressResult::ignored` leaves the key to the next view that asks for it, in the order the views are built, and then to what the key does otherwise (a button's `keyboardShortcut`, scrolling); any other result takes it. While a text field has marked IME text, the native text input context gets candidate-selection/commit keys before the app's field handlers.
 
 ## Focus management
 

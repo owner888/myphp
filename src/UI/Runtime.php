@@ -3556,12 +3556,26 @@ final class Runtime
                 continue; // the text system had it: typing, moves, deletes
             }
             if (is_int($key) ? $k[1] === $key : (strtolower($k[0]) === strtolower($key) || $this->byPosition($k, $key))) {
+                $this->tookKey = [$i, $this->consumed];
                 $this->keys[$i][3] = true; // one taker, as a click has; what it changed shows in this frame's next pass
                 $this->consumed = true;
                 return true;
             }
         }
         return false;
+    }
+
+    /** @var array{0: int, 1: bool}|null the key shortcut() gave last, and whether the pass was to be built again before it */
+    private ?array $tookKey = null;
+
+    /** Gives back the key shortcut() just gave: its asker leaves it (an onKeyPress action answering ignored), and the next that asks has it, or what a key no one took does. */
+    public function leaveShortcut(): void
+    {
+        if ($this->tookKey === null) { return; }
+        [$i, $consumed] = $this->tookKey;
+        $this->tookKey = null;
+        $this->keys[$i][3] = false;
+        $this->consumed = $consumed;
     }
 
     /**
