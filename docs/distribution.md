@@ -259,6 +259,15 @@ disk image to the notary service, and staples the ticket to the disk image
 and to the app, which updates ship. `security find-identity -v -p
 codesigning` lists your identities.
 
+The main executable of a built app has a UUID of the app's own (its
+`LC_UUID`), worked out from the app's identifier: every app is made of the
+same prebuilt runtime, whose UUID they would all share, and macOS tells
+programs apart by it. Local network privacy, for one, knows an app by its
+code signature and that UUID
+([TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)).
+An ad hoc signature changes with every build, so sign with an Apple-issued
+identity for the system to know the app from one build to the next.
+
 ### Info.plist and entitlements
 
 `macos.infoPlist` adds keys to the app's `Info.plist`, or replaces MyPHP's,

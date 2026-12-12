@@ -236,6 +236,46 @@ final class MachO
         }
     }
 
+    /**
+     * Gives the unsigned 64-bit Mach-O executable at $path, an app's main
+     * executable made of a micro.sfx, a UUID of the app's own in place of
+     * micro.sfx's (its LC_UUID), which every app made of that micro.sfx
+     * would share: macOS tells programs apart by it, local network privacy
+     * among others (TN3179: one shared with other programs "may behave
+     * weirdly"). The first 16 bytes of the SHA-256 of $identifier and the
+     * UUID replaced, as a version 8 UUID (RFC 9562): the same at every build
+     * of the app from the same micro.sfx. Returns it as text.
+     */
+    public static function setAppUuid(string $path, string $identifier): string
+    {
+        $f = @fopen($path, 'r+b') ?: throw new RuntimeException("cannot write $path");
+        try {
+            $head = (string)fread($f, 32);
+            if (strlen($head) < 32 || unpack('V', $head)[1] !== 0xfeedfacf) {
+                throw new RuntimeException("$path is not a 64-bit Mach-O executable");
+            }
+            ['ncmds' => $ncmds, 'sizeofcmds' => $sizeofcmds] = unpack('Vmagic/Vcpu/Vsub/Vtype/Vncmds/Vsizeofcmds', $head);
+            $cmds = (string)fread($f, $sizeofcmds);
+            for ($i = 0, $at = 0; $i < $ncmds && $at + 8 <= strlen($cmds); $i++) {
+                ['cmd' => $cmd, 'size' => $size] = unpack('Vcmd/Vsize', $cmds, $at);
+                if ($size < 8) { break; }
+                if ($cmd === 0x1b && $size >= 24 && $at + 24 <= strlen($cmds)) { // LC_UUID
+                    $b = substr(hash('sha256', "myphp app $identifier " . bin2hex(substr($cmds, $at + 8, 16)), true), 0, 16);
+                    $b[6] = chr(ord($b[6]) & 0x0f | 0x80);
+                    $b[8] = chr(ord($b[8]) & 0x3f | 0x80);
+                    fseek($f, 32 + $at + 8);
+                    fwrite($f, $b) === 16 || throw new RuntimeException("cannot write $path");
+                    $h = strtoupper(bin2hex($b));
+                    return substr($h, 0, 8) . '-' . substr($h, 8, 4) . '-' . substr($h, 12, 4) . '-' . substr($h, 16, 4) . '-' . substr($h, 20);
+                }
+                $at += $size;
+            }
+            throw new RuntimeException("$path has no UUID (an LC_UUID load command), which macOS tells an app's main executable by");
+        } finally {
+            fclose($f);
+        }
+    }
+
     /** Copies the $size bytes of the file $from to the end of $f, a piece at a time. @param resource $f */
     public static function append($f, string $from, int $size, string $out): void
     {

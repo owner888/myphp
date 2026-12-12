@@ -162,6 +162,28 @@ $large = fopen("$d/large", 'rb'); fseek($large, -4, SEEK_END); $tail = fread($la
 same([0x3000 + 23 + (48 << 20), 'VVVV'], [filesize("$d/large"), $tail], 'all of it there, to its end');
 same([$payloadAt, $payloadAt + 23 + (48 << 20)], array_values(unpack('J2', (string)file_get_contents("$d/large", false, null, 0x1000, 16))), 'and the section saying so');
 @unlink("$d/big"); @unlink("$d/large");
+// An app's main executable takes a UUID of its own: micro.sfx's is the same in every app made of it, and macOS tells
+// programs apart by it (local network privacy showed an app the system's general text for its declared description).
+$withUuid = function (string $uuid): string {
+    $cmds = pack('VV', 0x19, 72) . str_pad('__TEXT', 16, "\0") . pack('PPPPVVVV', 0, 0x1000, 0, 0x1000, 5, 5, 0, 0) . pack('VV', 0x1b, 24) . $uuid;
+    return str_pad(pack('V8', 0xfeedfacf, MachO::CPU_ARM64, 0, 2, 2, strlen($cmds), 0, 0) . $cmds, 0x1000, "\0") . 'CODE';
+};
+$sfxUuid = hex2bin('24347023dd083d51a8fff35c31a87404');
+foreach (['one', 'again', 'other'] as $name) { file_put_contents("$d/uuid-$name", $withUuid($sfxUuid)); }
+file_put_contents("$d/uuid-runtime", $withUuid(str_repeat("\x11", 16)));
+$own = MachO::setAppUuid("$d/uuid-one", 'com.example.one');
+$made = file_get_contents("$d/uuid-one");
+same([strtoupper(vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex(substr($made, 32 + 72 + 8, 16)), 4))), 1, substr_replace($withUuid($sfxUuid), '', 32 + 72 + 8, 16)],
+    [$own, preg_match('/^[0-9A-F]{8}-[0-9A-F]{4}-8[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/', $own), substr_replace($made, '', 32 + 72 + 8, 16)],
+    'the executable\'s UUID is replaced by a version 8 UUID, and nothing else in it changes');
+same([$own, true, true], [MachO::setAppUuid("$d/uuid-again", 'com.example.one'), MachO::setAppUuid("$d/uuid-other", 'com.example.other') !== $own, MachO::setAppUuid("$d/uuid-runtime", 'com.example.one') !== $own],
+    'the same at every build of an app, another for another app, and another from another micro.sfx');
+file_put_contents("$d/uuid-none", $microSfx(true));
+check(str_contains(bldThrows(fn() => MachO::setAppUuid("$d/uuid-none", 'com.example.one')), 'has no UUID') && str_contains(bldThrows(fn() => MachO::setAppUuid("$d/phar", 'com.example.one')), 'not a 64-bit Mach-O'),
+    'an executable without a UUID, or a file that is none, is refused');
+preg_match('/^function buildMicroLauncher\(.*?^}/ms', (string)file_get_contents(__DIR__ . '/../bin/myphp'), $m);
+check(preg_match('/MachO::embed\(.*\n\s*MachO::setAppUuid\(\$out, \$identifier\);/', $m[0] ?? '') === 1 && str_contains((string)file_get_contents(__DIR__ . '/../bin/myphp'), "\$opts['micro'], \$c['identifier']);"),
+    'a macOS app\'s static launcher takes it right after the payload, before the bundle is signed, from the app\'s identifier');
 $cli = (string)file_get_contents(__DIR__ . '/../bin/myphp');
 check(str_contains($cli, "const SPC_VERSION = '3.0.0';") && !str_contains($cli, 'SPC_NIGHTLY'), 'source runtime builds pin the StaticPHP release');
 check(str_contains($cli, 'SPC_TARGET=native-native-gnu.2.17') && !str_contains($cli, 'SPC_LIBC=glibc'), 'v3 Linux builds use a glibc Zig target for FFI');

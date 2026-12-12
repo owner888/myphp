@@ -1422,7 +1422,7 @@ function buildPlatform(string $dir, array $c, string $arch, array $opts): array
         if ($opts['launcher'] === 'exec') {
             buildExecLauncher("$contents/MacOS/$name", $c['entry'], $arch);
         } else {
-            buildMicroLauncher("$contents/MacOS/$name", "$contents/Resources/app", $c['entry'], $opts['micro']);
+            buildMicroLauncher("$contents/MacOS/$name", "$contents/Resources/app", $c['entry'], $opts['micro'], $c['identifier']);
             removeTree("$contents/Resources/app"); // the launcher holds it now, as its phar, which is all a static app reads: left here it was in the app twice
         }
         if ($c['chromium']) {
@@ -2222,15 +2222,17 @@ function buildExecLauncher(string $out, string $entry, string $arch, ?string $pr
  * The app as one static binary: the project packed as a phar after
  * phpmicro, with the INI the app needs, inside its __LINKEDIT so that
  * codesign signs it (MachO::embed). Needs a micro.sfx with the section
- * saying where (see `myphp micro`).
+ * saying where (see `myphp micro`). Its UUID becomes one of the app's
+ * own ($identifier): micro.sfx's is that of every app made of it.
  */
-function buildMicroLauncher(string $out, string $appDir, string $entry, string $micro): void
+function buildMicroLauncher(string $out, string $appDir, string $entry, string $micro, string $identifier): void
 {
     $sfx = @file_get_contents($micro);
     $sfx !== false || fail("cannot read $micro");
     $phar = appPhar($appDir, $entry);
     try {
         MachO::embed($sfx, MachO::microHead(microIni()), $out, $phar); // the phar copied, not read: it is as large as the app
+        MachO::setAppUuid($out, $identifier);
     } catch (RuntimeException $e) {
         fail("$micro: " . $e->getMessage());
     } finally {
