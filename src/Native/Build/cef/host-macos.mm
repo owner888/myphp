@@ -50,7 +50,7 @@
 namespace {
 enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
-enum PermissionBits { Camera = 1, Microphone = 2, Geolocation = 4, Notifications = 8 };
+enum PermissionBits { Camera = 1, Microphone = 2, Geolocation = 4, Notifications = 8, LocalNetwork = 16, LoopbackNetwork = 32 };
 enum PermissionDecision { DenyPermission = 0, AllowPermission = 1, DismissPermission = 2 };
 bool eventsPending = false; // CEF page callbacks and the pump are on the UI thread
 void (*eventWakeup)() = nullptr;
@@ -1090,7 +1090,9 @@ cef_permission_handler_t* permissionHandler(cef_client_t* client) {
     handler->on_show_permission_prompt = [](cef_permission_handler_t* self, cef_browser_t* source, uint64_t prompt, const cef_string_t* requesting, uint32_t mask, cef_permission_prompt_callback_t* callback) -> int {
         auto page = Ref<cef_permission_handler_t>::fromApi(self)->page;
         const auto origin = httpOrigin(utf8(requesting));
-        constexpr unsigned supported = CEF_PERMISSION_TYPE_CAMERA_STREAM | CEF_PERMISSION_TYPE_MIC_STREAM | CEF_PERMISSION_TYPE_GEOLOCATION | CEF_PERMISSION_TYPE_NOTIFICATIONS;
+        // A public page reaching for the local network, or any page for this device's own services (Local Network Access): two permissions since Chromium 145.
+        constexpr unsigned supported = CEF_PERMISSION_TYPE_CAMERA_STREAM | CEF_PERMISSION_TYPE_MIC_STREAM | CEF_PERMISSION_TYPE_GEOLOCATION | CEF_PERMISSION_TYPE_NOTIFICATIONS
+            | CEF_PERMISSION_TYPE_LOCAL_NETWORK | CEF_PERMISSION_TYPE_LOOPBACK_NETWORK;
         // CEF's generic prompt does not expose the initiating frame. For
         // top-origin scoped permissions it may report the main origin even
         // when a cross-origin iframe made the request. Fail closed when any
@@ -1100,7 +1102,8 @@ cef_permission_handler_t* permissionHandler(cef_client_t* client) {
         const bool unambiguous = source && source->get_frame_count(source) == 1;
         if (eligible && unambiguous) {
             const unsigned kinds = ((mask & CEF_PERMISSION_TYPE_CAMERA_STREAM) ? Camera : 0) | ((mask & CEF_PERMISSION_TYPE_MIC_STREAM) ? Microphone : 0)
-                | ((mask & CEF_PERMISSION_TYPE_GEOLOCATION) ? Geolocation : 0) | ((mask & CEF_PERMISSION_TYPE_NOTIFICATIONS) ? Notifications : 0);
+                | ((mask & CEF_PERMISSION_TYPE_GEOLOCATION) ? Geolocation : 0) | ((mask & CEF_PERMISSION_TYPE_NOTIFICATIONS) ? Notifications : 0)
+                | ((mask & CEF_PERMISSION_TYPE_LOCAL_NETWORK) ? LocalNetwork : 0) | ((mask & CEF_PERMISSION_TYPE_LOOPBACK_NETWORK) ? LoopbackNetwork : 0);
             auto pending = std::make_unique<NativePermission>();
             pending->request = nextPermission++; pending->promptId = prompt; pending->kinds = kinds; pending->origin = origin; pending->prompt = callback;
             page->post({PermissionAsked, static_cast<int>(kinds), 0, origin, {}, pending->request});
@@ -1385,6 +1388,8 @@ static cef_content_setting_types_t permissionContentType(int kind) {
         case Microphone: return CEF_CONTENT_SETTING_TYPE_MEDIASTREAM_MIC;
         case Geolocation: return CEF_CONTENT_SETTING_TYPE_GEOLOCATION;
         case Notifications: return CEF_CONTENT_SETTING_TYPE_NOTIFICATIONS;
+        case LocalNetwork: return CEF_CONTENT_SETTING_TYPE_LOCAL_NETWORK;
+        case LoopbackNetwork: return CEF_CONTENT_SETTING_TYPE_LOOPBACK_NETWORK;
         default: return CEF_CONTENT_SETTING_TYPE_NUM_VALUES;
     }
 }
@@ -1423,7 +1428,7 @@ int myphp_cef_reset_site_permissions(uint64_t id, const char* expectedURL) {
     auto* context = host->get_request_context(host); release(host);
     if (!context) return 0;
     String site(origin.c_str());
-    for (int kind : {Camera, Microphone, Geolocation, Notifications}) {
+    for (int kind : {Camera, Microphone, Geolocation, Notifications, LocalNetwork, LoopbackNetwork}) {
         context->set_content_setting(context, &site.value, &site.value, permissionContentType(kind), CEF_CONTENT_SETTING_VALUE_DEFAULT);
     }
     releaseContext(context);

@@ -181,10 +181,10 @@ final class LocalPage implements Platform\Page
     {
         if (!$this->page->permissionPending($e->request)) { return; }
         $kinds = [];
-        foreach ([1 => PermissionRequest::CAMERA, 2 => PermissionRequest::MICROPHONE, 4 => PermissionRequest::GEOLOCATION, 8 => PermissionRequest::NOTIFICATIONS] as $bit => $kind) {
+        foreach ([1 => PermissionRequest::CAMERA, 2 => PermissionRequest::MICROPHONE, 4 => PermissionRequest::GEOLOCATION, 8 => PermissionRequest::NOTIFICATIONS, 16 => PermissionRequest::LOCAL_NETWORK, 32 => PermissionRequest::LOOPBACK_NETWORK] as $bit => $kind) {
             if ($e->code & $bit) { $kinds[] = $kind; }
         }
-        if ($kinds === [] || ($e->code & ~15) !== 0) { $this->page->decidePermission($e->request, PermissionDecision::Deny); return; }
+        if ($kinds === [] || ($e->code & ~63) !== 0) { $this->page->decidePermission($e->request, PermissionDecision::Deny); return; }
         $this->permissionToken = $e->request;
         $weak = WeakReference::create($this);
         App::go(static function () use ($weak, $e, $kinds): void {

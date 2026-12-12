@@ -140,6 +140,17 @@ same([0, 1, 2], array_map(fn(\MyPHP\PermissionDecision $decision) => $decision->
 check(str_contains($host, 'frame->is_main(frame)') && str_contains($host, 'source->get_frame_count(source) == 1') && str_contains($host, 'origin == mainOrigin(page)'), 'CEF: only unambiguous secure main-origin prompts are offered');
 check(str_contains($host, 'AVAuthorizationStatusAuthorized') && str_contains($host, 'requestAccessForMediaType:type') && str_contains($host, 'authorizeMediaPermission(std::shared_ptr<PageState> page'), 'CEF: media allow requires real macOS authorization, native async ownership');
 check(str_contains($host, 'CEF_CONTENT_SETTING_VALUE_DEFAULT') && str_contains($host, 'other->contextId == page->contextId') && str_contains($host, 'PermissionCanceled'), 'CEF: reset only current origin/context, cancels pending sibling decisions');
+// Local Network Access: the two permissions Chromium 145 split it into reach the handler as the other four do, and are read and reset with them.
+$pageHandle = (string)file_get_contents(__DIR__ . '/../src/Plugins/Chromium/PageHandle.php');
+check(str_contains($host, 'LocalNetwork = 16, LoopbackNetwork = 32') && str_contains($host, '| CEF_PERMISSION_TYPE_LOCAL_NETWORK | CEF_PERMISSION_TYPE_LOOPBACK_NETWORK;')
+    && str_contains($host, '((mask & CEF_PERMISSION_TYPE_LOCAL_NETWORK) ? LocalNetwork : 0) | ((mask & CEF_PERMISSION_TYPE_LOOPBACK_NETWORK) ? LoopbackNetwork : 0)'), 'CEF: a prompt for the local network or for this device is one the handler may be asked about');
+check(str_contains($host, 'case LocalNetwork: return CEF_CONTENT_SETTING_TYPE_LOCAL_NETWORK;') && str_contains($host, 'case LoopbackNetwork: return CEF_CONTENT_SETTING_TYPE_LOOPBACK_NETWORK;')
+    && str_contains($host, 'for (int kind : {Camera, Microphone, Geolocation, Notifications, LocalNetwork, LoopbackNetwork})'), 'CEF: the two network permissions are read and reset as site settings with the other four');
+same(['local-network', 'loopback-network'], [\MyPHP\PermissionRequest::LOCAL_NETWORK, \MyPHP\PermissionRequest::LOOPBACK_NETWORK], 'CEF: the network permissions under the names pages know them by');
+foreach (['PageHandle' => $pageHandle, 'LocalPage' => $localPage] as $name => $source) {
+    check((bool)preg_match('/16 => \\\\?(?:MyPHP\\\\)?PermissionRequest::LOCAL_NETWORK, 32 => \\\\?(?:MyPHP\\\\)?PermissionRequest::LOOPBACK_NETWORK\]/', $source), "CEF: $name names the host's bits 16 and 32");
+}
+check(str_contains($localPage, '($e->code & ~63) !== 0') && CefSdk::API_VERSION >= 15000, 'CEF: a request with a bit the host does not send is denied; the SDK\'s API has the split permissions (15000)');
 check(str_contains($smoke, 'verifyRestored') && str_contains($smoke, 'CEF permission smoke passed'), 'CEF: real permission lifecycle smoke');
 foreach ([0.25, 0.8, 1.0, 1.25, 2.0, 5.0] as $factor) {
     check(abs(PageHandle::zoomFactor(PageHandle::zoomLevel($factor)) - $factor) < 0.00001, 'CEF: zoom factor/level round trip');

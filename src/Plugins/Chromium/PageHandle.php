@@ -85,7 +85,7 @@ final class PageHandle
     {
         $this->requireHttpURL($url);
         $states = [];
-        foreach ([1 => \MyPHP\PermissionRequest::CAMERA, 2 => \MyPHP\PermissionRequest::MICROPHONE, 4 => \MyPHP\PermissionRequest::GEOLOCATION, 8 => \MyPHP\PermissionRequest::NOTIFICATIONS] as $bit => $kind) {
+        foreach ([1 => \MyPHP\PermissionRequest::CAMERA, 2 => \MyPHP\PermissionRequest::MICROPHONE, 4 => \MyPHP\PermissionRequest::GEOLOCATION, 8 => \MyPHP\PermissionRequest::NOTIFICATIONS, 16 => \MyPHP\PermissionRequest::LOCAL_NETWORK, 32 => \MyPHP\PermissionRequest::LOOPBACK_NETWORK] as $bit => $kind) {
             $value = $this->ffi->myphp_cef_site_permission_state($this->activeId(), $url, $bit);
             if ($value < 0) { throw new RuntimeException('Chromium site permission query refused (site changed or unavailable)'); }
             $states[$kind] = match ($value) {
