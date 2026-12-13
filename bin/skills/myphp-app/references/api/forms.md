@@ -33,7 +33,7 @@ Generated for MyPHP 1.215.0. Do not edit generated declarations. `D\` = `MyPHP\U
 
 ## View modifiers (`src/UI/Declarative/View.php`)
 - `public function disabled(bool $disabled = true): static;`
-- `public function buttonStyle(\ButtonStyle $style): static;`
+- `public function buttonStyle(\ButtonStyle|Closure $style): static;`
 - `public function labelsHidden(): static;` — The controls inside show no title, which stays their accessibility label, as SwiftUI's labelsHidden.
 - `public function pickerStyle(\PickerStyle $style): static;`
 - `public function foregroundStyle(\Color|ColorValue $color): static;` — The color of the text and symbols inside.

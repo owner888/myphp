@@ -18,7 +18,8 @@ final class Env
     public ?\Weight $weight = null;
     public bool $italic = false, $mono = false, $disabled = false, $underline = false, $strikethrough = false;
     public ?ColorValue $color = null, $tint = null;
-    public ?\ButtonStyle $buttonStyle = null;
+    /** @var \ButtonStyle|\Closure(\ButtonStyleConfiguration): View|null */
+    public \ButtonStyle|\Closure|null $buttonStyle = null;
     public ?\LabelStyle $labelStyle = null;
     public ?\PickerStyle $pickerStyle = null;
     public ?\TextFieldStyle $textFieldStyle = null;

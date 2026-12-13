@@ -168,6 +168,16 @@ enum ButtonStyle { case automatic; case bordered; case borderedProminent; case b
 
 enum ButtonRole { case destructive; case cancel; }
 
+/** SwiftUI's ButtonStyleConfiguration: what a buttonStyle closure draws a button from, its label as the button gives it and whether it is pressed. */
+final class ButtonStyleConfiguration
+{
+    public function __construct(
+        public readonly \MyPHP\UI\Declarative\View $label,
+        public readonly bool $isPressed,
+        public readonly ?ButtonRole $role = null,
+    ) {}
+}
+
 /** Whether the text inside can be selected and copied, as SwiftUI's textSelection(.enabled). */
 enum TextSelectability { case enabled; case disabled; }
 

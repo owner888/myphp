@@ -31,6 +31,20 @@ lighter in the dark and darker in the light — and a bordered one a deeper
 veil over what is behind it. While its window is not the key window a
 prominent button is drawn as a bordered one. With a title alone or a label.
 
+A style of your own is a closure, as SwiftUI's custom `ButtonStyle` and its
+`makeBody(configuration:)`: it makes the button's view of a
+`ButtonStyleConfiguration`, its `label`, `isPressed` while it is held down
+and its `role`. The button stays a button: it takes clicks, the focus and
+Return or Space.
+
+```php
+Button('Quit', action: fn() => App::quit())
+    ->buttonStyle(fn(ButtonStyleConfiguration $c) => $c->label
+        ->padding(12)->background(Color::accentColor)->cornerRadius(8)
+        ->scaleEffect($c->isPressed ? 0.95 : 1.0)->opacity($c->isPressed ? 0.8 : 1.0)
+        ->animation(Animation::easeOut(0.12), value: $c->isPressed));
+```
+
 ## Content
 
 `systemImage:` adds an SF Symbol before the title; `label:` takes any view.

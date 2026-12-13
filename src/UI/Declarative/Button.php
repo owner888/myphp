@@ -30,6 +30,7 @@ final class Button extends View
 
     protected function build(Context $c, Env $env): ?Node
     {
+        if ($env->buttonStyle instanceof Closure) { return $this->buildStyled($c, $env, $env->buttonStyle); }
         $style = $env->buttonStyle ?? \ButtonStyle::automatic;
         if ($style === \ButtonStyle::automatic && $env->formRow && ($c->runtime?->touch ?? false)) { $style = \ButtonStyle::borderless; } // in a phone's form row, as SwiftUI's on iOS: its title in the tint, no face
         // Filled with the tint: a prominent button, but on a desktop only while its window has the focus, as AppKit's, which draws it as a bordered one in a window that is not key.
@@ -95,6 +96,26 @@ final class Button extends View
         $n->keepFocus(); // a click leaves the keyboard focus where it is, as a macOS button's: the field or editor typed in keeps it
         if ($env->disabled) { $n->disabled(); }
         if ($this->label === null) { $n->label(Localized::string($this->title, $env)); }
+        if (!$env->disabled && $c->clicked($n) && $this->action !== null) { ($this->action)(); }
+        return $n;
+    }
+
+    /**
+     * A button its style's closure draws (buttonStyle(Closure)), as a custom ButtonStyle's makeBody(configuration:):
+     * the view it makes of the label and whether the button is pressed, which is the button: focused, clicked and
+     * pressed by Enter or Space as any.
+     * @param Closure(\ButtonStyleConfiguration): View $style
+     */
+    private function buildStyled(Context $c, Env $env, Closure $style): Node
+    {
+        $n = $c->open(new Node(Node::CONTAINER, Node::ROW))->focusable()->shrink(0)->role(Role::BUTTON)->alignItems(Node::CENTER);
+        $pressed = !$env->disabled && (($c->hovered($n) && ($c->runtime?->input->mouseDown ?? false)) || ($c->runtime?->isTouchFlashing($n->id) ?? false));
+        $label = $this->label ?? \Text($this->title);
+        $style(new \ButtonStyleConfiguration($label, $pressed, $this->role))->render($c, $env->along(Node::ROW)->with(['buttonStyle' => null]));
+        $c->end();
+        $n->keepFocus();
+        if ($env->disabled) { $n->disabled(); }
+        $n->label(Localized::string($this->title, $env));
         if (!$env->disabled && $c->clicked($n) && $this->action !== null) { ($this->action)(); }
         return $n;
     }
