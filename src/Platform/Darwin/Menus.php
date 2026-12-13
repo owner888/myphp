@@ -49,6 +49,10 @@ final class Menus
     /** The Dock's menu, owned, which applicationDockMenu: hands AppKit, and the owner of its items. */
     public mixed $dockMenu = null;
     private ?int $dockOwner = null;
+    /** @var array<int, array{0: int, 1: string, 2: int}> the items whose key does not repeat (MenuItem::$repeats), by id: their owner, key and modifiers */
+    private array $once = [];
+    /** The local monitor taking those keys' repeats before the menu bar, made with the first such item. */
+    private mixed $repeatMonitor = null;
 
     public function __construct(private readonly Backend $b) {}
 
@@ -71,6 +75,9 @@ final class Menus
         }
         foreach ($this->opening as $addr => [, $o]) {
             if ($o === $owner) { unset($this->opening[$addr]); }
+        }
+        foreach ($this->once as $id => [$o]) {
+            if ($o === $owner) { unset($this->once[$id]); }
         }
         foreach ($this->items as $id => $list) {
             $kept = [];
@@ -194,6 +201,10 @@ final class Menus
         if ($it->alternate) {
             ObjC::msg('v:b', $ns, 'setAlternate:', true);
         }
+        if (!$it->repeats && $key !== '') {
+            $this->once[$it->id] = [$owner, $key, $mask];
+            $this->watchRepeats();
+        }
         if ($action !== null && $selector === null) {
             ObjC::msg('v:p', $ns, 'setTarget:', $this->target);
         }
@@ -269,6 +280,34 @@ final class Menus
             ObjC::msg('v:L', $ns, 'setKeyEquivalentModifierMask:', $key === '' && $it->alternate ? self::MOD_ALT : $mask);
             $this->apply($ns, $it);
         }
+        if (isset($this->once[$it->id])) { $this->once[$it->id] = [$this->once[$it->id][0], $key, $mask]; }
+    }
+
+    /**
+     * Whether a key down is a repeat of the key of an item that does not
+     * repeat ($once: the items' owner, key and modifiers): its characters
+     * without modifiers, as AppKit matches a key equivalent, and the same
+     * modifiers. @param array<int, array{0: int, 1: string, 2: int}> $once
+     */
+    public static function takesRepeat(array $once, bool $repeat, string $chars, int $flags): bool
+    {
+        if (!$repeat || $chars === '') { return false; }
+        $mods = $flags & (self::MOD_SHIFT | self::MOD_CTRL | self::MOD_ALT | self::MOD_CMD);
+        foreach ($once as [, $key, $mask]) {
+            if ($mods === $mask && mb_strtolower($chars) === mb_strtolower($key)) { return true; }
+        }
+        return false;
+    }
+
+    /** Takes the repeats of the keys of items that do not repeat before the menu bar sees them (MenuItem::$repeats): made once. */
+    private function watchRepeats(): void
+    {
+        if ($this->repeatMonitor !== null) { return; }
+        $this->repeatMonitor = ObjC::msg('p:Lp', ObjC::cls('NSEvent'), 'addLocalMonitorForEventsMatchingMask:handler:', 1 << 10, ObjC::block('p', function ($ev) { // NSEventMaskKeyDown
+            if ($this->once === [] || !ObjC::msg('b:', $ev, 'isARepeat')) { return $ev; }
+            $plain = ObjC::msg('p:', $ev, 'charactersIgnoringModifiers');
+            return self::takesRepeat($this->once, true, $plain === null ? '' : ObjC::phpStr($plain), ObjC::msg('L:', $ev, 'modifierFlags')) ? null : $ev;
+        }, false, 'p'));
     }
 
     /** Fills the submenus of the native items of $id with $m's items anew, those they had let go (myphp's, for a submenu brought up to date as it opens). */

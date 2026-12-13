@@ -368,13 +368,13 @@ final class Window implements Platform\Window
                 if (Keys::isModifier($wp) || $wp === 0xE5 || $wp === 0xE7) { // VK_PROCESSKEY, VK_PACKET
                     break;
                 }
-                if ($this->b->menus()->shortcut($this->accels, $wp, false, $this)) {
+                if ($this->b->menus()->shortcut($this->accels, $wp, false, $this, ($lp & (1 << 30)) !== 0)) {
                     $this->keyTaken = true; // the app's item's, before the content
                     break;
                 }
                 [$code, $chars] = Keys::of($wp, $lp);
                 $this->keyTaken = $this->press($code, $chars, Keys::plain($wp, $lp, $code, $chars), self::mods(), ($lp & (1 << 30)) !== 0)
-                    || $this->b->menus()->shortcut($this->accels, $wp, true, $this); // an editing role's, which the content left
+                    || $this->b->menus()->shortcut($this->accels, $wp, true, $this, ($lp & (1 << 30)) !== 0); // an editing role's, which the content left
                 break;
             case Win32::WM_KEYUP: case Win32::WM_SYSKEYUP:
                 $mods = self::mods();

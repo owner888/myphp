@@ -65,6 +65,12 @@ final class MenuItem
          * @var null|Closure(MenuItem): void
          */
         public ?Closure $onOpen = null,
+        /**
+         * Whether its shortcut chooses it again while the keys are held. False:
+         * only the press does, the key's repeats are taken before the menu
+         * bar, which does not flash, as Chrome's ⌘Q (macOS and Windows).
+         */
+        public bool $repeats = true,
     ) {
         $this->uid = ++self::$nextUid;
         foreach ($this->submenu as $child) {

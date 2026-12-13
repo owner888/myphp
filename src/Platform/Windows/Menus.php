@@ -161,7 +161,7 @@ final class Menus
                 continue;
             }
             $accel = '';
-            $cmd = $this->add(['uid' => $it->id, 'role' => $it->role, 'owner' => $owner, 'menu' => $h, 'radio' => $it->type === MenuItem::RADIO, 'accel' => '', 'look' => 0, 'icon' => $it->icon, 'bmp' => null, 'dpi' => $dpi]);
+            $cmd = $this->add(['uid' => $it->id, 'role' => $it->role, 'owner' => $owner, 'menu' => $h, 'radio' => $it->type === MenuItem::RADIO, 'accel' => '', 'look' => 0, 'icon' => $it->icon, 'bmp' => null, 'dpi' => $dpi, 'repeats' => $it->repeats]);
             if ($it->accelerator !== '') {
                 try {
                     $a = Accelerator::parse($it->accelerator, 'Windows');
@@ -249,12 +249,15 @@ final class Menus
      * and is Edit › Copy's.
      * @param array<string, int> $accels
      */
-    public function shortcut(array $accels, int $vk, bool $roles, Window $w): bool
+    public function shortcut(array $accels, int $vk, bool $roles, Window $w, bool $repeat = false): bool
     {
         $cmd = $accels["$vk:" . self::modifiers()] ?? null;
         $e = $cmd === null ? null : ($this->entries[$cmd] ?? null);
         if ($e === null || ($e['role'] !== '') !== $roles) {
             return false;
+        }
+        if ($repeat && !($e['repeats'] ?? true)) {
+            return true; // an item that does not repeat (MenuItem::$repeats): the key's repeats are taken, doing nothing
         }
         $state = Win32::user32()->GetMenuState($e['menu'], $cmd, 0); // MF_BYCOMMAND
         if ($state !== -1 && ($state & self::MF_GRAYED) !== 0) {

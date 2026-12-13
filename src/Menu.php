@@ -227,7 +227,7 @@ final class Menu
         }
         $hidden = $it->hidden || (PHP_OS_FAMILY !== 'Darwin' && in_array($it->role, self::MAC_ONLY_ROLES, true));
         $p = new Platform\MenuItem($it->uid, $it->kind(), $label, $it->role, $accel, !$it->disabled, !$hidden, $it->checked, $it->toolTip,
-            $it->type === MenuItem::SEPARATOR ? null : $it->icon, alternate: $it->alternate, opens: $it->onOpen !== null);
+            $it->type === MenuItem::SEPARATOR ? null : $it->icon, alternate: $it->alternate, opens: $it->onOpen !== null, repeats: $it->repeats);
         if ($it->webKit !== 0 && $it->click === null) { // a web view's item does what the web view does, unless the app gave it a click of its own
             [$p->native, $p->name] = [$it->webKit, $it->id];
         }

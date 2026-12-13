@@ -49,7 +49,10 @@ A `MenuItem` has:
 - `icon`, an image shown beside the label (see [icons](#icons));
 - `id`, to find the item with `Menu::itemById()`;
 - `role`, a built-in behavior with its label and accelerator;
-- `onOpen`, called as the menu holding the item opens, to change it.
+- `onOpen`, called as the menu holding the item opens, to change it;
+- `repeats: false`, for an item its shortcut chooses once however long
+  the keys are held: their repeats are taken before the menu bar, which
+  does not flash, as a browser's ⌘Q (macOS and Windows).
 
 ### Roles
 

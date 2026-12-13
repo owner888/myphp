@@ -40,5 +40,7 @@ final class MenuItem
          */
         public int $native = 0,
         public string $name = '',
+        /** Whether its accelerator chooses it again while held: false takes the key's repeats (\MyPHP\MenuItem::$repeats). */
+        public bool $repeats = true,
     ) {}
 }
