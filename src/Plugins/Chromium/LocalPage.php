@@ -395,6 +395,7 @@ final class LocalPage implements Platform\Page
     public function deleteCookie(string $url, string $name): bool { return !$this->closed && $this->page->deleteCookie($url, $name); }
     public function fetchCookies(string $url): bool { return !$this->closed && $this->page->fetchCookies($url); }
     public function cookiesJson(): string { return $this->closed ? '[]' : $this->page->cookiesJson(); }
+    public function navigationHistoryJson(): string { return $this->closed ? '{"index":-1,"entries":[]}' : $this->page->navigationHistory(); }
     public function setZapMode(bool $enabled): bool { return !$this->closed && $this->page->setZapMode($enabled); }
     public function mediaControl(int $action): bool { return !$this->closed && $this->page->mediaControl($action); }
     public function printToPDF($window, float $width, float $height, bool $landscape, array $margins, bool $background, Closure $done): void { $this->unsupported('PDF'); }

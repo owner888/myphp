@@ -405,6 +405,22 @@ $page->url();                // the current page
 $page->setZoomFactor(1.25);  // zoomFactor
 ```
 
+In a Chromium page the back/forward list is the app's to keep, as Electron's
+`navigationHistory`: `navigationHistory()` gives its entries, oldest first,
+each a `url` and a `title`, and the `index` of the page shown;
+`restoreNavigationHistory($entries, $index)` puts the entries before
+`$index` back into the history and loads the page at `$index`, as a browser
+does after a restart. The entries put back are small documents standing for
+their pages, which load their page when the user goes back to them; the
+entries after `$index` stay out, since Chromium goes forward only to a page
+it has shown. Other engines throw `Platform\Unsupported`.
+
+```php
+$saved = $page->navigationHistory();                 // ['entries' => [...], 'index' => 2]
+// … after a restart, in a new page:
+$page->restoreNavigationHistory($saved['entries'], $saved['index']);
+```
+
 `WindowOptions::$page` sets up the page:
 
 ```php

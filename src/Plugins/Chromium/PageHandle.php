@@ -156,6 +156,8 @@ final class PageHandle
     public function deleteCookie(string $url, string $name): bool { return (bool)$this->ffi->myphp_cef_delete_cookie($this->activeId(), $url, $name); }
     public function fetchCookies(string $url): bool { return (bool)$this->ffi->myphp_cef_fetch_cookies($this->activeId(), $url); }
     public function cookiesJson(): string { return (string)$this->ffi->myphp_cef_cookies_json($this->activeId()); }
+    /** The back/forward list as the host gives it: {"index":…,"entries":[{"url":…,"title":…}]}. */
+    public function navigationHistory(): string { return (string)$this->ffi->myphp_cef_navigation_history($this->activeId()); }
     public function setZapMode(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_set_zap_mode($this->activeId(), $enabled ? 1 : 0); }
     public function mediaControl(int $action): bool { return (bool)$this->ffi->myphp_cef_media_control($this->activeId(), $action); }
     public function close(): void { $this->ffi->myphp_cef_close($this->activeId()); }

@@ -132,6 +132,7 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function loadHTML(string $html, string $baseURL = ''): void;` — Loads $html, whose relative URLs resolve against $baseURL; the page is at $baseURL, or about:blank. Reloading it, by reload() or from the page, loads $html again.
 - `public function loadURL(string $url): void;`
 - `public function mediaControl(int $action): bool;` — Controls HTML5 media playback on the page: 0 = play/pause, 1 = next, -1 = previous.
+- `public function navigationHistory(): array;`
 - `public function on(string $event, Closure $fn): Closure;` — Calls $fn on $event, one of EVENTS (see the class). Returns a function that removes it.
 - `public function openDevTools(): void;` — Opens the web inspector, docked in the window; nothing unless PageOptions::$devTools turns it on.
 - `public function pauseDownload(int $id): bool;`
@@ -142,6 +143,7 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function reloadIgnoringCache(): void;` — Reloads the page, the cache bypassed.
 - `public function resetSitePermissions(string $confirmedURL): void;` — Reset remembered camera/microphone/location/notification rules for the confirmed current origin. Does not revoke an already active stream.
 - `public function resetZoom(): void;`
+- `public function restoreNavigationHistory(array $entries, int $index): void;`
 - `public function resumeDownload(int $id): bool;`
 - `public function sessionState(): string;`
 - `public function setAudioMuted(bool $muted): void;`

@@ -133,6 +133,8 @@ struct PageState {
     std::mutex cookieMutex;
     std::string cookieJson = "[]";
     std::string cookieScratch;
+    std::string historyJson; // myphp_cef_navigation_history's answer, built as the visitor goes
+    int historyIndex = -1;
     // Bound page-originated title/address churn. Overflow is an explicit
     // error when the consumer next drains, not an unnoticed loss of events.
     static constexpr size_t maxPending = 256;
@@ -2028,6 +2030,41 @@ int myphp_cef_fetch_cookies(uint64_t id, const char* url) {
     }
     release(host);
     return ok;
+}
+// The page's back/forward list as JSON, {"index":current,"entries":[{"url":…,"title":…},…]}: CEF visits the entries
+// at once on the UI thread (CefBrowserHost::GetNavigationEntries), oldest first. Empty for a page that has none.
+const char* myphp_cef_navigation_history(uint64_t id) {
+    static thread_local std::string copy;
+    copy = "{\"index\":-1,\"entries\":[]}";
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing) return copy.c_str();
+    page->historyJson.clear(); page->historyIndex = -1;
+    NativeCall call;
+    auto* host = page->browser->get_host(page->browser);
+    auto* visitor = Ref<cef_navigation_entry_visitor_t>::make(page);
+    visitor->visit = [](cef_navigation_entry_visitor_t* self, cef_navigation_entry_t* entry, int current, int index, int total) -> int {
+        auto p = Ref<cef_navigation_entry_visitor_t>::fromApi(self)->page;
+        if (!p || !entry) { release(entry); return 0; }
+        auto text = [](cef_string_userfree_t v) { std::string s = utf8(v); if (v) cef_string_userfree_utf16_free(v); return s; };
+        auto esc = [](const std::string& s) {
+            std::string out;
+            for (unsigned char c : s) {
+                if (c == '\\' || c == '"') { out.push_back('\\'); out.push_back(static_cast<char>(c)); }
+                else if (c >= 0x20) out.push_back(static_cast<char>(c));
+            }
+            return out;
+        };
+        std::string url = text(entry->get_url(entry)), title = text(entry->get_title(entry));
+        release(entry);
+        if (!p->historyJson.empty()) p->historyJson.push_back(',');
+        p->historyJson += "{\"url\":\"" + esc(url) + "\",\"title\":\"" + esc(title) + "\"}";
+        if (current) p->historyIndex = index;
+        return index + 1 < total ? 1 : 0;
+    };
+    host->get_navigation_entries(host, visitor, 0);
+    release(host);
+    copy = "{\"index\":" + std::to_string(page->historyIndex) + ",\"entries\":[" + page->historyJson + "]}";
+    return copy.c_str();
 }
 const char* myphp_cef_cookies_json(uint64_t id) {
     auto page = findPage(id);

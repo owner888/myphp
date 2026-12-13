@@ -422,7 +422,74 @@ final class Page
     public function loadURL(string $url): void
     {
         $this->html = null;
+        $this->restoreQueue = []; // a page the app asks for ends a restore under way
         $this->web->loadURL(Frontend::resolve($url));
+    }
+
+    /** The data: documents standing for the entries restoreNavigationHistory() put back, by the start of their URL. */
+    private const HISTORY_STUB = 'data:text/html;charset=utf-8,%3C!--myphp-history%3A';
+    /** @var list<string> what restoreNavigationHistory() still loads: the documents of the entries left, then the page at its index */
+    private array $restoreQueue = [];
+    /** The URL the history document shown stands for, null while a page of its own shows. */
+    private ?string $stubFor = null;
+
+    /**
+     * The back/forward list, as Electron's navigationHistory.getAllEntries() and getActiveIndex(): its entries oldest
+     * first, each its URL and title, and the index of the page shown, -1 before any. An entry restoreNavigationHistory()
+     * put back is the page it stands for. Chromium only.
+     * @return array{entries: list<array{url: string, title: string}>, index: int}
+     */
+    public function navigationHistory(): array
+    {
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Navigation history requires Chromium'); }
+        $h = json_decode($this->web->navigationHistoryJson(), true, 8, JSON_THROW_ON_ERROR);
+        $entries = array_map(static fn(array $e): array => self::historyStub($e['url']) ?? ['url' => (string)$e['url'], 'title' => (string)$e['title']], $h['entries']);
+        return ['entries' => array_values($entries), 'index' => (int)$h['index']];
+    }
+
+    /**
+     * Puts back a back/forward list navigationHistory() gave, as Electron's navigationHistory.restore(): the entries
+     * before $index go into the history as small documents standing for them, each loading its page when the user
+     * goes back to it, and then the page at $index loads. The entries after $index stay out: Chromium goes forward
+     * only to a page it has shown. Entries that are not http or https stay out too. Chromium only.
+     * @param list<array{url: string, title?: string}> $entries
+     */
+    public function restoreNavigationHistory(array $entries, int $index): void
+    {
+        if (!$this->web instanceof Plugins\Chromium\LocalPage) { throw new Platform\Unsupported('Navigation history requires Chromium'); }
+        if (!is_string($entries[$index]['url'] ?? null)) { throw new \InvalidArgumentException("restoreNavigationHistory: no entry at index $index"); }
+        $queue = [];
+        foreach (array_slice($entries, 0, $index) as $e) {
+            if (is_string($e['url'] ?? null) && in_array(strtolower((string)parse_url($e['url'], PHP_URL_SCHEME)), ['http', 'https'], true)) {
+                $queue[] = self::historyStubURL($e['url'], (string)($e['title'] ?? ''));
+            }
+        }
+        $queue[] = Frontend::resolve($entries[$index]['url']);
+        $this->html = null;
+        $this->restoreQueue = $queue;
+        $this->web->loadURL(array_shift($this->restoreQueue));
+    }
+
+    /** The data: document standing for $url in a restored history: back at it, it loads $url in its place. */
+    private static function historyStubURL(string $url, string $title): string
+    {
+        $data = rtrim(strtr(base64_encode(json_encode(['url' => $url, 'title' => $title], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)), '+/', '-_'), '=');
+        $target = json_encode($url, JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES);
+        // Loaded by a restore it stays; reached by Back or Forward, or shown again from the back/forward cache, it goes to its page.
+        $html = '--><!doctype html><meta charset="utf-8"><title>' . htmlspecialchars($title, ENT_QUOTES) . '</title><script>function go(){location.replace('
+            . $target . ')}addEventListener("pageshow",function(e){if(e.persisted)go()});var n=performance.getEntriesByType("navigation")[0];if(n&&n.type==="back_forward")go();</script>';
+        return self::HISTORY_STUB . $data . rawurlencode($html);
+    }
+
+    /** What the history document at $url stands for, null for any other URL. @return ?array{url: string, title: string} */
+    private static function historyStub(string $url): ?array
+    {
+        if (!str_starts_with($url, self::HISTORY_STUB)) { return null; }
+        $rest = substr($url, strlen(self::HISTORY_STUB));
+        $end = strpos($rest, '--%3E');
+        $json = $end === false ? false : base64_decode(strtr(substr($rest, 0, $end), '-_', '+/'), true);
+        $e = $json === false ? null : json_decode($json, true);
+        return is_array($e) && is_string($e['url'] ?? null) ? ['url' => $e['url'], 'title' => (string)($e['title'] ?? '')] : null;
     }
 
     /**
@@ -1078,6 +1145,9 @@ final class Page
     /** Whether the page's main frame goes to $url: the reload of HTML loadHTML loaded loads it again; the app's own loads go; an untrusted page's no further than its origin without listeners; else 'willNavigate' listeners decide. */
     private function decideNavigation(string $url, bool $user, bool $reload, bool $unasked): bool
     {
+        if (self::historyStub($url) !== null || ($this->stubFor !== null && in_array(strtolower((string)parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true))) {
+            return true; // a restored history's own documents, and the page one stands for, which it goes to in its place
+        }
         $doc = $this->html;
         if ($reload && $doc !== null && $doc[2]) {
             App::later(function () use ($doc): void {
@@ -1104,7 +1174,7 @@ final class Page
             $w->onLoading = fn(bool $loading, bool $back, bool $forward) => $this->emit('loadingChanged', $loading, $back, $forward);
             // An address notification is not a document commit: fragments and
             // history.pushState must not reset DOM readiness or document state.
-            $w->onAddress = fn(string $url) => $this->emit('addressChanged', $url);
+            $w->onAddress = function (string $url): void { if (self::historyStub($url) === null) { $this->emit('addressChanged', $url); } };
             $w->onNewTab = fn(string $url, bool $background) => $this->emit('newTabRequested', $url, $background);
             $w->onFavicon = fn(string $url, string $png) => $this->emit('faviconChanged', $url, $png);
             $w->onDownloadProgress = fn(DownloadProgress $progress) => $this->emit('downloadProgress', $progress);
@@ -1116,7 +1186,16 @@ final class Page
             }
             return $allow;
         };
-        $w->onCommit = function (string $url): void {
+        $w->onCommit = function (string $url) use ($w): void {
+            if (($stub = self::historyStub($url)) !== null) { // a restored history's document: the app sees the page it stands for, when that loads
+                $this->stubFor = $stub['url'];
+                if ($this->restoreQueue !== []) {
+                    $next = array_shift($this->restoreQueue);
+                    App::later(function () use ($w, $next): void { if (!$this->destroyed) { $w->loadURL($next); } });
+                }
+                return;
+            }
+            $this->stubFor = null;
             ++$this->findSequence;
             if ($this->html !== null) {
                 $base = $this->html[1] === '' ? 'about:blank' : $this->html[1];
@@ -1163,7 +1242,7 @@ final class Page
             $w->onStatusMessage = fn(string $text) => $this->emit('statusMessage', $text);
         }
         $w->onTitle = function (string $title): void {
-            if ($title === '') {
+            if ($title === '' || $this->stubFor !== null) {
                 return;
             }
             $e = new TitleEvent($title);
