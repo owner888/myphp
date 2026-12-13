@@ -1179,10 +1179,12 @@ cef_dialog_handler_t* dialogHandler(cef_client_t* client) {
         auto page = Ref<cef_dialog_handler_t>::fromApi(self)->page;
         const auto origin = mainOrigin(page);
         // CEF enforces web file-input user activation. This API has no
-        // initiating frame, so the preview only offers a main-only page.
+        // initiating frame: a frame of the page may be the one asking, as in
+        // any browser, and the app is told the main page's origin, which is
+        // the page the user is on and not always whom the files go to.
         // Ignore renderer-supplied title/default path and refuse folder/save.
         if (remoteEnabled && page->fileSelectionRequests && !page->closing && !page->fileSelection && !page->overflow && permissionOrigin(origin)
-            && source && source->get_frame_count(source) == 1 && (mode == FILE_DIALOG_OPEN || mode == FILE_DIALOG_OPEN_MULTIPLE)) {
+            && (mode == FILE_DIALOG_OPEN || mode == FILE_DIALOG_OPEN_MULTIPLE)) {
             auto pending = std::make_unique<NativeFileSelection>();
             pending->request = nextFileSelection++; pending->origin = origin; pending->multiple = mode == FILE_DIALOG_OPEN_MULTIPLE; pending->callback = callback;
             page->post({FileSelectionAsked, 0, pending->multiple ? 1 : 0, origin, fileExtensions(filters, extensions), pending->request});
@@ -1544,9 +1546,7 @@ int myphp_cef_decide_file_selection(uint64_t handle, uint64_t request, const cha
     auto page = findPage(handle);
     if (!page || page->closing || page->closed || !page->fileSelection || page->fileSelection->request != request || !json) return 0;
     NativeCall call;
-    if (!page->fileSelectionRequests || page->fileSelection->origin != mainOrigin(page) || page->browser->get_frame_count(page->browser) != 1) {
-        cancelFileSelection(page); return 0;
-    }
+    if (!page->fileSelectionRequests || page->fileSelection->origin != mainOrigin(page)) { cancelFileSelection(page); return 0; }
     auto pending = std::move(page->fileSelection);
     const size_t length = std::strlen(json);
     id decoded = length <= 524288 ? [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:json length:length] options:0 error:nullptr] : nil;

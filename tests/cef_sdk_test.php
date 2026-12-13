@@ -148,7 +148,8 @@ same([['another request is waiting, or the page\'s events overflowed'], ['the or
 check(str_contains($host, 'frame->is_main(frame)') && str_contains($host, 'origin == mainOrigin(page)'), 'CEF: only secure main-origin prompts are offered, media from the main frame');
 // A page with frames is asked about as any other: Chromium names the main page for a frame it handed the permission to, and counts a
 // prompt nobody saw as dismissed by the user (three, and the site is not asked again for a week).
-check(!str_contains($host, 'page->permission->prompt && page->browser->get_frame_count') && !str_contains($host, 'RefusedFrames') && !str_contains($host, 'CEF_PERMISSION_RESULT_DISMISS : CEF_PERMISSION_RESULT_DENY'), 'CEF: a generic permission prompt is not refused, nor a waiting one cancelled, for the page having frames');
+check(!str_contains($host, 'get_frame_count') && !str_contains($host, 'RefusedFrames') && !str_contains($host, 'CEF_PERMISSION_RESULT_DISMISS : CEF_PERMISSION_RESULT_DENY'),
+    'CEF: neither a generic permission prompt nor a file chooser is refused, nor a waiting one cancelled, for the page having frames');
 check(str_contains($host, 'AVAuthorizationStatusAuthorized') && str_contains($host, 'requestAccessForMediaType:type') && str_contains($host, 'authorizeMediaPermission(std::shared_ptr<PageState> page'), 'CEF: media allow requires real macOS authorization, native async ownership');
 check(str_contains($host, 'CEF_CONTENT_SETTING_VALUE_DEFAULT') && str_contains($host, 'other->contextId == page->contextId') && str_contains($host, 'PermissionCanceled'), 'CEF: reset only current origin/context, cancels pending sibling decisions');
 // Local Network Access: the two permissions Chromium 145 split it into reach the handler as the other four do, and are read and reset with them.
