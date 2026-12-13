@@ -5,10 +5,10 @@ namespace MyPHP;
 
 use DateTimeInterface;
 use IntlCalendar;
-use IntlChar;
 use IntlDateFormatter;
 use IntlDatePatternGenerator;
 use Locale;
+use MyPHP\Native\CldrScripts;
 use MyPHP\Native\CldrTables;
 
 require_once __DIR__ . '/Native/LocalePolyfill.php';
@@ -30,14 +30,12 @@ final class I18n
     public const PSEUDO_BIDI = 'ar-XB';
     /** The scripts of Unicode written right to left. */
     private const RTL_SCRIPTS = ['Adlm', 'Arab', 'Aran', 'Armi', 'Avst', 'Chrs', 'Cprt', 'Elym', 'Hatr', 'Hebr', 'Hung', 'Khar', 'Lydi', 'Mand', 'Mani', 'Mend', 'Merc', 'Mero', 'Narb', 'Nbat', 'Nkoo', 'Orkh', 'Ougr', 'Palm', 'Phli', 'Phlp', 'Phnx', 'Prti', 'Rohg', 'Samr', 'Sarb', 'Sogd', 'Sogo', 'Syrc', 'Thaa', 'Yezi'];
-    /** The scripts of languages ICU has no name of in themselves, by language (CLDR's likely subtags). */
-    private const LIKELY_SCRIPTS = ['arc' => 'Armi', 'nqo' => 'Nkoo', 'syr' => 'Syrc', 'rhg' => 'Rohg', 'ja' => 'Jpan', 'ko' => 'Kore', 'dv' => 'Thaa'];
     /** @var array<string, DateFormatter> */
     private static array $dates = [];
     /** @var array<string, NumberFormatter> */
     private static array $numbers = [];
     /** @var array<string, string> */
-    private static array $scripts = [], $formatted = [];
+    private static array $formatted = [];
     /** @var array<string, array> */
     private static array $names = [];
 
@@ -181,19 +179,14 @@ final class I18n
         return in_array(self::stripExtensions(self::normalize($tag)), [self::PSEUDO_ACCENTS, self::PSEUDO_BIDI], true);
     }
 
-    /** @internal The script a tag names, or the one its language is likely written in: Hant for Chinese in Taiwan, Hong Kong and Macau, Hans elsewhere; otherwise the script ICU writes the language's name in, in itself. */
+    /** @internal The script a tag names, or the one its language is likely written in: Hant for Chinese in Taiwan, Hong Kong and Macau, Hans elsewhere; otherwise the one CLDR's likely subtags have for the language in the tag's region, else for the language (Native\CldrScripts), Latin for a language that table has none of. */
     public static function likelyScript(string $tag): string
     {
         $script = Locale::getScript($tag);
         if ($script !== '' && $script !== null) { return $script; }
         $lang = Locale::getPrimaryLanguage($tag) ?? ''; $region = Locale::getRegion($tag) ?? '';
         if ($lang === 'zh') { return in_array($region, ['TW', 'HK', 'MO'], true) ? 'Hant' : 'Hans'; }
-        return self::$scripts[$lang] ??= (function () use ($lang) {
-            $own = (string)Locale::getDisplayLanguage($lang, $lang);
-            if (isset(self::LIKELY_SCRIPTS[$lang]) || $own === '' || $own === Locale::getDisplayLanguage($lang, 'en')) { return self::LIKELY_SCRIPTS[$lang] ?? 'Latn'; }
-            $v = IntlChar::getIntPropertyValue(mb_substr($own, 0, 1), IntlChar::PROPERTY_SCRIPT);
-            return (string)IntlChar::getPropertyValueName(IntlChar::PROPERTY_SCRIPT, $v, IntlChar::SHORT_PROPERTY_NAME);
-        })();
+        return CldrScripts::LIKELY["$lang-$region"] ?? CldrScripts::LIKELY[$lang] ?? 'Latn';
     }
 
     /**

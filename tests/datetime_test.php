@@ -132,9 +132,10 @@ App::setLocale('zh-Hans'); $h->frame();
 check($h->byText('2026年10月') !== null && array_filter($h->texts(), fn(string $s) => str_contains($s, '一')) !== [], 'in Chinese, the month and the days of the week');
 App::setLocale('fa'); $h->frame();
 check($h->byText('۱۵') !== null, 'in Persian, the days in its digits');
+dtNode($h->rt->accessTree, Role::BUTTON, 'Next month'); // MyPHP's own strings have no Persian: the source language's
 App::setLocale('de'); $h->frame();
 dtNode($h->rt->accessTree, Role::BUTTON, '15. Oktober 2026');
-dtNode($h->rt->accessTree, Role::BUTTON, 'Next month'); // MyPHP's own strings have no German: the source language's
+dtNode($h->rt->accessTree, Role::BUTTON, 'Nächster Monat');
 App::setLocale('zh-Hant'); $h->frame();
 dtNode($h->rt->accessTree, Role::BUTTON, \MyPHP\L10n::in('zh-Hant')->get('nextMonth'));
 App::setLocale('en');

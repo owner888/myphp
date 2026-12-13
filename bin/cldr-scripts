@@ -1,0 +1,59 @@
+#!/usr/bin/env php
+<?php
+// Generates src/Native/CldrScripts.php from the Unicode CLDR's JSON: the script each language is
+// likely written in (CLDR's likely subtags), which I18n::likelyScript reads, and with it the
+// direction a language is written in.
+//
+//   mkdir cldr && cd cldr
+//   npm pack cldr-core@48.2.0 && mkdir cldr-core && tar -xzf cldr-core-48.2.0.tgz -C cldr-core --strip-components=1
+//   php bin/cldr-scripts cldr > src/Native/CldrScripts.php
+declare(strict_types=1);
+
+$root = rtrim($argv[1] ?? '', '/');
+$read = function (string $path) use ($root): array {
+    $json = @file_get_contents("$root/$path") ?: exit("usage: php bin/cldr-scripts <dir of cldr-core>; no $root/$path\n");
+    return json_decode($json, true, 64, JSON_THROW_ON_ERROR);
+};
+$version = $read('cldr-core/package.json')['version'];
+$likely = $read('cldr-core/supplemental/likelySubtags.json')['supplemental']['likelySubtags'];
+
+// A language alone, then a language in a region ("pa-PK"): the script of each, kept where it is not the one a reader
+// of the table assumes, Latin for a language and its language's for a region. Chinese is left to I18n, which has its own rule.
+$scripts = [];
+foreach ([false, true] as $withRegion) {
+    foreach ($likely as $tag => $full) {
+        if (preg_match('/^([a-z]{2,3})(-[A-Z]{2}|-\d{3})?$/', (string)$tag, $m) !== 1 || $m[1] === 'zh' || $m[1] === 'und' || isset($m[2]) !== $withRegion) { continue; }
+        $script = explode('-', $full)[1];
+        if ($script !== ($withRegion ? $scripts[$m[1]] ?? 'Latn' : 'Latn')) { $scripts[$tag] = $script; }
+    }
+}
+ksort($scripts);
+$rows = [];
+foreach (array_chunk($scripts, 10, true) as $chunk) {
+    $rows[] = '        ' . implode(', ', array_map(fn($tag) => "'$tag' => '$chunk[$tag]'", array_keys($chunk))) . ',';
+}
+$rows = implode("\n", $rows);
+echo <<<PHP
+<?php
+// Code generated from the Unicode CLDR $version (cldr-core) by bin/cldr-scripts; do not edit by hand.
+declare(strict_types=1);
+
+namespace MyPHP\Native;
+
+/**
+ * The script a language is likely written in, as CLDR $version's likely subtags have it: of each language
+ * that is not written in Latin, and of a language in a region where that is another script than the
+ * language's ("pa" is Guru, "pa-PK" Arab). Chinese is not here: I18n::likelyScript has its rule.
+ *
+ * @internal
+ */
+final class CldrScripts
+{
+    public const VERSION = '$version';
+
+    public const LIKELY = [
+$rows
+    ];
+}
+
+PHP;

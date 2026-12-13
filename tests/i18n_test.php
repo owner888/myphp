@@ -7,13 +7,15 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\{App, Catalog, DateFormatter, DateOptions, Dir, I18n, L10n, Locales, NumberOptions, Region, Style, Width};
-use MyPHP\Native\{CldrDates, CldrTables, DateTable};
+use MyPHP\{App, Catalog, DateFormatter, DateOptions, Dir, I18n, L10n, Locales, Message, NumberOptions, Plural, Region, Style, Width};
+use MyPHP\Native\{CldrDates, CldrScripts, CldrTables, DateTable};
 use MyPHP\UI\{Context, Node};
 
 same(['zh-CN', 'en-GB', '', 'zh-Hans', 'en-US'], [I18n::normalize('zh_CN.UTF-8'), I18n::normalize('EN-gb'), I18n::normalize('xx!'), I18n::normalize('zh-Hans'), I18n::normalize('en_US@rg=gbzzzz')], 'tags normalized, POSIX locales read');
 same(['zh-Hans', 'zh-Hant', '', 'en', 'zh-Hans'], [I18n::match(['zh-Hans-CN', 'en-GB'], ['en', 'zh-Hans']), I18n::match(['zh-TW'], ['en', 'zh-Hans', 'zh-Hant']), I18n::match(['fr'], ['en', 'de']), I18n::match(['en-GB'], ['en', 'de']), I18n::match(['zh-CN'], ['en', 'zh-Hans'])], 'the best match: a region finds its script, a stranger none');
 same([Dir::RightToLeft, Dir::RightToLeft, Dir::RightToLeft, Dir::LeftToRight, Dir::LeftToRight], [I18n::direction('ar'), I18n::direction('he-IL'), I18n::direction('ar-XB'), I18n::direction('en'), I18n::direction('!!')], 'the direction of a language, its script\'s');
+same([CldrTables::VERSION, 'Guru', 'Arab', 'Cyrl', 'Latn', 'Grek', 'Hant', 'Hans', 'Latn', Dir::RightToLeft, Dir::LeftToRight], [CldrScripts::VERSION, I18n::likelyScript('pa'), I18n::likelyScript('pa-PK'), I18n::likelyScript('sr'), I18n::likelyScript('sr-ME'), I18n::likelyScript('el-GR'), I18n::likelyScript('zh-HK'), I18n::likelyScript('zh-SG'), I18n::likelyScript('sw'), I18n::direction('ku-IQ'), I18n::direction('sd-IN')],
+    'the script a language is likely written in, CLDR\'s, which a region changes; with it the direction');
 same(['zh', 'he', '', 'en-001', 'en', 'zh-Hant-HK', 'no', 'de', '', '', 'es-419', ''], [I18n::base('zh-Hant-TW'), I18n::base('iw'), I18n::base('!!'), I18n::parent('en-AU'), I18n::parent('en-001'), I18n::parent('zh-Hant-MO'), I18n::parent('nb'), I18n::parent('de-CH-u-ca-buddhist'), I18n::parent('zh-Hant'), I18n::parent('sr-Latn'), I18n::parent('es-MX'), I18n::parent('de')], 'the language of a tag; CLDR\'s parents, nonlikely scripts the root\'s');
 same(['sr-Cyrl', 'sr', 'en-US-u-hc-h23'], [I18n::parent('sr-Cyrl-RS'), I18n::parent('sr-Cyrl'), I18n::normalize('en_us-U-HC-H23')], 'a likely script keeps its parent (Serbian is Cyrillic); extensions kept');
 same([true, true, false], [I18n::isPseudo('en-XA'), I18n::isPseudo('ar-XB-u-nu-latn'), I18n::isPseudo('en-US')], 'the pseudo locales');
@@ -71,15 +73,40 @@ same([], $bad, 'Normalize, Match, Direction, Base, Parent and chain as the refer
 
 // MyPHP's own strings: the languages they are in, formatted messages, what an app adds.
 same(['myphp', 'myphp'], [L10n::CATALOG_NAMESPACE, L10n::catalog()->namespace()], 'the public constant and the library retain the myphp namespace');
-same(['en', 'ja', 'zh-Hans', 'zh-Hant'], L10n::languages(), 'the languages of the catalogs');
-same(['尋找', '3 of 12', '移除php', 'Search', '[Šéåŕçĥ one]'], [L10n::in('zh-TW')->get('find'), L10n::in('en')->get('matches', ['current' => 3, 'total' => 12]), L10n::in('zh-Hans')->get('removeToken', ['token' => 'php']), L10n::in('fr')->get('search'), L10n::in('en-XA')->get('search')], 'a reader of zh-TW gets zh-Hant, of French English, of en-XA English transformed');
+same(['en', 'ar', 'ca', 'cs', 'da', 'de', 'el', 'es', 'fi', 'fr', 'he', 'hi', 'hr', 'hu', 'id', 'it', 'ja', 'ko', 'ms', 'nb', 'nl', 'pl', 'pt-BR', 'pt-PT', 'ro', 'ru', 'sk', 'sv', 'th', 'tr', 'uk', 'vi', 'zh-Hans', 'zh-Hant'], L10n::languages(), 'the languages of the catalogs');
+same(['尋找', '3 of 12', '移除php', 'Search', '[Šéåŕçĥ one]'], [L10n::in('zh-TW')->get('find'), L10n::in('en')->get('matches', ['current' => 3, 'total' => 12]), L10n::in('zh-Hans')->get('removeToken', ['token' => 'php']), L10n::in('bg')->get('search'), L10n::in('en-XA')->get('search')], 'a reader of zh-TW gets zh-Hant, of Bulgarian English, of en-XA English transformed');
+same(['Rechercher', 'Volume: 5', 'Ficheiro', 'Arquivo', 'Avbryt', 'ביטול', 'Cancelar'], [L10n::in('fr-CA')->get('search'), L10n::in('fr')->get('iinaMenuVolume', ['volume' => 5]), L10n::in('pt-AO')->get('menuFile'), L10n::in('pt')->get('menuFile'), L10n::in('no')->get('cancel'), L10n::in('iw')->get('cancel'), L10n::in('es-MX')->get('cancel')],
+    'a language that has the strings of every app but not the player\'s says those in English; Portuguese outside Brazil is Portugal\'s, Norwegian Bokmål, Hebrew by its old code');
+// Every language has the strings English, Chinese and Japanese share with it, each a message that formats with its placeholders and, where it counts, with exactly its language's plural categories.
+$strings = fn(string $tag): array => array_filter(json_decode(file_get_contents(__DIR__ . "/../src/l10n/$tag.json"), true, 16, JSON_THROW_ON_ERROR), fn(string $k) => $k[0] !== '@', ARRAY_FILTER_USE_KEY);
+$english = json_decode(file_get_contents(__DIR__ . '/../src/l10n/en.json'), true, 16, JSON_THROW_ON_ERROR);
+$shared = array_keys($strings('de'));
+$bad = [];
+foreach (L10n::languages() as $tag) {
+    $own = $strings($tag);
+    if (array_diff($shared, array_keys($own)) !== [] || array_diff(array_keys($own), array_keys($english)) !== []) { $bad[] = "$tag: its keys"; continue; }
+    // The romance languages' "many" is for a million written compactly, which no string here counts to.
+    $categories = array_values(array_diff(array_map(fn(Plural $c) => strtolower($c->name), I18n::pluralCategories($tag)), in_array(I18n::base($tag), ['ca', 'es', 'fr', 'it', 'pt'], true) ? ['many'] : []));
+    sort($categories);
+    foreach ($shared as $key) {
+        $args = array_map(fn(array $p) => ($p['type'] ?? '') === 'int' ? 3 : (($p['type'] ?? '') === 'double' ? 0.5 : 'X'), $english["@$key"]['placeholders'] ?? []);
+        $said = Message::parse($own[$key])->format($tag, $args);
+        if (trim($said) === '' || str_contains($said, '{')) { $bad[] = "$tag: $key says \"$said\""; }
+        if (preg_match('/^\{\w+, plural,(.*)\}$/su', $own[$key], $m) === 1) {
+            preg_match_all('/(?:^|\s)(zero|one|two|few|many|other) \{/u', $m[1], $have);
+            sort($have[1]);
+            if ($have[1] !== $categories) { $bad[] = "$tag: $key has the plural categories " . implode(' ', $have[1]); }
+        }
+    }
+}
+same([224, []], [count($shared), $bad], 'the strings every language has, and their messages');
 try { L10n::in('en')->get('noSuchString'); check(false, 'a string MyPHP has not'); } catch (\RuntimeException) { check(true, 'a key MyPHP has no string of throws'); }
 $tmp = sys_get_temp_dir() . '/myphp-l10n-' . getmypid(); @mkdir($tmp);
-file_put_contents("$tmp/en.json", '{"title": "Notes"}'); file_put_contents("$tmp/fr.json", '{"title": "Notes", "myphp.search": "Rechercher"}');
+file_put_contents("$tmp/en.json", '{"title": "Notes"}'); file_put_contents("$tmp/bg.json", '{"title": "Бележки", "myphp.search": "Търсене"}');
 Catalog::resetRegistry();
 I18n::register($app = new Catalog($tmp, 'en'));
-same(['Rechercher', 'Find', ['en', 'fr']], [L10n::in('fr')->get('search'), L10n::in('fr')->get('find'), I18n::languages()], 'an app\'s catalog translates a string; the rest stay English');
-Catalog::resetRegistry(); unlink("$tmp/en.json"); unlink("$tmp/fr.json"); rmdir($tmp);
+same(['Търсене', 'Find', ['en', 'bg']], [L10n::in('bg')->get('search'), L10n::in('bg')->get('find'), I18n::languages()], 'an app\'s catalog translates a string; the rest stay English');
+Catalog::resetRegistry(); unlink("$tmp/en.json"); unlink("$tmp/bg.json"); rmdir($tmp);
 
 // The locale model without an app: English alone, then the languages the app is written in, the one it chose, the listeners.
 same(['en', ['en'], [], '', 0], [App::locale(), App::languages(), App::preferredLanguages(), App::region()->locale, App::region()->hourCycle], 'without an app: English, no preferred languages, the zero region');
