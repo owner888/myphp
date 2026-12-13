@@ -769,7 +769,7 @@ final class Gl
         $g = self::$f;
         ($g->epoxy_glEnable)(self::BLEND);
         match ($blend) {
-            'blend' => ($g->epoxy_glBlendFuncSeparate)(self::SRC_ALPHA, self::ONE_MINUS_SRC_ALPHA, self::SRC_ALPHA, self::ONE_MINUS_SRC_ALPHA),
+            'blend' => ($g->epoxy_glBlendFuncSeparate)(self::SRC_ALPHA, self::ONE_MINUS_SRC_ALPHA, self::ONE, self::ONE_MINUS_SRC_ALPHA), // source over: a fill drawn on an opaque one stays opaque, the page under it hidden
             'canvas' => ($g->epoxy_glBlendFuncSeparate)(self::SRC_ALPHA, self::ONE_MINUS_SRC_ALPHA, self::ONE, self::ONE_MINUS_SRC_ALPHA), // its alpha kept premultiplied, as the image atlas holds it
             'hole' => ($g->epoxy_glBlendFuncSeparate)(self::ZERO, self::ONE_MINUS_SRC_ALPHA, self::ZERO, self::ONE_MINUS_SRC_ALPHA), // what is there goes, by the quad's coverage
         };

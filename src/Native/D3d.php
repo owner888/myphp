@@ -265,7 +265,7 @@ final class D3d
         [$vs, $ps] = [self::compile(D3dShader::BLUR, 'blur', 'vs', 'vs_5_0'), self::compile(D3dShader::BLUR, 'blur', 'ps', 'ps_5_0')];
         self::$blurVS = self::make(fn($out) => ($d->v->CreateVertexShader)($d, $vs, strlen($vs), null, $out), 'CreateVertexShader');
         self::$blurPS = self::make(fn($out) => ($d->v->CreatePixelShader)($d, $ps, strlen($ps), null, $out), 'CreatePixelShader');
-        foreach (['blend' => [self::BLEND_SRC_ALPHA, self::BLEND_SRC_ALPHA], 'canvas' => [self::BLEND_SRC_ALPHA, self::BLEND_ONE], 'hole' => [self::BLEND_ZERO, self::BLEND_ZERO]] as $name => [$src, $srcAlpha]) {
+        foreach (['blend' => [self::BLEND_SRC_ALPHA, self::BLEND_ONE], 'canvas' => [self::BLEND_SRC_ALPHA, self::BLEND_ONE], 'hole' => [self::BLEND_ZERO, self::BLEND_ZERO]] as $name => [$src, $srcAlpha]) {
             $b = $f->new('D3D11_BLEND_DESC');
             $t = $b->RenderTarget[0];
             $t->BlendEnable = 1;

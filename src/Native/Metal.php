@@ -737,8 +737,8 @@ final class Metal
             $this->buildPipeline('quad_vertex', 'quad_fragment', true, $format, self::BLEND_ZERO, self::BLEND_ZERO), $this->buildPipeline('quad_vertex', 'quad_fragment', false, $format)];
     }
 
-    /** A pipeline of the library's $vertex and $fragment functions drawing to $format, blended or not; the canvases' (RGBA, keeping alpha premultiplied, as the image atlas holds it) take their alpha as it is. */
-    private function buildPipeline(string $vertex, string $fragment, bool $blend, int $format, int $alphaFrom = self::BLEND_SRC_ALPHA, int $rgbFrom = self::BLEND_SRC_ALPHA, $lib = null)
+    /** A pipeline of the library's $vertex and $fragment functions drawing to $format, blended or not. Alpha is source over (one, one less the source's): a translucent fill on an opaque one leaves it opaque, so a web view under the window's layer does not show through; the canvases (RGBA, keeping alpha premultiplied, as the image atlas holds it) keep theirs the same way. */
+    private function buildPipeline(string $vertex, string $fragment, bool $blend, int $format, int $alphaFrom = self::BLEND_ONE, int $rgbFrom = self::BLEND_SRC_ALPHA, $lib = null)
     {
         $err = ObjC::$c->new('void*[1]');
         $this->library ??= ObjC::msg('p:ppp', $this->device, 'newLibraryWithSource:options:error:', ObjC::str(self::SHADER), null, $err)
@@ -1469,7 +1469,7 @@ final class Metal
                 ?? throw new RuntimeException('shader MSL: ' . ObjC::phpStr(ObjC::msg('p:', $err[0], 'localizedDescription')));
             $code->pipelines[$key] = $this->premultiplied
                 ? $this->buildPipeline('shader_vertex', 'shader_fragment', true, $this->format, self::BLEND_ONE, self::BLEND_SRC_ALPHA, $lib)
-                : $this->buildPipeline('shader_vertex', 'shader_fragment', true, $this->format, self::BLEND_SRC_ALPHA, self::BLEND_SRC_ALPHA, $lib);
+                : $this->buildPipeline('shader_vertex', 'shader_fragment', true, $this->format, self::BLEND_ONE, self::BLEND_SRC_ALPHA, $lib);
         }
         return $code->pipelines[$key];
     }
