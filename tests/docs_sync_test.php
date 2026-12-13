@@ -3,14 +3,18 @@
 // 1. No public-facing docs in `docs/` or `README.md` regress to "PHP 8.3" requirements.
 // 2. When the sibling `agc-server` (formerly `smart-book`) checkout exists,
 //    every public markdown guide matches its app/Views/myphp/docs/ byte-for-byte,
-//    and its zh-cn/ has all core Chinese translations. The historical architecture
-//    notebook is repository-only; the public native-architecture guide replaces it online.
+//    and its zh-cn/ has all core Chinese translations. The internal records (the
+//    architecture notebook, the development log, the browser roadmap, the manual
+//    checks) are repository-only: not on the website, and no public guide links them.
+//    The public native-architecture guide replaces the notebook online.
 declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
 $root = dirname(__DIR__);
 $docsDir = "$root/docs";
+// The repository's own engineering records, not guides for people who use MyPHP (AGENTS.md Rule 17).
+$internal = ['architecture.md', 'development-log.md', 'browser-roadmap.md', 'manual-checks.md'];
 
 // 1. Check that no public user-facing doc regresses to "Install PHP 8.3" or "PHP ≥ 8.3"
 $readme = (string)file_get_contents("$root/README.md");
@@ -44,8 +48,8 @@ if (is_dir($sbDocs)) {
             continue;
         }
         $rel = substr($file->getPathname(), strlen($docsDir) + 1);
-        if ($rel === 'architecture.md') {
-            continue; // Detailed engineering history is not a public website guide.
+        if (in_array($rel, $internal, true)) {
+            continue;
         }
         $published = $rel === 'native-architecture.md' ? 'architecture.md' : $rel;
         $target = "$sbDocs/$published";
@@ -63,7 +67,7 @@ if (is_dir($sbDocs)) {
             continue;
         }
         $rel = substr($file->getPathname(), strlen($docsDir) + 1);
-        if (in_array($rel, ['manual-checks.md', 'upstream-deviations.md', 'architecture.md'], true)) {
+        if (in_array($rel, $internal, true)) {
             continue;
         }
         $published = $rel === 'native-architecture.md' ? 'architecture.md' : $rel;
@@ -72,4 +76,18 @@ if (is_dir($sbDocs)) {
         }
     }
     same([], $missingZh, 'Every user-facing doc in docs/ has a matching Chinese translation in AGC Server app/Views/myphp/docs/zh-cn/');
+
+    // The internal records are not on the website, in either language, and no page there links to one.
+    $records = array_values(array_filter($internal, static fn(string $r): bool => $r !== 'architecture.md')); // the website's architecture.md is the public guide
+    $published = array_values(array_filter($records, static fn(string $r): bool => is_file("$sbDocs/$r") || is_file("$sbDocs/zh-cn/$r")));
+    same([], $published, 'No internal record is published in AGC Server app/Views/myphp/docs/');
+    $linking = [];
+    foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($sbDocs, \FilesystemIterator::SKIP_DOTS)) as $page) {
+        if ($page->getExtension() !== 'md') { continue; }
+        $text = (string)file_get_contents($page->getPathname());
+        foreach ($records as $r) {
+            if (preg_match('~\]\((?:\.\./)*' . preg_quote($r, '~') . '[)#]~', $text)) { $linking[] = substr($page->getPathname(), strlen($sbDocs) + 1) . " → $r"; }
+        }
+    }
+    same([], $linking, 'No website page links to an internal record');
 }

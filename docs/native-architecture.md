@@ -70,7 +70,7 @@ See [data](data.md), [audio](audio.md), [video](ui/video.md) and [WebSocket](plu
 
 A native MyPHP interface does not require HTML, CSS, JavaScript, Electron or Chromium. If an app needs web content, it can embed the operating system's WebView within the native hierarchy. The system WebView remains the default; a separately enabled Chromium engine is an experimental restricted macOS arm64 preview, not a required dependency or a production browser runtime.
 
-See [WebView](ui/web-view.md) and [browser roadmap](browser-roadmap.md).
+See [WebView](ui/web-view.md).
 
 ## Packaging and distribution
 
@@ -93,7 +93,7 @@ See [Android](android.md), [iOS](ios.md) and [mobile UI](mobile.md) for the curr
 
 The bundled `myphp-app` skill includes generated API references matched to the framework version. The generator reflects real SDK declarations, and CI checks the generated signatures and runnable usage examples. Use the bundled references rather than assuming that every SwiftUI API has a PHP equivalent. Headless tests verify behavior and layout; real devices and native windows are needed to validate platform rendering and integration.
 
-See [agent development](agents.md), [project workflow](project-workflow.md) and the [development log](development-log.md).
+See [agent development](agents.md) and [project workflow](project-workflow.md).
 
 ## Further reading
 
