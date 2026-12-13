@@ -117,6 +117,7 @@ namespace {
                     'yMMMM' => $cjk ? 'y年M月' : ($ko ? 'y년 M월' : 'MMMM y'),
                     'yMMMMd' => $cjk ? 'y年M月d日' : ($ko ? 'y년 M월 d일' : 'MMMM d, y'),
                     'yMd' => $cjk ? 'y/M/d' : ($ko ? 'y. M. d.' : 'M/d/y'),
+                    'MMMMEEEEd' => $cjk ? 'M月d日EEEE' : ($ko ? 'M월 d일 EEEE' : 'EEEE, MMMM d'),
                     'j' => in_array($this->lang, ['en'], true) && !str_contains($this->locale, 'GB') ? 'h a' : 'HH',
                     'jmm', 'hmm', 'Hmm' => str_contains($skeleton, 'h') ? ($cjk ? 'a h:mm' : 'h:mm a') : 'HH:mm',
                     default => $cjk ? 'y/M/d' : 'yyyy-MM-dd',
