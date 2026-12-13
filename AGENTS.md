@@ -47,7 +47,7 @@ src/               App (whenReady/run/quit/theme/menu/path/later/after/undoManag
                    Menu, MenuItem, Dialog + *Options, Tray (+ TrayOptions: SF symbols, dual-line title), GlobalShortcut, Notification (+ Options), Process (a child polled on the run loop), Http (+ HttpResponse: requests, CurlLoop), Ipc (bound services,
                    window controls), Channel (+ ChannelClosed: streaming to pages), TypeScript (client), Protocol (+ Request/Response), autoload.php,
                    Locales (the language the app shows, the regional formats: App::locale/setLocale/setLanguages/
-                   region/on*Changed), Region, I18n (tags, parents, plurals, dates, numbers, names; ext-intl + CldrTables; without ext-intl, dates by Native/DateTable + CldrDates; a language's likely script by Native/CldrScripts; numbers by Native/NumberTable + CldrNumbers; locales' own names by Native/CldrNames),
+                   region/on*Changed), Region, I18n (tags, parents, plurals, dates, numbers, names; ext-intl + CldrTables; without ext-intl, dates by Native/DateTable + CldrDates; a language's likely script by Native/CldrScripts; numbers by Native/NumberTable + CldrNumbers; locales' own names, languages named in others and codes of three letters by Native/CldrNames; grapheme_strlen by PCRE's \X),
                    Message, Catalog, L10n (MyPHP's own strings, src/l10n: a library catalog "myphp", 34 languages, 30 of them machine-translated and unreviewed), Native/I18nGen (accessors);
                    the core calls the system only through App::backend() (Platform\Backend, by PHP_OS_FAMILY)
 src/Platform/      the shared platform interfaces (Backend, Window, Page, WebView, Dialogs, Fonts, Tray, ...);

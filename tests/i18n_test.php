@@ -23,6 +23,9 @@ same(['English', 'British English', 'Deutsch', 'español latinoamericano', '繁�
 check(in_array('ar-AE', I18n::formatLocales(), true) && !in_array('root', I18n::formatLocales(), true), 'the locales of formats');
 same(['中文（台灣）', 'Schweizer Hochdeutsch', 'srpski (Crna Gora)', 'العربية (مصر)', CldrTables::VERSION], [I18n::autonym('zh-TW'), I18n::autonym('de-CH'), I18n::autonym('sr-ME'), I18n::autonym('ar-EG-u-nu-latn'), CldrNames::VERSION],
     'a locale\'s own name from CLDR, with ICU and without: a region\'s script put in for its words ("zh-TW" in Traditional Chinese), a name of its own, a language and its region');
+same(['English', '日本語', '英文', 'allemand', 'Norwegian Bokmål', 'フィリピノ語', 'en', 'de-DE', 'ja'], [\Locale::getDisplayLanguage('eng', 'en'), \Locale::getDisplayLanguage('jpn', 'ja'), \Locale::getDisplayLanguage('en', 'zh-TW'), \Locale::getDisplayLanguage('de', 'fr'), \Locale::getDisplayLanguage('nb', 'en'), \Locale::getDisplayLanguage('fil', 'ja'), \Locale::canonicalize('eng'), I18n::normalize('deu-DE'), \MyPHP\Media\Track::primaryLanguage('jpn')],
+    'a language named in another, from CLDR without ICU (Native\\CldrNames); a code of three letters in its two, as ICU writes it');
+same([5, 0, 1, null], [grapheme_strlen("e\u{301}👨‍👩‍👧🇨🇳F1"), grapheme_strlen(''), grapheme_strlen('ก่'), grapheme_strlen("\xff")], 'characters as a reader sees them, with intl and without');
 same(['be-tarask', 'ca-ES-valencia', 'de-DE-1996', 'be', 'de-DE', 'ca-ES'], [I18n::normalize('be-tarask'), I18n::normalize('ca_ES_VALENCIA'), I18n::normalize('de-DE-1996'), I18n::parent('be-tarask'), I18n::parent('de-DE-1996'), I18n::parent('ca-ES-valencia')],
     'a variant in BCP 47\'s form, lower case and after the region, with ICU and without; its parent the tag without it');
 

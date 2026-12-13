@@ -26,7 +26,7 @@ namespace {
                 if ($p === null) {
                     return null;
                 }
-                $res = $p['language'];
+                $res = \MyPHP\Native\CldrNames::OVERLONG[$p['language']] ?? $p['language']; // "eng" is "en", as ICU writes it
                 if (isset($p['script'])) {
                     $res .= '_' . $p['script'];
                 }
@@ -87,9 +87,27 @@ namespace {
                 return self::parseLocale($locale)['region'] ?? null;
             }
 
+            /**
+             * The name of $locale's language in $in's (English when null, as a PHP of no locale has): CLDR's, for the languages it
+             * covers at its modern level in those MyPHP is written in (MyPHP\Native\CldrNames); in English for another language
+             * shown, as dates are (DateTable); the code for a language with no name, as ICU's.
+             */
             public static function getDisplayLanguage(string $locale, ?string $in = null): ?string
             {
-                return self::getPrimaryLanguage($locale);
+                $code = (string)self::getPrimaryLanguage((string)self::canonicalize($locale));
+                $at = array_search($code, \MyPHP\Native\CldrNames::LANGUAGES, true);
+                if ($at === false) { return $code; }
+                // The words of a region's script where the tag names none ("zh-TW" writes Traditional Chinese).
+                $in = \MyPHP\I18n::normalize($in ?? 'en');
+                $script = \MyPHP\I18n::likelyScript($in);
+                if (self::getScript($in) === null && $script !== \MyPHP\I18n::likelyScript((string)self::getPrimaryLanguage($in))) { $in = preg_replace('/^[a-z]{2,3}/', '$0-' . $script, $in); }
+                foreach ([...\MyPHP\I18n::chain($in), 'en'] as $t) {
+                    if (isset(\MyPHP\Native\CldrNames::LANGUAGE_NAMES[$t])) {
+                        $name = explode('|', \MyPHP\Native\CldrNames::LANGUAGE_NAMES[$t])[$at];
+                        return $name !== '' ? $name : $code;
+                    }
+                }
+                return $code;
             }
 
             public static function getDisplayName(string $locale, ?string $in = null): ?string
@@ -341,6 +359,16 @@ namespace {
             {
                 return 'Latn';
             }
+        }
+    }
+
+    // The characters as a reader sees them, Unicode's extended grapheme clusters, which PCRE's \X finds as ICU does ("e" with an
+    // accent, a family emoji, a flag are one each); null for text that is no UTF-8, as intl's is.
+    if (!function_exists('grapheme_strlen')) {
+        function grapheme_strlen(string $string): ?int
+        {
+            $n = preg_match_all('/\X/u', $string);
+            return $n === false ? null : $n;
         }
     }
 }

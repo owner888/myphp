@@ -5,6 +5,9 @@
 // list ("British English", "español latinoamericano", "繁體中文"), else its language's name with its script, region and
 // variants after it, in the locale's own pattern ("português (Brasil)", "中文（台灣）"). The locales are CLDR's, its default
 // contents ("en-US", "pt-BR") and those without the script a region implies ("zh-TW" for "zh-Hant-TW").
+// With them: the names of the languages CLDR covers at its modern level in the languages MyPHP is written in (the locales of
+// Native\CldrDates), which Locale::getDisplayLanguage's stand-in reads; and the codes of three letters CLDR writes in two
+// ("eng" is "en"), which ICU's Locale::canonicalize and its stand-in replace.
 //
 //   mkdir cldr && cd cldr
 //   for p in cldr-core cldr-localenames-full; do npm pack $p@48.2.0 && mkdir $p && tar -xzf $p-48.2.0.tgz -C $p --strip-components=1; done
@@ -14,6 +17,7 @@ declare(strict_types=1);
 require __DIR__ . '/../src/autoload.php';
 
 use MyPHP\I18n;
+use MyPHP\Native\CldrDates;
 
 /** Stops the generator with a message and a status that says it failed. */
 function fail(string $message): never
@@ -83,6 +87,30 @@ foreach ($tags as $t) {
     if ($name !== null) { $out[$t] = $name; }
 }
 
+// The names of languages in the languages MyPHP is written in: one row per locale, the names in the order of $named joined by
+// "|", '' for a language the locale has no name of; a locale whose row is its parent's is left out.
+$named = [];
+foreach ($read('cldr-core/coverageLevels.json')['coverageLevels'] as $t => $level) { if ($level === 'modern') { $named[] = explode('-', $t)[0]; } }
+foreach (array_keys(CldrDates::LOCALES) as $t) { $named[] = explode('-', $t)[0]; }
+$named[] = 'nb'; // Norwegian Bokmål, which MyPHP's strings are in, as "no" is in CLDR's locales
+$named = array_values(array_unique($named));
+sort($named);
+$rows = [];
+foreach (array_keys(CldrDates::LOCALES) as $t) {
+    [$languages] = $of(array_values(array_filter(I18n::chain($t), fn(string $x) => isset($files[$x]))));
+    $row = implode('|', array_map(fn(string $l) => $languages[$l] ?? '', $named));
+    if (str_contains(implode('', array_map(fn(string $l) => $languages[$l] ?? '', $named)), '|')) { fail("a name of $t has a |"); }
+    $parent = I18n::chain($t)[1] ?? null;
+    if ($parent !== null && ($rows[$parent] ?? null) === $row) { continue; }
+    $rows[$t] = $row;
+}
+$overlong = [];
+foreach ($read('cldr-core/supplemental/aliases.json')['supplemental']['metadata']['alias']['languageAlias'] as $code => $alias) {
+    // A language of its own only: ICU does not make "prs" Dari as "fa-AF", nor "hbs" "sr-Latn".
+    if ($alias['_reason'] === 'overlong' && preg_match('/^[a-z]{2}$/', $alias['_replacement']) === 1) { $overlong[$code] = $alias['_replacement']; }
+}
+ksort($overlong);
+
 /** A string as PHP: in double quotes with \u{...} for a character that is not seen (a space other than the plain one, a mark of direction). */
 function str(string $s): string
 {
@@ -90,7 +118,10 @@ function str(string $s): string
     return '"' . preg_replace_callback('/[^\P{Z}\x20]|\p{Cf}|\p{Cc}|["\\\\$]/u', fn(array $m) => strlen($m[0]) === 1 ? '\\' . $m[0] : sprintf('\u{%04X}', mb_ord($m[0])), $s) . '"';
 }
 
-$rows = implode("\n", array_map(fn(string $t) => '        ' . var_export($t, true) . ' => ' . str($out[$t]) . ',', array_keys($out)));
+$autonymRows = implode("\n", array_map(fn(string $t) => '        ' . var_export($t, true) . ' => ' . str($out[$t]) . ',', array_keys($out)));
+$namedPhp = implode("\n", array_map(fn(array $c) => '        ' . implode(', ', array_map(fn(string $l) => var_export($l, true), $c)) . ',', array_chunk($named, 20)));
+$namesRows = implode("\n", array_map(fn(string $t) => '        ' . var_export($t, true) . ' => ' . str($rows[$t]) . ',', array_keys($rows)));
+$overlongRows = implode("\n", array_map(fn(array $c) => '        ' . implode(', ', array_map(fn(string $k) => var_export($k, true) . ' => ' . var_export($c[$k], true), array_keys($c))) . ',', array_chunk($overlong, 12, true)));
 echo <<<PHP
 <?php
 // Code generated from the Unicode CLDR $version (cldr-core, cldr-localenames-full) by bin/cldr-names; do not edit by hand.
@@ -100,7 +131,10 @@ namespace MyPHP\Native;
 
 /**
  * The name each locale of CLDR $version goes by in itself, as ICU puts it together (I18n::autonym): CLDR's locales, their
- * default contents and the same without the script their region implies.
+ * default contents and the same without the script their region implies. The names of the languages of LANGUAGES in the
+ * languages MyPHP is written in (LANGUAGE_NAMES: per locale, in LANGUAGES' order, joined by "|", '' for none; a locale
+ * inherits its parent's row), for Locale::getDisplayLanguage's stand-in. The codes of three letters CLDR writes in two
+ * (OVERLONG: "eng" is "en"), for Locale::canonicalize's.
  *
  * @internal
  */
@@ -109,7 +143,19 @@ final class CldrNames
     public const VERSION = '$version';
 
     public const AUTONYMS = [
-$rows
+$autonymRows
+    ];
+
+    public const LANGUAGES = [
+$namedPhp
+    ];
+
+    public const LANGUAGE_NAMES = [
+$namesRows
+    ];
+
+    public const OVERLONG = [
+$overlongRows
     ];
 }
 
