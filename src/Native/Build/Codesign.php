@@ -16,6 +16,24 @@ use RuntimeException;
  */
 final class Codesign
 {
+    /**
+     * What the name of a certificate starts with: one that signs an app run on its developer's Mac ("Mac Developer",
+     * those made before Xcode 11), and one that signs an app shipped outside the Mac App Store.
+     */
+    public const DEVELOPMENT = ['Apple Development', 'Mac Developer'], DISTRIBUTION = ['Developer ID Application'];
+
+    /**
+     * The names of the identities of $kinds among $found, what `security find-identity -v -p codesigning` prints: the
+     * valid ones of the keychains, each name once, in their order.
+     *
+     * @param list<string> $kinds @return list<string>
+     */
+    public static function identities(string $found, array $kinds): array
+    {
+        preg_match_all('/^\s*\d+\)\s+[0-9A-F]{40}\s+"([^"]+)"/m', $found, $m);
+        return array_values(array_unique(array_filter($m[1], fn(string $name): bool => in_array(strstr($name, ':', true), $kinds, true))));
+    }
+
     private static function needsNotarizationFlags(string $identity): bool
     {
         return str_contains($identity, 'Developer ID');

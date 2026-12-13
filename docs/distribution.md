@@ -196,9 +196,8 @@ $proc = proc_open([$server], [], $pipes);
 them and notarization passes: every Mach-O executable and library among
 the resources, and every app, framework or plug-in bundle holding some, is
 signed from the inside out with `signingIdentity`, with the hardened
-runtime and a timestamp for a Developer ID. Signed ad hoc, the default,
-only code without a signature is signed: Apple silicon runs no unsigned
-code.
+runtime and a timestamp for a Developer ID. Signed ad hoc, only code
+without a signature is signed: Apple silicon runs no unsigned code.
 
 Under the hardened runtime, some programs need entitlements, such as
 `com.apple.security.cs.allow-jit` for a JavaScript runtime that compiles
@@ -234,10 +233,16 @@ whose window invites users to drag the app to Applications.
 
 ### Signing and notarization
 
-Apps signed ad hoc, the default, run on the Mac that built them, but
-Gatekeeper blocks them on others. To ship an app, sign it with a Developer
-ID of the [Apple Developer Program](https://developer.apple.com/programs/)
-and have Apple notarize it:
+Apps signed ad hoc run on the Mac that built them, but Gatekeeper blocks
+them on others. To ship an app, sign it with a Developer ID of the [Apple
+Developer Program](https://developer.apple.com/programs/) and have Apple
+notarize it. `myphp build` finds the Developer ID in the keychain, as
+Flutter's `run` finds an iPhone's certificate, so most apps name none. With
+several, it asks once on a terminal and keeps the choice in
+`~/.myphp/signing.json`, outside the project, since an identity names its
+team; delete the file to choose again. Where there is no terminal it takes
+the first. `macos.signingIdentity`, or `-sign`, names one instead, and
+`-sign -` signs ad hoc, as an app is when the keychain has no Developer ID:
 
 ```json
 {
@@ -259,14 +264,22 @@ disk image to the notary service, and staples the ticket to the disk image
 and to the app, which updates ship. `security find-identity -v -p
 codesigning` lists your identities.
 
-The main executable of a built app has a UUID of the app's own (its
-`LC_UUID`), worked out from the app's identifier: every app is made of the
-same prebuilt runtime, whose UUID they would all share, and macOS tells
-programs apart by it. Local network privacy, for one, knows an app by its
-code signature and that UUID
-([TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)).
-An ad hoc signature changes with every build, so sign with an Apple-issued
-identity for the system to know the app from one build to the next.
+The main executable of a built app has a UUID of its own (its `LC_UUID`),
+worked out from the app's identifier and everything built into it, as the
+linker works one out from the built code: every app is made of the same
+prebuilt runtime, whose UUID they would all share, and macOS tells
+programs apart by it, each build an image of its own. Local network
+privacy, for one, knows an app by its code signature and that UUID
+([TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy),
+[TN3178](https://developer.apple.com/documentation/technotes/tn3178-checking-for-and-resolving-build-uuid-problems)).
+An ad hoc signature changes with every build, so the system knows an app
+from one build to the next only when an Apple-issued identity signs it:
+`myphp run -d macos` and `myphp dev` sign the app they run with the
+keychain's Apple Development certificate, found as `build` finds its
+Developer ID, and ad hoc only when there is none (Xcode → Settings →
+Accounts → Manage Certificates makes one). The first run under a
+certificate asks for the app's permissions once more, and the keychain may
+ask for leave to sign with it.
 
 ### Info.plist and entitlements
 
@@ -328,7 +341,8 @@ project or absolute. `build` and `dev` copy it to the bundle's
 
 The profile must match the signing certificate, bundle identifier and
 entitlements. A profile cannot be used with ad-hoc signing (`-sign -`).
-`dev` signs ad hoc unless it is given `-sign`, and its app's identifier is
+`dev` signs with the keychain's Apple Development certificate, or the
+identity `-sign` names, and its app's identifier is
 `<identifier>.dev`, which the app's profile does not authorize: leave the
 profile and the restricted entitlements out of development builds with a
 configuration,

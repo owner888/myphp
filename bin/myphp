@@ -293,7 +293,7 @@ function readConfig(string $dir): array
  * out (default dist), resources, urlSchemes, fileAssociations, i18n,
  * updates, devUrl, devCommand, buildCommand, frontendDist, bindings,
  * framework, and macos: icon (an Assets.car, an Icon Composer .icon or an .icns),
- * minimumSystemVersion (12.0), signingIdentity ("-", ad hoc),
+ * minimumSystemVersion (12.0), signingIdentity (the keychain's, macIdentity),
  * entitlements, provisioningProfile (embedded before signing),
  * helperEntitlements, infoPlist, dmgTitle (the name) and notarize
  * ({"keychainProfile": …, "keychain": …}); ios: teamId, signingIdentity and
@@ -355,7 +355,7 @@ function project(array $args): array
     is_array($m) && ($m === [] || !array_is_list($m)) || $bad('macos is an object');
     $m['minimumSystemVersion'] = orElse((string)($m['minimumSystemVersion'] ?? ''), $c['chromium'] ? '13.0' : '12.0');
     !$c['chromium'] || version_compare($m['minimumSystemVersion'], '13.0', '>=') || $bad('Chromium preview requires macOS 13.0 or later');
-    $m['signingIdentity'] = orElse((string)($m['signingIdentity'] ?? ''), '-');
+    $m['signingIdentity'] = (string)($m['signingIdentity'] ?? ''); // '': the keychain's (macIdentity)
     $m['dmgTitle'] = orElse((string)($m['dmgTitle'] ?? ''), $c['name']);
     $m['provisioningProfile'] ??= '';
     is_string($m['provisioningProfile']) || $bad('macos.provisioningProfile is the path of a provisioning profile');
@@ -582,7 +582,7 @@ made absolute, as the app runs in its project's folder.
 
 Flags:
   -lang tag           run the app in this language, without keeping it
-  -sign identity      signing identity for the development app (default "-")
+  -sign identity      signing identity for the development app (default: the keychain's Apple Development; "-" for ad hoc)
   -skip-dev-command   do not run devCommand
 TXT;
 
@@ -919,10 +919,11 @@ function dev(array $args): void
 {
     help($args, DEV_USAGE);
     $lang = option($args, 'lang', '');
-    $sign = option($args, 'sign', '-');
+    $sign = option($args, 'sign', '');
     $skipDevCommand = flag($args, 'skip-dev-command');
     ['dir' => $dir, 'config' => $c] = project($args);
     if ($c['chromium']) { fail('Chromium preview needs a static app bundle: use myphp run -d macos (hot reload is not ready)'); }
+    if ($sign === '') { $sign = macIdentity(Codesign::DEVELOPMENT, 'development'); }
     hintGlobalSkills();
     $env = ['MYPHP_ENV' => 'development', 'MYPHP_HOME' => frameworkOf($c)];
     if ($lang !== '') { // the app reads it as it starts, over the language it keeps
@@ -1079,7 +1080,7 @@ the contents of the resources directory and the resources listed in
 myphp.json in Contents/Resources (resources/darwin, and resources/darwin-arm64
 or resources/darwin-amd64, only ship with the apps for that platform;
 darwin/universal combines darwin-arm64 and darwin-amd64), signed with
-macos.signingIdentity (ad hoc by default), and "<name> <version> <arch>.dmg",
+macos.signingIdentity (else the keychain's Developer ID), and "<name> <version> <arch>.dmg",
 without the arch for darwin/universal, whose window invites dragging the app
 to Applications. The programs among the resources are signed with the app.
 
@@ -1111,8 +1112,12 @@ SHA256SUMS. windows.certificate (a .pfx, its password in
 MYPHP_WINDOWS_CERTIFICATE_PASSWORD) or windows.signCommand signs the
 launcher, the installer and its uninstaller.
 
-Set macos.signingIdentity in myphp.json (or -sign) to a Developer ID to ship
-outside the Mac App Store, and macos.notarize to notarize the disk image.
+To ship outside the Mac App Store the app is signed with a Developer ID: the
+keychain's, found as Flutter's run finds an iPhone's certificate; of several,
+the one chosen once on a terminal and kept in ~/.myphp/signing.json (delete
+it to choose again). macos.signingIdentity in myphp.json, or -sign, names one
+instead; -sign - signs ad hoc, as the app is when the keychain has none.
+macos.notarize notarizes the disk image.
 
 With updates in myphp.json and the key of myphp keygen in
 MYPHP_UPDATER_PRIVATE_KEY, each platform also gets a signed update archive,
@@ -1132,7 +1137,7 @@ Flags:
   -skip-dmg             do not create a disk image
   -skip-notarize        do not notarize even when macos.notarize is set
   -skip-installer       do not create the Windows installer (<slug>-setup-<version>-<arch>.exe), nor download NSIS for it
-  -sign identity        signing identity (default: macos.signingIdentity, or "-" for ad hoc)
+  -sign identity        signing identity (default: macos.signingIdentity, else the keychain's Developer ID; "-" for ad hoc)
   -o dir                output directory (default: out from myphp.json, or dist)
   -upload               upload the disk images and updates to the GitHub release of this version (updates.github), as a draft, or to the bucket of updates.s3
 TXT;
@@ -1192,6 +1197,9 @@ function build(array $args): void
         }
     }
     $opts['sign'] = $sign !== '' ? $sign : $c['macos']['signingIdentity'];
+    if ($opts['sign'] === '') {
+        $opts['sign'] = in_array('darwin', array_column($targets, 0), true) ? macIdentity(Codesign::DISTRIBUTION, 'distribution') : '-';
+    }
     if ($c['chromium']) {
         foreach ($targets as [$os, $arch, $with]) {
             $os === 'darwin' && $arch === 'arm64' && $with === 'micro' && hostOs() === 'darwin' && hostArch() === 'arm64'
@@ -2749,6 +2757,58 @@ function iosSigning(string $dir, array $c, string $bundleId, ?string $udid, stri
     }
 }
 
+/** Where the choice among several signing identities is kept: outside any project, as an identity names its team. */
+const SIGNING_CHOICES = '/.myphp/signing.json';
+
+/**
+ * The identity that signs a macOS app which neither -sign nor macos.signingIdentity names one for, as Flutter's run
+ * finds an iPhone's certificate: the keychain's only one of $kinds; of several, the one chosen before for this $use
+ * ("development" or "distribution"), else asked for on a terminal and kept, or the first where there is no terminal.
+ * "-", ad hoc, when the keychain has none.
+ * An app run on its developer's Mac takes Codesign::DEVELOPMENT: macOS keeps an app's permissions by its signature,
+ * which ad hoc signing changes with every build. One built to ship takes Codesign::DISTRIBUTION.
+ *
+ * @param list<string> $kinds
+ */
+function macIdentity(array $kinds, string $use): string
+{
+    if (hostOs() !== 'darwin') {
+        return '-';
+    }
+    [, $found] = Cmd::output(['security', 'find-identity', '-v', '-p', 'codesigning']);
+    $names = Codesign::identities($found, $kinds);
+    if ($names === []) {
+        logf('No ' . implode(' or ', $kinds) . ' certificate in the keychain: signing ad hoc'
+            . ($use === 'development' ? ', which macOS takes for another app after each build, its permissions asked for again (Xcode → Settings → Accounts → Manage Certificates makes one)' : ''));
+        return '-';
+    }
+    $name = $names[0];
+    if (count($names) > 1) {
+        $file = getenv('HOME') . SIGNING_CHOICES;
+        $kept = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+        $kept = is_array($kept) ? $kept : [];
+        $name = (string)($kept[$use] ?? '');
+        if (!in_array($name, $names, true) && !stream_isatty(STDIN)) {
+            $name = $names[0]; // nobody to ask: the first, as Flutter's run takes it
+        } elseif (!in_array($name, $names, true)) {
+            echo "myphp: several certificates can sign the app; the choice is kept in ~" . SIGNING_CHOICES . " (delete it to choose again):\n";
+            foreach ($names as $i => $n) {
+                echo '  ' . ($i + 1) . ") $n\n";
+            }
+            do {
+                echo 'Sign with (1-' . count($names) . '): ';
+                ($line = fgets(STDIN)) !== false || fail('no certificate chosen: pass -sign');
+                $pick = (int)trim($line);
+            } while ($pick < 1 || $pick > count($names));
+            $name = $kept[$use] = $names[$pick - 1];
+            is_dir(dirname($file)) || mkdir(dirname($file), 0755, true);
+            file_put_contents($file, json_encode($kept, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n") !== false || fail("cannot write $file");
+        }
+    }
+    logf("Signing with $name");
+    return $name;
+}
+
 const PROFILE_AD_HOC = 'macos.provisioningProfile needs a signing identity, not ad-hoc signing: set macos.signingIdentity or pass -sign';
 
 /**
@@ -4145,9 +4205,10 @@ function runChromiumBundle(string $bundle, string $binary, string $dir, array $a
 
 function runCommand(array $args): void
 {
-    help($args, "run [flags] [dir] [args...]\n\nBuilds and runs the application on an Android device, iOS simulator, or desktop, and prints its log:\nthe app's own lines, PHP's warnings and errors, and the system's warnings and errors about it.\nOn the desktop, what follows dir goes to the app, its \$argv, a path made absolute: myphp run -d macos examples/photos ~/Pictures.\n\nOn a phone, as Flutter's run: a saved PHP file, or r, hot reloads the app: it loads its views of files\n(Content::file) again, its state kept; R hot restarts it, its state lost; c clears the console, q quits.\nNeither builds it again; a change to the native code (the launcher, the Java, the runtime) needs myphp run again.\n\nFlags:\n  -d, --device id|platform   target device ID, name or platform keyword (android, ios, macos, linux, windows)\n  -v, --verbose              the build's output and every line of the log");
+    help($args, "run [flags] [dir] [args...]\n\nBuilds and runs the application on an Android device, iOS simulator, or desktop, and prints its log:\nthe app's own lines, PHP's warnings and errors, and the system's warnings and errors about it.\nOn the desktop, what follows dir goes to the app, its \$argv, a path made absolute: myphp run -d macos examples/photos ~/Pictures.\n\nOn a phone, as Flutter's run: a saved PHP file, or r, hot reloads the app: it loads its views of files\n(Content::file) again, its state kept; R hot restarts it, its state lost; c clears the console, q quits.\nNeither builds it again; a change to the native code (the launcher, the Java, the runtime) needs myphp run again.\n\nFlags:\n  -d, --device id|platform   target device ID, name or platform keyword (android, ios, macos, linux, windows)\n  -v, --verbose              the build's output and every line of the log\n  -sign identity             signing identity of a Chromium app run on this Mac (default: the keychain's Apple Development; \"-\" for ad hoc)");
     $deviceId = option($args, 'd') ?: (option($args, 'device') ?: (option($args, '-device') ?: ''));
     $all = flag($args, 'v') || flag($args, 'verbose');
+    $sign = option($args, 'sign', '');
     $step = fn(array $cmd, ?string $cwd = null): int => $all ? sh($cmd, $cwd) : quiet($cmd, $cwd); // the build's output only when it fails
     $say = function (string $msg) use ($all): void { if ($all) { logf($msg); } };
 
@@ -4155,7 +4216,7 @@ function runCommand(array $args): void
     if ($c['chromium']) {
         hostOs() === 'darwin' && hostArch() === 'arm64' && in_array($deviceId, ['', 'macos'], true)
             || fail('Chromium preview runs only on the local arm64 Mac (-d macos)');
-        build(['-platform', 'darwin/arm64', '-launcher', 'micro', '-skip-dmg', '-sign', '-', '-debug', $dir]);
+        build(['-platform', 'darwin/arm64', '-launcher', 'micro', '-skip-dmg', '-sign', $sign !== '' ? $sign : macIdentity(Codesign::DEVELOPMENT, 'development'), '-debug', $dir]);
         $name = orElse(Dmg::fsName($c['name']), 'app');
         $bundle = path($dir, $c['out']) . "/darwin-arm64/$name.app";
         logf('Running static Chromium preview via macOS LaunchServices (hot reload is not ready)');

@@ -242,9 +242,11 @@ final class MachO
      * micro.sfx's (its LC_UUID), which every app made of that micro.sfx
      * would share: macOS tells programs apart by it, local network privacy
      * among others (TN3179: one shared with other programs "may behave
-     * weirdly"). The first 16 bytes of the SHA-256 of $identifier and the
-     * UUID replaced, as a version 8 UUID (RFC 9562): the same at every build
-     * of the app from the same micro.sfx. Returns it as text.
+     * weirdly"), and expects of it what the linker's is, a hash of the built
+     * code: each distinct image its own (TN3178). The first 16 bytes of the
+     * SHA-256 of $identifier and of the file as it is, the app's files in
+     * it, as a version 8 UUID (RFC 9562): the same for the same build of an
+     * app, another once anything in it changes. Returns it as text.
      */
     public static function setAppUuid(string $path, string $identifier): string
     {
@@ -260,7 +262,7 @@ final class MachO
                 ['cmd' => $cmd, 'size' => $size] = unpack('Vcmd/Vsize', $cmds, $at);
                 if ($size < 8) { break; }
                 if ($cmd === 0x1b && $size >= 24 && $at + 24 <= strlen($cmds)) { // LC_UUID
-                    $b = substr(hash('sha256', "myphp app $identifier " . bin2hex(substr($cmds, $at + 8, 16)), true), 0, 16);
+                    $b = substr(hash('sha256', "myphp app $identifier " . hash_file('sha256', $path), true), 0, 16);
                     $b[6] = chr(ord($b[6]) & 0x0f | 0x80);
                     $b[8] = chr(ord($b[8]) & 0x3f | 0x80);
                     fseek($f, 32 + $at + 8);

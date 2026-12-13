@@ -35,7 +35,7 @@ Every field is optional:
 | `icon` | `"resources/icon.png"` | Square PNG icon (`1024×1024` recommended), converted automatically for all 5 platforms |
 | `exclude` | `[]` | Extra directories or glob patterns excluded from app bundles (`tests/`, `*.local.php` are excluded automatically) |
 | `resources` | `[]` | Extra files or directories copied into `App::path(PathName::Resources)` |
-| `chromiumLocales` (`list<string>`, optional: when `chromium` is true, keeps only the listed `.lproj` locale packs plus `en` inside the staged CEF framework before signing), `chromium` | `false` | Opt in to the experimental bundled Chromium preview (macOS arm64, static micro launcher, ad-hoc development signing only) |
+| `chromiumLocales` (`list<string>`, optional: when `chromium` is true, keeps only the listed `.lproj` locale packs plus `en` inside the staged CEF framework before signing), `chromium` | `false` | Opt in to the experimental bundled Chromium preview (macOS arm64, static micro launcher; its signing is qualified for development only) |
 | `urlSchemes` | `[]` | Custom URL schemes handled by the app (`myapp://...` via `App::onOpenURL`) |
 | `fileAssociations` | `[]` | Document file extensions associated with the app (`[{ "ext": ["md"], "name": "Markdown" }]`) |
 | `i18n` | `null` | Localization catalog directory and source locale (`{ "dir": "locales", "source": "en" }`) |
@@ -50,7 +50,7 @@ Set `"chromium": true` to build with the pinned CEF runtime and five helper apps
 ### `macos`
 - **`icon`**: Optional `.icon` (Xcode 26 Icon Composer), `Assets.car`, or `.icns` overriding `icon`.
 - **`minimumSystemVersion`**: Minimum macOS version (default `"12.0"`).
-- **`signingIdentity`**: Code-signing identity (default `"-"`, ad-hoc signing).
+- **`signingIdentity`**: Code-signing identity; by default the keychain's Developer ID Application certificate, and ad-hoc signing when it has none (`"-"`: ad hoc always).
 - **`entitlements`**: Path to `.entitlements` plist.
 - **`provisioningProfile`**: Path to `.provisionprofile` embedded before signing.
 - **`notarize`**: `{ "keychainProfile": "..." }` for Apple notarization during `myphp build`.

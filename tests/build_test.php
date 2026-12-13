@@ -84,6 +84,17 @@ same('62706c6973743030d70102030405060708090a0b0c0d0e55636f756e7454666c6167546c6f
 same(['--force', '--deep', '--sign', '-', 'A.app'], Codesign::args('A.app', '-', '', true), 'ad hoc');
 same(['--force', '--deep', '--sign', 'Developer ID Application: X', '--options', 'runtime', '--timestamp', '--entitlements', 'e.plist', 'A.app'], Codesign::args('A.app', 'Developer ID Application: X', 'e.plist', true), 'production');
 check(!in_array('--timestamp', Codesign::args('A.app', 'Apple Development: X', '', false), true), 'development builds need no timestamp');
+// The keychain's identities (security find-identity -v -p codesigning), which sign an app that names none: by what their certificate is for.
+$keychain = "  1) 0123456789ABCDEF0123456789ABCDEF01234567 \"Apple Development: Ada (AAAAAAAAAA)\"\n  2) 1123456789ABCDEF0123456789ABCDEF01234567 \"Developer ID Application: Ada Ltd (TEAM123456)\"\n"
+    . "  3) 2123456789ABCDEF0123456789ABCDEF01234567 \"Mac Developer: Ada (BBBBBBBBBB)\"\n  4) 3123456789ABCDEF0123456789ABCDEF01234567 \"Apple Development: Ada (AAAAAAAAAA)\"\n"
+    . "  5) 4123456789ABCDEF0123456789ABCDEF01234567 \"Developer ID Installer: Ada Ltd (TEAM123456)\"\n  6) 5123456789ABCDEF0123456789ABCDEF01234567 \"Apple Distribution: Ada Ltd (TEAM123456)\"\n     6 valid identities found\n";
+same([['Apple Development: Ada (AAAAAAAAAA)', 'Mac Developer: Ada (BBBBBBBBBB)'], ['Developer ID Application: Ada Ltd (TEAM123456)'], []],
+    [Codesign::identities($keychain, Codesign::DEVELOPMENT), Codesign::identities($keychain, Codesign::DISTRIBUTION), Codesign::identities("     0 valid identities found\n", Codesign::DEVELOPMENT)],
+    'the identities of a kind: a name once, an installer\'s or the App Store\'s certificate left out, none in an empty keychain');
+$cli = (string)file_get_contents(dirname(__DIR__) . '/bin/myphp');
+check(str_contains($cli, "'-sign', \$sign !== '' ? \$sign : macIdentity(Codesign::DEVELOPMENT, 'development'), '-debug'") && str_contains($cli, "if (\$sign === '') { \$sign = macIdentity(Codesign::DEVELOPMENT, 'development'); }")
+    && str_contains($cli, "macIdentity(Codesign::DISTRIBUTION, 'distribution') : '-'") && !str_contains($cli, "'-sign', '-', '-debug'"),
+    'an app that names no identity is signed with the keychain\'s: a development certificate when run, a Developer ID when built');
 foreach ([
     ['-', '', true, ['--force', '--sign', '-', '--preserve-metadata=entitlements']],
     ['Developer ID Application: X', '', true, ['--force', '--sign', 'Developer ID Application: X', '--options', 'runtime', '--timestamp', '--preserve-metadata=entitlements']],
@@ -170,14 +181,16 @@ $withUuid = function (string $uuid): string {
 };
 $sfxUuid = hex2bin('24347023dd083d51a8fff35c31a87404');
 foreach (['one', 'again', 'other'] as $name) { file_put_contents("$d/uuid-$name", $withUuid($sfxUuid)); }
+file_put_contents("$d/uuid-changed", substr($withUuid($sfxUuid), 0, -4) . 'EDIT');
 file_put_contents("$d/uuid-runtime", $withUuid(str_repeat("\x11", 16)));
 $own = MachO::setAppUuid("$d/uuid-one", 'com.example.one');
 $made = file_get_contents("$d/uuid-one");
 same([strtoupper(vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex(substr($made, 32 + 72 + 8, 16)), 4))), 1, substr_replace($withUuid($sfxUuid), '', 32 + 72 + 8, 16)],
     [$own, preg_match('/^[0-9A-F]{8}-[0-9A-F]{4}-8[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/', $own), substr_replace($made, '', 32 + 72 + 8, 16)],
     'the executable\'s UUID is replaced by a version 8 UUID, and nothing else in it changes');
-same([$own, true, true], [MachO::setAppUuid("$d/uuid-again", 'com.example.one'), MachO::setAppUuid("$d/uuid-other", 'com.example.other') !== $own, MachO::setAppUuid("$d/uuid-runtime", 'com.example.one') !== $own],
-    'the same at every build of an app, another for another app, and another from another micro.sfx');
+same([$own, true, true, true], [MachO::setAppUuid("$d/uuid-again", 'com.example.one'), MachO::setAppUuid("$d/uuid-other", 'com.example.other') !== $own, MachO::setAppUuid("$d/uuid-runtime", 'com.example.one') !== $own,
+    MachO::setAppUuid("$d/uuid-changed", 'com.example.one') !== $own],
+    'the same for the same build of an app, another for another app, from another micro.sfx, and once the app\'s files change, as the linker\'s is a hash of the built code');
 file_put_contents("$d/uuid-none", $microSfx(true));
 check(str_contains(bldThrows(fn() => MachO::setAppUuid("$d/uuid-none", 'com.example.one')), 'has no UUID') && str_contains(bldThrows(fn() => MachO::setAppUuid("$d/phar", 'com.example.one')), 'not a 64-bit Mach-O'),
     'an executable without a UUID, or a file that is none, is refused');
@@ -517,7 +530,7 @@ $root = bldDir();
 $myphp('init', "$root/b");
 file_put_contents("$root/b/resources/icon.png", Icns::png(64, str_repeat("\x10\x20\x30\xff", 64 * 64))); // decoded in PHP on every platform
 bldWrite("$root/b", ['resources/darwin-arm64/bin/tool' => 'arm', 'resources/darwin-amd64/bin/tool' => 'amd', 'resources/notes.txt' => 'notes']);
-$p = proc_open([PHP_BINARY, '-d', 'ffi.enable=1', dirname(__DIR__) . '/bin/myphp', 'build', '-launcher', 'exec', '-skip-dmg', '-platform', 'darwin/arm64,darwin/amd64', "$root/b"], [0 => ['file', DEVNULL, 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
+$p = proc_open([PHP_BINARY, '-d', 'ffi.enable=1', dirname(__DIR__) . '/bin/myphp', 'build', '-launcher', 'exec', '-skip-dmg', '-platform', 'darwin/arm64,darwin/amd64', '-sign', '-', "$root/b"], [0 => ['file', DEVNULL, 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
 $out = stream_get_contents($pipes[1]);
 same(0, proc_close($p), 'myphp build: ' . $out);
 check(str_contains($out, 'Built b 0.1.0 in') && str_contains($out, 'build/darwin-amd64/'), 'and its summary');
@@ -535,7 +548,7 @@ $cfg['macos']['provisioningProfile'] = 'app.provisionprofile';
 file_put_contents("$root/b/myphp.json", json_encode($cfg));
 file_put_contents("$root/b/app.provisionprofile", 'profile');
 exec('rm -rf ' . escapeshellarg("$root/b/build"));
-[$code, $out] = $myphp('build', '-launcher', 'exec', '-skip-dmg', '-platform', 'darwin/arm64', "$root/b");
+[$code, $out] = $myphp('build', '-launcher', 'exec', '-skip-dmg', '-platform', 'darwin/arm64', '-sign', '-', "$root/b");
 check($code !== 0 && str_contains($out, 'macos.provisioningProfile needs a signing identity, not ad-hoc signing: set macos.signingIdentity or pass -sign') && !is_dir("$root/b/build"), 'a profile with ad-hoc signing: refused, nothing built: ' . $out);
 [$code, $out] = $myphp('build', '-launcher', 'exec', '-skip-dmg', '-platform', 'darwin/arm64', '-sign', 'Developer ID Application: X', "$root/b");
 same([0, 'profile'], [$code, @file_get_contents(glob("$root/b/build/darwin-*/b.app/Contents/embedded.provisionprofile")[0] ?? '')], 'signed with an identity: the profile in Contents/embedded.provisionprofile: ' . $out);
@@ -546,11 +559,11 @@ $cfg['macos']['icon'] = 'App.icns';
 file_put_contents("$root/b/myphp.json", json_encode($cfg));
 file_put_contents("$root/b/App.icns", 'icns drawn per size');
 exec('rm -rf ' . escapeshellarg("$root/b/build"));
-[$code, $out] = $myphp('build', '-launcher', 'exec', '-skip-dmg', '-platform', 'darwin/arm64', "$root/b");
+[$code, $out] = $myphp('build', '-launcher', 'exec', '-skip-dmg', '-platform', 'darwin/arm64', '-sign', '-', "$root/b");
 $app = glob("$root/b/build/darwin-*/b.app/Contents")[0] ?? '';
 same([0, 'icns drawn per size', false], [$code, @file_get_contents("$app/Resources/AppIcon.icns"), file_exists("$app/Resources/Assets.car")], 'macos.icon an .icns: bundled as it is, no catalog: ' . $out);
 file_put_contents("$root/b/App.icns", 'png');
-[$code, $out] = $myphp('build', '-launcher', 'exec', '-skip-dmg', '-platform', 'darwin/arm64', "$root/b");
+[$code, $out] = $myphp('build', '-launcher', 'exec', '-skip-dmg', '-platform', 'darwin/arm64', '-sign', '-', "$root/b");
 check($code !== 0 && str_contains($out, 'macos.icon App.icns: not an .icns file'), 'one that is no .icns: refused: ' . $out);
 unset($cfg['macos']['icon']);
 file_put_contents("$root/b/myphp.json", json_encode($cfg));
@@ -563,14 +576,14 @@ bldWrite("$root/b", ['locales/en.json' => '{}', 'locales/zh-Hans.json' => '{"myp
     'resources/zh-Hans.lproj/InfoPlist.strings' => "/* 中文 */\n\"NSMicrophoneUsageDescription\" = \"录音\";\n",
     'resources/fr.lproj/InfoPlist.strings' => "\xFF\xFE" . mb_convert_encoding("\"CFBundleName\" = \"Bé à moi\";\n", 'UTF-16LE', 'UTF-8')]);
 exec('rm -rf ' . escapeshellarg("$root/b/build"));
-[$code, $out] = $myphp('build', '-launcher', 'exec', '-skip-dmg', '-platform', 'darwin/arm64', "$root/b");
+[$code, $out] = $myphp('build', '-launcher', 'exec', '-skip-dmg', '-platform', 'darwin/arm64', '-sign', '-', "$root/b");
 $lp = glob("$root/b/build/darwin-*/b.app/Contents/Resources")[0] ?? '';
 same([0, ['CFBundleDisplayName' => '乙', 'CFBundleName' => '乙', 'NSMicrophoneUsageDescription' => '录音'], ['CFBundleDisplayName' => 'Bé', 'CFBundleName' => 'Bé à moi']], // the keys in order, as the plist writes them
     [$code, \MyPHP\Native\Plist::parse((string)@file_get_contents("$lp/zh-Hans.lproj/InfoPlist.strings")), \MyPHP\Native\Plist::parse((string)@file_get_contents("$lp/fr.lproj/InfoPlist.strings"))],
     'the app\'s strings kept, the name added where they give none: ' . $out);
 same('/* 中文 */', substr(file_get_contents("$root/b/resources/zh-Hans.lproj/InfoPlist.strings"), 0, 12), 'the resources\' own file untouched');
 file_put_contents("$root/b/resources/zh-Hans.lproj/InfoPlist.strings", '"a" = "b"');
-[$code, $out] = $myphp('build', '-launcher', 'exec', '-skip-dmg', '-platform', 'darwin/arm64', "$root/b");
+[$code, $out] = $myphp('build', '-launcher', 'exec', '-skip-dmg', '-platform', 'darwin/arm64', '-sign', '-', "$root/b");
 check($code !== 0 && str_contains($out, 'zh-Hans.lproj/InfoPlist.strings of the resources: line 1: want a ; after "a"'), 'one it cannot read stops the build, naming it: ' . $out);
 putenv("PATH=$path");
 

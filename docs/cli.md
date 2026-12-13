@@ -45,7 +45,7 @@ into the project.
 
 ## Chromium preview (opt-in)
 
-For an app with `"chromium": true` in `myphp.json`, use `myphp build -platform darwin/arm64 -skip-dmg` or `myphp run -d macos`. The CLI builds a static micro app, stages the pinned CEF framework/Helpers before ad-hoc signing and verifies the bundle. `run` builds and opens the exact packaged app through macOS LaunchServices (normal foreground launch), following stdout/stderr from private temporary files until the app exits, without hot reload. Use Cmd+Q, or Ctrl+C with pcntl for a graceful quit request. The CLI reports LaunchServices launch/wait status, not the app's native exit code; inspect the app log for failures. The app has normal Finder launch working-directory semantics; pass absolute paths as arguments. A Chromium build refuses to replace its bundle while that app is running; quit it (Cmd+Q) before rebuilding. A second launch from another copy with the same profile is forwarded to the existing browser and exits normally. Other targets, exec launcher, Developer ID/notarization/custom entitlements, `dev` and `screenshot` are explicitly unsupported for this preview; ordinary apps do not include CEF. See [configuration](configuration.md#chromium-preview-packaging).
+For an app with `"chromium": true` in `myphp.json`, use `myphp build -platform darwin/arm64 -skip-dmg` or `myphp run -d macos`. The CLI builds a static micro app, stages the pinned CEF framework/Helpers before signing and verifies the bundle. `run` signs with the keychain's Apple Development certificate, or the identity `-sign` names (`-` for ad hoc), so that macOS keeps the app's permissions from one build to the next ([signing](distribution.md#signing-and-notarization)). `run` builds and opens the exact packaged app through macOS LaunchServices (normal foreground launch), following stdout/stderr from private temporary files until the app exits, without hot reload. Use Cmd+Q, or Ctrl+C with pcntl for a graceful quit request. The CLI reports LaunchServices launch/wait status, not the app's native exit code; inspect the app log for failures. The app has normal Finder launch working-directory semantics; pass absolute paths as arguments. A Chromium build refuses to replace its bundle while that app is running; quit it (Cmd+Q) before rebuilding. A second launch from another copy with the same profile is forwarded to the existing browser and exits normally. Other targets, exec launcher, Developer ID/notarization/custom entitlements, `dev` and `screenshot` are explicitly unsupported for this preview; ordinary apps do not include CEF. See [configuration](configuration.md#chromium-preview-packaging).
 
 ## myphp analyze
 
@@ -119,7 +119,7 @@ On a terminal, as in Flutter's `run`, press `r` (no Enter) to hot reload,
 | Flag | |
 |---|---|
 | `-lang tag` | run the app in this language, a BCP 47 tag such as `de` or `zh-Hant`, or a pseudo locale, `en-XA` (accented and longer text) or `ar-XB` (right to left), without keeping it |
-| `-sign identity` | the signing identity of the development app (default `-`) |
+| `-sign identity` | the signing identity of the development app (default: the keychain's Apple Development certificate; `-` for ad hoc) |
 
 ## myphp build
 
@@ -127,7 +127,7 @@ Builds the production app for each platform. It runs `buildCommand`, then
 makes `<out>/darwin-<arch>/<name>.app`: the app's PHP files and the
 framework's, the `frontendDist` files, served at `myphp://localhost/`, the
 contents of the resources directory and the resources listed in the
-configuration, signed with `macos.signingIdentity` (ad hoc by default),
+configuration, signed with `macos.signingIdentity` (else the keychain's Developer ID),
 and `<name> <version> <arch>.dmg`, whose window invites dragging the app to
 Applications.
 
@@ -152,7 +152,7 @@ archive, delta updates from the last versions published, and
 | `-skip-build-command` | do not run `buildCommand` |
 | `-skip-dmg` | do not create a disk image |
 | `-skip-notarize` | do not notarize even when `macos.notarize` is set |
-| `-sign identity` | the signing identity (default: `macos.signingIdentity`, or `-` for ad hoc) |
+| `-sign identity` | the signing identity (default: `macos.signingIdentity`, else the keychain's Developer ID; `-` for ad hoc) |
 | `-o dir` | the output directory (default: `out`, or `dist`) |
 | `-upload` | upload the disk images and updates to the GitHub release of this version, as a draft, or to the bucket of `updates.s3` |
 
