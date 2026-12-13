@@ -398,6 +398,18 @@ function Text(string|array $text = '', array $args = [], ?string $verbatim = nul
     if (is_array($text)) { return new D\Text('', false, [], $text); }
     return $verbatim !== null ? new D\Text($verbatim, true) : new D\Text($text, false, $placeholders + $args);
 }
+/**
+ * SwiftUI's String(localized:): $localized, the key of its translation as a view's text is one, said in the language the app
+ * shows, or in $locale's, its placeholders named arguments. For the texts that are no view's: a menu item's label, a dialog's
+ * message, a window's title. String(localized: 'Open {name}', name: $file); shown as it is where no catalog has it.
+ */
+function String(string $localized, ?string $locale = null, mixed ...$placeholders): string
+{
+    foreach ($placeholders as $name => $_) {
+        if (is_int($name)) { throw new \LogicException("String(localized: '$localized'): a placeholder is a named argument, String(localized: 'Open {name}', name: \$file)"); }
+    }
+    return D\Localized::say($localized, $locale, $placeholders);
+}
 
 /** A button: Button('Save', action: fn() => $this->save()), with a symbol: Button('Copy', systemImage: 'doc.on.doc', action: …), or with a label view: Button(action: …, label: Label('Add', systemImage: 'plus')). */
 function Button(string $title = '', ?Closure $action = null, ?ButtonRole $role = null, ?D\View $label = null, ?string $systemImage = null): D\Button

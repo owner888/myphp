@@ -46,6 +46,7 @@ Generated for MyPHP 1.215.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `function ShareLink(string $item, string $title = 'Share', ?string $systemImage = 'square.and.arrow.up', ?D\View $label = null): D\ShareLink;` — A button that shares an item/URL: ShareLink('https://myphp.ai', title: 'Share').
 - `function SpringKeyframe(float $to, float $duration = 0.5, ?MyPHP\UI\Animation $spring = null): D\Keyframe;` — To $to on a spring, for $duration seconds.
 - `function SpriteView(MyPHP\Plugins\Game\Game $scene, ?Closure $overlay = null): D\Representable;` — A game of the Game plugin, its scene, taking the room it is given, as SwiftUI's SpriteView(scene:).
+- `function String(string $localized, ?string $locale = null, mixed ...$placeholders): string;`
 - `function TerminalView(MyPHP\Plugins\Terminal\Terminal $terminal): D\Representable;` — A terminal of the Terminal plugin, taking the room it is given.
 - `function TimelineView(bool $paused = false, array|Closure|null $explicit = null): D\TimelineView;`
 - `function Toast(string $title, ?string $systemImage = null, ?string $subtitle = null): D\Toast;` — Floating Toast notification pill (SF symbol badge + title + optional subtitle).

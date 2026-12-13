@@ -1,6 +1,6 @@
 {
     "version": "1.215.0",
-    "functions": 119,
+    "functions": 120,
     "view_modifiers": 123,
     "global_enums": 52,
     "classes": 98,
@@ -112,7 +112,7 @@
         "src/UI/Declarative/WebLink.php": "eb58c65d7234855f5fe2ba91b827f84f819dbcffc673163701a5e7b88671db7c",
         "src/UI/Declarative/ZStack.php": "611a50366b75e5bc0e61d9f62a083ca7cec8262f3c0ee4baacf2c267a4d63342",
         "src/UI/Declarative/ZoomableView.php": "4f5298badc84bfb120608e5992295ae18587b038db1890f295f3b4c91bbbfd67",
-        "src/UI/Declarative/declarations.php": "7d46e0e28f7e151117a0dcfa675e407a76880de3a1450992d005476b38846386",
+        "src/UI/Declarative/declarations.php": "0be518604b24b2299940805d90c050e0dc89032b63b8b1e6c0d0ef674540b584",
         "src/UI/Declarative/functions.php": "5d5be0dca10f641dea42a843112ca8f3a2c2b28cae517f9b09310161ffadf4f5",
         "src/UI/Reactive/Observer.php": "61e69937e07ca1208fc64d648166d3a72b02d9caafac107c1550730cfd553512",
         "src/UI/Reactive/State.php": "2bb63f04e7ad10ae01f445f64865ed51e0276578d7ddae59f9d15d8d6da7d80e",
@@ -134,7 +134,7 @@
         "charts.md": "7d0f6453f85ccdce3c45598d75c48c09bde7cf6a68d5f14bc7f160d14015b827",
         "webview.md": "82e3ae2cdb866ec260cc056eb5407b31c0374f15c7eeb8ec0653defbe86677f3",
         "app-runtime.md": "fffbb658f9eb96c1319e5da97df52ce39f5c813855e60d0ecba7ddb06edfaf2f",
-        "other-views.md": "917db74c8dff002b76be612773516e7158a70bed083c00b4c21d528e26294ae5",
+        "other-views.md": "dac5167a4bc0f6c3671c68da3a403049c7e49f0f3381d64b38dc7e5794452b9e",
         "other-modifiers.md": "9d8964326485c1eda8071ff3a56937692b342f2c1ea780503bd145ed920109d3",
         "enums.md": "316ceb9b06f5b209533a8743aca69f171185142ea22fc66cd03bc9cc397d9c5d",
         "index.md": "d2b425e139609b9752c38d5d2ffd52227ae1ea5f5d732af63c99536ec43092f8"

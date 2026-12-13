@@ -18,7 +18,16 @@ final class Localized
     /** $key in the language of $env, $args in its placeholders. @param array<string, mixed> $args */
     public static function string(string $key, Env $env, array $args = []): string
     {
-        $locale = $env->locale ?? I18n::locale();
+        return self::say($key, $env->locale, $args);
+    }
+
+    /**
+     * $key in the language of $locale, the app's for null, $args in its placeholders: a text said outside a view, as
+     * String(localized:) says a menu item's label or a dialog's message. @param array<string, mixed> $args
+     */
+    public static function say(string $key, ?string $locale = null, array $args = []): string
+    {
+        $locale ??= I18n::locale();
         return Catalog::say($locale, $key, $args) ?? ($args === [] ? $key : Message::parse($key)->format($locale, $args));
     }
 }

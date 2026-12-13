@@ -103,6 +103,15 @@ same('当前计数：42', Catalog::say('zh-Hans', "Count: {$n}"), 'PHP interpola
 same('你好，Ada！', Catalog::say('zh-Hans', "Hello, {$user}!"), 'PHP interpolated string matches "Hello, {name}!" in zh-Hans');
 same('1 Element', Catalog::say('de', "Items: 1"), 'PHP interpolated numeric value feeds into target ICU plural in de (singular)');
 same('5 Elemente', Catalog::say('de', "Items: 5"), 'PHP interpolated numeric value feeds into target ICU plural in de (plural)');
+// String(localized:), SwiftUI's: a text that is no view's, a menu item's label or a dialog's message, said as a view's text is.
+\MyPHP\App::setLocale('zh-Hans');
+$positional = null;
+try { String('Hello, {name}!', null, 'Ada'); } catch (\LogicException $e) { $positional = $e->getMessage(); }
+same(['你好，Ada！', 'Hallo, Ada!', 'Hello, Ada!', 'Not in a catalog', 'Open notes.txt', true],
+    [String(localized: 'Hello, {name}!', name: 'Ada'), String(localized: 'Hello, {name}!', locale: 'de', name: 'Ada'), String(localized: 'Hello, {name}!', locale: 'en', name: 'Ada'),
+        String(localized: 'Not in a catalog'), String(localized: 'Open {name}', name: 'notes.txt'), str_contains((string)$positional, 'a placeholder is a named argument')],
+    'String(localized:): in the app\'s language, or the one named; a text no catalog has as it is, its placeholders filled; a placeholder is a named argument');
+\MyPHP\App::setLocale('');
 Catalog::resetRegistry();
 
 foreach (glob("$tmp/*/*") as $f) { unlink($f); }
