@@ -111,6 +111,22 @@ same(['你好，Ada！', 'Hallo, Ada!', 'Hello, Ada!', 'Not in a catalog', 'Open
     [String(localized: 'Hello, {name}!', name: 'Ada'), String(localized: 'Hello, {name}!', locale: 'de', name: 'Ada'), String(localized: 'Hello, {name}!', locale: 'en', name: 'Ada'),
         String(localized: 'Not in a catalog'), String(localized: 'Open {name}', name: 'notes.txt'), str_contains((string)$positional, 'a placeholder is a named argument')],
     'String(localized:): in the app\'s language, or the one named; a text no catalog has as it is, its placeholders filled; a placeholder is a named argument');
+// A title holding what the user wrote is a Text(verbatim:), in a Label, a help, an accessibilityLabel and a navigationTitle as in
+// a Text: "Hello, Ada!" is a page's title here, which the catalog would say as its greeting.
+$titles = fn(\MyPHP\UI\Declarative\Text|string $title): Headless => new Headless(fn(\MyPHP\UI\Context $c) => \MyPHP\UI\Content::render(fn() => \NavigationStack()(\VStack()(
+    \Label($title, systemImage: 'globe'),
+    \Text(verbatim: 'row')->help($title)->accessibilityLabel($title),
+)->navigationTitle($title)), $c), 400, 300);
+$said = function (Headless $h): array {
+    $h->frame(2);
+    $row = $h->byText('row') ?? $h->byLabel('Hello, Ada!') ?? $h->byLabel('你好，Ada！');
+    return [array_values(array_unique(array_filter($h->texts(), fn(string $t) => $t !== 'row'))), $row?->label, $row?->tooltip];
+};
+same([[['你好，Ada！'], '你好，Ada！', '你好，Ada！'], [['Hello, Ada!'], 'Hello, Ada!', 'Hello, Ada!']], [$said($titles('Hello, Ada!')), $said($titles(\Text(verbatim: 'Hello, Ada!')))],
+    'a title that is a key is said in the language; one that is a Text(verbatim:) as it is: Label, help, accessibilityLabel, navigationTitle');
+$inEnv = new \MyPHP\UI\Declarative\Env(\MyPHP\UI\Theme::light());
+same(['你好，Ada！', 'Hello, Ada!', '你好，Bo！x'], [\MyPHP\UI\Declarative\Localized::string('Hello, Ada!', $inEnv), \MyPHP\UI\Declarative\Localized::string(\Text(verbatim: 'Hello, Ada!'), $inEnv),
+    \MyPHP\UI\Declarative\Localized::string(\Text([\Text('Hello, {name}!', name: 'Bo'), \Text(verbatim: 'x')]), $inEnv)], 'Localized::string says a Text as the Text says it: its placeholders, its parts, verbatim as it is');
 \MyPHP\App::setLocale('');
 Catalog::resetRegistry();
 

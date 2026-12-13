@@ -175,12 +175,12 @@ final class NavigationSplitView extends View
                 $trailPad = ($inset ? $bar['right'] : $safeRight) + 20;
                 $hdrRow = $c->open(new Node(Node::CONTAINER, Node::ROW))->size(0, $topOffset + $barH)->fillWidth()->shrink(0)->alignItems(Node::CENTER)->padding($topOffset, $trailPad, 0, $leadPad);
                 if ($inset) { $hdrRow->dragWindow(); }
-                  if ($title !== null) { (new Text($title))->font($touch ? \Font::headline : \Font::title3)->bold()->lineLimit(1)->render($c, $env->along(Node::ROW)); }
+                  if ($title !== null) { ($title instanceof Text ? $title : new Text($title))->font($touch ? \Font::headline : \Font::title3)->bold()->lineLimit(1)->render($c, $env->along(Node::ROW)); }
                   if ($items !== null) { $c->toolbar($items)->grow(1)->minWidth(0)->justify(Node::END); }
                 $c->end();
             } elseif (!$hideDetailBar && ($title !== null || $items !== null)) { // a title bar of the system's: the detail's title and toolbar a row under it
                 $c->open(new Node(Node::CONTAINER, Node::ROW))->size(0, 44)->fillWidth()->shrink(0)->alignItems(Node::CENTER)->padding(0, 20, 0, 20);
-                  if ($title !== null) { (new Text($title))->font(\Font::title3)->bold()->lineLimit(1)->render($c, $env->along(Node::ROW)); }
+                  if ($title !== null) { ($title instanceof Text ? $title : new Text($title))->font(\Font::title3)->bold()->lineLimit(1)->render($c, $env->along(Node::ROW)); }
                   if ($items !== null) { $c->toolbar($items)->grow(1)->minWidth(0)->justify(Node::END); }
                 $c->end();
             }
@@ -309,8 +309,8 @@ final class NavigationSplitView extends View
             }
             if (!$v->hasTag) { throw new \LogicException('a sidebar item takes a tag(), what it chooses: Label(\'Inbox\', systemImage: \'tray\')->tag(\'inbox\')'); }
             [$title, $icon] = match (true) {
-                $v instanceof Label => [$v->title, $v->image ?? ($v->systemImage === null ? null : static fn(int $rgb) => Image::symbol($v->systemImage, 16, $rgb))],
-                $v instanceof Text => [$v->text, null],
+                $v instanceof Label => [$v->text ?? $v->title, $v->image ?? ($v->systemImage === null ? null : static fn(int $rgb) => Image::symbol($v->systemImage, 16, $rgb))],
+                $v instanceof Text => [$v, null], // said as the Text says it: Text(verbatim:) as it is
                 default => throw new \LogicException('a sidebar item is a Label or a Text, not ' . get_debug_type($v)),
             };
             $badge = $v->badgeValue === null ? null : static fn() => $c->badge(is_int($v->badgeValue) ? number_format($v->badgeValue) : Localized::string($v->badgeValue, $env));

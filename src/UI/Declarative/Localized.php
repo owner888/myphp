@@ -15,10 +15,16 @@ use MyPHP\{Catalog, I18n, Message};
  */
 final class Localized
 {
-    /** $key in the language of $env, $args in its placeholders. @param array<string, mixed> $args */
-    public static function string(string $key, Env $env, array $args = []): string
+    /**
+     * $key in the language of $env, $args in its placeholders; a Text as that Text says it, with its own placeholders
+     * and Text(verbatim:) as it is, which is how a title holding what the user wrote is kept out of the catalogs.
+     * @param array<string, mixed> $args
+     */
+    public static function string(string|Text $key, Env $env, array $args = []): string
     {
-        return self::say($key, $env->locale, $args);
+        if (!$key instanceof Text) { return self::say($key, $env->locale, $args); }
+        if ($key->parts !== []) { return implode('', array_map(static fn(Text $part): string => self::string($part, $env), $key->parts)); }
+        return $key->verbatim ? $key->text : self::say($key->text, $env->locale, $key->args);
     }
 
     /**

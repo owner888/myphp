@@ -48,7 +48,7 @@ final class Env
     public ?NavigationStack $stack = null;
     /** Whether a bar above takes the toolbar of the view built (a NavigationSplitView's detail): no bar of its own. @internal */
     public bool $toolbarTaken = false;
-    public ?string $title = null;
+    public string|Text|null $title = null;
     public ?\TitleDisplayMode $titleMode = null;
     /** What the page's scroll is painted in, which the stack and tabs around it take behind their bars (iOS's bars, clear over the page). */
     public ?Backdrop $backdrop = null;

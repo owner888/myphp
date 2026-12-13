@@ -478,8 +478,8 @@ abstract class View
         return $this;
     }
 
-    /** A tooltip on the desktop; what screen readers say after the label. */
-    public function help(string $text): static { $this->events[] = ['help', $text]; return $this; }
+    /** A tooltip on the desktop; what screen readers say after the label. A Text for one that is no key: help(Text(verbatim: $tab->title)). */
+    public function help(string|Text $text): static { $this->events[] = ['help', $text]; return $this; }
 
     /** Runs $action(old, new) when $value differs from the frame before, as SwiftUI's onChange(of:). */
     public function onChange(mixed $of, Closure $action): static { $this->events[] = ['change', [$of, $action]]; return $this; }
@@ -667,7 +667,8 @@ abstract class View
     /** How the DatePickers inside draw: a field (compact, field) or the calendar (graphical). */
     public function datePickerStyle(\DatePickerStyle $style): static { $this->sets['datePickerStyle'] = $style; return $this; }
 
-    public function accessibilityLabel(string $label): static { $this->events[] = ['label', $label]; return $this; }
+    /** What assistive technology calls the view, as SwiftUI's accessibilityLabel. A Text for a name that is no key: accessibilityLabel(Text(verbatim: $space->name)). */
+    public function accessibilityLabel(string|Text $label): static { $this->events[] = ['label', $label]; return $this; }
 
     /**
      * A shortcut that does what a click does, as SwiftUI's: a character
@@ -699,8 +700,8 @@ abstract class View
 
     // ---- navigation and presentations ----------------------------------------
 
-    /** The title of the page of a NavigationStack this view is (its navigationBar shows it), as SwiftUI's. */
-    public function navigationTitle(string $title): static { $this->sets['title'] = $title; $this->wraps[] = ['title', $title]; return $this; }
+    /** The title of the page of a NavigationStack this view is (its navigationBar shows it), as SwiftUI's. A Text for a title that is no key: navigationTitle(Text(verbatim: $document->name)). */
+    public function navigationTitle(string|Text $title): static { $this->sets['title'] = $title; $this->wraps[] = ['title', $title]; return $this; }
 
     /** NavigationBarItem::TitleDisplayMode::large: the title large at the top of the page's ScrollView or ListView, under the bar once scrolled, as iOS's. */
     public function navigationBarTitleDisplayMode(\TitleDisplayMode $mode): static { $this->sets['titleMode'] = $mode; return $this; }

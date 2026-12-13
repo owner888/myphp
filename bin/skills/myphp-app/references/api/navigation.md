@@ -16,7 +16,7 @@ Global aliases: `NavigationPath` = `MyPHP\UI\Router`.
 - `function HistoryButtons(MyPHP\UI\Router $router): D\Control;` — Back and Forward buttons of a Router, with a right-click menu of history entries, as Finder's: HistoryButtons($this->router).
 
 ## View modifiers (`src/UI/Declarative/View.php`)
-- `public function navigationTitle(string $title): static;` — The title of the page of a NavigationStack this view is (its navigationBar shows it), as SwiftUI's.
+- `public function navigationTitle(string|Text $title): static;`
 - `public function toolbar(View|array|null ...$items): static;` — The buttons at the trailing end of the navigation bar while this page shows, as SwiftUI's .toolbar { … }.
 - `public function toolbarVisibility(\Visibility $visibility, \ToolbarPlacement $for = \ToolbarPlacement::automatic): static;` — Shows or hides a bar while this page shows, as SwiftUI's .toolbar(Visibility, for: ToolbarPlacement::tabBar) / .toolbarVisibility.
 - `public function badge(int|string|null $count): static;` — A count or a word at the end of the view's row in a sidebar or a list, as SwiftUI's badge; 0 or null shows none.

@@ -22,7 +22,7 @@ Global aliases: `Animation` = `MyPHP\UI\Animation`, `AnyTransition` = `MyPHP\UI\
 - `function VSplitView(): D\VSplitView;` — VSplitView, as SwiftUI's on macOS: its views one above the other, dividers the user drags between them; a pane starts frame(idealHeight:) high.
 - `function Text(string|array $text = '', array $args = [], ?string $verbatim = null, mixed ...$placeholders): D\Text;`
 - `function Image(UIImage|SVG|null $image = null, ?string $file = null, ?string $systemName = null): D\ImageView;` — A picture: Image($image), Image(file: 'photo.jpg'), Image(systemName: 'star.fill').
-- `function Label(string $title, ?string $systemImage = null, SVG|UIImage|null $image = null): D\Label;`
+- `function Label(string|D\Text $title, ?string $systemImage = null, SVG|UIImage|null $image = null): D\Label;` — SwiftUI's Label: Label('Inbox', systemImage: 'tray'); a Text for a title that is no key, Label(Text(verbatim: $file->name), systemImage: 'doc').
 
 ## View modifiers (`src/UI/Declarative/View.php`)
 - `public function frame(?float $width = null, ?float $height = null, ?float $minWidth = null, ?float $maxWidth = null, ?float $minHeight = null, ?float $maxHeight = null, \Alignment $alignment = \Alignment::center, ?float $idealWidth = null, ?float $idealHeight = null): static;` — A size, or bounds (maxWidth: INF fills the room), the content placed in it by $alignment.

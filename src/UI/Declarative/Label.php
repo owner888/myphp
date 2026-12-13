@@ -5,10 +5,22 @@ namespace MyPHP\UI\Declarative;
 
 use MyPHP\UI\{Context, Image, Node, SVG};
 
-/** Label, as SwiftUI's: an icon (a system symbol, or an SVG) and a title, side by side. */
+/**
+ * Label, as SwiftUI's: an icon (a system symbol, or an SVG) and a title, side by side. Its title is the key of its
+ * translation, or a Text: Label(Text(verbatim: $document->name), systemImage: 'doc') shows what the user wrote as it is.
+ */
 final class Label extends View
 {
-    public function __construct(public readonly string $title, public readonly ?string $systemImage = null, public readonly SVG|Image|null $image = null) {}
+    /** The title's key; of a Text, its text. */
+    public readonly string $title;
+    /** The title when a Text gives it, shown and said as that Text is. */
+    public readonly ?Text $text;
+
+    public function __construct(string|Text $title, public readonly ?string $systemImage = null, public readonly SVG|Image|null $image = null)
+    {
+        $this->text = $title instanceof Text ? $title : null;
+        $this->title = $title instanceof Text ? $title->text : $title;
+    }
 
     protected function build(Context $c, Env $env): ?Node
     {
@@ -23,10 +35,11 @@ final class Label extends View
               if ($this->image instanceof Image) { $c->image($this->image, $size, $size)->role(\MyPHP\UI\Role::NONE); }
               else { $c->icon($this->image, $size, $env->color?->rgb($env) ?? $env->theme->text); }
           }
-          if ($showTitle) { new Text($this->title)->render($c, $env->along(Node::ROW)); }
+          if ($showTitle) { ($this->text ?? new Text($this->title))->render($c, $env->along(Node::ROW)); }
         $c->end();
-        $n->label(Localized::string($this->title, $env));
-        if (!$showTitle) { $n->tooltip(Localized::string($this->title, $env)); } // its title on hover, as a toolbar's icon says it
+        $said = Localized::string($this->text ?? $this->title, $env);
+        $n->label($said);
+        if (!$showTitle) { $n->tooltip($said); } // its title on hover, as a toolbar's icon says it
         return $n;
     }
 

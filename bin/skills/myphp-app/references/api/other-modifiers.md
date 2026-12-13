@@ -5,7 +5,7 @@ Generated for MyPHP 1.215.0. Do not edit generated declarations. `D\` = `MyPHP\U
 ## View modifiers (`src/UI/Declarative/View.php`)
 - `public function accessibilityHidden(bool $hidden = true): static;`
 - `public function accessibilityHint(string $hint): static;` — Sets the accessibility hint read after the label, as SwiftUI's accessibilityHint.
-- `public function accessibilityLabel(string $label): static;`
+- `public function accessibilityLabel(string|Text $label): static;` — What assistive technology calls the view, as SwiftUI's accessibilityLabel. A Text for a name that is no key: accessibilityLabel(Text(verbatim: $space->name)).
 - `public function accessibilityValue(string $value): static;` — Sets the accessibility value of the view, as SwiftUI's accessibilityValue.
 - `public function allowsHitTesting(bool $enabled): static;` — Whether the view takes the pointer: false lets a press through to what is under it, as SwiftUI's allowsHitTesting; assistive technology still presses it.
 - `public function alternatingRowBackgrounds(bool $enabled = true): static;` — The rows of the ListView inside on backgrounds that alternate, as SwiftUI's alternatingRowBackgrounds() on macOS.
@@ -33,7 +33,7 @@ Generated for MyPHP 1.215.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function glassEffect(\MyPHP\UI\Material $material, \Color|ColorValue|null $tint = null): static;` — A material behind the view, as SwiftUI's glassEffect: the Glass plugin's Glass (Liquid Glass), Blur or ScrollEdge, with $tint, a color of the theme, over a Glass.
 - `public function grayscale(float $amount): static;` — Draws the view in grays, as SwiftUI's grayscale: any $amount above 0 takes all its color away.
 - `public function gridCellColumns(int $count): static;` — Spans $count columns in a 2D GridRow, as SwiftUI's gridCellColumns.
-- `public function help(string $text): static;` — A tooltip on the desktop; what screen readers say after the label.
+- `public function help(string|Text $text): static;` — A tooltip on the desktop; what screen readers say after the label. A Text for one that is no key: help(Text(verbatim: $tab->title)).
 - `public function hidden(bool $hidden = true): static;`
 - `public function highPriorityGesture(\WindowDragGesture|DragGesture|MagnifyGesture|RotateGesture $gesture): static;` — Attaches a gesture that takes priority over child views' gestures, as SwiftUI's highPriorityGesture.
 - `public function horizontalRadioGroupLayout(): static;` — Radio buttons in a row rather than a column, as SwiftUI's horizontalRadioGroupLayout.

@@ -53,7 +53,7 @@ final class Picker extends View
         $labels = $values = [];
         foreach (ListView::flat($this->content) as $v) {
             if (!$v->hasTag) { throw new \LogicException("a choice of Picker('{$this->title}') takes a tag(), the value it chooses: Text('Red')->tag(Flavor::red)"); }
-            $labels[] = $v instanceof Text ? ($v->verbatim ? $v->text : Localized::string($v->text, $env, $v->args)) : ($v instanceof Label ? Localized::string($v->title, $env) : throw new \LogicException("a choice of Picker('{$this->title}') is a Text or a Label, not " . get_debug_type($v)));
+            $labels[] = $v instanceof Text ? ($v->verbatim ? $v->text : Localized::string($v->text, $env, $v->args)) : ($v instanceof Label ? Localized::string($v->text ?? $v->title, $env) : throw new \LogicException("a choice of Picker('{$this->title}') is a Text or a Label, not " . get_debug_type($v)));
             $values[] = $v->tagValue;
         }
         return [$labels, $values];

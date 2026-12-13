@@ -7,7 +7,7 @@ Generated for MyPHP 1.215.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `function Section(string $header = '', string $footer = ''): D\Section;`
 - `function LabeledContent(string $title, string $value): D\LabeledContent;` — SwiftUI's LabeledContent: a title and its value, a cell in a list.
 - `function Text(string|array $text = '', array $args = [], ?string $verbatim = null, mixed ...$placeholders): D\Text;`
-- `function Label(string $title, ?string $systemImage = null, SVG|UIImage|null $image = null): D\Label;`
+- `function Label(string|D\Text $title, ?string $systemImage = null, SVG|UIImage|null $image = null): D\Label;` — SwiftUI's Label: Label('Inbox', systemImage: 'tray'); a Text for a title that is no key, Label(Text(verbatim: $file->name), systemImage: 'doc').
 - `function Button(string $title = '', ?Closure $action = null, ?ButtonRole $role = null, ?D\View $label = null, ?string $systemImage = null): D\Button;`
 - `function TextField(string $title, string|D\Binding|MyPHP\UI\Reactive\State &$text, ?string $prompt = null, Axis $axis = Axis::horizontal): D\TextField;` — A field bound to $text: TextField('Name', text: $this->name).
 - `function SearchField(string|D\Binding|MyPHP\UI\Reactive\State &$text, ?string $prompt = null): D\TextField;` — A field for a search, a glass at its left and a button clearing it, as a Mac's: SearchField(text: $this->query). myphp's own, as .searchable is a NavigationStack's.
