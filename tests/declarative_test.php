@@ -367,6 +367,18 @@ same($fields[1]->id, $h->rt->focus, 'native focus can be requested again');
 $h->clickOn($fields[0]); $h->frame(2);
 check(!$f->a, 'a click on the first makes the binding false');
 
+// A view focused() gives the focus to, no control, has nothing for Return to press: it goes on to the window's
+// shortcuts, as AppKit's default button takes it (a dialog's Return); a focused button still takes it.
+$g = new class { public bool $card = true, $button = false; public int $returned = 0, $pressed = 0; };
+$h = new Headless(fn(Context $c) => Content::render(fn() => VStack()(
+    VStack()(Text('Quit?'))->focused($g->card)->onKeyPress(KeyEquivalent::return, function () use ($g) { $g->returned++; return \KeyPressResult::handled; }),
+    Button('Other', action: function () use ($g) { $g->pressed++; })->focused($g->button),
+), $c), 400, 200);
+$h->frame(2); $h->enter(); $h->frame(2);
+same([1, 0], [$g->returned, $g->pressed], 'Return at a focused view goes to the window\'s onKeyPress');
+$g->card = false; $g->button = true; $h->frame(2); $h->enter(); $h->frame(2);
+same([1, 1], [$g->returned, $g->pressed], 'Return at a focused button presses it');
+
 // ZStack: a view that takes the room (a Representable that fills, a Color) takes the stack's, and the stack the
 // window's; the others are placed by its alignment.
 $h = new Headless(fn(Context $c) => Content::render(fn() => ZStack(alignment: Alignment::bottomLeading)(
@@ -1699,3 +1711,18 @@ $boxOf = function (Node $t) use ($hMin): Node { $p = null; $up = function (Node 
 [$escBox, $lowBox] = [$boxOf($esc), $boxOf($low)];
 same([$escBox->y + ($escBox->h - $esc->h) / 2, $escBox->x + ($escBox->w - $esc->w) / 2], [$esc->y, $esc->x], 'a frame(minWidth:minHeight:) centers its text');
 same([$lowBox->y + $lowBox->h - $low->h, $lowBox->x + $lowBox->w - $low->w], [$low->y, $low->x], 'its alignment places it');
+
+// buttonStyle(Closure), as SwiftUI's custom ButtonStyle: makeBody(configuration:) draws the button of its label and
+// whether it is pressed; the button is clicked, focused and pressed by keys as any.
+$bs = new class { public int $taps = 0; public array $pressed = []; };
+$h = new Headless(fn(Context $c) => Content::render(fn() => VStack()(
+    Button('Go', action: function () use ($bs) { $bs->taps++; })
+        ->buttonStyle(function (\ButtonStyleConfiguration $cfg) use ($bs): View { $bs->pressed[] = $cfg->isPressed; return $cfg->label->padding(8)->opacity($cfg->isPressed ? 0.8 : 1.0); }),
+), $c), 300, 200);
+$h->frame(2);
+check($h->byText('Go') !== null && $bs->pressed !== [] && !end($bs->pressed), 'the closure draws the label, not pressed');
+[$gx, $gy] = $h->middle($h->byText('Go'));
+$h->press($gx, $gy); $h->frame(2);
+check(end($bs->pressed) === true, 'pressed while the button is down');
+$h->input->push(['up', $gx, $gy, 0, 1, 0]); $h->frame(2);
+same([1, false], [$bs->taps, end($bs->pressed)], 'released over it: clicked, no longer pressed');

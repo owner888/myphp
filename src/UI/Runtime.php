@@ -238,7 +238,7 @@ final class Runtime
      * (in a page going away) and those Tab goes past (focus targets).
      * @var array<int, int> $parents @var array<int, int> $pageOf
      */
-    private array $parents = [], $pageOf = [], $kept = [], $inertIds = [], $targets = [];
+    private array $parents = [], $pageOf = [], $kept = [], $inertIds = [], $targets = [], $focusedViews = [];
     /** @var array<int, true> the nodes the pointer goes through (Node::passThrough, Node::ignoreInput), and those disabled, or inside a disabled one (Node::isDisabled), last frame */
     private array $passing = [], $disabledIds = [];
     /** @var array<int, int> the node each attached node is attached to (Node::attachTo), last frame; @var array<int, true> the overlays that asked for keys last frame, and this one (overlayShortcut) */
@@ -936,7 +936,7 @@ final class Runtime
         $this->lists = [];
         $this->needsFrame = false;
         $this->shown = []; $this->worlds = []; $this->visible = []; $this->clippedBy = []; $this->clipAxes = []; $this->carets = [];
-        $this->parents = []; $this->inertIds = []; $this->passing = []; $this->disabledIds = []; $this->attachedTo = []; $this->targets = []; $this->draggables = []; $this->dragSources = []; $this->dropTargets = [];
+        $this->parents = []; $this->inertIds = []; $this->passing = []; $this->disabledIds = []; $this->attachedTo = []; $this->targets = []; $this->focusedViews = []; $this->draggables = []; $this->dragSources = []; $this->dropTargets = [];
         $this->dataSources = []; $this->dataTargets = []; $this->fileTargets = [];
         $this->forgetSelectable();
         $this->menuNodes = []; $this->menuRtl = []; $this->menuAnchors = [];
@@ -2264,6 +2264,7 @@ final class Runtime
             $this->hitTestables[$n->id] = true;
         }
         if ($n->focusTarget) { $this->targets[$n->id] = true; }
+        if ($n->focusedView) { $this->focusedViews[$n->id] = true; }
         if ($n->pose !== null) {
             $this->samplePose($n);
         }
@@ -2980,6 +2981,9 @@ final class Runtime
             case 'insertNewline:':
                 if ($this->focus !== null && isset($this->toggles[$this->focus])) { // a toggle takes Space before the window's shortcuts, and Enter after them
                     $this->enterToggle = $this->focus;
+                    return false;
+                }
+                if ($this->focus !== null && isset($this->focusedViews[$this->focus]) && !isset($this->clickable[$this->focus])) { // a view focused() gave the focus, no control: nothing to press, the window's shortcuts have Enter (a dialog's Return), as AppKit's default button
                     return false;
                 }
                 if ($this->focus !== null && !isset($this->fields[$this->focus])) {

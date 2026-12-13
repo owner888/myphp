@@ -73,7 +73,12 @@ abstract class View
 
     public function disabled(bool $disabled = true): static { if ($disabled) { $this->sets['disabled'] = true; } return $this; }
 
-    public function buttonStyle(\ButtonStyle $style): static { $this->sets['buttonStyle'] = $style; return $this; }
+    /**
+     * How the Buttons inside draw: a style of SwiftUI's, or a closure making a view of a ButtonStyleConfiguration, as
+     * SwiftUI's custom ButtonStyle's makeBody(configuration:): fn(ButtonStyleConfiguration $c) => $c->label->opacity($c->isPressed ? 0.8 : 1).
+     * @param \ButtonStyle|Closure(\ButtonStyleConfiguration): View $style
+     */
+    public function buttonStyle(\ButtonStyle|Closure $style): static { $this->sets['buttonStyle'] = $style; return $this; }
 
     /** How the Labels inside show, as SwiftUI's .labelStyle: their icon alone (a toolbar's), their title alone, or both. */
     public function labelStyle(\LabelStyle $style): static { $this->sets['labelStyle'] = $style; return $this; }
@@ -1366,6 +1371,7 @@ abstract class View
                     break;
                 case 'focused':
                     $rt = $c->runtime;
+                    if (!$node->focusable) { $node->focusedView = true; } // a view, not a control: Enter goes on to the window's shortcuts
                     $node->focusable();
                     $kept = Lifecycle::of($c, $node);
                     if ($rt !== null && $kept !== null) {

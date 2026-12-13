@@ -169,6 +169,8 @@ final class Node
     public bool $baselines = false;
     /** A focusable node Tab goes past, into what is inside it, which takes the focus from code alone (a router's page, the reference implementation's focus target). */
     public bool $focusTarget = false;
+    /** @internal A view focused() made focusable: unless something clicks it, nothing for Enter to press, which the window's shortcuts have (a dialog's Return). */
+    public bool $focusedView = false;
     /** A router's page, whose nodes' state lives while the router keeps the page; inert, what is in it takes neither the pointer nor the keyboard, and assistive technology does not see it (a page going away). */
     public bool $page = false, $inert = false;
     /** Drags $dragValue within the window once the pointer pressing it moves a few points (Context::drag); takes values of type $accepts dragged onto it (Context::drop, dragOver). */
