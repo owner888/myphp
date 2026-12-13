@@ -1,0 +1,135 @@
+#!/usr/bin/env php
+<?php
+// Generates src/Native/CldrDates.php from the Unicode CLDR's JSON: what the
+// languages MyPHP is written in need to write a date where PHP has no
+// ext-intl (Native\DateTable): the names of the months, of the days and of
+// the halves of the day, the eras, the patterns of the date and time styles
+// and of the skeletons CLDR lists, how a zone's offset is written, and the
+// first day of the week by region.
+//
+//   mkdir cldr && cd cldr
+//   for p in cldr-core cldr-dates-full; do npm pack $p@48.2.0 && mkdir $p && tar -xzf $p-48.2.0.tgz -C $p --strip-components=1; done
+//   php bin/cldr-dates cldr > src/Native/CldrDates.php
+//
+// A language is added by adding its CLDR locale to LOCALES below.
+declare(strict_types=1);
+
+// The CLDR locales of the languages MyPHP's own strings are in (src/l10n), "zh" being Simplified Chinese, "pt" Brazilian
+// Portuguese and "no" Norwegian Bokmål as CLDR has them, and of the regions that write a language's dates their own way and
+// are languages of their own to a system: English outside the United States and in Britain, French in Canada, Spanish in Latin America.
+const LOCALES = ['ar', 'ca', 'cs', 'da', 'de', 'el', 'en', 'en-001', 'en-GB', 'es', 'es-419', 'fi', 'fr', 'fr-CA', 'he', 'hi', 'hr', 'hu', 'id', 'it', 'ja', 'ko', 'ms',
+    'nl', 'no', 'pl', 'pt', 'pt-PT', 'ro', 'ru', 'sk', 'sv', 'th', 'tr', 'uk', 'vi', 'zh', 'zh-Hant'];
+// The fields Native\DateTable does not write: a skeleton with one of them is left out; so is a pattern for a count ("yw-count-one"),
+// and a skeleton with an era, which no date of our time asks for.
+const UNWRITTEN = '/[GQqwWBvVDFgAUr]|-/';
+
+$root = rtrim($argv[1] ?? '', '/');
+$read = function (string $path) use ($root): array {
+    $json = @file_get_contents("$root/$path") ?: exit("usage: php bin/cldr-dates <dir of cldr-core and cldr-dates-full>; no $root/$path\n");
+    return json_decode($json, true, 64, JSON_THROW_ON_ERROR);
+};
+$version = $read('cldr-core/package.json')['version'];
+$widths = fn(array $of, array $order, array $keys): array => array_map(fn(string $w) => array_map(fn(string $k) => $of[$w][$k], $keys), $order);
+$days = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+$months = array_map('strval', range(1, 12));
+$styles = ['full', 'long', 'medium', 'short'];
+$byStyle = fn(array $of): array => array_map(fn(string $s) => $of[$s], $styles);
+
+$likely = $read('cldr-core/supplemental/likelySubtags.json')['supplemental']['likelySubtags'];
+$rules = $read('cldr-core/supplemental/dayPeriods.json')['supplemental']['dayPeriodRuleSet'];
+$locales = [];
+$regions = [];
+foreach (LOCALES as $tag) {
+    $parts = explode('-', $tag);
+    $dates = $read("cldr-dates-full/main/$tag/ca-gregorian.json")['main'][$tag]['dates']['calendars']['gregorian'];
+    $zones = $read("cldr-dates-full/main/$tag/timeZoneNames.json")['main'][$tag]['dates']['timeZoneNames'];
+    $formats = [];
+    foreach ($dates['dateTimeFormats']['availableFormats'] as $skeleton => $pattern) {
+        if (preg_match(UNWRITTEN, $skeleton) !== 1) { $formats[$skeleton] = $pattern; }
+    }
+    $names = [
+        'months' => $widths($dates['months']['format'], ['wide', 'abbreviated', 'narrow'], $months),
+        'monthsAlone' => $widths($dates['months']['stand-alone'], ['wide', 'abbreviated', 'narrow'], $months),
+        'days' => $widths($dates['days']['format'], ['wide', 'abbreviated', 'short', 'narrow'], $days),
+        'daysAlone' => $widths($dates['days']['stand-alone'], ['wide', 'abbreviated', 'short', 'narrow'], $days),
+    ];
+    foreach (['months', 'days'] as $of) { // the names standing alone, where they are other than those inside a date
+        if ($names[$of . 'Alone'] === $names[$of]) { unset($names[$of . 'Alone']); }
+    }
+    $locales[$tag] = $names + [
+        'periods' => $widths($dates['dayPeriods']['format'], ['wide', 'narrow'], ['am', 'pm']), // ICU writes the wide names for "a", where CLDR has abbreviated ones too
+        'eras' => [$dates['eras']['eraAbbr']['0'], $dates['eras']['eraAbbr']['1']],
+        'date' => $byStyle($dates['dateFormats']),
+        'time' => $byStyle($dates['timeFormats']),
+        'join' => $byStyle($dates['dateTimeFormats']),
+        'joinAt' => $byStyle($dates['dateTimeFormats-atTime']['standard']),
+        'formats' => $formats,
+        'gmt' => [$zones['gmtFormat'], $zones['gmtZeroFormat'], $zones['hourFormat']],
+    ];
+    if ($locales[$tag]['joinAt'] === $locales[$tag]['join']) { unset($locales[$tag]['joinAt']); }
+    // The parts of the day a language's own styles write in place of the two halves ("B": 清晨, 中午, 晚上 in Traditional Chinese), by
+    // CLDR's rules for the language: [the minute of the day it starts at, the minute before which it ends, its names in three widths].
+    if (preg_match('/B/', implode('', array_map(fn(string $p) => preg_replace("/'[^']*'/", '', $p), [...$locales[$tag]['date'], ...$locales[$tag]['time']]))) === 1) {
+        $minute = fn(string $clock): int => (int)substr($clock, 0, 2) * 60 + (int)substr($clock, 3, 2);
+        $flexible = [];
+        foreach ($rules[$tag] ?? $rules[$parts[0]] ?? exit("no day periods of $tag\n") as $name => $rule) {
+            if (isset($rule['_at'])) { continue; } // midnight and noon are moments, which "b" writes and "B" does not
+            $flexible[] = [$minute($rule['_from']), $minute($rule['_before']), ...array_map(fn(string $w) => $dates['dayPeriods']['format'][$w][$name], ['abbreviated', 'wide', 'narrow'])];
+        }
+        usort($flexible, fn(array $a, array $b) => $a[0] <=> $b[0]);
+        $locales[$tag]['flexible'] = $flexible;
+    }
+    // The region a locale that names none is of ("en" is of US, "en-001" of the world), which its week starts by.
+    $last = end($parts);
+    $regions[$tag] = count($parts) > 1 && preg_match('/^([A-Z]{2}|\d{3})$/', $last) === 1 ? $last : (explode('-', $likely[$tag] ?? exit("no likely subtags of $tag\n"))[2] ?? exit("no likely region of $tag\n"));
+}
+
+$firstDay = [];
+foreach ($read('cldr-core/supplemental/weekData.json')['supplemental']['weekData']['firstDay'] as $region => $day) {
+    if ($day !== 'mon' && !str_contains($region, '-')) { $firstDay[$day][] = $region; } // Monday is the world's (001)
+}
+ksort($firstDay);
+
+/** A value as PHP: a list on one line, a map of names one to a line. */
+function php(mixed $v, int $depth): string
+{
+    if (!is_array($v)) { return var_export($v, true); }
+    if (array_is_list($v)) { return '[' . implode(', ', array_map(fn($x) => php($x, $depth), $v)) . ']'; }
+    $pad = str_repeat('    ', $depth);
+    $rows = [];
+    foreach ($v as $k => $x) { $rows[] = "$pad    " . var_export((string)$k, true) . ' => ' . php($x, $depth + 1) . ','; }
+    return "[\n" . implode("\n", $rows) . "\n$pad]";
+}
+
+$firstDayPhp = php(array_map(fn(array $r) => implode(' ', $r), $firstDay), 1);
+$regionsPhp = php($regions, 1);
+$localesPhp = php($locales, 1);
+echo <<<PHP
+<?php
+// Code generated from the Unicode CLDR $version (cldr-core, cldr-dates-full) by bin/cldr-dates; do not edit by hand.
+declare(strict_types=1);
+
+namespace MyPHP\Native;
+
+/**
+ * What CLDR $version has for writing a date in the languages MyPHP is written in, for a PHP
+ * that has no ext-intl (DateTable): per locale, the months and the days from Sunday, each in its
+ * widths (wide, abbreviated, narrow; the days with short before narrow), inside a date and, where they
+ * differ, standing alone; the halves of the day, wide and narrow; the eras; the patterns of the four styles of a date, of a
+ * time and of the two joined (joinAt with a word between them, where a language has one); the patterns of
+ * skeletons; a zone's offset; and the parts of the day, where a language's styles write those. FIRST_DAY has the regions whose week starts on another day than Monday.
+ *
+ * @internal
+ */
+final class CldrDates
+{
+    public const VERSION = '$version';
+
+    public const FIRST_DAY = $firstDayPhp;
+
+    public const REGIONS = $regionsPhp;
+
+    public const LOCALES = $localesPhp;
+}
+
+PHP;

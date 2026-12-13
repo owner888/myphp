@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\{App, Catalog, DateFormatter, DateOptions, Dir, I18n, L10n, Locales, NumberOptions, Region, Style, Width};
+use MyPHP\Native\{CldrDates, CldrTables, DateTable};
 use MyPHP\UI\{Context, Node};
 
 same(['zh-CN', 'en-GB', '', 'zh-Hans', 'en-US'], [I18n::normalize('zh_CN.UTF-8'), I18n::normalize('EN-gb'), I18n::normalize('xx!'), I18n::normalize('zh-Hans'), I18n::normalize('en_US@rg=gbzzzz')], 'tags normalized, POSIX locales read');
@@ -24,6 +25,28 @@ $d = new \DateTimeImmutable('2026-01-05 15:07', new \DateTimeZone('Asia/Singapor
 same(['1/5/2026', '05/01/2026', 'Januar 2026', '2026年1月5日'], [I18n::formatDate('en-US', $d), I18n::formatDate('en-GB', $d), I18n::formatDate('de-DE', $d, new DateOptions(skeleton: 'yMMMM')), I18n::formatDate('zh-Hans-CN', $d, new DateOptions(skeleton: 'yMMMMd'))], 'dates in a locale');
 same(['Monday, January 5', '1月5日星期一', 'January 5, 2026', '2026年1月5日'], [I18n::formatDate('en', $d, new DateOptions(skeleton: 'MMMMEEEEd')), I18n::formatDate('zh-Hans', $d, new DateOptions(skeleton: 'MMMMEEEEd')), I18n::formatDate('en', $d, new DateOptions(date: Style::Long)), I18n::formatDate('zh-Hans', $d, new DateOptions(date: Style::Long))],
     'a weekday with a month and a day, and a long date: written the same by a PHP that has no ICU (LocalePolyfill)');
+// Dates where PHP has no ICU: Native\DateTable answers what LocalePolyfill's classes are asked, from CLDR's own data (CldrDates), so the
+// checks below hold with ext-intl and without. The values are CLDR 48.2.0's; `php bin/cldr-dates` writes the table.
+$at = new \DateTimeImmutable('2026-01-05 15:07:09', new \DateTimeZone('Asia/Singapore'));
+$plain = fn(string $s): string => str_replace("\u{202F}", ' ', $s); // CLDR's narrow no-break space, before "PM" and before Russian's "г."
+same(['5. Januar 2026', '5 janvier 2026', '5 de enero de 2026', '5 января 2026 г.', '2026년 1월 5일', '5 يناير 2026', '5 בינואר 2026', '5 de janeiro de 2026', '5. januar 2026', '2026年1月5日', 'January 5, 2026'],
+    array_map(fn(string $l) => $plain(DateTable::format($l, DateTable::stylePattern($l, \IntlDateFormatter::LONG, \IntlDateFormatter::NONE), $at)), ['de', 'fr', 'es', 'ru', 'ko', 'ar', 'he', 'pt-BR', 'nb', 'zh-TW', 'sw']),
+    'the table of dates: a long date in its languages, Norwegian Bokmål CLDR\'s "no", Chinese of Taiwan the Traditional, and English for a language it has none of');
+same(['Monday, January 5', '1月5日星期一', '1月5日月曜日', 'Montag, 5. Januar', 'понедельник, 5 января', 'Thứ Hai, 5 tháng 1'],
+    array_map(fn(string $l) => DateTable::format($l, DateTable::bestPattern($l, 'MMMMEEEEd'), $at), ['en', 'zh-Hans', 'ja', 'de', 'ru', 'vi']), 'a skeleton CLDR lists in other widths takes the widths asked for');
+same(['MMMM d, y', 'y/M/d', "d MMM 'del' y", 'dd. MM. yy', 'd. MMM y, HH:mm', 'Bh:mm', 'ah:mm', 'h:mm a', 'HH:mm', "HH 'h' mm"],
+    array_map(fn(array $of) => $plain(DateTable::bestPattern(...$of)), [['en', 'yMMMMd'], ['ja', 'yMd'], ['ca', 'yMMMd'], ['cs', 'yyMMdd'], ['de', 'yMMMdjm'], ['zh-Hant', 'Bhm'], ['zh-Hant', 'jm'], ['en-GB-u-hc-h12', 'jm'], ['de', 'jm'], ['fr-CA', 'jmm']]),
+    'the pattern of a skeleton as ICU\'s generator finds it: a style\'s own, CLDR\'s in its place, a date joined to a time, the part of the day for a skeleton that has one, the hours of an extension, of a region');
+same(["EEEE, MMMM d, y 'at' h:mm a", 'd MMM y, HH:mm:ss', 'UTC+8', 'GMT+08:00', '+08:00', 'UTC', '下午3:07', '오후 3:07'],
+    [$plain(DateTable::stylePattern('en', \IntlDateFormatter::FULL, \IntlDateFormatter::SHORT)), DateTable::stylePattern('fr', \IntlDateFormatter::MEDIUM, \IntlDateFormatter::MEDIUM), DateTable::format('fr', 'O', $at), DateTable::format('en', 'zzzz', $at), DateTable::format('he', 'xxx', $at),
+        DateTable::format('de', 'z', $at->setTimezone(new \DateTimeZone('UTC'))), DateTable::format('zh-Hant', 'Bh:mm', $at), DateTable::format('ko', 'a h:mm', $at)],
+    'two styles joined with the language\'s word; a zone by its offset as the language writes one, UTC by its name; the part of the day; the half of the day in its wide name, as ICU writes it');
+same([1, 2, 2, 7, 1, 1, 2], array_map(DateTable::firstDayOfWeek(...), ['en-US', 'en-GB', 'de', 'ar', 'he', 'zh-TW', 'sw']), 'the first day of a week by the region, the likely one of a language, Monday for a language the table has none of');
+$refused = [];
+foreach (['yQQQ', 'yd'] as $skeleton) { try { DateTable::bestPattern('en', $skeleton); } catch (\ValueError $e) { $refused[] = $skeleton; } }
+same(['yQQQ', 'yd'], $refused, 'a field the table does not write, and fields CLDR has no pattern for together, throw: no date written wrong in silence');
+same([CldrTables::VERSION, []], [CldrDates::VERSION, array_values(array_filter(array_map(fn(string $f) => basename($f, '.json'), glob(__DIR__ . '/../src/l10n/*.json')), fn(string $tag) => DateTable::key($tag) === null))],
+    'the dates are of the CLDR the plurals are of, and every language MyPHP is written in has its dates');
 same(['3:07 PM', 'Jan 5, 2026, 3:07 PM'], [I18n::formatDate('en-US', $d, new DateOptions(time: Style::Short)), I18n::formatDate('en-US', $d, new DateOptions(Style::Medium, Style::Short))], 'by style, the narrow no-break space a space');
 same(['January', 'Jan', 'J', 'января', 'январь'], [I18n::months('en')[0], I18n::months('en', Width::Short)[0], I18n::months('en', Width::Narrow)[0], I18n::months('ru')[0], I18n::months('ru', Width::Wide, true)[0]], 'months, in a date or standing alone');
 same(['07', '٧', ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'], ['上午', '下午']], [I18n::formatNumber('en', 7, new NumberOptions(minIntegerDigits: 2)), I18n::formatNumber('ar-EG', 7), I18n::weekdays('en', Width::Short, true), I18n::dayPeriods('zh-Hans')], 'numbers in the locale\'s digits, weekdays, day periods');
