@@ -4,46 +4,50 @@ declare(strict_types=1);
 namespace MyPHP\Native;
 
 /**
- * Drag regions move the window with a press: the
- * press of a page's `--app-region: drag`, which the page tells a few
- * milliseconds after the web view got it, or of native UI's
- * Node::dragWindow, which asks while the frame handles the press.
+ * Drag regions move the window with a press, as Nook's
+ * WindowFrameInteractionView does: the press of a page's
+ * `--app-region: drag`, which the page tells a few milliseconds after the
+ * web view got it, or of native UI's Node::dragWindow, which asks while the
+ * frame handles the press.
  *
- * The window server moves the window best (performWindowDragWithEvent:):
- * it takes it to other Spaces and tiles it. But it may not begin when the
- * pointer has moved since the press by the time it is asked: AppKit logs
- * "Window move completed without beginning" and the window stays, which a
- * quick press and drag hits now and then. So the press is watched (a local
- * event monitor): when the pointer has not moved yet, the window server is
- * asked; when it has, or when the press's drags still reach the app past a
- * few points and the window server has not begun, myphp moves the window
- * itself, keeping the point pressed under the pointer. Either way the
- * press's drags are the window's, not the content's. The window server
- * tells the window as it begins (windowWillMove:); the window not being
- * where myphp put it tells that it began after all, and myphp leaves it.
+ * A press on a region is a click until the pointer has gone 3 points from
+ * it; then it is a drag, and the window server moves the window with the
+ * press (performWindowDragWithEvent:), which takes it to other Spaces and
+ * tiles it. myphp never moves the window itself: moving it alongside the
+ * window server shook it. A full screen window does not move. A double
+ * click that did not drag does on its release what macOS is set to
+ * (AppleActionOnDoubleClick: Zoom, Fill, Minimize or None); a press counted
+ * as a second click that then drags only moves the window.
  *
+ * The press is watched (a local event monitor) from its going down, so the
+ * drags and the release that come before the region asks still count; the
+ * press's drags, once it is a region's, are the window's, not the content's.
  * Points are in the display space of Core Graphics (the primary display's
- * top-left, y down), where events keep their place as the window moves;
- * window origins are AppKit's (bottom-left, y up). Main thread only.
+ * top-left, y down). Main thread only.
  *
  * @internal Window
  */
 final class WindowDrag
 {
-    public const IDLE = 0, PRESSED = 1, NATIVE = 2, MANUAL = 3, SERVER = 4;
-    /** What start() says to do: nothing, ask the window server, or move the window to target() and with the pointer. */
-    public const START_NONE = 0, START_NATIVE = 1, START_MANUAL = 2;
-    /** How far the pointer may have gone when the drag is asked for the window server to be asked (a hand on a touchpad trembles); how far, the window not moving, before myphp moves it itself; how far the window may be from where myphp put it (AppKit rounds) before the window server is taken to move it. */
-    private const STILL = 1.0, SLOP = 3.0, AWAY = 2.0;
+    public const IDLE = 0, PRESSED = 1, ARMED = 2, DRAGGED = 3;
+    /** What a region's press asks for now: nothing yet, the window server's move, or the double click's action. */
+    public const NONE = 0, DRAG = 1, DOUBLE = 2;
+    /** How far the pointer goes from the press before it is a drag, not a click (Nook's 3 points). */
+    private const THRESHOLD = 3.0;
 
     public int $phase = self::IDLE;
-    /** The window pressed, by address; where the press was, where the pointer was last with the button down; the window's origin when the drag was asked, and where myphp last put it. @var array{0: float, 1: float} */
-    public int $win = 0;
-    public array $press = [0.0, 0.0], $at = [0.0, 0.0], $origin = [0.0, 0.0], $put = [0.0, 0.0];
+    /** The window pressed, by address; the press's click count, as the region tells it. */
+    public int $win = 0, $clicks = 1;
+    /** Where the press was, and where the pointer was last with the button down. @var array{0: float, 1: float} */
+    public array $press = [0.0, 0.0], $at = [0.0, 0.0];
+    /** Whether the button came up before the region asked. */
+    public bool $released = false;
 
     private static ?self $the = null;
-    /** The window of the press, and the monitor of drags and releases, made with the first press. */
-    private static mixed $window = null, $monitor = null;
+    /** The window of the press, the press (retained), and the monitor of drags and releases, made with the first press. */
+    private static mixed $window = null, $down = null, $monitor = null;
+    /** The frames of windows before a double click filled their screen, to go back to. @var array<int, array{0: float, 1: float, 2: float, 3: float}> */
+    private static array $beforeFill = [];
 
     /** The press that may move a window. */
     public static function the(): self
@@ -54,74 +58,61 @@ final class WindowDrag
     /** A press of the left button in window $win at $at. */
     public function down(int $win, array $at): void
     {
-        [$this->phase, $this->win, $this->press, $this->at] = [self::PRESSED, $win, $at, $at];
+        [$this->phase, $this->win, $this->press, $this->at, $this->clicks, $this->released] = [self::PRESSED, $win, $at, $at, 1, false];
     }
 
-    /** The window server begins to move window $win. */
-    public function willMove(int $win): void
+    /** The press in window $win is a drag region's, its $clicks counted: NONE to wait, DRAG when it has already gone past the threshold with the button down, DOUBLE when a double click was already released. */
+    public function arm(int $win, int $clicks): int
     {
-        if ($this->phase === self::NATIVE && $this->win === $win) { $this->phase = self::SERVER; }
-    }
-
-    /** The release of the button, or a press elsewhere. */
-    public function up(): void
-    {
-        [$this->phase, $this->win] = [self::IDLE, 0];
-    }
-
-    /** Asks to move window $win, whose origin is $origin, with the press: a press asks once. */
-    public function start(int $win, array $origin): int
-    {
-        if ($this->phase !== self::PRESSED || $this->win !== $win) { return self::START_NONE; }
-        $this->origin = $origin;
-        if (self::distance($this->at, $this->press) >= self::STILL) {
-            $this->phase = self::MANUAL;
-            return self::START_MANUAL;
+        if ($this->phase !== self::PRESSED || $this->win !== $win) { return self::NONE; }
+        $this->clicks = $clicks;
+        if ($this->released) {
+            $this->phase = self::IDLE;
+            return $clicks >= 2 ? self::DOUBLE : self::NONE;
         }
-        $this->phase = self::NATIVE;
-        return self::START_NATIVE;
+        $this->phase = self::ARMED;
+        if (self::distance($this->at, $this->press) >= self::THRESHOLD) {
+            $this->phase = self::DRAGGED;
+            return self::DRAG;
+        }
+        return self::NONE;
     }
 
-    /** The pointer at $at with the button down, the window's origin $origin: whether the event is the window's move rather than the content's, and whether to move the window (to target()). @return array{0: bool, 1: bool} */
-    public function dragged(array $at, array $origin): array
+    /** The pointer at $at with the button down: whether the event is the window's rather than the content's, and whether the window server is to move it now. @return array{0: bool, 1: bool} */
+    public function dragged(array $at): array
     {
         switch ($this->phase) {
             case self::PRESSED:
                 $this->at = $at;
                 return [false, false];
-            case self::NATIVE:
+            case self::ARMED:
                 $this->at = $at;
-                if ($origin !== $this->origin) { $this->phase = self::SERVER; return [true, false]; }
-                if (self::distance($at, $this->press) < self::SLOP) { return [true, false]; } // the pointer has hardly moved yet
-                $this->phase = self::MANUAL;
+                if (self::distance($at, $this->press) < self::THRESHOLD) { return [true, false]; } // still a click
+                $this->phase = self::DRAGGED;
                 return [true, true];
-            case self::MANUAL:
-                $this->at = $at;
-                if (self::distance($origin, $this->put) > self::AWAY) { $this->phase = self::SERVER; return [true, false]; } // the window server began after all
-                return [true, true];
-            case self::SERVER:
+            case self::DRAGGED:
                 $this->at = $at;
                 return [true, false];
         }
         return [false, false];
     }
 
-    /** myphp moved the window to $origin. */
-    public function placed(array $origin): void
+    /** The release of the button: whether it ends a region's double click that did not drag. */
+    public function up(): bool
     {
-        $this->put = $origin;
+        $double = $this->phase === self::ARMED && $this->clicks >= 2;
+        if ($this->phase === self::PRESSED) {
+            $this->released = true; // the region may yet ask, a frame later
+            return false;
+        }
+        [$this->phase, $this->win] = [self::IDLE, 0];
+        return $double;
     }
 
-    /** The window's origin that keeps the point pressed under the pointer. @return array{0: float, 1: float} */
-    public function target(): array
+    /** Nook's doubleClickAction: AppleActionOnDoubleClick, else Minimize when AppleMiniaturizeOnDoubleClick is on, else Zoom. */
+    public static function doubleClickAction(?string $action, bool $miniaturize): string
     {
-        return [$this->origin[0] + $this->at[0] - $this->press[0], $this->origin[1] - ($this->at[1] - $this->press[1])];
-    }
-
-    /** The origin of a window $height tall moved down so that its top stays at or below $top, as AppKit keeps a title bar out of the menu bar. @return array{0: float, 1: float} */
-    public static function belowMenuBar(array $origin, float $height, float $top): array
-    {
-        return $origin[1] + $height > $top ? [$origin[0], $top - $height] : $origin;
+        return $action ?? ($miniaturize ? 'Minimize' : 'Zoom');
     }
 
     private static function distance(array $a, array $b): float
@@ -129,22 +120,24 @@ final class WindowDrag
         return hypot($a[0] - $b[0], $a[1] - $b[1]);
     }
 
+    // ---- AppKit -------------------------------------------------------------
+
     /** A press of the left button $event in window $window (an NSWindow), which a drag region may ask to move it with. */
     public static function pressed($window, $event): void
     {
         self::watch();
         self::$window = $window;
+        if (self::$down !== null) { ObjC::msg('v:', self::$down, 'release'); }
+        self::$down = ObjC::msg('p:', $event, 'retain');
         self::the()->down(Mem::addr($window), self::point());
     }
 
-    /** Moves $window (an NSWindow) with the press of a drag region, while the button is down; $down is the press. */
-    public static function startDrag($window, $down): void
+    /** The press in $window (an NSWindow) is on a drag region, $clicks its click count: it moves the window once it drags, or on its release does a double click's action. */
+    public static function region($window, int $clicks): void
     {
-        if (!ObjC::msg('b:', $window, 'isMovable')) { return; }
-        $f = ObjC::msg('r:', $window, 'frame');
-        match (self::the()->start(Mem::addr($window), [$f->x, $f->y])) {
-            self::START_NATIVE => ObjC::msg('v:p', $window, 'performWindowDragWithEvent:', $down),
-            self::START_MANUAL => self::move(),
+        match (self::the()->arm(Mem::addr($window), $clicks)) {
+            self::DRAG => self::perform($window),
+            self::DOUBLE => self::doubleClick($window),
             default => null,
         };
     }
@@ -153,10 +146,50 @@ final class WindowDrag
     public static function forget($window): void
     {
         if (self::$the !== null && self::$the->win === Mem::addr($window)) {
-            self::$the->up();
+            [self::$the->phase, self::$the->win] = [self::IDLE, 0];
             self::$window = null;
         }
+        unset(self::$beforeFill[Mem::addr($window)]);
     }
+
+    /** The window server moves $window with the press, unless it is full screen: a full screen window dragged leaves its Space blank. */
+    private static function perform($window): void
+    {
+        if (self::$down === null || !ObjC::msg('b:', $window, 'isMovable') || (ObjC::msg('L:', $window, 'styleMask') & self::FULL_SCREEN)) { return; }
+        ObjC::msg('v:p', $window, 'performWindowDragWithEvent:', self::$down);
+    }
+
+    /** Nook's performDoubleClick: what macOS is set to do on a double click of a title bar, none for a full screen window. */
+    private static function doubleClick($window): void
+    {
+        if (ObjC::msg('L:', $window, 'styleMask') & self::FULL_SCREEN) { return; }
+        $defaults = ObjC::msg('p:', ObjC::cls('NSUserDefaults'), 'standardUserDefaults');
+        $set = ObjC::msg('p:p', $defaults, 'stringForKey:', ObjC::str('AppleActionOnDoubleClick'));
+        $action = self::doubleClickAction($set === null ? null : ObjC::phpStr($set), ObjC::msg('b:p', $defaults, 'boolForKey:', ObjC::str('AppleMiniaturizeOnDoubleClick')));
+        switch (strtolower($action)) {
+            case 'minimize': case 'miniaturize':
+                ObjC::msg('v:p', $window, 'performMiniaturize:', null);
+                return;
+            case 'fill':
+                $screen = ObjC::msg('p:', $window, 'screen');
+                if ($screen === null || !(ObjC::msg('L:', $window, 'styleMask') & self::RESIZABLE)) { return; }
+                $f = ObjC::msg('r:', $window, 'frame'); $v = ObjC::msg('r:', $screen, 'visibleFrame');
+                $key = Mem::addr($window);
+                if (isset(self::$beforeFill[$key]) && [$f->x, $f->y, $f->w, $f->h] == [$v->x, $v->y, $v->w, $v->h]) {
+                    [$x, $y, $w, $h] = self::$beforeFill[$key]; unset(self::$beforeFill[$key]);
+                } else {
+                    self::$beforeFill[$key] = [$f->x, $f->y, $f->w, $f->h];
+                    [$x, $y, $w, $h] = [$v->x, $v->y, $v->w, $v->h];
+                }
+                ObjC::msg('v:rbb', $window, 'setFrame:display:animate:', ObjC::rect($x, $y, $w, $h), true, true);
+                return;
+            case 'zoom': case 'maximize':
+                ObjC::msg('v:p', $window, 'performZoom:', null);
+                return;
+        }
+    }
+
+    private const FULL_SCREEN = 1 << 14, RESIZABLE = 8;
 
     /** Where the pointer is, in the display space of Core Graphics. @return array{0: float, 1: float} */
     private static function point(): array
@@ -173,37 +206,19 @@ final class WindowDrag
         self::$monitor = ObjC::msg('p:Lp', ObjC::cls('NSEvent'), 'addLocalMonitorForEventsMatchingMask:handler:', $mask, ObjC::block('p', function ($ev) {
             $d = self::the();
             if ($d->phase === self::IDLE) { return $ev; }
-            if (ObjC::msg('L:', $ev, 'type') === 6) { // NSEventTypeLeftMouseDragged
+            $type = ObjC::msg('L:', $ev, 'type');
+            if ($type === 6) { // NSEventTypeLeftMouseDragged
                 $w = ObjC::msg('p:', $ev, 'window');
                 if ($w === null || Mem::addr($w) !== $d->win) { return $ev; }
-                $f = ObjC::msg('r:', $w, 'frame');
-                [$eat, $move] = $d->dragged(self::point(), [$f->x, $f->y]);
-                if ($move) { self::move(); }
+                [$eat, $start] = $d->dragged(self::point());
+                if ($start) { self::perform($w); }
                 return $eat ? null : $ev;
             }
-            $d->up(); // a release, or a press the window has yet to see, which notes itself if it may drag
+            if ($type === 1) { [$d->phase, $d->win] = [self::IDLE, 0]; return $ev; } // a press the window has yet to see, which notes itself if it may drag
+            if ($type === 2 && $d->up() && self::$window !== null) { // NSEventTypeLeftMouseUp of a region's double click that did not drag
+                self::doubleClick(self::$window);
+            }
             return $ev;
         }, false, 'p'));
-    }
-
-    /** Moves the window of the press to its target, below the menu bar of the screen with the pointer. */
-    private static function move(): void
-    {
-        $d = self::the();
-        $win = self::$window;
-        if ($win === null) { return; }
-        $origin = $d->target();
-        $primary = Screens::primaryHeight();
-        $p = [$d->at[0], $primary - $d->at[1]];
-        foreach (\MyPHP\Native\Drag::array(ObjC::msg('p:', ObjC::cls('NSScreen'), 'screens')) as $s) {
-            $f = ObjC::msg('r:', $s, 'frame');
-            if ($p[0] >= $f->x && $p[0] < $f->x + $f->w && $p[1] >= $f->y && $p[1] < $f->y + $f->h) {
-                $v = ObjC::msg('r:', $s, 'visibleFrame');
-                $origin = self::belowMenuBar($origin, ObjC::msg('r:', $win, 'frame')->h, $v->y + $v->h);
-                break;
-            }
-        }
-        $d->placed($origin);
-        ObjC::msg('v:q', $win, 'setFrameOrigin:', ObjC::point($origin[0], $origin[1]));
     }
 }

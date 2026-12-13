@@ -1,64 +1,56 @@
 <?php
-// A drag region's press moves the window (Native\WindowDrag, the reference implementation's
-// window_drag_test.go): the window server when the pointer has not moved
-// yet, myphp itself after a quick press and drag or when the window server
-// did not begin, and never both.
+// A drag region's press moves the window as Nook's WindowFrameInteractionView
+// does (Native\WindowDrag): a click until the pointer goes 3 points, then the
+// window server's drag, once; a double click that did not drag acts on its
+// release; myphp never moves the window itself.
 declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
 use MyPHP\Native\WindowDrag as D;
 
-// Not moved when asked: the window server's, its drags eaten, myphp leaving the window alone.
+// The region asks while the pointer is still: a click until it goes 3 points, then the window server's, once.
 $d = new D;
 $d->down(1, [100.0, 50.0]);
-same(D::START_NATIVE, $d->start(1, [10.0, 500.0]), 'the window server asked');
-same([true, false], $d->dragged([140.0, 70.0], [50.0, 480.0]), 'the window server moving it');
-same([true, false], $d->dragged([108.0, 50.0], [10.0, 500.0]), 'back where it was, still the window server\'s');
-$d->up();
+same(D::NONE, $d->arm(1, 1), 'a press is a click so far');
+same([true, false], $d->dragged([101.0, 51.0]), 'within 3 points: still a click, the content not told');
+same([true, true], $d->dragged([103.0, 50.0]), '3 points: the window server moves it');
+same([true, false], $d->dragged([140.0, 70.0]), 'asked once');
+same(false, $d->up(), 'a drag is no double click');
 same(D::IDLE, $d->phase, 'the release ends it');
 
-// A quick press and drag moved before the page asked: myphp moves the window, at once to the pointer, then with it.
+// A quick press and drag moved before the region asked: the window server's at once.
 $d = new D;
 $d->down(1, [100.0, 50.0]);
-same([[false, false], [false, false]], [$d->dragged([104.0, 52.0], [10.0, 500.0]), $d->dragged([120.0, 60.0], [10.0, 500.0])], 'drags before it is asked are the content\'s');
-same(D::START_MANUAL, $d->start(1, [10.0, 500.0]), 'myphp moves it');
-same([30.0, 490.0], $d->target(), 'right 20, down 10 (down in AppKit\'s space)');
-$d->placed($d->target());
-same([true, true], $d->dragged([150.0, 40.0], [30.0, 490.0]), 'then with the pointer');
-same([60.0, 510.0], $d->target(), 'where the pointer is');
+same([false, false], $d->dragged([120.0, 60.0]), 'drags before it is asked are the content\'s');
+same(D::DRAG, $d->arm(1, 1), 'past 3 points: the window server moves it');
 
-// The window server says it begins before its frame moves: its drags stay its.
+// A double click that did not drag acts on its release, not its press.
 $d = new D;
-$d->down(1, [100.0, 50.0]); $d->start(1, [10.0, 500.0]);
-$d->willMove(2);
-same(D::NATIVE, $d->phase, 'another window\'s move');
-$d->willMove(1);
-same([[true, false], [true, false]], [$d->dragged([108.0, 50.0], [10.0, 500.0]), $d->dragged([160.0, 70.0], [10.0, 500.0])], 'the window server\'s, though the frame has not moved');
-
-// The window server did not begin: past the slop, myphp moves the window.
-$d = new D;
-$d->down(1, [100.0, 50.0]); $d->start(1, [10.0, 500.0]);
-same([true, false], $d->dragged([101.0, 51.0], [10.0, 500.0]), 'within the slop');
-same([true, true], $d->dragged([108.0, 50.0], [10.0, 500.0]), 'past it');
-same([18.0, 500.0], $d->target(), 'with the pointer');
-
-// The window server began after myphp took over: once the window is not where myphp put it, it is the window server's.
-$d = new D;
-$d->down(1, [100.0, 50.0]); $d->start(1, [10.0, 500.0]);
-$d->dragged([108.0, 50.0], [10.0, 500.0]); $d->placed($d->target());
-same([true, true], $d->dragged([120.4, 50.0], [18.0, 500.0]), 'where myphp put it');
-$d->placed($d->target());
-same([true, true], $d->dragged([130.0, 51.0], [30.0, 500.0]), 'its origin rounded by AppKit');
-$d->placed($d->target());
-same([[true, false], [true, false]], [$d->dragged([160.0, 54.0], [70.0, 496.0]), $d->dragged([170.0, 55.0], [70.0, 496.0])], 'the window server moving it');
-same(D::SERVER, $d->phase, 'left to the window server');
-
-// Asked once a press, for the window pressed, while the button is down.
-$d = new D;
-same(D::START_NONE, $d->start(1, [0.0, 0.0]), 'no press');
 $d->down(1, [100.0, 50.0]);
-same([D::START_NONE, D::START_NATIVE, D::START_NONE], [$d->start(2, [0.0, 0.0]), $d->start(1, [0.0, 0.0]), $d->start(1, [0.0, 0.0])], 'another window, then once');
+same(D::NONE, $d->arm(1, 2), 'the second press does nothing yet');
+same([true, false], $d->dragged([101.0, 50.0]), 'a twitch');
+same(true, $d->up(), 'the release does the double click\'s action');
+
+// A second press that drags only moves the window: no zoom.
+$d = new D;
+$d->down(1, [100.0, 50.0]); $d->arm(1, 2);
+same([true, true], $d->dragged([110.0, 50.0]), 'the window server moves it');
+same(false, $d->up(), 'no double click\'s action');
+
+// Released before the region asked: a double click acts then, a single click does nothing.
+$d = new D;
 $d->down(1, [100.0, 50.0]); $d->up();
-same(D::START_NONE, $d->start(1, [0.0, 0.0]), 'after the release');
-same([5.0, 700.0], D::belowMenuBar([5.0, 760.0], 200.0, 900.0), 'kept below the menu bar');
+same(D::DOUBLE, $d->arm(1, 2), 'a double click already released');
+$d->down(1, [100.0, 50.0]); $d->up();
+same(D::NONE, $d->arm(1, 1), 'a click already released');
+
+// Asked for the window pressed, while its press lasts.
+$d = new D;
+same(D::NONE, $d->arm(1, 1), 'no press');
+$d->down(1, [100.0, 50.0]);
+same(D::NONE, $d->arm(2, 1), 'another window');
+same([false, false], $d->dragged([150.0, 50.0]), 'its drags the content\'s');
+
+// Nook's doubleClickAction: AppleActionOnDoubleClick, else Minimize when AppleMiniaturizeOnDoubleClick, else Zoom.
+same(['Fill', 'None', 'Minimize', 'Zoom'], [D::doubleClickAction('Fill', true), D::doubleClickAction('None', false), D::doubleClickAction(null, true), D::doubleClickAction(null, false)], 'what a double click does');

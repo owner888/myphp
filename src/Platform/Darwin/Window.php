@@ -347,7 +347,6 @@ final class Window implements Platform\Window, Platform\NativeTips
                 'windowDidResignKey:' => ['v@:@', 'v(ppp)', $fire('blur')],
                 'windowDidResize:' => ['v@:@', 'v(ppp)', $fire('resize')],
                 'windowDidMove:' => ['v@:@', 'v(ppp)', $fire('move')],
-                'windowWillMove:' => ['v@:@', 'v(ppp)', fn($self, $cmd, $note) => \MyPHP\Native\WindowDrag::the()->willMove(Mem::addr(ObjC::msg('p:', $note, 'object')))], // the window server begins to move it: a drag region's press is its
                 'windowDidMiniaturize:' => ['v@:@', 'v(ppp)', $fire('minimize')],
                 'windowDidDeminiaturize:' => ['v@:@', 'v(ppp)', $fire('restore')],
                 'window:willUseFullScreenPresentationOptions:' => ['Q@:@Q', 'L(pppL)', function ($self, $cmd, $ns, int $proposed): int {
@@ -745,9 +744,7 @@ final class Window implements Platform\Window, Platform\NativeTips
     /** A press on a drag region of a page moves the window, as the window server does. */
     public function pageDrag(): void
     {
-        if (($down = \MyPHP\Native\WebView::lastDown()) !== null && !(ObjC::msg('L:', $this->ns, 'styleMask') & self::FULL_SCREEN)) {
-            \MyPHP\Native\WindowDrag::startDrag($this->ns, $down);
-        }
+        if ($this->ns !== null) { \MyPHP\Native\WindowDrag::region($this->ns, 1); } // a drag once it goes 3 points (Native\WindowDrag)
     }
 
     /** Whether the window hides its title bar, keeping the controls (WindowOptions::$titleBarStyle). */
@@ -956,17 +953,10 @@ final class Window implements Platform\Window, Platform\NativeTips
         return $close === null ? null : ObjC::msg('p:', ObjC::msg('p:', $close, 'superview'), 'superview');
     }
 
-    /** Moves the window with the mouse from the press on a drag handle, or on a double click zooms or minimizes it as macOS is set to. */
+    /** The press on a drag handle, $clicks its click count, as Nook's WindowFrameInteractionView takes it: once the pointer goes 3 points the window server moves the window; a double click that did not drag does on its release what macOS is set to (Native\WindowDrag). */
     public function dragWindow(int $clicks): void
     {
-        if ($clicks === 2) { // AppleActionOnDoubleClick: Maximize (the default), Minimize or None
-            $defaults = ObjC::msg('p:', ObjC::cls('NSUserDefaults'), 'standardUserDefaults');
-            $action = ObjC::msg('p:p', $defaults, 'stringForKey:', ObjC::str('AppleActionOnDoubleClick'));
-            match ($action === null ? '' : ObjC::phpStr($action)) { 'None' => null, 'Minimize' => ObjC::msg('v:p', $this->ns, 'performMiniaturize:', null), default => ObjC::msg('v:p', $this->ns, 'performZoom:', null) };
-            return;
-        }
-        $down = View::lastDown($this->view);
-        if ($down !== null && !(ObjC::msg('L:', $this->ns, 'styleMask') & self::FULL_SCREEN)) { \MyPHP\Native\WindowDrag::startDrag($this->ns, $down); } // the window server, or myphp after a quick drag (Native\WindowDrag)
+        if ($this->ns !== null) { \MyPHP\Native\WindowDrag::region($this->ns, $clicks); }
     }
 
     /** The refresh rate of the display the window is on, for the inspector's frame budget: 60 where the screen does not say. */
