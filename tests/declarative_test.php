@@ -1686,3 +1686,16 @@ $hTb->frame(2);
 $tbApp->tab = 'work';
 $hTb->frame(3);
 same([true, null], [$hTb->byText('Start Training') !== null, $hTb->byLabel('More')], 'switching from empty toolbar tab to wider button shows the button directly without » overflow');
+
+// A frame with least sizes larger than its content holds it by its alignment, centered by default, as SwiftUI's:
+// a keycap's "ESC" in a frame(minWidth: 28, minHeight: 20) sat at the frame's top.
+$hMin = new Headless(fn(Context $c) => Content::render(fn() => HStack()(
+    Text(verbatim: 'ESC')->frame(minWidth: 28, minHeight: 20),
+    Text(verbatim: 'Low')->frame(minWidth: 80, minHeight: 60, alignment: Alignment::bottomTrailing),
+), $c), 400, 200);
+$hMin->frame(2);
+$boxOf = function (Node $t) use ($hMin): Node { $p = null; $up = function (Node $x) use (&$up, &$p, $t): void { foreach ($x->kids as $k) { if ($k === $t) { $p = $x; } $up($k); } }; $up($hMin->root); return $p; };
+[$esc, $low] = [$hMin->byText('ESC'), $hMin->byText('Low')];
+[$escBox, $lowBox] = [$boxOf($esc), $boxOf($low)];
+same([$escBox->y + ($escBox->h - $esc->h) / 2, $escBox->x + ($escBox->w - $esc->w) / 2], [$esc->y, $esc->x], 'a frame(minWidth:minHeight:) centers its text');
+same([$lowBox->y + $lowBox->h - $low->h, $lowBox->x + $lowBox->w - $low->w], [$low->y, $low->x], 'its alignment places it');

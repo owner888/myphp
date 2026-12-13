@@ -1086,7 +1086,8 @@ abstract class View
                     // Stretched across no wider (higher) than its largest size, it is centered in the room, as SwiftUI places a frame(maxWidth: 400) in a VStack, not at its start.
                     if ($maxW !== null && $maxW < INF && $env->axis === Node::COLUMN && $n->self === Node::STRETCH) { $n->widthPercent(100)->alignSelf(Node::CENTER); }
                     if ($maxH !== null && $maxH < INF && $env->axis === Node::ROW && $n->self === Node::STRETCH) { $n->heightPercent(100)->alignSelf(Node::CENTER); }
-                    if ($align !== \Alignment::center || $maxW === INF || $maxH === INF || $w !== null || $h !== null) { $align->place($n); }
+                    // Content smaller than the frame is placed by its alignment, centered by default, as SwiftUI's: a frame(minHeight:) taller than a text holds it in its middle, not at its top.
+                    if ($align !== \Alignment::center || $maxW === INF || $maxH === INF || $w !== null || $h !== null || $minW !== null || $minH !== null) { $align->place($n); }
                     break;
                 case 'background':
                     [$rgb, $alpha] = $n->context === null ? [$a[0]->rgb($env), $a[0]->alpha] : self::movingColor($n->context, $n, 'background:' . $backgrounds++, $a[0]->rgb($env), $a[0]->alpha, $anim);
