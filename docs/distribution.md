@@ -279,7 +279,10 @@ keychain's Apple Development certificate, found as `build` finds its
 Developer ID, and ad hoc only when there is none (Xcode → Settings →
 Accounts → Manage Certificates makes one). The first run under a
 certificate asks for the app's permissions once more, and the keychain may
-ask for leave to sign with it.
+ask for leave to sign with it. An older copy of the app installed under the
+same identifier answers for it where the system looks an app up by its
+identifier: the Local Network alert showed that copy's description, or the
+system's general text when it had none. Replace or remove it when testing.
 
 ### Info.plist and entitlements
 
