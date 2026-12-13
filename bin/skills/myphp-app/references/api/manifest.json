@@ -120,7 +120,7 @@
         "src/UI/SortOrder.php": "9f7a99fa3e1cd3962f7edc3d23d2f00ee57e3d80e03d89a644d5917046a5af03",
         "src/WebEngine.php": "3d5d0d560cce319ca045d2e7351bd3c2300ef6d6e9a77cf1e26fe9c1b17439e4",
         "src/WebView.php": "5bff1f8fa19f2493001a32ea88c976e807e5c1b252520e8c9e7b53ca03208999",
-        "src/Window.php": "0a6bad1ccc39a0c77c06e80119a36ac6c8cfaaf4c832f4b81ea40819a1087850",
+        "src/Window.php": "1cbf9fce74e5f422750fea9ae2dd05af62ff42a3989d8128699d30df3209c10e",
         "src/WindowOptions.php": "ffc232b9bb5d2668f298855f33e00ef46b13f7db3822bb2f6b4720721b9611de",
         "src/autoload.php": "cc4f9255e9a01b0cdecc06d6c5adca9fb0c8d06434e20a63567403aed63c6930"
     },

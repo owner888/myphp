@@ -78,6 +78,7 @@ $windowSource = (string)file_get_contents(__DIR__ . '/../src/Window.php');
 check(!str_contains($localPage, 'App::wait(') && str_contains($localPage, 'closePage($this->page'), 'CEF: page destruction never nests the Cocoa run loop');
 check(str_contains($runtimeSource, 'private array $closingPages') && str_contains($runtimeSource, 'if ($pending[\'page\']->closed())'), 'CEF: runtime retains pending pages until native acknowledgement');
 check(str_contains($windowSource, 'deferChromiumClose()') && str_contains($windowSource, 'App::later($this->completeChromiumClose(...))'), 'CEF: window close is deferred to later native turns');
+check(preg_match('/\$this->deferredChromiumClose = true;[^}]*\$this->native->hide\(\);/s', $windowSource) === 1, 'CEF: a window whose close waits for its pages is hidden at once, as Chrome\'s');
 $binary = '/fixture/Browser.app/Contents/MacOS/Browser';
 check(CefSdk::bundleRunning("/fixture/unrelated\n$binary\n", $binary), 'CEF: running bundle executable is detected before replacement');
 check(!CefSdk::bundleRunning("/fixture/Browser Helper.app/Contents/MacOS/Browser Helper\n/other/Browser.app/Contents/MacOS/Browser\n", $binary), 'CEF: unrelated copies/helpers do not match the bundle path');

@@ -512,6 +512,9 @@ final class Window
         if (!$hasPages) { return false; }
         $this->deferredChromiumClose = true;
         $this->resumeQuit = App::quitting();
+        // The close is accepted: the window goes at once, as Chrome's does, while its pages close. Keys no longer
+        // reach a page going away (a held ⌘Q's repeats beeped there through the quit).
+        $this->native->hide();
         // Return from windowShouldClose/applicationShouldTerminate first;
         // CEF's native close must run on ordinary Cocoa turns, not nested waits.
         App::later(function (): void {
