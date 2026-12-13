@@ -68,7 +68,7 @@ final class MenuItem
         /**
          * Whether its shortcut chooses it again while the keys are held. False:
          * only the press does, the key's repeats are taken before the menu
-         * bar, which does not flash, as Chrome's ⌘Q (macOS and Windows).
+         * bar, which does not flash, as Chrome's ⌘Q.
          */
         public bool $repeats = true,
     ) {

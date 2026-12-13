@@ -52,7 +52,7 @@ A `MenuItem` has:
 - `onOpen`, called as the menu holding the item opens, to change it;
 - `repeats: false`, for an item its shortcut chooses once however long
   the keys are held: their repeats are taken before the menu bar, which
-  does not flash, as a browser's ⌘Q (macOS and Windows).
+  does not flash, as a browser's ⌘Q.
 
 ### Roles
 

@@ -86,6 +86,8 @@ final class Window implements Platform\Window
     private array $lastPress = ['button' => 0, 'x' => 0.0, 'y' => 0.0, 'rx' => 0.0, 'ry' => 0.0, 'time' => 0, 'clicks' => 0];
     /** @var array<int, true> */
     private array $held = [];
+    /** @var array<int, true> the keys held as the window sees them, before the accelerators (menuKey) */
+    private array $windowHeld = [];
     /** The size the last frame drew at, in pixels, its scale, and what it cleared to: lastFrame reads it back. */
     private array $drawn = [0, 0, 1.0, [1.0, 1.0, 1.0, 1.0]];
     /** Whether a focusable flyout grabs the input, which it gets only so on X11: a press outside it dismisses it, as GtkMenu. */
@@ -889,7 +891,7 @@ final class Window implements Platform\Window
         if ($this->pressed !== null) { Gtk::ffi()->gdk_event_free($this->pressed); }
         $this->pressed = null;
         $this->b->menus()->dropOwner($this->menuOwner);
-        unset($this->b->menus()->roleKeys[Mem::addr($this->accel)]);
+        unset($this->b->menus()->roleKeys[Mem::addr($this->accel)], $this->b->menus()->onceKeys[Mem::addr($this->accel)]);
         [$win, $area] = [$this->win, $this->area];
         Gtk::idle(function () use ($win, $area): void { // once the core is done with them
             if ($area !== null) { Gtk::ffi()->g_object_unref($area); }
@@ -1289,7 +1291,7 @@ final class Window implements Platform\Window
             $menus->dropOwner($this->menuOwner);
             // the accelerators live in the group: a fresh one
             $f->gtk_window_remove_accel_group($this->win, $this->accel);
-            unset($menus->roleKeys[Mem::addr($this->accel)]);
+            unset($menus->roleKeys[Mem::addr($this->accel)], $menus->onceKeys[Mem::addr($this->accel)]);
             $f->g_object_unref($this->accel);
             $this->accel = $f->gtk_accel_group_new();
             $f->gtk_window_add_accel_group($this->win, $this->accel);
@@ -1327,6 +1329,12 @@ final class Window implements Platform\Window
     {
         $f = Gtk::ffi();
         $press = $e->type === 8; // GDK_KEY_PRESS
+        // A key held repeats its presses, no release between them: an item that does not repeat (MenuItem::$repeats) has the first.
+        $repeat = $press && isset($this->windowHeld[$e->hardware_keycode]);
+        if ($press) { $this->windowHeld[$e->hardware_keycode] = true; } else { unset($this->windowHeld[$e->hardware_keycode]); }
+        if ($repeat && isset($this->b->menus()->onceKeys[Mem::addr($this->accel)][$f->gdk_keyval_to_lower($e->keyval) . ':' . ($e->state & Menus::MODIFIER_MASK)])) {
+            return 1; // taken before the accelerators
+        }
         if ($press && isset($this->b->menus()->roleKeys[Mem::addr($this->accel)][$f->gdk_keyval_to_lower($e->keyval) . ':' . ($e->state & Menus::MODIFIER_MASK)])
             && $f->gtk_window_propagate_key_event($this->win, $event)) {
             return 1;

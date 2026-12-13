@@ -49,6 +49,8 @@ final class Menus
     private array $roles = [];
     /** @var array<int, array<string, true>> the shortcuts of the editing roles' items, which the content gets first, by accel group's address: "keyval:mods" */
     public array $roleKeys = [];
+    /** @var array<int, array<string, true>> the shortcuts of the items that do not repeat (MenuItem::$repeats), whose repeats the window takes, by accel group's address: "keyval:mods" */
+    public array $onceKeys = [];
     /** @var array<int, int> the owner of the items a submenu was filled with anew, by the GtkMenu's address */
     private array $subOwners = [];
     /** @var list<CData> the main loops of the context menus showing, innermost last */
@@ -132,6 +134,9 @@ final class Menus
                 $f->gtk_widget_add_accelerator($item, 'activate', $accel, $key[0], $key[1], 1); // GTK_ACCEL_VISIBLE
                 if (in_array($it->role, self::EDIT_ROLES, true)) {
                     $this->roleKeys[Mem::addr($accel)][$f->gdk_keyval_to_lower($key[0]) . ':' . $key[1]] = true;
+                }
+                if (!$it->repeats) {
+                    $this->onceKeys[Mem::addr($accel)][$f->gdk_keyval_to_lower($key[0]) . ':' . $key[1]] = true;
                 }
             }
         }
