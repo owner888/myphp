@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace MyPHP;
 
+use MyPHP\Native\NumberTable;
+
 /**
  * Writes numbers in a locale with options, for writing many (the reference implementation's
  * i18n.NumberFormatter): the locale's decimal and grouping separators, its
@@ -30,7 +32,7 @@ final class NumberFormatter
         $this->digits = array_map(fn(int $d) => (string)$plain->format($d), range(0, 9));
         $sym = fn(int $s) => (string)$icu->getSymbol($s);
         [$this->decimalSep, $this->group, $this->minus, $this->nan, $this->infinity] = [$sym(\NumberFormatter::DECIMAL_SEPARATOR_SYMBOL), $sym(\NumberFormatter::GROUPING_SEPARATOR_SYMBOL), $sym(\NumberFormatter::MINUS_SIGN_SYMBOL), $sym(\NumberFormatter::NAN_SYMBOL), $sym(\NumberFormatter::INFINITY_SYMBOL)];
-        $this->minGrouping = self::minGrouping($locale);
+        $this->minGrouping = NumberTable::minGrouping($locale); // CLDR's, with ext-intl and without
         $this->parsePattern((string)$icu->getPattern(), $sym(\NumberFormatter::PERCENT_SYMBOL), $sym(\NumberFormatter::PLUS_SIGN_SYMBOL));
         [$min, $max] = [max(0, $o->minFractionDigits), $o->maxFractionDigits];
         if ($o->integer) {
@@ -181,16 +183,5 @@ final class NumberFormatter
         };
         if ($start < 0) { return [$affix($sub), '', '']; }
         return [$affix(substr($sub, 0, $start)), substr($sub, $start, $end - $start), $affix(substr($sub, $end))];
-    }
-
-    /** CLDR's minimumGroupingDigits of a locale, along its parents: 2 where four digits go ungrouped. */
-    private static function minGrouping(string $locale): int
-    {
-        for ($t = I18n::normalize($locale); $t !== ''; $t = I18n::parent($t)) {
-            $b = \ResourceBundle::create(str_replace('-', '_', $t), null, false);
-            $v = $b?->get('NumberElements')?->get('minimumGroupingDigits');
-            if ($v !== null) { return max(1, (int)$v); }
-        }
-        return 1;
     }
 }

@@ -8,7 +8,7 @@ declare(strict_types=1);
 namespace MyPHP\Tests;
 
 use MyPHP\{App, Catalog, DateFormatter, DateOptions, Dir, I18n, L10n, Locales, Message, NumberOptions, Plural, Region, Style, Width};
-use MyPHP\Native\{CldrDates, CldrScripts, CldrTables, DateTable};
+use MyPHP\Native\{CldrDates, CldrNames, CldrNumbers, CldrScripts, CldrTables, DateTable, NumberTable};
 use MyPHP\UI\{Context, Node};
 
 same(['zh-CN', 'en-GB', '', 'zh-Hans', 'en-US'], [I18n::normalize('zh_CN.UTF-8'), I18n::normalize('EN-gb'), I18n::normalize('xx!'), I18n::normalize('zh-Hans'), I18n::normalize('en_US@rg=gbzzzz')], 'tags normalized, POSIX locales read');
@@ -21,6 +21,24 @@ same(['sr-Cyrl', 'sr', 'en-US-u-hc-h23'], [I18n::parent('sr-Cyrl-RS'), I18n::par
 same([true, true, false], [I18n::isPseudo('en-XA'), I18n::isPseudo('ar-XB-u-nu-latn'), I18n::isPseudo('en-US')], 'the pseudo locales');
 same(['English', 'British English', 'Deutsch', 'español latinoamericano', '繁體中文', '日本語', 'français', 'português (Brasil)', 'en-XA'], array_map(I18n::autonym(...), ['en', 'en-GB', 'de', 'es-419', 'zh-Hant', 'ja', 'fr', 'pt-BR', 'en-XA']), 'languages named in themselves');
 check(in_array('ar-AE', I18n::formatLocales(), true) && !in_array('root', I18n::formatLocales(), true), 'the locales of formats');
+same(['中文（台灣）', 'Schweizer Hochdeutsch', 'srpski (Crna Gora)', 'العربية (مصر)', CldrTables::VERSION], [I18n::autonym('zh-TW'), I18n::autonym('de-CH'), I18n::autonym('sr-ME'), I18n::autonym('ar-EG-u-nu-latn'), CldrNames::VERSION],
+    'a locale\'s own name from CLDR, with ICU and without: a region\'s script put in for its words ("zh-TW" in Traditional Chinese), a name of its own, a language and its region');
+same(['be-tarask', 'ca-ES-valencia', 'de-DE-1996', 'be', 'de-DE', 'ca-ES'], [I18n::normalize('be-tarask'), I18n::normalize('ca_ES_VALENCIA'), I18n::normalize('de-DE-1996'), I18n::parent('be-tarask'), I18n::parent('de-DE-1996'), I18n::parent('ca-ES-valencia')],
+    'a variant in BCP 47\'s form, lower case and after the region, with ICU and without; its parent the tag without it');
+
+// How a locale writes numbers where PHP has no ICU (NumberTable): CLDR 48.2.0's, which a test run with ICU checks too.
+$digits = fn(string $l): string => implode('', NumberTable::of($l)[0]);
+same([CldrTables::VERSION, '٠١٢٣٤٥٦٧٨٩', '0123456789', '0123456789', '۰۱۲۳۴۵۶۷۸۹', '०१२३४५६७८९', '०१२३४५६७८९', '0123456789', '๐๑๒๓๔๕๖๗๘๙'],
+    [CldrNumbers::VERSION, ...array_map($digits, ['ar-EG', 'ar', 'ar-EG-u-nu-latn', 'fa', 'hi-u-nu-native', 'hi-u-nu-deva', 'hi', 'th-u-nu-thai'])],
+    'a locale\'s digits: its numbering system\'s, or those "-u-nu-" names by name or by keyword');
+same([['.', "'"], [',', "\u{202F}"], ['٫', '٬'], 2, 1, '#,##,##0.###', '%#,##0'], [array_slice(NumberTable::of('de-CH')[1], 0, 2), array_slice(NumberTable::of('fr')[1], 0, 2), array_slice(NumberTable::of('ar-EG')[1], 0, 2), NumberTable::minGrouping('es'), NumberTable::minGrouping('de'), NumberTable::of('en-IN')[1][7], NumberTable::of('tr')[1][8]],
+    'separators, as a region has them; the digits a number has before it is grouped; India\'s grouping and Turkish\'s percent first');
+same('〇一二三四五六七八九', $digits('zh-u-nu-native'), 'a keyword of BCP 47 for another system of the locale');
+try { NumberTable::of('zh-u-nu-traditio'); check(false, 'Chinese numerals, which are no decimal digits'); } catch (\ValueError) { check(true, 'a numbering system of no decimal digits ("traditio": 一千二百) throws'); }
+$kolkata = new \DateTimeImmutable('2026-01-05 15:07', new \DateTimeZone('Asia/Kolkata'));
+same(['٥ يناير ٢٠٢٦ +05:30', '٥ غرينتش+٠٥:٣٠', 'Jan 5, 2026'], [DateTable::format('ar-EG', 'd MMMM y xxx', $kolkata), DateTable::format('ar-EG', 'd OOOO', $kolkata), DateTable::format('fa', 'MMM d, y', $kolkata)],
+    'a date in the locale\'s digits but an offset in ISO\'s form, as ICU writes them; a language the date table has none of in English, digits too');
+same([3, 9, 0, 9, -1], [\IntlChar::charDigitValue('٣'), \IntlChar::charDigitValue('۹'), \IntlChar::charDigitValue('𝟘'), \IntlChar::charDigitValue('𝟡'), \IntlChar::charDigitValue('½')], 'the value of a decimal digit of any script');
 same([0, 1, 12, 24, 12], [I18n::firstWeekday('en-US'), I18n::firstWeekday('de-DE'), I18n::hourCycle('en-US'), I18n::hourCycle('de-DE'), I18n::hourCycle('en-GB-u-hc-h12')], 'CLDR\'s first weekday and hour cycle, or the extension\'s');
 same(["h:mm\u{202f}a", 'HH:mm', 'ah:mm', 'ah:mm', 'MMM d, y', 'EEEE, MMMM d, y \'at\' HH:mm'], [(new DateFormatter('en-US', new DateOptions(skeleton: 'jmm')))->pattern(), (new DateFormatter('en-US', new DateOptions(skeleton: 'jmm', hourCycle: 24)))->pattern(), (new DateFormatter('zh-Hans-CN', new DateOptions(skeleton: 'jmm', hourCycle: 12)))->pattern(), (new DateFormatter('ja', new DateOptions(skeleton: 'hm')))->pattern(), (new DateFormatter('en-US', new DateOptions(Style::Medium)))->pattern(), (new DateFormatter('en-US', new DateOptions(Style::Full, Style::Short, hourCycle: 24)))->pattern()], 'the pattern of a skeleton or of styles, in an hour cycle; an hour letter of the skeleton is one');
 $d = new \DateTimeImmutable('2026-01-05 15:07', new \DateTimeZone('Asia/Singapore'));

@@ -39,7 +39,7 @@ A 5-platform native application and 2D/3D game framework for PHP 8.4+ / 8.5 with
 bin/myphp          CLI, as Flutter's, the one way to run and build on every platform: init, dev (restart on change, TS client, --lang), generate,
                    ffigen/jnigen (C, Apple ObjC & Android JNI bindings), i18n check, run -d android|ios|macos|linux (packages, installs, starts, follows the log; builds a phone's PHP runtime the
                    first time, scripts/ are its internals, never run by hand), devices, doctor, build (.app/.dmg, .deb, APK, .ipa), micro,
-                   screenshot (runs the app once: a PNG of its window, its elements; Xvfb without a display); bin/cldr-tables, bin/cldr-dates, bin/cldr-scripts
+                   screenshot (runs the app once: a PNG of its window, its elements; Xvfb without a display); bin/cldr-tables, bin/cldr-dates, bin/cldr-scripts, bin/cldr-numbers, bin/cldr-names
 src/               App (whenReady/run/quit/theme/menu/path/later/after/undoManager; onOpenURL/File, single instance, recent
                    documents, open at login), Dock, Shell, Screen, Theme, Window (+ on(event), CloseEvent, FileDropEvent,
                    WindowState(+Store), newWebView), Page (+ PageOptions, on(event), eval, find, PDF, downloads, permissions),
@@ -47,7 +47,7 @@ src/               App (whenReady/run/quit/theme/menu/path/later/after/undoManag
                    Menu, MenuItem, Dialog + *Options, Tray (+ TrayOptions: SF symbols, dual-line title), GlobalShortcut, Notification (+ Options), Process (a child polled on the run loop), Http (+ HttpResponse: requests, CurlLoop), Ipc (bound services,
                    window controls), Channel (+ ChannelClosed: streaming to pages), TypeScript (client), Protocol (+ Request/Response), autoload.php,
                    Locales (the language the app shows, the regional formats: App::locale/setLocale/setLanguages/
-                   region/on*Changed), Region, I18n (tags, parents, plurals, dates, numbers, names; ext-intl + CldrTables; without ext-intl, dates by Native/DateTable + CldrDates; a language's likely script by Native/CldrScripts),
+                   region/on*Changed), Region, I18n (tags, parents, plurals, dates, numbers, names; ext-intl + CldrTables; without ext-intl, dates by Native/DateTable + CldrDates; a language's likely script by Native/CldrScripts; numbers by Native/NumberTable + CldrNumbers; locales' own names by Native/CldrNames),
                    Message, Catalog, L10n (MyPHP's own strings, src/l10n: a library catalog "myphp", 34 languages, 30 of them machine-translated and unreviewed), Native/I18nGen (accessors);
                    the core calls the system only through App::backend() (Platform\Backend, by PHP_OS_FAMILY)
 src/Platform/      the shared platform interfaces (Backend, Window, Page, WebView, Dialogs, Fonts, Tray, ...);

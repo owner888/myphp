@@ -1,0 +1,116 @@
+#!/usr/bin/env php
+<?php
+// Generates src/Native/CldrNames.php from the Unicode CLDR's JSON: the name each locale CLDR has goes by in itself, which
+// I18n::autonym reads, with ext-intl and without. A name is worked out as ICU's is: the locale's own name in its language's
+// list ("British English", "español latinoamericano", "繁體中文"), else its language's name with its script, region and
+// variants after it, in the locale's own pattern ("português (Brasil)", "中文（台灣）"). The locales are CLDR's, its default
+// contents ("en-US", "pt-BR") and those without the script a region implies ("zh-TW" for "zh-Hant-TW").
+//
+//   mkdir cldr && cd cldr
+//   for p in cldr-core cldr-localenames-full; do npm pack $p@48.2.0 && mkdir $p && tar -xzf $p-48.2.0.tgz -C $p --strip-components=1; done
+//   php bin/cldr-names cldr > src/Native/CldrNames.php
+declare(strict_types=1);
+
+require __DIR__ . '/../src/autoload.php';
+
+use MyPHP\I18n;
+
+/** Stops the generator with a message and a status that says it failed. */
+function fail(string $message): never
+{
+    fwrite(STDERR, "$message\n");
+    exit(1);
+}
+
+$root = rtrim($argv[1] ?? '', '/');
+$read = function (string $path) use ($root): array {
+    $json = @file_get_contents("$root/$path") ?: fail("usage: php bin/cldr-names <dir of cldr-core and cldr-localenames-full>; no $root/$path");
+    return json_decode($json, true, 64, JSON_THROW_ON_ERROR);
+};
+$version = $read('cldr-core/package.json')['version'];
+$main = "$root/cldr-localenames-full/main";
+$files = array_flip(array_filter(scandir($main), fn(string $t) => $t[0] !== '.' && $t !== 'und'));
+
+// The names of a locale: languages, scripts, regions, variants, and how a name with them is put together, each from the
+// nearest of the locale and its parents that CLDR has that file of, the root last.
+$of = function (array $chain) use ($main, $read): array {
+    $part = function (string $what, string $key) use ($chain, $main, $read): array {
+        foreach ([...$chain, 'und'] as $t) {
+            if (is_file("$main/$t/$what.json")) { return $read("cldr-localenames-full/main/$t/$what.json")['main'][$t]['localeDisplayNames'][$key] ?? []; }
+        }
+        return [];
+    };
+    return [$part('languages', 'languages'), $part('scripts', 'scripts'), $part('territories', 'territories'), $part('variants', 'variants'), $part('localeDisplayNames', 'localeDisplayPattern')];
+};
+
+/** The tag whose names a locale is written with: a region's script put in where the tag names none ("zh-TW" is written as "zh-Hant-TW"). */
+function writtenAs(string $tag): string
+{
+    $p = Locale::parseLocale($tag);
+    if (isset($p['script']) || !isset($p['region'])) { return $tag; }
+    $script = I18n::likelyScript($tag);
+    return $script === I18n::likelyScript($p['language']) ? $tag : preg_replace('/^[a-z]{2,3}/', '$0-' . $script, $tag);
+}
+
+$autonym = function (string $tag) use ($files, $of): ?string {
+    [$languages, $scripts, $regions, $variants, $pattern] = $of(array_values(array_filter(I18n::chain(writtenAs($tag)), fn(string $t) => isset($files[$t]))));
+    if (isset($languages[$tag])) { return $languages[$tag]; }
+    $p = Locale::parseLocale($tag);
+    $language = $languages[$p['language']] ?? null;
+    if ($language === null) { return null; }
+    $after = [];
+    if (isset($p['script'])) { $after[] = $scripts[$p['script']] ?? $p['script']; }
+    if (isset($p['region'])) { $after[] = $regions[$p['region']] ?? $p['region']; }
+    for ($v = 0; isset($p["variant$v"]); $v++) { $after[] = $variants[$p["variant$v"]] ?? $p["variant$v"]; }
+    if ($after === []) { return $language; }
+    $after = str_replace(['(', ')', '（', '）'], ['[', ']', '［', '］'], $after); // a name in brackets keeps its own as square ones, as ICU's do
+    $joined = array_shift($after);
+    foreach ($after as $a) { $joined = str_replace(['{0}', '{1}'], [$joined, $a], $pattern['localeSeparator']); }
+    return str_replace(['{0}', '{1}'], [$language, $joined], $pattern['localePattern']);
+};
+
+$tags = array_keys($files);
+foreach ($read('cldr-core/defaultContent.json')['defaultContent'] as $t) { $tags[] = $t; }
+foreach ($tags as $t) {
+    $p = Locale::parseLocale($t);
+    if (isset($p['script'], $p['region']) && I18n::likelyScript($p['language'] . '-' . $p['region']) === $p['script']) { $tags[] = $p['language'] . '-' . $p['region']; }
+}
+$tags = array_values(array_unique(array_map(fn(string $t) => I18n::normalize($t), $tags)));
+sort($tags);
+$out = [];
+foreach ($tags as $t) {
+    $name = $autonym($t);
+    if ($name !== null) { $out[$t] = $name; }
+}
+
+/** A string as PHP: in double quotes with \u{...} for a character that is not seen (a space other than the plain one, a mark of direction). */
+function str(string $s): string
+{
+    if (preg_match('/[^\P{Z}\x20]|\p{Cf}|\p{Cc}/u', $s) !== 1) { return var_export($s, true); }
+    return '"' . preg_replace_callback('/[^\P{Z}\x20]|\p{Cf}|\p{Cc}|["\\\\$]/u', fn(array $m) => strlen($m[0]) === 1 ? '\\' . $m[0] : sprintf('\u{%04X}', mb_ord($m[0])), $s) . '"';
+}
+
+$rows = implode("\n", array_map(fn(string $t) => '        ' . var_export($t, true) . ' => ' . str($out[$t]) . ',', array_keys($out)));
+echo <<<PHP
+<?php
+// Code generated from the Unicode CLDR $version (cldr-core, cldr-localenames-full) by bin/cldr-names; do not edit by hand.
+declare(strict_types=1);
+
+namespace MyPHP\Native;
+
+/**
+ * The name each locale of CLDR $version goes by in itself, as ICU puts it together (I18n::autonym): CLDR's locales, their
+ * default contents and the same without the script their region implies.
+ *
+ * @internal
+ */
+final class CldrNames
+{
+    public const VERSION = '$version';
+
+    public const AUTONYMS = [
+$rows
+    ];
+}
+
+PHP;

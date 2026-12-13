@@ -120,9 +120,13 @@ final class DateTable
     {
         $t = self::of($locale);
         $at = DateTimeImmutable::createFromInterface($time);
+        // The fields' digits in the locale's numbering system, as ICU writes them ("٥" in ar-EG), but for an offset in ISO's form (Z, x, X; not
+        // ZZZZ, which is GMT's), always ASCII; a language the table has none of writes as English, digits too.
+        $digits = array_combine(range(0, 9), self::key($locale) === null ? range(0, 9) : NumberTable::of($locale)[0]);
         $out = '';
         foreach (self::runs($pattern, $pattern) as [$letter, $length, $text]) {
-            $out .= $letter === null ? $text : self::field($locale, $t, $letter, $length, $at);
+            $iso = $letter === 'x' || $letter === 'X' || ($letter === 'Z' && $length !== 4);
+            $out .= $letter === null ? $text : ($iso ? self::field($locale, $t, $letter, $length, $at) : strtr(self::field($locale, $t, $letter, $length, $at), $digits));
         }
         return $out;
     }

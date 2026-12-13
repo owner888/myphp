@@ -8,6 +8,7 @@ use IntlCalendar;
 use IntlDateFormatter;
 use IntlDatePatternGenerator;
 use Locale;
+use MyPHP\Native\CldrNames;
 use MyPHP\Native\CldrScripts;
 use MyPHP\Native\CldrTables;
 
@@ -72,7 +73,11 @@ final class I18n
         foreach ($parts as $i => $p) {
             if ($i > 0 && strlen($p) === 1) { $ext = '-' . strtolower(implode('-', array_slice($parts, $i))); $parts = array_slice($parts, 0, $i); break; }
         }
-        $base = explode('_', Locale::canonicalize(implode('-', $parts)));
+        // ICU writes variants in its own form, upper case and after an empty region where there is none ("be__TARASK"); BCP 47's is "be-tarask".
+        $base = array_values(array_filter(explode('_', Locale::canonicalize(implode('-', $parts))), fn(string $p) => $p !== ''));
+        foreach ($base as $i => $p) {
+            if ($i > 0 && preg_match('/^([A-Za-z0-9]{5,8}|\d[A-Za-z0-9]{3})$/', $p) === 1) { $base[$i] = strtolower($p); }
+        }
         $base[0] = self::LEGACY_LANGUAGES[$base[0]] ?? $base[0];
         return implode('-', $base) . $ext;
     }
@@ -313,13 +318,16 @@ final class I18n
      * "繁體中文", "日本語", in CLDR's form (lowercase in the languages that
      * write names so: "français"). A locale of a region or script has its
      * own name where CLDR has it, else the language's with them
-     * ("português (Brasil)"); a pseudo locale is its tag; '' for a
-     * language ICU has no data of.
+     * ("português (Brasil)"); a pseudo locale is its tag. The locales CLDR
+     * has are named from its data with ext-intl and without
+     * (Native\CldrNames); another tag ("de-JP") is put together by ICU,
+     * and is '' without it, as is a language ICU has no data of.
      */
     public static function autonym(string $tag): string
     {
         $t = self::stripExtensions(self::normalize($tag));
         if ($t === '' || self::isPseudo($t)) { return $t; }
+        if (isset(CldrNames::AUTONYMS[$t])) { return CldrNames::AUTONYMS[$t]; }
         $key = str_replace('-', '_', $t);
         foreach ([...self::chain($t), 'root'] as $in) {
             $b = \ResourceBundle::create(str_replace('-', '_', $in), 'ICUDATA-lang', false);

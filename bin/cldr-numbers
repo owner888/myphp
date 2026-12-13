@@ -1,0 +1,140 @@
+#!/usr/bin/env php
+<?php
+// Generates src/Native/CldrNumbers.php from the Unicode CLDR's JSON: how each locale writes a number where PHP has no
+// ext-intl (Native\NumberTable): its numbering system, the symbols and the patterns of each system it has, and how many
+// digits it groups from. A locale keeps only what its parent (I18n::parent, "und" last) does not have already, so that
+// the table reads as CLDR inherits; the generator checks that every locale reads back as CLDR has it.
+//
+//   mkdir cldr && cd cldr
+//   for p in cldr-core cldr-numbers-full; do npm pack $p@48.2.0 && mkdir $p && tar -xzf $p-48.2.0.tgz -C $p --strip-components=1; done
+//   php bin/cldr-numbers cldr > src/Native/CldrNumbers.php
+declare(strict_types=1);
+
+require __DIR__ . '/../src/autoload.php';
+
+use MyPHP\I18n;
+
+/** Stops the generator with a message and a status that says it failed. */
+function fail(string $message): never
+{
+    fwrite(STDERR, "$message\n");
+    exit(1);
+}
+
+$root = rtrim($argv[1] ?? '', '/');
+$read = function (string $path) use ($root): array {
+    $json = @file_get_contents("$root/$path") ?: fail("usage: php bin/cldr-numbers <dir of cldr-core and cldr-numbers-full>; no $root/$path");
+    return json_decode($json, true, 64, JSON_THROW_ON_ERROR);
+};
+$version = $read('cldr-core/package.json')['version'];
+$digits = [];
+foreach ($read('cldr-core/supplemental/numberingSystems.json')['supplemental']['numberingSystems'] as $name => $system) {
+    if ($system['_type'] === 'numeric') { $digits[$name] = $system['_digits']; }
+}
+ksort($digits);
+
+// Each locale as CLDR has it: its system, its other systems by keyword ("native": "deva"), the digits it groups from, and per
+// system [decimal, group, percent, plus, minus, infinity, NaN, the decimal pattern, the percent pattern].
+$full = [];
+foreach (scandir("$root/cldr-numbers-full/main") as $tag) {
+    if ($tag[0] === '.') { continue; }
+    $n = $read("cldr-numbers-full/main/$tag/numbers.json")['main'][$tag]['numbers'];
+    $rows = [];
+    foreach ($n as $key => $symbols) {
+        if (!str_starts_with($key, 'symbols-numberSystem-')) { continue; }
+        $system = substr($key, strlen('symbols-numberSystem-'));
+        $rows[$system] = [$symbols['decimal'], $symbols['group'], $symbols['percentSign'], $symbols['plusSign'], $symbols['minusSign'], $symbols['infinity'], $symbols['nan'],
+            $n["decimalFormats-numberSystem-$system"]['standard'], $n["percentFormats-numberSystem-$system"]['standard']];
+    }
+    $full[$tag] = ['system' => $n['defaultNumberingSystem'], 'other' => $n['otherNumberingSystems'] ?? [], 'grouping' => (int)$n['minimumGroupingDigits'], 'rows' => $rows];
+}
+ksort($full);
+
+/** The locales a tag inherits from, itself first and "und" last, as Native\NumberTable reads them. @return list<string> */
+function inherits(string $tag): array
+{
+    return $tag === 'und' ? ['und'] : [...I18n::chain($tag), 'und'];
+}
+
+$systems = $other = $grouping = $rows = [];
+foreach ($full as $tag => $l) {
+    // The nearest it inherits from that CLDR has a file of: "ca-ES-valencia" inherits from "ca-ES", which is "ca"'s default content.
+    $parent = null;
+    foreach (array_slice(inherits($tag), 1) as $t) { if (isset($full[$t])) { $parent = $t; break; } }
+    $p = $parent === null ? null : $full[$parent];
+    if ($p === null || $l['system'] !== $p['system']) { $systems[$tag] = $l['system']; }
+    if ($p === null || $l['grouping'] !== $p['grouping']) { $grouping[$tag] = $l['grouping']; }
+    if ($p === null || $l['other'] !== $p['other']) { $other[$tag] = $l['other']; }
+    foreach ($l['rows'] as $system => $row) {
+        if ($p === null || ($p['rows'][$system] ?? null) !== $row) { $rows["$tag/$system"] = $row; }
+    }
+}
+
+// Every locale reads back as CLDR has it.
+$first = function (string $tag, array $of, string $suffix = '') {
+    foreach (inherits($tag) as $t) { if (array_key_exists($t . $suffix, $of)) { return $of[$t . $suffix]; } }
+    return null;
+};
+foreach ($full as $tag => $l) {
+    $back = ['system' => $first($tag, $systems), 'other' => $first($tag, $other), 'grouping' => $first($tag, $grouping), 'rows' => []];
+    foreach (array_keys($l['rows']) as $system) { $back['rows'][$system] = $first($tag, $rows, "/$system"); }
+    if ($back !== $l) { fail("$tag does not read back as CLDR has it"); }
+    if (!isset($digits[$l['system']])) { fail("$tag writes its numbers in {$l['system']}, which has no digits"); }
+}
+
+/** A string as PHP: in double quotes with \u{...} for a character that is not seen (a space other than the plain one, a mark of direction). */
+function str(string $s): string
+{
+    if (preg_match('/[^\P{Z}\x20]|\p{Cf}|\p{Cc}/u', $s) !== 1) { return var_export($s, true); }
+    return '"' . preg_replace_callback('/[^\P{Z}\x20]|\p{Cf}|\p{Cc}|["\\\\$]/u', fn(array $m) => strlen($m[0]) === 1 ? '\\' . $m[0] : sprintf('\u{%04X}', mb_ord($m[0])), $s) . '"';
+}
+
+/** A value as PHP: a list on one line, a map of names one to a line. */
+function php(mixed $v, int $depth): string
+{
+    if (is_string($v)) { return str($v); }
+    if (!is_array($v)) { return var_export($v, true); }
+    if (array_is_list($v)) { return '[' . implode(', ', array_map(fn($x) => php($x, $depth), $v)) . ']'; }
+    $pad = str_repeat('    ', $depth);
+    $out = [];
+    foreach ($v as $k => $x) { $out[] = "$pad    " . var_export((string)$k, true) . ' => ' . php($x, $depth + 1) . ','; }
+    return "[\n" . implode("\n", $out) . "\n$pad]";
+}
+
+$digitsPhp = php($digits, 1);
+$systemsPhp = php($systems, 1);
+$otherPhp = php($other, 1);
+$groupingPhp = php($grouping, 1);
+$rowsPhp = php($rows, 1);
+echo <<<PHP
+<?php
+// Code generated from the Unicode CLDR $version (cldr-core, cldr-numbers-full) by bin/cldr-numbers; do not edit by hand.
+declare(strict_types=1);
+
+namespace MyPHP\Native;
+
+/**
+ * How CLDR $version writes numbers, for a PHP that has no ext-intl (NumberTable): the digits of each numeric numbering
+ * system; per locale its system (SYSTEMS), its other systems by keyword (OTHER: "native", "traditional", "finance"), and the
+ * digits a number has before it is grouped (GROUPING); per locale and system, as "ar-EG/arab", the decimal, group, percent,
+ * plus and minus signs, infinity, NaN, and the decimal and percent patterns (SYMBOLS). A locale has only what differs from
+ * its parent's (I18n::parent, then "und"), which NumberTable inherits as CLDR does.
+ *
+ * @internal
+ */
+final class CldrNumbers
+{
+    public const VERSION = '$version';
+
+    public const DIGITS = $digitsPhp;
+
+    public const SYSTEMS = $systemsPhp;
+
+    public const OTHER = $otherPhp;
+
+    public const GROUPING = $groupingPhp;
+
+    public const SYMBOLS = $rowsPhp;
+}
+
+PHP;

@@ -12,14 +12,11 @@ namespace {
                 }
                 $parts = preg_split('/[-_]/', $locale);
                 $out = ['language' => strtolower($parts[0] ?? '')];
-                for ($i = 1; $i < count($parts); $i++) {
-                    $p = $parts[$i];
-                    if (strlen($p) === 4 && !isset($out['script'])) {
-                        $out['script'] = ucfirst(strtolower($p));
-                    } elseif ((strlen($p) === 2 || (strlen($p) === 3 && ctype_digit($p))) && !isset($out['region'])) {
-                        $out['region'] = strtoupper($p);
-                    }
-                }
+                // In BCP 47's order: a script, a region, then variants ("ca-ES-valencia", "de-DE-1996"), as ICU names them.
+                $i = 1;
+                if (preg_match('/^[A-Za-z]{4}$/', $parts[$i] ?? '') === 1) { $out['script'] = ucfirst(strtolower($parts[$i++])); }
+                if (preg_match('/^([A-Za-z]{2}|\d{3})$/', $parts[$i] ?? '') === 1) { $out['region'] = strtoupper($parts[$i++]); }
+                for ($v = 0; preg_match('/^([A-Za-z0-9]{5,8}|\d[A-Za-z0-9]{3})$/', $parts[$i] ?? '') === 1; $v++) { $out["variant$v"] = strtoupper($parts[$i++]); }
                 return $out;
             }
 
@@ -35,6 +32,9 @@ namespace {
                 }
                 if (isset($p['region'])) {
                     $res .= '_' . $p['region'];
+                }
+                for ($v = 0; isset($p["variant$v"]); $v++) {
+                    $res .= '_' . $p["variant$v"];
                 }
                 return $res;
             }
@@ -179,8 +179,8 @@ namespace {
         }
     }
 
-    // What MyPHP\NumberFormatter (and through it a message's plural #) asks of intl, which the phones' PHP lacks: the
-    // Latin digits, the separators of the common languages, and CLDR's plain patterns.
+    // What MyPHP\NumberFormatter (and through it a message's plural #) asks of intl, which the phones' PHP lacks: a
+    // locale's digits, symbols and patterns, CLDR's (MyPHP\Native\NumberTable).
     if (!class_exists('NumberFormatter', false)) {
         class NumberFormatter
         {
@@ -194,37 +194,34 @@ namespace {
             public const INFINITY_SYMBOL = 14;
             public const NAN_SYMBOL = 15;
 
-            /** The decimal and grouping separators of the languages that differ from English's. @var array<string, array{0: string, 1: string}> */
-            private const SEPARATORS = [
-                'de' => [',', '.'], 'es' => [',', '.'], 'it' => [',', '.'], 'pt' => [',', '.'], 'nl' => [',', '.'], 'id' => [',', '.'], 'tr' => [',', '.'], 'da' => [',', '.'],
-                'fr' => [',', "\u{202F}"], 'ru' => [',', "\u{00A0}"], 'pl' => [',', "\u{00A0}"], 'uk' => [',', "\u{00A0}"], 'cs' => [',', "\u{00A0}"], 'sv' => [',', "\u{00A0}"], 'fi' => [',', "\u{00A0}"], 'nb' => [',', "\u{00A0}"],
-            ];
-
-            private string $language;
+            /** @var list<string> the locale's digits, 0 to 9 */
+            private array $digits;
+            /** @var list<string> its symbols and patterns, as MyPHP\Native\NumberTable::of has them */
+            private array $symbols;
 
             public function __construct(string $locale, private int $style = self::DECIMAL)
             {
-                $this->language = strtolower((string)preg_split('/[-_]/', $locale)[0]);
+                [$this->digits, $this->symbols] = \MyPHP\Native\NumberTable::of($locale);
             }
 
+            /** $n's digits in the locale's: what MyPHP\NumberFormatter asks it, the digits 0 to 9, ungrouped. */
             public function format(int|float $n): string
             {
-                return (string)$n;
+                return strtr((string)$n, array_combine(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'], $this->digits));
             }
 
             public function getSymbol(int $symbol): string
             {
-                [$decimal, $group] = self::SEPARATORS[$this->language] ?? ['.', ','];
                 return match ($symbol) {
-                    self::DECIMAL_SEPARATOR_SYMBOL => $decimal, self::GROUPING_SEPARATOR_SYMBOL => $group, self::PERCENT_SYMBOL => '%',
-                    self::MINUS_SIGN_SYMBOL => '-', self::PLUS_SIGN_SYMBOL => '+', self::INFINITY_SYMBOL => '∞', self::NAN_SYMBOL => 'NaN',
+                    self::DECIMAL_SEPARATOR_SYMBOL => $this->symbols[0], self::GROUPING_SEPARATOR_SYMBOL => $this->symbols[1], self::PERCENT_SYMBOL => $this->symbols[2],
+                    self::PLUS_SIGN_SYMBOL => $this->symbols[3], self::MINUS_SIGN_SYMBOL => $this->symbols[4], self::INFINITY_SYMBOL => $this->symbols[5], self::NAN_SYMBOL => $this->symbols[6],
                     default => '',
                 };
             }
 
             public function getPattern(): string
             {
-                return $this->style === self::PERCENT ? '#,##0%' : '#,##0.###';
+                return $this->style === self::PERCENT ? $this->symbols[8] : $this->symbols[7];
             }
         }
     }
@@ -328,9 +325,11 @@ namespace {
             {
                 $cp = self::cp($codepoint);
                 if ($cp === null) { return null; }
-                if ($cp >= 0x30 && $cp <= 0x39) { return $cp - 0x30; }
-                if ($cp >= 0xFF10 && $cp <= 0xFF19) { return $cp - 0xFF10; }
-                return -1;
+                // Unicode's decimal digits come in runs of ten, 0 to 9 ("٠" to "٩"), some runs one after another (the mathematical ones).
+                $digit = fn(int $c): bool => preg_match('/^\p{Nd}$/u', mb_chr($c, 'UTF-8')) === 1;
+                if (!$digit($cp)) { return -1; }
+                for ($zero = $cp; $zero > 0 && $digit($zero - 1); $zero--);
+                return ($cp - $zero) % 10;
             }
 
             public static function getIntPropertyValue(int|string $char, int $property): int
