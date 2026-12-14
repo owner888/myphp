@@ -20,6 +20,7 @@ final class Env
     public ?ColorValue $color = null, $tint = null;
     /** @var \ButtonStyle|\Closure(\ButtonStyleConfiguration): View|null */
     public \ButtonStyle|\Closure|null $buttonStyle = null;
+    public \ControlSize $controlSize = \ControlSize::regular;
     public ?\LabelStyle $labelStyle = null;
     public ?\PickerStyle $pickerStyle = null;
     public ?\TextFieldStyle $textFieldStyle = null;
@@ -115,6 +116,26 @@ final class Env
             if (is_object($v) && !$v instanceof \UnitEnum) { $key[$name] = [$v::class, (array)$v]; } // a font, a color: made anew each frame, compared by what it is
         }
         return $key;
+    }
+
+    /** Relative control metrics. The desktop's mini, small and regular control fonts are 9, 11 and 13 pt. @internal */
+    public function controlScale(): float
+    {
+        return match ($this->controlSize) {
+            \ControlSize::mini => 9 / 13,
+            \ControlSize::small => 11 / 13,
+            \ControlSize::regular => 1.0,
+            \ControlSize::large => 15 / 13,
+            \ControlSize::extraLarge => 17 / 13,
+        };
+    }
+
+    /** Extra sizing applies to controls' default labels, not to the surrounding text or an explicit font. @internal */
+    public function controlLabel(): self
+    {
+        return $this->font !== null || $this->controlSize === \ControlSize::regular
+            ? $this
+            : $this->with(['font' => new FontSpec(size: $this->theme->fontSize * $this->controlScale())]);
     }
 
     /** The environment inside a frame's box, a column, the stack's axis kept. @internal */

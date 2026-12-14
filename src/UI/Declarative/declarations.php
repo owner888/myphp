@@ -166,6 +166,9 @@ enum EventModifiers
 
 enum ButtonStyle { case automatic; case bordered; case borderedProminent; case borderless; case plain; }
 
+/** The size of supported controls in a view hierarchy, as SwiftUI's ControlSize. */
+enum ControlSize { case mini; case small; case regular; case large; case extraLarge; }
+
 enum ButtonRole { case destructive; case cancel; }
 
 /** SwiftUI's ButtonStyleConfiguration: what a buttonStyle closure draws a button from, its label as the button gives it and whether it is pressed. */

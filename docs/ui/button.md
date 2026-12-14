@@ -45,6 +45,14 @@ Button('Quit', action: fn() => App::quit())
         ->animation(Animation::easeOut(0.12), value: $c->isPressed));
 ```
 
+## Control sizes
+
+Use `->controlSize(ControlSize::small)` on a button or an enclosing view for
+compact controls. `mini`, `small`, `regular`, `large` and `extraLarge` are
+available; an inner `regular` restores the normal metrics. The size changes
+the button's default label and insets, not neighboring text or a label's
+explicit font. Standard bordered touch buttons keep their minimum target.
+
 ## Content
 
 `systemImage:` adds an SF Symbol before the title; `label:` takes any view.

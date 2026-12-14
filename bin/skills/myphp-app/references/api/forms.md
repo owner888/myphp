@@ -34,6 +34,7 @@ Generated for MyPHP 1.215.0. Do not edit generated declarations. `D\` = `MyPHP\U
 ## View modifiers (`src/UI/Declarative/View.php`)
 - `public function disabled(bool $disabled = true): static;`
 - `public function buttonStyle(\ButtonStyle|Closure $style): static;`
+- `public function controlSize(\ControlSize $size): static;` — The size of supported controls inside, without changing the size of ordinary text, as SwiftUI's controlSize.
 - `public function labelsHidden(): static;` — The controls inside show no title, which stays their accessibility label, as SwiftUI's labelsHidden.
 - `public function pickerStyle(\PickerStyle $style): static;`
 - `public function foregroundStyle(\Color|ColorValue $color): static;` — The color of the text and symbols inside.
@@ -88,6 +89,7 @@ DisclosureGroup, as SwiftUI's: $title, and its content shown while expanded: $is
 - `ButtonRole`: destructive, cancel
 - `ButtonStyle`: automatic, bordered, borderedProminent, borderless, plain
 - `Color`: primary, secondary, accentColor, background, separator, systemBackground, secondarySystemBackground, systemGroupedBackground, secondarySystemGroupedBackground, tertiarySystemBackground, tertiarySystemGroupedBackground, label, secondaryLabel, link, systemGray, systemGray2, systemGray3, systemGray4, systemGray5, systemGray6, red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray, white, black, clear
+- `ControlSize`: mini, small, regular, large, extraLarge
 - `DatePickerComponents`: date, hourAndMinute
 - `Font`: largeTitle, title, title2, title3, headline, subheadline, body, callout, footnote, caption, caption2
 - `KeyEquivalent`: upArrow, downArrow, leftArrow, rightArrow, return, escape, delete, deleteForward, space, tab, home, end, pageUp, pageDown

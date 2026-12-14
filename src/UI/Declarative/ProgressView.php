@@ -12,17 +12,18 @@ final class ProgressView extends View
 
     protected function build(Context $c, Env $env): ?Node
     {
-        $size = $env->theme->fontSize * 1.25;
+        $scale = $env->controlScale();
+        $size = $env->theme->fontSize * 1.25 * $scale;
         if ($this->value === null && $this->title === '') {
             return $c->attach(new Node(Node::SPINNER, 0, 0, 0, $size, $size))->role(Role::PROGRESS)->range(0, 1, -1);
         }
-        $n = $c->open(new Node(Node::CONTAINER, Node::COLUMN, 0, 6))->alignSelf($this->value === null ? Node::AUTO : Node::STRETCH);
-          if ($this->title !== '') { new Text($this->title)->render($c, $env->along(Node::COLUMN)); }
+        $n = $c->open(new Node(Node::CONTAINER, Node::COLUMN, 0, 6 * $scale))->alignSelf($this->value === null ? Node::AUTO : Node::STRETCH);
+          if ($this->title !== '') { new Text($this->title)->render($c, $env->controlLabel()->along(Node::COLUMN)); }
           if ($this->value === null) {
               $c->attach(new Node(Node::SPINNER, 0, 0, 0, $size, $size))->role(Role::PROGRESS)->range(0, 1, -1);
           } else {
               $frac = $this->total > 0 ? max(0.0, min(1.0, $this->value / $this->total)) : 0.0;
-              $bar = $c->attach(new Node(Node::PROGRESS, 0, 0, 0, 0, $env->theme->space(1.5)))->alignSelf(Node::STRETCH);
+              $bar = $c->attach(new Node(Node::PROGRESS, 0, 0, 0, 0, $env->theme->space(1.5) * $scale))->alignSelf(Node::STRETCH);
               $bar->fraction = $frac;
               $bar->role(Role::PROGRESS)->range(0, 1, $frac);
           }

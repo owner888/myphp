@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace MyPHP\UI\Declarative;
 
 use Closure;
-use MyPHP\UI\{Context, Node, Role, Theme};
+use MyPHP\UI\{Context, Font, Node, Role, Theme};
 
 /**
  * Button, as SwiftUI's: a title, or a label view (Label, Image…), and the
@@ -37,21 +37,23 @@ final class Button extends View
         $filled = $style === \ButtonStyle::borderedProminent && (($c->runtime?->touch ?? false) || ($c->runtime?->windowFocus ?? true));
         if ($this->label !== null) {
             $t = $env->theme;
+            $scale = $env->controlScale();
             $prominent = $filled;
             $n = $c->open(new Node(Node::CONTAINER, Node::ROW))->center()->focusable()->shrink(0)->role(Role::BUTTON)->alignItems(Node::CENTER);
             if ($style !== \ButtonStyle::borderless && $style !== \ButtonStyle::plain) { // the face of a button() around the label: same outer height as makeButtonNode
                 $edge = 2.0;
-                $py = $t->space(1.5);
-                $px = $t->space(3.5);
-                $textH = $c->metrics()->measure('X', $t->fontSize)[1];
+                $py = $t->space(1.5) * $scale;
+                $px = $t->space(3.5) * $scale;
+                $textH = $c->metrics()->measure('X', $t->fontSize * $scale)[1];
                 $minH = $t->controlHeight > 0 ? $t->controlHeight : ($textH + 2 * $py + $edge);
-                $n->padding($py, ($t->controlHeight > 0 ? 20.0 : $px) + $edge / 2)->minHeight($minH)->radius($t->controlHeight > 0 ? $minH / 2 : $t->radius);
+                $n->padding($py, ($t->controlHeight > 0 ? 20.0 * $scale : $px) + $edge / 2)->minHeight($minH)->radius($t->controlHeight > 0 ? $minH / 2 : $t->radius);
                 $n->bordered = !$prominent;
             } elseif ($env->labelStyle === \LabelStyle::iconOnly) { // an icon of a toolbar: room around it to click, a face while hovered, as AppKit's toolbar items
-                $n->padding($t->space(1.5), $t->space(2))->radius($t->radius);
+                $n->padding($t->space(1.5) * $scale, $t->space(2) * $scale)->radius($t->radius);
                 if (!$env->disabled && $c->hovered($n)) { $n->color = $t->surfaceHover; }
             }
-            $labelEnv = $prominent ? $env->along(Node::ROW)->with(['color' => new ColorValue(null, $t->accentText)]) : $env->along(Node::ROW);
+            $labelEnv = $env->controlLabel()->along(Node::ROW);
+            if ($prominent) { $labelEnv = $labelEnv->with(['color' => new ColorValue(null, $t->accentText)]); }
             $kid = $this->label->render($c, $labelEnv);
             $c->end();
             $flex = View::flexOfKids($n);
@@ -111,7 +113,7 @@ final class Button extends View
         $n = $c->open(new Node(Node::CONTAINER, Node::ROW))->focusable()->shrink(0)->role(Role::BUTTON)->alignItems(Node::CENTER);
         $pressed = !$env->disabled && (($c->hovered($n) && ($c->runtime?->input->mouseDown ?? false)) || ($c->runtime?->isTouchFlashing($n->id) ?? false));
         $label = $this->label ?? \Text($this->title);
-        $style(new \ButtonStyleConfiguration($label, $pressed, $this->role))->render($c, $env->along(Node::ROW)->with(['buttonStyle' => null]));
+        $style(new \ButtonStyleConfiguration($label, $pressed, $this->role))->render($c, $env->controlLabel()->along(Node::ROW)->with(['buttonStyle' => null]));
         $c->end();
         $n->keepFocus();
         if ($env->disabled) { $n->disabled(); }
@@ -123,20 +125,25 @@ final class Button extends View
     private static function makeButtonNode(Context $c, Env $env, string $s, bool $primary): Node
     {
         $t = $env->theme;
-        $size = $t->fontSize;
+        $scale = $env->controlScale();
+        $font = $scale !== 1.0 ? $env->controlLabel()->font : null;
+        $size = $font?->size ?? ($font?->style !== null
+            ? Font::preferred($font->style, $c->runtime?->touch ?? false, $t->textScale())[0]
+            : $t->fontSize * $scale);
         $metrics = $c->metrics();
         [$w, $h] = $metrics->measure($s, $size);
         $h = max($h, $metrics->measure('X', $size)[1]);
         [$base, $fg] = $primary ? [$t->accent, $t->accentText] : [$t->surface, $t->text];
         $bordered = !$primary;
         $edge = 2.0; // SwiftUI bordered & borderedProminent share identical outer dimensions
-        [$py, $px] = [$t->space(1.5), $t->space(3.5)];
+        [$py, $px] = [$t->space(1.5) * $scale, $t->space(3.5) * $scale];
         if ($t->controlHeight > 0) {
             $py = max($py, ($t->controlHeight - $h - $edge) / 2);
-            $px = 20.0;
+            $px = 20.0 * $scale;
         }
         $n = $c->attach(new Node(Node::BUTTON, 0, 0, 0, $w + 2 * $px + $edge, $h + 2 * $py + $edge, 0, $s, $base, $size, $fg));
         if ($t->controlHeight > 0) { $n->radius($n->fh / 2); }
+        $font?->apply($n);
         $n->madePad = [[$py, $px, $py, $px], [$n->fw, $n->fh]];
         $n->bordered = $bordered;
         $n->metrics = $metrics;

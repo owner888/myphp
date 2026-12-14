@@ -144,7 +144,7 @@ foreach (['functions','modifiers','enums','classes','aliases'] as $key) { ksort(
 
 // The grouping is curated; all displayed declarations and cases come from reflection/source.
 $groups = [
-    'forms' => ['Form Section LabeledContent Text Label Button TextField SearchField SecureField TextEditor NumberField DecimalField Toggle Picker Stepper Slider RangeSlider DatePicker ColorPicker ComboBox TokenField Rating ProgressView Gauge ContentUnavailableView Menu DisclosureGroup', 'disabled buttonStyle labelsHidden pickerStyle toggleStyle onSubmit keyboardType foregroundStyle font', ''],
+    'forms' => ['Form Section LabeledContent Text Label Button TextField SearchField SecureField TextEditor NumberField DecimalField Toggle Picker Stepper Slider RangeSlider DatePicker ColorPicker ComboBox TokenField Rating ProgressView Gauge ContentUnavailableView Menu DisclosureGroup', 'disabled buttonStyle controlSize labelsHidden pickerStyle toggleStyle onSubmit keyboardType foregroundStyle font', ''],
     'lists' => ['ListView Each Table TableColumn ScrollView LazyVGrid LazyHGrid Grid GridRow DisclosureGroup Menu ContentUnavailableView', 'listStyle listRowInsets listRowBackground listRowSeparator onDelete onMove tag searchable refreshable swipeActions contextMenu badge', 'GridItem SortOrder ScrollViewProxy ScrollPosition'],
     'navigation' => ['NavigationStack NavigationLink NavigationSplitView TabView Tab TabSection ToolbarItem Breadcrumbs HistoryButtons', 'navigationTitle toolbar toolbarVisibility tabViewStyle badge searchable tag safeAreaInset', 'NavigationPath'],
     'observation' => ['State Computed', 'onChange onAppear onDisappear task focused id onSubmit disabled', 'Binding Observer MyPHP\\UI\\Reactive\\State MyPHP\\UI\\Content'],

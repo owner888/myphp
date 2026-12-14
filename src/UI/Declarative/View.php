@@ -80,6 +80,9 @@ abstract class View
      */
     public function buttonStyle(\ButtonStyle|Closure $style): static { $this->sets['buttonStyle'] = $style; return $this; }
 
+    /** The size of supported controls inside, without changing the size of ordinary text, as SwiftUI's controlSize. */
+    public function controlSize(\ControlSize $size): static { $this->sets['controlSize'] = $size; return $this; }
+
     /** How the Labels inside show, as SwiftUI's .labelStyle: their icon alone (a toolbar's), their title alone, or both. */
     public function labelStyle(\LabelStyle $style): static { $this->sets['labelStyle'] = $style; return $this; }
 

@@ -13,6 +13,7 @@ Generated for MyPHP 1.215.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public static function rgb(int $rgb, float $opacity = 1.0): D\ColorValue;` — A color of the app's own, 0xRRGGBB.
 - `ColorScheme`: light, dark
 - `ContentMode`: fit, fill
+- `ControlSize`: mini, small, regular, large, extraLarge
 - `CoordinateSpace`: local, global
 - `DatePickerComponents`: date, hourAndMinute
 - `DatePickerStyle`: automatic, compact, field, graphical
