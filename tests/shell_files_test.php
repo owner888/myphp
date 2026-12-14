@@ -9,15 +9,15 @@ namespace MyPHP\Tests;
 use MyPHP\{InstalledApp, Shell};
 use MyPHP\Platform\Unsupported;
 
-$refused = [];
-foreach ([
-    'defaultApp' => static fn() => Shell::defaultApp(__FILE__),
-    'openPathWith' => static fn() => Shell::openPathWith(__FILE__, new InstalledApp('Preview', 'com.apple.Preview', '/System/Applications/Preview.app')),
-    'fileThumbnail' => static fn() => Shell::fileThumbnail(__FILE__, 64),
-] as $name => $call) {
-    try { $call(); $refused[$name] = false; } catch (Unsupported $e) { $refused[$name] = str_contains($e->getMessage(), "Shell::$name is macOS only"); }
-}
 if (PHP_OS_FAMILY !== 'Darwin') {
+    $refused = [];
+    foreach ([
+        'defaultApp' => static fn() => Shell::defaultApp(__FILE__),
+        'openPathWith' => static fn() => Shell::openPathWith(__FILE__, new InstalledApp('Preview', 'com.apple.Preview', '/System/Applications/Preview.app')),
+        'fileThumbnail' => static fn() => Shell::fileThumbnail(__FILE__, 64),
+    ] as $name => $call) {
+        try { $call(); $refused[$name] = false; } catch (Unsupported $e) { $refused[$name] = str_contains($e->getMessage(), "Shell::$name is macOS only"); }
+    }
     same(['defaultApp' => true, 'openPathWith' => true, 'fileThumbnail' => true], $refused, 'off macOS each says it is macOS only, before anything else');
 }
 $darwin = (string)file_get_contents(__DIR__ . '/../src/Platform/Darwin/Shell.php');
