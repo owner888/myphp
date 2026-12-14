@@ -8919,6 +8919,12 @@ that affect the bundle (metadata, launcher entry, signing inputs, catalogs,
 resources and the detected native libraries). It reuses the installed
 launcher and resources if they still match, then starts a fresh PHP process.
 
+The repository preflight runs the API generator in check mode and runs the
+router and reload tests in the same PHP process. This deliberately exercises
+the live view registry across tests; isolated test runs previously hid an
+incorrect wildcard assumption. Linux CI runs this preflight before its full
+suite.
+
 ## Images on Android (v1.177)
 
 `UI\Image` decoded with Core Image alone, so an Android app showed no
