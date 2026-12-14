@@ -15,7 +15,7 @@ final class ColorView extends View
     protected function build(Context $c, Env $env): ?Node
     {
         $n = $c->attach(new Node(Node::CONTAINER, Node::COLUMN, 0, 0, 0, 0, 1, null, $this->color->rgb($env)))->alignSelf(Node::STRETCH);
-        $n->background(...self::movingColor($c, $n, 'color', $this->color->rgb($env), $this->color->alpha, $env->animation ?? Transaction::current($c))); // its color goes over to another under an animation
+        $n->background(...self::movingColor($c, $n, 'color', $this->color->rgb($env), $this->color->alphaIn($env), $env->animation ?? Transaction::current($c))); // its color goes over to another under an animation
         return $n;
     }
 }

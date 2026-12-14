@@ -55,6 +55,17 @@ enum Color
     case systemGray; case systemGray2; case systemGray3; case systemGray4; case systemGray5; case systemGray6;
     case red; case orange; case yellow; case green; case mint; case teal; case cyan; case blue; case indigo; case purple; case pink; case brown;
     case gray; case white; case black; case clear;
+    // macOS's semantic colors (NSColor's, Color(nsColor: .controlBackgroundColor) in SwiftUI), in Aqua and Dark Aqua, as AppKit gives them
+    // (read from NSColor on macOS 26); controlAccentColor is the accent. Those of an alpha have it in opacityIn().
+    case labelColor; case secondaryLabelColor; case tertiaryLabelColor; case quaternaryLabelColor; case quinaryLabelColor; case textColor;
+    case placeholderTextColor; case selectedTextColor; case textBackgroundColor; case selectedTextBackgroundColor; case keyboardFocusIndicatorColor;
+    case unemphasizedSelectedTextColor; case unemphasizedSelectedTextBackgroundColor; case linkColor; case separatorColor;
+    case selectedContentBackgroundColor; case unemphasizedSelectedContentBackgroundColor; case selectedMenuItemTextColor; case gridColor;
+    case headerTextColor; case controlAccentColor; case controlColor; case controlBackgroundColor; case controlTextColor;
+    case disabledControlTextColor; case selectedControlColor; case selectedControlTextColor; case alternateSelectedControlTextColor;
+    case windowBackgroundColor; case windowFrameTextColor; case underPageBackgroundColor; case findHighlightColor; case highlightColor;
+    case shadowColor; case systemFillColor; case secondarySystemFillColor; case tertiarySystemFillColor; case quaternarySystemFillColor;
+    case quinarySystemFillColor;
 
     /** A color of the app's own, 0xRRGGBB. */
     public static function rgb(int $rgb, float $opacity = 1.0): D\ColorValue
@@ -87,6 +98,41 @@ enum Color
             self::cyan => $d ? 0x64d2ff : 0x32ade6, self::blue => $d ? 0x0a84ff : 0x007aff, self::indigo => $d ? 0x5e5ce6 : 0x5856d6,
             self::purple => $d ? 0xbf5af2 : 0xaf52de, self::pink => $d ? 0xff375f : 0xff2d55, self::brown => $d ? 0xac8e68 : 0xa2845e,
             self::gray => 0x8e8e93, self::white => 0xffffff, self::black => 0x000000, self::clear => $t->background,
+            // NSColor's
+            self::labelColor => $d ? 0xffffff : 0x000000, self::secondaryLabelColor => $d ? 0xffffff : 0x000000,
+            self::tertiaryLabelColor => $d ? 0xffffff : 0x000000, self::quaternaryLabelColor => $d ? 0xffffff : 0x000000,
+            self::quinaryLabelColor => $d ? 0xffffff : 0x000000, self::textColor => $d ? 0xffffff : 0x000000,
+            self::placeholderTextColor => $d ? 0xffffff : 0x000000, self::selectedTextColor => $d ? 0xffffff : 0x000000,
+            self::textBackgroundColor => $d ? 0x1e1e1e : 0xffffff, self::selectedTextBackgroundColor => $d ? 0x3f638b : 0xb3d7ff,
+            self::keyboardFocusIndicatorColor => $d ? 0x1aa9ff : 0x0067f4, self::unemphasizedSelectedTextColor => $d ? 0xffffff : 0x000000,
+            self::unemphasizedSelectedTextBackgroundColor => $d ? 0x464646 : 0xdcdcdc, self::linkColor => $d ? 0x419cff : 0x0068da,
+            self::separatorColor => $d ? 0xffffff : 0x000000, self::selectedContentBackgroundColor => $d ? 0x0059d1 : 0x0064e1,
+            self::unemphasizedSelectedContentBackgroundColor => $d ? 0x464646 : 0xdcdcdc, self::selectedMenuItemTextColor => 0xffffff,
+            self::gridColor => $d ? 0x1a1a1a : 0xe6e6e6, self::headerTextColor => $d ? 0xffffff : 0x000000, self::controlAccentColor => $t->accent,
+            self::controlColor => 0xffffff, self::controlBackgroundColor => $d ? 0x1e1e1e : 0xffffff, self::controlTextColor => $d ? 0xffffff : 0x000000,
+            self::disabledControlTextColor => $d ? 0xffffff : 0x000000, self::selectedControlColor => $d ? 0x3f638b : 0xb3d7ff,
+            self::selectedControlTextColor => $d ? 0xffffff : 0x000000, self::alternateSelectedControlTextColor => 0xffffff,
+            self::windowBackgroundColor => $d ? 0x1e1e1e : 0xffffff, self::windowFrameTextColor => $d ? 0xffffff : 0x000000,
+            self::underPageBackgroundColor => $d ? 0x282828 : 0xf6f6f6, self::findHighlightColor => 0xffff00, self::highlightColor => $d ? 0xb4b4b4 : 0xffffff,
+            self::shadowColor => 0x000000, self::systemFillColor => $d ? 0xffffff : 0x000000, self::secondarySystemFillColor => $d ? 0xffffff : 0x000000,
+            self::tertiarySystemFillColor => $d ? 0xffffff : 0x000000, self::quaternarySystemFillColor => $d ? 0xffffff : 0x000000,
+            self::quinarySystemFillColor => $d ? 0xffffff : 0x000000,
+        };
+    }
+
+    /** @internal the alpha the color has of its own in theme $t, as NSColor's labelColor (0.847) or controlColor in the dark (0.247): 1 for the rest */
+    public function opacityIn(Theme $t): float
+    {
+        $d = $t->dark;
+        return match ($this) {
+            self::labelColor => 0.847, self::secondaryLabelColor => $d ? 0.549 : 0.498, self::tertiaryLabelColor => $d ? 0.247 : 0.259,
+            self::quaternaryLabelColor => 0.098, self::quinaryLabelColor => 0.047, self::placeholderTextColor => $d ? 0.549 : 0.498,
+            self::keyboardFocusIndicatorColor => 0.498, self::separatorColor => $d ? 0.12 : 0.1, self::headerTextColor => $d ? 1.0 : 0.847,
+            self::controlColor => $d ? 0.247 : 1.0, self::controlTextColor => 0.847, self::disabledControlTextColor => 0.247,
+            self::selectedControlTextColor => 0.847, self::windowFrameTextColor => 0.847, self::systemFillColor => 0.098,
+            self::secondarySystemFillColor => 0.078, self::tertiarySystemFillColor => 0.047, self::quaternarySystemFillColor => 0.027,
+            self::quinarySystemFillColor => 0.008,
+            default => 1.0,
         };
     }
 }

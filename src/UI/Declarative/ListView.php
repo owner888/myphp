@@ -279,7 +279,7 @@ final class ListView extends View
     private static function rowBackground(Context $c, Env $env, Node $n, View $view): void
     {
         if ($view instanceof ColorView && $view->modifiersless()) {
-            $n->background($view->color->rgb($env), $view->color->alpha);
+            $n->background($view->color->rgb($env), $view->color->alphaIn($env));
             return;
         }
         $c->into($n, static function () use ($c, $env, $view, $n): void {

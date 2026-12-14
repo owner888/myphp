@@ -38,7 +38,9 @@ use RuntimeException;
  * player's plugins' web views, as IINA's messages of theirs), and focus
  * (Chromium preview only: the page got the focus, a click in it, the
  * keyboard moving into it or WebView::focus(), as Electron's webContents
- * 'focus'; a browser makes the split pane clicked the one in use by it).
+ * 'focus'), and mouseDown (Chromium preview only: a mouse button pressed
+ * in the page, before the page has it, as an NSView's mouseDown; a browser
+ * makes the split pane clicked the one in use by it, as Nook's).
  *
  *     $page->on('contextMenu', function (ContextMenuEvent $e) {
  *         $e->menu->remove(ContextMenuEvent::RELOAD, ContextMenuEvent::BACK, ContextMenuEvent::FORWARD);
@@ -59,7 +61,7 @@ use RuntimeException;
  */
 final class Page
 {
-    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'faviconChanged', 'newTabRequested', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'downloadProgress', 'themeColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message', 'statusMessage', 'focus'];
+    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'faviconChanged', 'newTabRequested', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'downloadProgress', 'themeColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message', 'statusMessage', 'focus', 'mouseDown'];
     /** How many events wait for a page that never gets ready, as an image. */
     private const MAX_HELD = 1024;
     /** The forms Page::eval tries, an expression first: one that does not compile is no expression (the reference implementation's evalExpr, evalBody). */
@@ -1252,6 +1254,7 @@ final class Page
         if ($w instanceof Plugins\Chromium\LocalPage) {
             $w->onStatusMessage = fn(string $text) => $this->emit('statusMessage', $text);
             $w->onFocus = fn() => $this->emit('focus');
+            $w->onMouseDown = fn() => $this->emit('mouseDown');
         }
         $w->onTitle = function (string $title): void {
             if ($title === '' || $this->stubFor !== null) {

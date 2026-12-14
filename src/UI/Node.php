@@ -258,6 +258,8 @@ final class Node
     public ?array $stripes = null;
     /** Whether the border is solid or dashed. */
     public BorderStyle $borderStyle = BorderStyle::Solid;
+    /** @var list<float> a dashed border's dashes and gaps in points (borderStyle()); none, the engine's own even dashes */
+    public array $borderDash = [];
     /** Lines between the children: [width, color, alpha], or null. */
     public ?array $dividers = null;
     /** A list's rows' least width (rowWidth), past which it scrolls sideways; and the scroll container whose sideways scrolling this node's content follows (scrollWith). */
@@ -745,10 +747,11 @@ final class Node
         return $this;
     }
 
-    /** Sets whether the border is solid, as by default, or dashed. */
-    public function borderStyle(BorderStyle $s): static
+    /** Sets whether the border is solid, as by default, or dashed: in $dash's dashes and gaps (points, as SwiftUI's StrokeStyle(dash:)), or none given, the engine's own even dashes. @param list<float> $dash */
+    public function borderStyle(BorderStyle $s, array $dash = []): static
     {
         $this->borderStyle = $s;
+        $this->borderDash = $s === BorderStyle::Dashed ? array_map('floatval', array_values($dash)) : [];
         return $this;
     }
 

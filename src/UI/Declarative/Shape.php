@@ -27,7 +27,7 @@ final class Shape extends View
     public function stroke(\Color|ColorValue|LinearGradientView|\MyPHP\UI\LinearGradient|\MyPHP\UI\ConicGradient $color, float $lineWidth = 1, ?StrokeStyle $style = null): static
     {
         $g = $color instanceof LinearGradientView || $color instanceof \MyPHP\UI\LinearGradient || $color instanceof \MyPHP\UI\ConicGradient ? $color : ColorValue::of($color);
-        $this->stroke = [$g, $style?->lineWidth ?? $lineWidth, $style !== null && $style->dash !== []];
+        $this->stroke = [$g, $style?->lineWidth ?? $lineWidth, $style?->dash ?? []];
         return $this;
     }
 
@@ -40,13 +40,13 @@ final class Shape extends View
         if ($color instanceof LinearGradientView || $color instanceof \MyPHP\UI\LinearGradient) { // its colors animate, as a gradient view's
             $n->linearGradient(self::movingGradient($c, $n, $color instanceof LinearGradientView ? $color->toGradient($env) : $color, $env->animation ?? Transaction::current($c)));
         }
-        elseif ($color !== null) { $n->background(...self::movingColor($c, $n, 'fill', $color->rgb($env), $color->alpha, $env->animation ?? Transaction::current($c))); } // a solid fill's color too
+        elseif ($color !== null) { $n->background(...self::movingColor($c, $n, 'fill', $color->rgb($env), $color->alphaIn($env), $env->animation ?? Transaction::current($c))); } // a solid fill's color too
         if ($this->stroke !== null && $this->stroke[0] instanceof \MyPHP\UI\ConicGradient) { $n->border($this->stroke[1])->borderConicGradient($this->stroke[0]); }
         elseif ($this->stroke !== null && ($this->stroke[0] instanceof LinearGradientView || $this->stroke[0] instanceof \MyPHP\UI\LinearGradient)) {
             $g = $this->stroke[0] instanceof LinearGradientView ? $this->stroke[0]->toGradient($env) : $this->stroke[0];
             $n->border($this->stroke[1])->borderLinearGradient($g);
         }
-        elseif ($this->stroke !== null && $this->stroke[0]->alpha > 0) { $n->border($this->stroke[1], $this->stroke[0]->rgb($env), $this->stroke[0]->alpha); if ($this->stroke[2]) { $n->borderStyle(\MyPHP\UI\BorderStyle::Dashed); } }
+        elseif ($this->stroke !== null && $this->stroke[0]->alphaIn($env) > 0) { $n->border($this->stroke[1], $this->stroke[0]->rgb($env), $this->stroke[0]->alphaIn($env)); if ($this->stroke[2] !== []) { $n->borderStyle(\MyPHP\UI\BorderStyle::Dashed, $this->stroke[2]); } }
         $this->clip($n);
         return $n;
     }

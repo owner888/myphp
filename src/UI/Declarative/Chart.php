@@ -250,14 +250,14 @@ final class Chart extends View
                 $pts = array_map(fn($i) => [$xAt($marks[$i]->x->value), $y->at($stackAreas[$i][0]), $y->at($stackAreas[$i][1])], $ids);
                 usort($pts, fn($a, $b) => $a[0] <=> $b[0]);
                 $m = $marks[$ids[0]];
-                $paths[] = ['area', array_column($pts, 0), array_column($pts, 1), array_column($pts, 2), $colorOf($m), self::alpha($m), $curve($m)];
+                $paths[] = ['area', array_column($pts, 0), array_column($pts, 1), array_column($pts, 2), $colorOf($m), self::alpha($m, $env), $curve($m)];
             }
             $lines = [];
             foreach ($marks as $m) { if ($m->kind === ChartMark::LINE && $m->x !== null && $m->y !== null) { $lines[self::seriesOf($m) ?? ''][] = $m; } }
             foreach ($lines as $ms) {
                 $pts = array_map(fn(ChartMark $m) => [$xAt($m->x->value), $y->at((float)$m->y->value)], $ms);
                 usort($pts, fn($a, $b) => $a[0] <=> $b[0]);
-                $paths[] = ['line', array_column($pts, 0), array_column($pts, 1), null, $colorOf($ms[0]), self::alpha($ms[0]), $curve($ms[0]), $ms[0]->lineWidth];
+                $paths[] = ['line', array_column($pts, 0), array_column($pts, 1), null, $colorOf($ms[0]), self::alpha($ms[0], $env), $curve($ms[0]), $ms[0]->lineWidth];
             }
             foreach ($marks as $m) { // a LinePlot's points as fractions of the plot, which its painting reduces to the extremes of each pixel column
                 if ($m->kind !== ChartMark::PLOT || $kind !== 'linear') { continue; }
@@ -265,7 +265,7 @@ final class Chart extends View
                 [$kx, $ky] = [$x1 - $x0, $y1 - $y0];
                 $fx = $fy = [];
                 foreach ($m->xValues as $j => $v) { $fx[] = $x0 + $kx * $v; $fy[] = $y0 + $ky * $m->yValues[$j]; }
-                $paths[] = ['plot', $fx, $fy, null, $colorOf($m), self::alpha($m), null, $m->lineWidth];
+                $paths[] = ['plot', $fx, $fy, null, $colorOf($m), self::alpha($m, $env), null, $m->lineWidth];
             }
             $area->draw(static function (Painter $p, array $r) use ($yTicks, $xTicks, $kind, $grid, $paths): void {
                 foreach ($yTicks as $tk) { $p->line($r[0], Plot::y($r, $tk->at), $r[0] + $r[2], Plot::y($r, $tk->at), 1, $grid); }
@@ -305,7 +305,7 @@ final class Chart extends View
                             $xs = new \MyPHP\UI\Chart\Span($f - $w / 2, $f + $w / 2);
                         }
                         $c->key("mark$i");
-                        $n = Plot::rect($c, $xs, $y->span($a, $b))->background($rgb, self::alpha($m));
+                        $n = Plot::rect($c, $xs, $y->span($a, $b))->background($rgb, self::alpha($m, $env));
                         if ($m->radius > 0) { $n->radius($m->radius); }
                         $n->label(self::describe($m));
                         $top = [$xs->mid(), $y->at(max($a, $b))];
@@ -315,14 +315,14 @@ final class Chart extends View
                         $d = sqrt($m->symbolSize ?? 50) ;
                         $f = [$xAt($m->x->value), $y->at((float)$m->y->value)];
                         $c->key("mark$i");
-                        Plot::point($c, $f[0], $f[1], $d, $d)->radius($d / 2)->background($rgb, self::alpha($m))->label(self::describe($m));
+                        Plot::point($c, $f[0], $f[1], $d, $d)->radius($d / 2)->background($rgb, self::alpha($m, $env))->label(self::describe($m));
                         $top = $f;
                         break;
                     case ChartMark::RULE:
                         $w = $m->lineWidth === 2.0 ? 1.0 : $m->lineWidth;
                         $color = $m->color === null ? $t->textMuted : $rgb;
-                        if ($m->x !== null) { Plot::ruleX($c, $xAt($m->x->value), $w)->background($color, self::alpha($m)); $top = [$xAt($m->x->value), 1.0]; }
-                        elseif ($m->y !== null) { Plot::ruleY($c, $y->at((float)$m->y->value), $w)->background($color, self::alpha($m)); $top = [1.0, $y->at((float)$m->y->value)]; }
+                        if ($m->x !== null) { Plot::ruleX($c, $xAt($m->x->value), $w)->background($color, self::alpha($m, $env)); $top = [$xAt($m->x->value), 1.0]; }
+                        elseif ($m->y !== null) { Plot::ruleY($c, $y->at((float)$m->y->value), $w)->background($color, self::alpha($m, $env)); $top = [1.0, $y->at((float)$m->y->value)]; }
                         break;
                     case ChartMark::LINE: case ChartMark::AREA:
                         if ($m->x !== null && $m->y !== null) { $top = [$xAt($m->x->value), $y->at(isset($stackAreas[$i]) ? $stackAreas[$i][1] : (float)$m->y->value)]; }
@@ -351,9 +351,9 @@ final class Chart extends View
     }
 
     /** How opaque mark $m is: its opacity, by its color's (Color::accentColor->opacity(0.12)). */
-    private static function alpha(ChartMark $m): float
+    private static function alpha(ChartMark $m, Env $env): float
     {
-        return $m->alpha * ($m->color?->alpha ?? 1.0);
+        return $m->alpha * ($m->color?->alphaIn($env) ?? 1.0);
     }
 
     /** What assistive technology reads of mark $m: its values, by their labels. */
@@ -388,7 +388,7 @@ final class Chart extends View
             } elseif ($this->angleSelection !== null) { $this->angleSelection = null; }
         }
         $colors = array_map($colorOf, $sectors);
-        $n->draw(static function (Painter $p, array $r) use ($sectors, $values, $colors): void {
+        $n->draw(static function (Painter $p, array $r) use ($sectors, $values, $colors, $env): void {
             $outer = min($r[2], $r[3]) / 2;
             $cx = $r[0] + $r[2] / 2; $cy = $r[1] + $r[3] / 2;
             $slices = Plot::pie($values, $outer > 0 ? ($sectors[0]->angularInset / $outer) : 0.0);
@@ -396,7 +396,7 @@ final class Chart extends View
                 $m = $sectors[$i];
                 $ro = $m->outerRadius?->of($outer) ?? $outer;
                 $ri = $m->innerRadius?->of($outer) ?? 0.0;
-                $p->fillPath(Plot::sector($cx, $cy, $ri, $ro, $s), $colors[$i], self::alpha($m));
+                $p->fillPath(Plot::sector($cx, $cy, $ri, $ro, $s), $colors[$i], self::alpha($m, $env));
             }
         });
         $c->end();

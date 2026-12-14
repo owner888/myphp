@@ -1408,6 +1408,9 @@ final class Window implements Platform\Window, Platform\NativeTips
             return;
         }
         if (!$this->hiddenTitleBar && $this->hasStyle(self::TITLED)) {
+            // The window keeps its frame, as SwiftUI's does: AppKit keeps the content's rect as the view goes under the title bar,
+            // and the window lost the bar's height off its top (a window opened at its saved frame, 32 points shorter each launch).
+            $frame = ObjC::msg('r:', $this->ns, 'frame');
             $this->setFullSizeContentView(true);
             ObjC::msg('v:b', $this->ns, 'setTitlebarAppearsTransparent:', true);
             ObjC::msg('v:l', $this->ns, 'setTitleVisibility:', 1); // NSWindowTitleHidden
@@ -1418,6 +1421,7 @@ final class Window implements Platform\Window, Platform\NativeTips
                 $this->toolbar = $tb;
             }
             $this->hiddenTitleBar = true;
+            ObjC::msg('v:rb', $this->ns, 'setFrame:display:', $frame, false);
         }
         if ($this->effect === null) {
             $this->setVibrancy('sidebar');

@@ -28,4 +28,5 @@ enum PageEventKind: int
     case StatusMessage = 20;
     case PermissionRefused = 21;
     case Focus = 22;
+    case MouseDown = 23;
 }

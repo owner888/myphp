@@ -627,6 +627,7 @@ final class Runtime
         $this->outsideSaid = [];
         $now = hrtime(true);
         $this->frameNumber++;
+        $this->geometrySizes = []; // what a GeometryReader was laid out to in this frame's passes
         $this->metrics?->textSystem()->setLanguage(\MyPHP\App::locale()); // text naming no language is in the app's
         $this->now = $this->clockNow();
         if ($this->pointerPress !== null && !$this->pointerPress['down']) {
@@ -865,6 +866,7 @@ final class Runtime
             if ($this->applyFocusRequests()) { $this->consumed = true; }
             if ($this->focusFields !== [] && $this->applyFocusBindings()) { $this->consumed = true; }
             if ($this->runActions()) { $this->consumed = true; } // what they changed shows in another pass
+            if ($this->geometryChanged()) { $this->consumed = true; } // a GeometryReader built for a size it was not laid out to: built again with it, before the frame shows
             $this->passes = $pass + 1;
             if (!$this->consumed) {
                 break;
@@ -3383,6 +3385,27 @@ final class Runtime
     }
 
     /** The rect this node had last frame: x, y, w, h. */
+    /** @var array<int, array{0: float, 1: float}> the size each GeometryReader (by id) was laid out to in this frame's pass before */
+    public array $geometrySizes = [];
+    /** @var list<array{0: Node, 1: int, 2: array{0: float, 1: float}}> this pass's GeometryReaders: the node, its id, the size it built for */
+    public array $geometryReaders = [];
+
+    /**
+     * Whether a GeometryReader of this pass was laid out to another size than
+     * it built for (the first frame it shows, the window's; a layout that
+     * moved): it takes the size for the next pass, as SwiftUI's proxy has its
+     * size in the layout it shows in, and no frame shows it at the wrong one.
+     */
+    private function geometryChanged(): bool
+    {
+        $changed = false;
+        foreach ($this->geometryReaders as [$n, $id, $size]) {
+            if (abs($n->w - $size[0]) > 0.5 || abs($n->h - $size[1]) > 0.5) { $this->geometrySizes[$id] = [$n->w, $n->h]; $changed = true; }
+        }
+        $this->geometryReaders = [];
+        return $changed;
+    }
+
     public function rectOf(int $id): ?array
     {
         if ($this->building && !isset($this->rects[$id])) {

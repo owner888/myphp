@@ -24,6 +24,12 @@ final class ColorValue
         return new self($this->system, $this->value, $this->alpha * $opacity);
     }
 
+    /** Its alpha in $env's theme, light or dark: $alpha times the alpha a system color has of its own there (NSColor's labelColor, controlColor…). @internal */
+    public function alphaIn(Env $env): float
+    {
+        return $this->system === null ? $this->alpha : $this->alpha * $this->system->opacityIn($env->theme);
+    }
+
     /** The color as 0xRRGGBB in $env's theme, light or dark. @internal */
     public function rgb(Env $env): int
     {

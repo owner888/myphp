@@ -452,7 +452,7 @@ check($h->byText('w 700') !== null, 'GeometryReader builds again with the new wi
 
 // Beside a sidebar the first frame knows only the window's width. An adaptive LazyVGrid's columns are counted by layout, in
 // the width it gets, so its first frame is right (no jump as a tab shows); what is built for the frame before's size
-// (GeometryReader) asks for a frame built anew, not for one that only paints again.
+// (GeometryReader) is built again in the same frame, once laid out, before it shows: no frame shows it at the window's size.
 $pane = fn(View $v) => new Headless(fn(Context $c) => Content::render(fn() => HStack(spacing: 0)(Text('side')->frame(width: 220), $v), $c), 1170, 600);
 $long = 'thirty-two characters, one line.'; // 224 points of the test's cells: one line in a column of 229, two in one of 180 or 222
 $h = $pane(LazyVGrid(columns: [GridItem::adaptive(minimum: 220)], spacing: 12)(Text('a'), Text($long), Text('c')));
@@ -466,8 +466,7 @@ same(2, count(array_unique(array_map(fn(string $t) => $h->rect($h->byText($t))[1
 same(222.0, $h->byText($long)->wrapWidth, 'and the text wraps at the width of its narrower column, in that frame');
 $h = $pane(GeometryReader(fn(GeometryProxy $g) => Text(verbatim: 'w ' . (int)$g->size[0])));
 $h->windowFrame();
-check($h->byText('w 1170') !== null && $h->rt->needsFrame, 'a GeometryReader built with the window\'s width asks to be built again');
-check(!$h->windowFrame() && $h->byText('w 950') !== null, 'and is, with its own: ' . json_encode($h->texts()));
+check($h->byText('w 950') !== null && $h->byText('w 1170') === null, 'a GeometryReader shows its own width in its first frame: ' . json_encode($h->texts()));
 check(!$h->rt->needsFrame, 'and it asks for no more frames');
 
 // A desktop's bordered and prominent buttons, as AppKit's push button (measured on NSButton): nothing changes under the
@@ -1752,3 +1751,33 @@ $rigid = new Headless(fn(Context $c) => Content::render(fn() => HStack(spacing: 
 $rigid->frame(2);
 $rigidRow = $rigid->root->kids[0]; while (count($rigidRow->kids) === 1) { $rigidRow = $rigidRow->kids[0]; }
 same([28.0, 20.0], [round($rigidRow->kids[1]->w, 2), round($rigidRow->kids[1]->kids[0]->w, 2)], 'a fixed-size button wrapped in a background keeps its 20pt and its padding in a crowded row');
+
+// Views that fill a row share it evenly whatever their content, as SwiftUI's HStack offers each its part: a long title is cut
+// short rather than leaving a short one no room (AGC Browser's split row, its right half's title gone).
+$even = new Headless(fn(Context $c) => Content::render(fn() => HStack(spacing: 0)(
+    Text(verbatim: str_repeat('A long title ', 10))->lineLimit(1)->frame(maxWidth: INF),
+    Text(verbatim: 'Grok')->lineLimit(1)->frame(maxWidth: INF),
+)->frame(width: 240, height: 36), $c), 240, 100);
+$even->frame(2);
+same([166.0, 28.0], [$even->rect($even->byText('Grok'))[0], $even->rect($even->byText('Grok'))[2]], 'two views filling a row take half of it each: the short title shows whole, centered in its half');
+unset($even);
+
+// A GeometryReader beside a sidebar is built for its own room in the first frame that shows it, as SwiftUI's proxy: built
+// first for the window's size, it is built again in the same frame once laid out (AGC Browser's split covered its sidebar
+// for a frame, laid out 1000 wide in a room 800 wide).
+$geo = new Headless(fn(Context $c) => Content::render(fn() => HStack(spacing: 0)(
+    Color(\Color::gray)->frame(width: 200),
+    GeometryReader(fn(GeometryProxy $g) => Text(verbatim: 'room ' . (int)$g->size[0])),
+), $c), 1000, 400);
+$geo->frame(1);
+same(true, $geo->byText('room 800') !== null, 'the first frame shows the reader built for its own room, 800 wide beside the sidebar');
+unset($geo);
+
+// A NavigationSplitView's window chrome (the view under a hidden title bar) keeps the window's frame, as SwiftUI's: AppKit keeps
+// the content's rect as fullSizeContentView turns on, and the window lost the title bar's height off its top (AGC Browser 32
+// points shorter each launch, at its saved frame).
+$chrome = (string) file_get_contents(__DIR__ . '/../src/Platform/Darwin/Window.php');
+$chromeAt = strpos($chrome, 'public function enableSplitChrome');
+$chromeBody = $chromeAt === false ? '' : substr($chrome, $chromeAt, 2000);
+check(str_contains($chromeBody, "\$frame = ObjC::msg('r:', \$this->ns, 'frame');\n            \$this->setFullSizeContentView(true);") && str_contains($chromeBody, "ObjC::msg('v:rb', \$this->ns, 'setFrame:display:', \$frame, false);"), 'the split chrome puts the window back at the frame it had');
+unset($chrome, $chromeAt, $chromeBody);

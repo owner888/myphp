@@ -40,11 +40,11 @@ A radius of a SectorMark, as Swift Charts' MarkDimension: a ratio of the pie's r
 - `public static function ratio(float $ratio): self;`
 
 ## `MyPHP\UI\Declarative\StrokeStyle` (`src/UI/Declarative/StrokeStyle.php:7`)
-How a line is stroked, as SwiftUI's StrokeStyle: its width, and dashes along it ([4, 4]; a shape's outline is dashed by the engine's own pattern).
+How a line is stroked, as SwiftUI's StrokeStyle: its width, and the dashes and gaps along it in points ([7, 10]: 7 on, 10 off; an odd count repeats, as SwiftUI's).
 - `public function __construct(public readonly float $lineWidth = 1, public readonly array $dash = []);`
 
 ## Referenced enum cases
 - `AxisMarkPosition`: automatic, leading, trailing
-- `Color`: primary, secondary, accentColor, background, separator, systemBackground, secondarySystemBackground, systemGroupedBackground, secondarySystemGroupedBackground, tertiarySystemBackground, tertiarySystemGroupedBackground, label, secondaryLabel, link, systemGray, systemGray2, systemGray3, systemGray4, systemGray5, systemGray6, red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray, white, black, clear
+- `Color`: primary, secondary, accentColor, background, separator, systemBackground, secondarySystemBackground, systemGroupedBackground, secondarySystemGroupedBackground, tertiarySystemBackground, tertiarySystemGroupedBackground, label, secondaryLabel, link, systemGray, systemGray2, systemGray3, systemGray4, systemGray5, systemGray6, red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray, white, black, clear, labelColor, secondaryLabelColor, tertiaryLabelColor, quaternaryLabelColor, quinaryLabelColor, textColor, placeholderTextColor, selectedTextColor, textBackgroundColor, selectedTextBackgroundColor, keyboardFocusIndicatorColor, unemphasizedSelectedTextColor, unemphasizedSelectedTextBackgroundColor, linkColor, separatorColor, selectedContentBackgroundColor, unemphasizedSelectedContentBackgroundColor, selectedMenuItemTextColor, gridColor, headerTextColor, controlAccentColor, controlColor, controlBackgroundColor, controlTextColor, disabledControlTextColor, selectedControlColor, selectedControlTextColor, alternateSelectedControlTextColor, windowBackgroundColor, windowFrameTextColor, underPageBackgroundColor, findHighlightColor, highlightColor, shadowColor, systemFillColor, secondarySystemFillColor, tertiarySystemFillColor, quaternarySystemFillColor, quinarySystemFillColor
 - `MarkStackingMethod`: standard, normalized, center, unstacked
 - `Visibility`: automatic, visible, hidden

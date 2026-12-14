@@ -212,3 +212,43 @@ $cutWalk = function (\MyPHP\UI\Node $n) use (&$cutWalk, &$cutNodes): void { if (
 $cutWalk($cut->root);
 same([[6.0, true], [0.0, true], [0.0, false]], array_map(fn(string $t) => [$cutNodes[$t]->radius, $cutNodes[$t]->clip !== 0], ['a', 'b', 'c']), 'cornerRadius rounds and clips what it holds; clipped() clips to the rectangle; neither, nothing is cut');
 unset($cut, $cutNodes, $cutWalk);
+
+// A stroke in SwiftUI's dashes (StrokeStyle(dash: [7, 10])) draws them: along the outline, inside the edge as a strokeBorder,
+// square-ended; with none given, a dashed border keeps the engine's own even dashes.
+$dashLane = new Headless(fn(Context $c) => Content::render(fn() => ZStack()(
+    RoundedRectangle(cornerRadius: 12)->stroke(\Color::white, style: new \MyPHP\UI\Declarative\StrokeStyle(lineWidth: 2, dash: [7, 10]))->frame(width: 100, height: 60),
+), $c), 200, 200);
+$dashLane->frame(2);
+$dashNode = null;
+$dashFind = function (\MyPHP\UI\Node $n) use (&$dashFind, &$dashNode): void { if ($n->borderStyle === \MyPHP\UI\BorderStyle::Dashed) { $dashNode = $n; } foreach ($n->kids as $k) { $dashFind($k); } };
+$dashFind($dashLane->root);
+same([7.0, 10.0], $dashNode?->borderDash, 'a stroke keeps the dashes and gaps it was given');
+$dashPaths = [];
+$dashList = new \MyPHP\UI\DisplayList(\FFI::cdef()->new('float[' . (4096 * 16) . ']'), 4096, \FFI::cdef()->new('float[' . (16 * 16) . ']'), 16);
+$dashList->pushClip(0, 0, 2000, 2000);
+$dashList->pathQuad = function (\MyPHP\UI\Path $p, float $w) use (&$dashPaths): array { $dashPaths[] = [$p, $w]; return []; };
+\MyPHP\UI\Painter::paint($dashNode, $dashList, new Metrics(), \MyPHP\UI\Theme::dark());
+$dashB = $dashPaths === [] ? null : $dashPaths[0][0]->bounds();
+same([1, 2.0, [7.0, 10.0], \MyPHP\UI\Path::CAP_BUTT], [count($dashPaths), $dashPaths[0][1] ?? null, $dashPaths[0][0]->dash ?? null, $dashPaths[0][0]->cap ?? null], 'it is stroked as a path 2pt wide in those dashes, square-ended');
+same([$dashNode->x + 1, $dashNode->y + 1, $dashNode->x + 99, $dashNode->y + 59], $dashB === null ? null : [round($dashB[0], 2), round($dashB[1], 2), round($dashB[2], 2), round($dashB[3], 2)], 'its line runs inside the edge, as a strokeBorder\'s');
+$dashNode->borderStyle(\MyPHP\UI\BorderStyle::Dashed);
+$dashPaths = [];
+\MyPHP\UI\Painter::paint($dashNode, $dashList, new Metrics(), \MyPHP\UI\Theme::dark());
+same(0, count($dashPaths), 'a dashed border given no dashes keeps the engine\'s own');
+unset($dashLane, $dashNode, $dashFind, $dashPaths, $dashList, $dashB);
+
+// macOS's semantic colors, as SwiftUI's Color(nsColor:): NSColor's values in Aqua and Dark Aqua, those with an alpha of their own
+// carrying it (labelColor 0.847, controlColor 0.247 in the dark only), times an opacity asked for.
+$nsLight = \MyPHP\UI\Theme::light(); $nsDark = \MyPHP\UI\Theme::dark();
+same([0xffffff, 0x1e1e1e, 0xffffff, 0x1e1e1e, 0xf6f6f6, 0x282828], [\Color::controlBackgroundColor->resolve($nsLight), \Color::controlBackgroundColor->resolve($nsDark), \Color::windowBackgroundColor->resolve($nsLight), \Color::windowBackgroundColor->resolve($nsDark), \Color::underPageBackgroundColor->resolve($nsLight), \Color::underPageBackgroundColor->resolve($nsDark)], 'NSColor\'s backgrounds, light and dark, as AppKit gives them');
+same([0.847, 0.498, 0.549, 1.0, 0.247, 1.0], [\Color::labelColor->opacityIn($nsLight), \Color::secondaryLabelColor->opacityIn($nsLight), \Color::secondaryLabelColor->opacityIn($nsDark), \Color::controlColor->opacityIn($nsLight), \Color::controlColor->opacityIn($nsDark), \Color::controlBackgroundColor->opacityIn($nsDark)], 'and the alpha each has of its own, light or dark');
+$nsLane = new Headless(fn(Context $c) => Content::render(fn() => VStack(spacing: 0)(
+    Rectangle()->fill(\Color::labelColor->opacity(0.5))->frame(width: 20, height: 20)->id('ns-label'),
+    Color(\Color::controlBackgroundColor)->frame(width: 20, height: 20)->id('ns-control'),
+), $c), 200, 200);
+$nsLane->frame(2);
+$nsFills = [];
+$nsWalk = function (\MyPHP\UI\Node $n) use (&$nsWalk, &$nsFills): void { if ($n->color !== null && round($n->w) == 20.0) { $nsFills[] = [$n->color, round($n->bgAlpha, 4)]; } foreach ($n->kids as $k) { $nsWalk($k); } };
+$nsWalk($nsLane->root);
+same([[0xffffff, round(0.847 * 0.5, 4)], [0x1e1e1e, 1.0]], $nsFills, 'in the dark, a fill in labelColor at half opacity shows its own alpha times it; controlBackgroundColor is opaque');
+unset($nsLight, $nsDark, $nsLane, $nsFills, $nsWalk);

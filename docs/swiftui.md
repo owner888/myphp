@@ -167,6 +167,7 @@ $view = fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
 |---|---|
 | `Color.accentColor`, `.primary`, `.secondary` | `Color::accentColor`, `Color::primary`, `Color::secondary` |
 | `Color(.systemBackground)`, `Color(.secondarySystemBackground)` | `Color::systemBackground`, `Color::secondarySystemBackground` (and the grouped ones, `::label`, `::separator`, `::systemGray`…) |
+| `Color(nsColor: .controlBackgroundColor)` | `Color::controlBackgroundColor` (and AppKit's others by their NSColor names: `::windowBackgroundColor`, `::labelColor`, `::separatorColor`, `::systemFillColor`…) |
 | `.red`, `.orange`, `.green` | `Color::red`, `Color::orange`, `Color::green` |
 | A color of the app's own | `Color::rgb(0x336699)` |
 | `.background(.blue)`, `.background { … }` | `->background(Color::blue)`, `->background($view)` |

@@ -24,13 +24,13 @@ final class RadialGradientView extends View
         if ($this->stops !== []) {
             foreach ($this->stops as [$c, $at]) {
                 $cv = ColorValue::of($c);
-                $list[] = new GradientStop($cv->rgb($env), (float)$at, $cv->alpha);
+                $list[] = new GradientStop($cv->rgb($env), (float)$at, $cv->alphaIn($env));
             }
         } else {
             $n = count($this->colors);
             foreach ($this->colors as $i => $c) {
                 $cv = ColorValue::of($c);
-                $list[] = new GradientStop($cv->rgb($env), $n > 1 ? $i / ($n - 1) : 0.0, $cv->alpha);
+                $list[] = new GradientStop($cv->rgb($env), $n > 1 ? $i / ($n - 1) : 0.0, $cv->alphaIn($env));
             }
         }
         return new RadialGradient(centerX: $cx, centerY: $cy, radius: $this->endRadius, stops: $list);

@@ -48,7 +48,7 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus, MouseDown };
 // Why a permission prompt was answered here, the app not asked (PermissionRefused's code).
 enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16 };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
@@ -1209,6 +1209,24 @@ cef_focus_handler_t* focusHandler(cef_client_t* client) {
     };
     return handler;
 }
+// A mouse button pressed in a page (Nook's web view's mouseDown, which makes its pane the active one): one watcher for the
+// app's windows, which tells the page the press went to and lets the press go on to it. Page's 'mouseDown' event.
+id mouseDownWatcher = nil; // main-thread owned
+void watchMouseDowns() {
+    if (mouseDownWatcher) return;
+    mouseDownWatcher = [NSEvent addLocalMonitorForEventsMatchingMask:(NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown)
+        handler:^NSEvent*(NSEvent* event) {
+            NSView* content = event.window.contentView;
+            NSView* hit = content ? [content hitTest:[content convertPoint:event.locationInWindow fromView:nil]] : nil;
+            if (hit) {
+                for (const auto& entry : pages) {
+                    const auto& page = entry.second;
+                    if (!page->closing && page->parent && !page->parent.hidden && [hit isDescendantOf:page->parent]) { page->post({MouseDown, 0, 0, {}, {}}); break; }
+                }
+            }
+            return event;
+        }];
+}
 cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
     auto* handler = Ref<cef_life_span_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
     handler->on_before_popup = [](cef_life_span_handler_t* self, cef_browser_t* source, cef_frame_t* frame, int,
@@ -1629,6 +1647,7 @@ uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const ch
     if (profileId && !context) return 0; // never fall back to the global store
     auto page = std::make_shared<PageState>();
     if (profileId) { page->contextId = profileId; page->privateContext = ephemeral != 0; }
+    watchMouseDowns();
     NSView* host = (__bridge NSView*)container;
     NSRect bounds = host.bounds;
     page->parent = [[NSView alloc] initWithFrame:NSMakeRect(sidebarWidth, 0, bounds.size.width - sidebarWidth, bounds.size.height)];
@@ -2490,6 +2509,7 @@ int myphp_cef_live_runtime_handlers() {
 int myphp_cef_shutdown() {
     if (!initialized || !pages.empty() || ![NSThread isMainThread]) return 0;
     stopPump();
+    if (mouseDownWatcher) { [NSEvent removeMonitor:mouseDownWatcher]; mouseDownWatcher = nil; }
     for (const auto& entry : profileContexts) releaseContext(entry.second.context);
     profileContexts.clear();
     profileRoot.clear();

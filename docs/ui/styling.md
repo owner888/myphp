@@ -26,7 +26,13 @@ contrast: SwiftUI's `Color::primary`, `::secondary`, `::accentColor`,
 `::secondarySystemBackground`, `::systemGroupedBackground`,
 `::secondarySystemGroupedBackground`, `::tertiarySystemBackground`,
 `::label`, `::secondaryLabel`, `::link`, the grays `::systemGray` to
-`::systemGray6`; and the system's `::red`, `::blue`, `::green`…
+`::systemGray6`; AppKit's, SwiftUI's `Color(nsColor:)` on macOS, by their
+NSColor names: `::windowBackgroundColor`, `::controlBackgroundColor`,
+`::textBackgroundColor`, `::underPageBackgroundColor`, `::labelColor` to
+`::quinaryLabelColor`, `::separatorColor`, `::systemFillColor` to
+`::quinarySystemFillColor`, `::selectedContentBackgroundColor`…, each with
+the values and the alpha AppKit gives it in light and in dark; and the
+system's `::red`, `::blue`, `::green`…
 `Color::rgb(0x336699)` is a color of the app's own, for data (a chart's
 series, a tag) rather than the interface. `->tint()` colors the controls
 inside a view, as the accent.

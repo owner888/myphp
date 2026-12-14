@@ -1163,7 +1163,7 @@ final class Painter
         if ($n->material !== null) {
             $n->material->paintMaterial(new self($list, $text, $t, $rt), [$n->x, $n->y, $n->w, $n->h], $n->radius);
         } elseif ($n->bordered && $n->color !== null) { // a bordered face: a plain button, a select, a field's box; its ring over the face, which shows through neither when it is dimmed (a disabled button's border stays a ring, as the reference implementation's)
-            if ($n->borderGradient === null && $n->borderAlpha >= 1.0) { // the face inside its border, as one fill: a face of its own alpha (background()) under none of it
+            if ($n->borderGradient === null && $n->borderAlpha >= 1.0 && $n->borderStyle !== BorderStyle::Dashed) { // the face inside its border, as one fill (a dashed border goes over it below): a face of its own alpha (background()) under none of it
                 $bw = $n->borderWidth;
                 $list->box($n->x, $n->y, $n->w, $n->h, [$radius, $radius, $radius, $radius], $n->color, $n->bgAlpha, [$bw, $bw, $bw, $bw], $n->borderColor ?? $t->border, 1.0);
             } else { // under a gradient's border, or one the face shows through (border()'s alpha): the whole face, the border over it below
@@ -1187,8 +1187,12 @@ final class Painter
                 $list->rect($fx, $fy, $fw, $fh, $n->color, $n->alpha * $n->bgAlpha, $radius);
             }
         }
-        if ($n->bordered && ($n->color === null || $n->borderAlpha < 1.0) && $n->material === null && $n->borderGradient === null) { // a border without a face (the reference implementation's Border on a box with no background), or over a face that shows through it: its ring, or dashed
-            if ($n->borderStyle === BorderStyle::Dashed) {
+        if ($n->bordered && ($n->color === null || $n->borderAlpha < 1.0 || $n->borderStyle === BorderStyle::Dashed) && $n->material === null && $n->borderGradient === null) { // a border without a face (the reference implementation's Border on a box with no background), or over a face that shows through it: its ring, or dashed
+            if ($n->borderStyle === BorderStyle::Dashed && $n->borderDash !== []) { // in the dashes asked for (SwiftUI's StrokeStyle(dash:)): along the outline, the line inside the edge as a strokeBorder's, its dashes square-ended
+                $bw = $n->borderWidth;
+                $path = Path::rect($n->x + $bw / 2, $n->y + $bw / 2, max(0.0, $n->w - $bw), max(0.0, $n->h - $bw), max(0.0, $radius - $bw / 2))->cap(Path::CAP_BUTT)->dash(0.0, ...$n->borderDash);
+                $list->path($path, $n->borderColor ?? $t->border, $n->alpha * $n->borderAlpha, $bw);
+            } elseif ($n->borderStyle === BorderStyle::Dashed) {
                 $radii ??= $n->radii ?? [$radius, $radius, $radius, $radius];
                 $bw = $n->borderWidth;
                 $list->box($n->x, $n->y, $n->w, $n->h, $radii, 0, 0.0, [$bw, $bw, $bw, $bw], $n->borderColor ?? $t->border, $n->alpha * $n->borderAlpha, true);

@@ -1089,8 +1089,8 @@ abstract class View
                     if ($h !== null) { $n->height($h); $env->axis === Node::COLUMN ? $n->shrink(0)->grow = 0 : ($n->self === Node::STRETCH && $n->alignSelf(Node::AUTO)); }
                     if ($minW !== null) { $n->minWidth($minW); }
                     if ($minH !== null) { $n->minHeight($minH); }
-                    if ($maxW === INF) { $env->axis === Node::ROW ? $n->grow = max($n->grow, 1) : $n->alignSelf(Node::STRETCH); } elseif ($maxW !== null) { $n->maxWidth($maxW); }
-                    if ($maxH === INF) { $env->axis === Node::COLUMN ? $n->grow = max($n->grow, 1) : $n->alignSelf(Node::STRETCH); } elseif ($maxH !== null) { $n->maxHeight($maxH); }
+                    if ($maxW === INF) { if ($env->axis === Node::ROW) { $n->grow = max($n->grow, 1); $n->basis ??= 0.0; } else { $n->alignSelf(Node::STRETCH); } } elseif ($maxW !== null) { $n->maxWidth($maxW); } // in a row, views that fill it share it evenly whatever their content (a zero basis), as SwiftUI's HStack offers each its part
+                    if ($maxH === INF) { if ($env->axis === Node::COLUMN) { $n->grow = max($n->grow, 1); $n->basis ??= 0.0; } else { $n->alignSelf(Node::STRETCH); } } elseif ($maxH !== null) { $n->maxHeight($maxH); }
                     // Stretched across no wider (higher) than its largest size, it is centered in the room, as SwiftUI places a frame(maxWidth: 400) in a VStack, not at its start.
                     if ($maxW !== null && $maxW < INF && $env->axis === Node::COLUMN && $n->self === Node::STRETCH) { $n->widthPercent(100)->alignSelf(Node::CENTER); }
                     if ($maxH !== null && $maxH < INF && $env->axis === Node::ROW && $n->self === Node::STRETCH) { $n->heightPercent(100)->alignSelf(Node::CENTER); }
@@ -1098,8 +1098,8 @@ abstract class View
                     if ($align !== \Alignment::center || $maxW === INF || $maxH === INF || $w !== null || $h !== null || $minW !== null || $minH !== null) { $align->place($n); }
                     break;
                 case 'background':
-                    [$rgb, $alpha] = $n->context === null ? [$a[0]->rgb($env), $a[0]->alpha] : self::movingColor($n->context, $n, 'background:' . $backgrounds++, $a[0]->rgb($env), $a[0]->alpha, $anim);
-                    $n->background($rgb, $alpha); $n->bleed = self::safeAreaReach($n, \SafeAreaRegions::all, $a[1]); if ($a[0]->alpha > 0) { $n->hitTestable = true; } break; // a background takes taps, as SwiftUI's
+                    [$rgb, $alpha] = $n->context === null ? [$a[0]->rgb($env), $a[0]->alphaIn($env)] : self::movingColor($n->context, $n, 'background:' . $backgrounds++, $a[0]->rgb($env), $a[0]->alphaIn($env), $anim);
+                    $n->background($rgb, $alpha); $n->bleed = self::safeAreaReach($n, \SafeAreaRegions::all, $a[1]); if ($a[0]->alphaIn($env) > 0) { $n->hitTestable = true; } break; // a background takes taps, as SwiftUI's
                 case 'gradient':
                     $g = $a[0] instanceof LinearGradientView || $a[0] instanceof RadialGradientView || $a[0] instanceof AngularGradientView ? $a[0]->toGradient($env) : $a[0];
                     $n->gradient = $n->context === null ? $g : self::movingGradient($n->context, $n, $g, $anim);
@@ -1109,8 +1109,8 @@ abstract class View
                 case 'ignoresSafeArea': $n->ignoresSafeArea = self::safeAreaReach($n, $a[0], $a[1]); break;
                 case 'radius': $n->radius($a[0])->clip(); break; // rounds and cuts what it holds to its corners, as SwiftUI's cornerRadius (clipped(): to its rectangle)
                 case 'clip': $a[0]->clip($n); break;
-                case 'border': if ($a[0]->alpha > 0) { $n->border($a[1], $a[0]->rgb($env), $a[0]->alpha); } break; // a clear one draws nothing
-                case 'shadow': $n->shadow($a[2], $a[3], $a[1] * 2, 0, $a[0]?->rgb($env) ?? 0x000000, $a[0]?->alpha ?? 0.2); break;
+                case 'border': if ($a[0]->alphaIn($env) > 0) { $n->border($a[1], $a[0]->rgb($env), $a[0]->alphaIn($env)); } break; // a clear one draws nothing
+                case 'shadow': $n->shadow($a[2], $a[3], $a[1] * 2, 0, $a[0]?->rgb($env) ?? 0x000000, $a[0]?->alphaIn($env) ?? 0.2); break;
                 case 'opacity': $n->opacity($a[0]); break;
                 case 'rotate': $n->rotate($a[0]); break;
                 case 'gray': $n->grayscale(); break;

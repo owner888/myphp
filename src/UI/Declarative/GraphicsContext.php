@@ -36,14 +36,14 @@ final class GraphicsContext
     public function fill(Path $path, \Color|ColorValue $with): void
     {
         $c = ColorValue::of($with);
-        $this->local(fn() => $this->painter->fillPath($path, $c->rgb($this->env), $c->alpha * $this->opacity));
+        $this->local(fn() => $this->painter->fillPath($path, $c->rgb($this->env), $c->alphaIn($this->env) * $this->opacity));
     }
 
     /** Strokes $path $lineWidth points wide with $with, a color. */
     public function stroke(Path $path, \Color|ColorValue $with, float $lineWidth = 1): void
     {
         $c = ColorValue::of($with);
-        $this->local(fn() => $this->painter->strokePath($path, $lineWidth, $c->rgb($this->env), $c->alpha * $this->opacity));
+        $this->local(fn() => $this->painter->strokePath($path, $lineWidth, $c->rgb($this->env), $c->alphaIn($this->env) * $this->opacity));
     }
 
     /** Draws what $draw(Painter $p, array $box) paints, $box the canvas's in the window, as the engine's draw functions get theirs. */

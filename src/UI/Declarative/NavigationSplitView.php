@@ -162,7 +162,7 @@ final class NavigationSplitView extends View
             $bg = null;
             if (count($views) === 1 && $views[0] instanceof View) { foreach ($views[0]->mods as [$name, $m]) { if ($name === 'background') { $bg = $m[0]; } } }
             if ($bg !== null) {
-                if ($bg->alpha > 0) { $detail->background($bg->rgb($env), $bg->alpha); }
+                if ($bg->alphaIn($env) > 0) { $detail->background($bg->rgb($env), $bg->alphaIn($env)); }
             } elseif ($vibrant && !$customBackground) {
                 $detail->background($t->background);
             }
@@ -330,7 +330,7 @@ final class NavigationSplitView extends View
                 : static function (Node $row, Node $text, ?Node $iconNode) use ($v, $rowEnv): void {
                 $rowEnv->font?->apply($text);
                 if ($rowEnv->weight !== null) { $text->fontWeight($rowEnv->weight->value); }
-                if ($rowEnv->color !== null) { $text->textColor($rowEnv->color->rgb($rowEnv), $rowEnv->color->alpha); }
+                if ($rowEnv->color !== null) { $text->textColor($rowEnv->color->rgb($rowEnv), $rowEnv->color->alphaIn($rowEnv)); }
                 foreach ($v->mods as [$kind, $args]) {
                     if ($kind === 'frame' && $args[1] !== null) { $row->size(0, $args[1]); }
                     elseif ($kind === 'radius') { $row->radius($args[0])->clip(); }
@@ -340,7 +340,7 @@ final class NavigationSplitView extends View
                         [$pt, $pr, $pb, $ps] = $row->sides();
                         $row->padding($edges->top() ? $pt + $l : $pt, $edges->trailing() ? $pr + $l : $pr, $edges->bottom() ? $pb + $l : $pb, $edges->leading() ? $ps + $l : $ps);
                     }
-                    elseif ($kind === 'border' && $args[0]->alpha > 0) { $row->border($args[1], $args[0]->rgb($rowEnv), $args[0]->alpha); }
+                    elseif ($kind === 'border' && $args[0]->alphaIn($rowEnv) > 0) { $row->border($args[1], $args[0]->rgb($rowEnv), $args[0]->alphaIn($rowEnv)); }
                 }
             };
             $item = $c->sidebarItem((string)$v->tagValue, Localized::string($title, $env), $icon, $trailing, $rowEnv->tint?->rgb($rowEnv),

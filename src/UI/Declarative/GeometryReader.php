@@ -8,8 +8,9 @@ use MyPHP\UI\{Context, Node, Painter};
 
 /**
  * GeometryReader, as SwiftUI's: takes the room it is given and builds the
- * view $content(GeometryProxy) makes of it — its size as the last frame
- * laid it out (the first frame, the window's), and, as myphp tells, the
+ * view $content(GeometryProxy) makes of it — its size as the frame lays it
+ * out (a pass that built it for another size builds it again before the
+ * frame shows), and, as myphp tells, the
  * room the window's controls take in a window with a hidden title bar.
  */
 final class GeometryReader extends View
@@ -20,9 +21,11 @@ final class GeometryReader extends View
     protected function build(Context $c, Env $env): ?Node
     {
         $id = $c->upcomingId();
-        $rect = $c->runtime?->rectOf($id);
-        $size = $rect === null ? $c->size() : [$rect[2], $rect[3]];
+        $rt = $c->runtime;
+        $rect = $rt?->rectOf($id);
+        $size = $rt?->geometrySizes[$id] ?? ($rect === null ? $c->size() : [$rect[2], $rect[3]]); // laid out in this frame's pass before, else the last frame's
         $n = $c->open(new Node(Node::CONTAINER, Node::COLUMN));
+        if ($rt !== null) { $rt->geometryReaders[] = [$n, $id, $size]; } // checked once the pass is laid out: another size, built again
           View::renderAll($c, $env->along(Node::COLUMN), ($this->content)(new GeometryProxy($size, $c->titleBar())));
         $c->end();
         // Built with the size of the frame before: laid out to another (the window resized), it builds again with it.
