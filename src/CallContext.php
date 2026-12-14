@@ -23,10 +23,10 @@ final class CallContext
     /** @internal pages make them, one per document */
     public function __construct(private readonly ?Window $window, private readonly ?Page $page = null) {}
 
-    /** The window whose page called, the one a web view is in for a web view's page. */
+    /** The window whose page called, the one a web view is in for a web view's page: where it is now, once moved (WebView::moveTo). */
     public function window(): ?Window
     {
-        return $this->window;
+        return $this->page?->window() ?? $this->window;
     }
 
     /** The page that called: a window's, or a web view's. */

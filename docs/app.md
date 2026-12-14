@@ -77,6 +77,7 @@ PHP runs the app on one thread, the main one, which also draws the UI:
 | `onActivate(fn(bool $hasVisibleWindows))` | the app was activated again, e.g. by a click on its Dock icon (macOS) |
 | `onDidBecomeActive($fn)`, `onDidResignActive($fn)` | the app became, or stopped being, the active app (on iOS the scene becomes active or is about to resign active; on Android the activity resumes or pauses, including when another screen such as a permission prompt covers it) |
 | `onWindowCreated(fn(Window $w))` | a window was created |
+| `onMemoryPressure(fn(MemoryPressure $level))` | the system's memory pressure changed (macOS): `Warning` asks the app to free what it can make again, as caches and pages not shown, `Critical` all it can, `Normal` once it eased; `App::memoryPressure()` is the last level told. Elsewhere it stays `Normal` |
 | `onWindowAllClosed($fn)` | the last window closed, unless the app is quitting |
 | `onBeforeQuit(fn(QuitEvent $e))` | a quit started, before the windows close; `$e->cancel()` cancels it |
 | `onWillQuit(fn(QuitEvent $e))` | every window has closed and the app is about to quit; it can still be canceled |

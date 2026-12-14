@@ -22,7 +22,7 @@ final class SurfaceWebView implements Platform\WebView
     /** @internal the ATK object whose child the page's accessible is (Access::graft), null for none */
     public ?CData $accessParent = null;
 
-    public function __construct(private readonly Window $host, private readonly WebView $page, bool $scrollToContainer, bool $transparent)
+    public function __construct(private Window $host, private readonly WebView $page, bool $scrollToContainer, bool $transparent)
     {
         $f = Gtk::ffi();
         $web = $page->web;
@@ -125,6 +125,24 @@ final class SurfaceWebView implements Platform\WebView
     public function clipView(): mixed
     {
         return $this->page->web;
+    }
+
+    /** Out of this window's layout into $host's, hidden until $host places it; the page holds its own reference through the move. The handlers reach the host through $this. */
+    public function moveTo(Platform\Window $host): void
+    {
+        if (!$host instanceof Window) { throw new \InvalidArgumentException('myphp: a web view moves to a window of Linux'); }
+        if ($this->closed) { return; }
+        $host->mayHoldSurface();
+        $f = Gtk::ffi();
+        if ($f->gtk_widget_has_focus($this->page->web)) { $this->host->focusContent(); } // the keyboard stays in the window it was in
+        $f->gtk_widget_hide($this->page->web);
+        $this->clip = null;
+        $this->accessParent = null; // the new window's content grafts it again (Access::graft)
+        $f->gtk_container_remove($this->host->webLayer(), $this->page->web);
+        $this->host->forget($this);
+        $f->gtk_layout_put($host->webLayer(), $this->page->web, 0, 0);
+        $host->adopt($this);
+        $this->host = $host;
     }
 
     public function close(): void

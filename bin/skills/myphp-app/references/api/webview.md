@@ -182,6 +182,7 @@ A web page inside a window's native UI, which the window's view places with Cont
 - `public function engine(): WebEngine;`
 - `public function focus(): void;` — Gives the web view the keyboard, once it shows.
 - `public function isDestroyed(): bool;` — Whether the web view was destroyed, or its window closed.
+- `public function moveTo(Window $window): void;`
 - `public function page(): Page;` — The web view's page.
 - `public function setAlpha(float $alpha): void;` — Shows the web view at $alpha, 0 to 1: a player's plugin's overlay's opacity.
 - `public function setBackgroundColor(string $color): void;` — Sets the color filling the web view until its page paints, as WebViewOptions::$backgroundColor says it; one of light-dark() follows the appearance.

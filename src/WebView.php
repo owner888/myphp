@@ -38,7 +38,7 @@ final class WebView
     public function native(): Platform\WebView { return $this->native; }
 
     /** @internal Window::newWebView makes it */
-    public function __construct(private readonly Window $host, WebViewOptions $o)
+    public function __construct(private Window $host, WebViewOptions $o)
     {
         $this->engine = $o->engine;
         if ($o->engine !== WebEngine::Chromium && ($o->chromiumProfile !== null || $o->chromiumPrivate !== null)) { throw new Platform\Unsupported('Chromium profile IDs are not system WebView sessions'); }
@@ -67,6 +67,29 @@ final class WebView
     public function window(): Window
     {
         return $this->host;
+    }
+
+    /**
+     * Moves the web view into $window, as a browser moves a tab's page to another of its windows: the page goes on as it
+     * is, its document, history, scroll and what is typed in it, not loaded again. $window's view places it from its next
+     * frame, hidden until then; the window it was in no longer does. Its page's window(), and CallContext::window() of
+     * the calls from it, become $window. $window must show native UI and be open, as for Window::newWebView, and the web
+     * view's own window not be closing; where the system shows one window (iOS, Android) it throws Platform\Unsupported.
+     *
+     *     $tab->moveTo($otherWindow); // the page shows there, where its view places it
+     */
+    public function moveTo(Window $window): void
+    {
+        if ($this->destroyed) { throw new \RuntimeException('myphp: the web view was destroyed'); }
+        if ($window === $this->host) { return; }
+        $this->host->mayLetWebViewGo();
+        $window->mayHoldWebViews();
+        $this->native->moveTo($window->native());
+        $from = $this->host;
+        $this->host = $window;
+        $from->forgetWebView($this);
+        $window->holdWebView($this);
+        $this->page->movedTo($window);
     }
 
     /** Gives the web view the keyboard, once it shows. */

@@ -50,6 +50,12 @@ final class WebView implements Platform\WebView
     public function setAlpha(float $alpha): void {}
     public function clipView(): mixed { return null; }
 
+    /** The app shows one window here: there is none to move to. */
+    public function moveTo(\MyPHP\Platform\Window $host): void
+    {
+        throw new \MyPHP\Platform\Unsupported('myphp: iOS shows one window; a web view has none to move to');
+    }
+
     public function close(): void
     {
         if (!$this->closed) {

@@ -521,6 +521,13 @@ final class WebView implements Platform\Page
     // The controller, in its window.
 
     /** @internal shows the page in $w, made as soon as the environment is; the calls made meanwhile wait */
+    /** @internal its host window became a child of $w's (EmbeddedWebView::moveTo): the controller stays in it, $w decides whether it lives */
+    public function rehost(Window $w): void
+    {
+        $this->window = $w;
+        $this->moved();
+    }
+
     public function attach(Window $w, ?CData $host = null): void
     {
         $this->window = $w;

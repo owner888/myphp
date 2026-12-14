@@ -1538,17 +1538,37 @@ final class Window
      */
     public function newWebView(WebViewOptions $o = new WebViewOptions): WebView
     {
+        $this->mayHoldWebViews();
+        $v = new WebView($this, $o);
+        $this->holdWebView($v);
+        return $v;
+    }
+
+    /** @internal throws unless web views can go in the window: it shows native UI and is open (newWebView, WebView::moveTo) */
+    public function mayHoldWebViews(): void
+    {
         if ($this->runtime === null) {
             throw new RuntimeException('myphp: web views go in windows showing native UI (WindowOptions::$content)');
         }
         if ($this->destroyed || $this->deferredChromiumClose) {
             throw new RuntimeException('myphp: the window is closing or has been destroyed');
         }
-        $v = new WebView($this, $o);
+    }
+
+    /** @internal throws while the window's web views close with it: none moves out then (WebView::moveTo) */
+    public function mayLetWebViewGo(): void
+    {
+        if ($this->destroyed || $this->deferredChromiumClose) {
+            throw new RuntimeException('myphp: the web view\'s window is closing; move it before the window closes');
+        }
+    }
+
+    /** @internal a web view made for the window or moved into it (WebView::moveTo): the window places it */
+    public function holdWebView(WebView $v): void
+    {
         $this->webViews[] = $v;
         $this->passPointer();
         $this->invalidate();
-        return $v;
     }
 
     /** Whether the native window asks where the pointer goes through the content (passPointer). */

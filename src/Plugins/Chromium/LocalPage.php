@@ -25,13 +25,19 @@ final class LocalPage implements Platform\Page
     private int $siteDataRequest = 0;
     private ?Closure $siteDataCompletion = null;
     private int $permissionToken = 0, $authToken = 0, $fileSelectionToken = 0;
-    private readonly WeakReference $window;
+    private WeakReference $window;
 
     public function __construct(public readonly PageHandle $page, Window $window)
     {
         $this->window = WeakReference::create($window);
         $weak = WeakReference::create($this);
         $page->onEvent(static fn(PageEvent $event) => $weak->get()?->dispatch($event));
+    }
+
+    /** @internal its web view moved into $window (WebView::moveTo): $window waits for it to close as it closes */
+    public function movedTo(Window $window): void
+    {
+        $this->window = WeakReference::create($window);
     }
 
     private function dispatch(PageEvent $e): void

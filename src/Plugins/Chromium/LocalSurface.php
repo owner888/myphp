@@ -16,7 +16,7 @@ final class LocalSurface implements Platform\WebView
     private ?array $placed = null;
     private bool $closed = false;
 
-    public function __construct(private readonly Window $host, private readonly PageHandle $page)
+    public function __construct(private Window $host, private readonly PageHandle $page)
     {
         $this->clip = ObjC::import($page->nativeClipView());
     }
@@ -73,5 +73,18 @@ final class LocalSurface implements Platform\WebView
         if (!$this->closed) { ObjC::msg('v:d', $this->clip, 'setAlphaValue:', max(0.0, min(1.0, $alpha))); }
     }
     public function clipView(): mixed { return $this->clip; }
+
+    /** The CEF page's parent view into $host's container, under its native view as myphp_cef_open put it; the host holds that view, and AppKit moves the browser's own with it. */
+    public function moveTo(Platform\Window $host): void
+    {
+        if (!$host instanceof Window) { throw new Platform\Unsupported('Chromium preview requires macOS arm64'); }
+        if ($this->closed) { return; }
+        if ($this->hasKeyboard()) { ObjC::msg('b:p', $this->host->ns, 'makeFirstResponder:', $this->host->contentView()); } // the keyboard stays in the window it was in
+        if (!$this->page->place(0, 0, 0, 0)) { throw new RuntimeException('Chromium preview placement failed'); } // hidden until the window places it
+        $this->placed = null;
+        ObjC::msg('v:', $this->clip, 'removeFromSuperview');
+        ObjC::msg('v:plp', $host->container, 'addSubview:positioned:relativeTo:', $this->clip, -1, $host->contentView()); // NSWindowBelow
+        $this->host = $host;
+    }
     public function close(): void { $this->closed = true; $this->clip = null; } // Page owns native destruction
 }

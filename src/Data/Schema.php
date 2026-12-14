@@ -162,6 +162,8 @@ final class Schema
             $props[$p->name] = $p;
             if ($p->hasDefaultValue()) {
                 $defaults[$p->name] = $p->getDefaultValue();
+            } elseif ($p->isPromoted() && ($param = array_find($rc->getConstructor()?->getParameters() ?? [], static fn(\ReflectionParameter $x) => $x->name === $p->name)) !== null && $param->isDefaultValueAvailable()) {
+                $defaults[$p->name] = $param->getDefaultValue(); // a promoted property's default is its parameter's
             }
         }
         foreach ($rc->getAttributes(Unique::class) as $a) {

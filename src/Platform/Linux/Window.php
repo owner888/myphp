@@ -857,6 +857,20 @@ final class Window implements Platform\Window
         return true;
     }
 
+    /** @internal throws unless the window shows native UI, where web views go */
+    public function mayHoldSurface(): void
+    {
+        if ($this->area === null) {
+            throw new \RuntimeException('myphp: web views go in windows showing native UI');
+        }
+    }
+
+    /** @internal a web view of another window's native UI moved here (SurfaceWebView::moveTo) */
+    public function adopt(SurfaceWebView $v): void
+    {
+        $this->webViews[] = $v;
+    }
+
     /** @internal a web view of the native UI closed */
     public function forget(SurfaceWebView $v): void
     {
@@ -868,9 +882,7 @@ final class Window implements Platform\Window
     /** A web view of native UI showing $page, under the area. */
     public function newWebView(Platform\Page $page, bool $scrollToContainer, bool $transparent): Platform\WebView
     {
-        if ($this->area === null) {
-            throw new \RuntimeException('myphp: web views go in windows showing native UI');
-        }
+        $this->mayHoldSurface();
         if (!$page instanceof WebView) {
             throw new \InvalidArgumentException('myphp: a web view of native UI shows a WebKitGTK page');
         }

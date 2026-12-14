@@ -29,6 +29,7 @@ The application: one per process. run() starts the native event loop on the main
 - `public static function languages(): array;`
 - `public static function later(Closure $fn): void;` — Runs $fn on the next turn of the run loop, after the current event; events in between are handled first.
 - `public static function locale(): string;` — The language the app shows (Locales::locale), a tag of the languages it is written in.
+- `public static function memoryPressure(): MemoryPressure;` — The system's memory pressure as last told (onMemoryPressure), Normal until then.
 - `public static function menu(): ?Menu;`
 - `public static function name(): string;`
 - `public static function notificationClicked(string $id): void;`
@@ -37,6 +38,7 @@ The application: one per process. run() starts the native event loop on the main
 - `public static function onDidBecomeActive(Closure $fn): Closure;` — Calls $fn when the app becomes the active one. Returns a function that removes it.
 - `public static function onDidResignActive(Closure $fn): Closure;` — Calls $fn when the app stops being the active one. Returns a function that removes it.
 - `public static function onLocaleChanged(Closure $fn): Closure;`
+- `public static function onMemoryPressure(Closure $fn): Closure;`
 - `public static function onNotificationClick(Closure $fn): void;` — Calls $fn with the notification's id when the user clicks one, also one shown by an earlier run.
 - `public static function onOpenFile(Closure $fn): Closure;`
 - `public static function onOpenURL(Closure $fn): Closure;`

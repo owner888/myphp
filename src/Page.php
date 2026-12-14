@@ -128,7 +128,7 @@ final class Page
     private float $zoom;
 
     /** @internal a window's page, or a web view's ($webView); $configuration the one WebKit hands over for window.open() */
-    public function __construct(private readonly Window $window, private readonly ?WebView $webView, int $width, int $height, PageOptions $o, $configuration = null, ?Platform\Page $backendPage = null)
+    public function __construct(private Window $window, private readonly ?WebView $webView, int $width, int $height, PageOptions $o, $configuration = null, ?Platform\Page $backendPage = null)
     {
         $this->secret = bin2hex(random_bytes(16));
         $this->trustedOrigins = $o->trustedOrigins;
@@ -150,6 +150,14 @@ final class Page
     public function window(): Window
     {
         return $this->window;
+    }
+
+    /** @internal its web view moved into $window (WebView::moveTo): the page and the calls from it are $window's */
+    public function movedTo(Window $window): void
+    {
+        $this->window = $window;
+        if ($this->web instanceof Plugins\Chromium\LocalPage) { $this->web->movedTo($window); } // its close is $window's to wait for
+        if ($this->bridgeEnabled && !$this->destroyed) { $this->web->evaluate('window.myphp&&(window.myphp.windowId=' . $window->id . ')'); }
     }
 
     /** The web view whose page this is, null for a window's. */

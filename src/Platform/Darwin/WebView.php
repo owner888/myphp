@@ -16,11 +16,12 @@ final class WebView implements Platform\WebView
 {
     /** The clip view the web view sits in, a subview of the window's content view under its native view: what of the page shows. */
     private $clip;
-    private bool $shown = false, $closed = false;
+    private bool $shown = false, $closed = false, $scrollToContainer;
     private static bool $defined = false;
 
-    public function __construct(private readonly Window $host, private readonly Platform\Page $page, bool $scrollToContainer, bool $transparent)
+    public function __construct(private Window $host, private readonly Platform\Page $page, bool $scrollToContainer, bool $transparent)
     {
+        $this->scrollToContainer = $scrollToContainer;
         if (!self::$defined) {
             self::$defined = true;
             ObjC::defineClass('MyPHPClipView', 'NSView', [
@@ -123,6 +124,20 @@ final class WebView implements Platform\WebView
     public function clipView(): mixed
     {
         return $this->clip;
+    }
+
+    /** Into $host's container, under its native view as in a window it was made for; the clip view keeps the WKWebView, which AppKit moves with it. */
+    public function moveTo(Platform\Window $host): void
+    {
+        if (!$host instanceof Window) { throw new \InvalidArgumentException('myphp: a web view moves to a window of macOS'); }
+        if ($this->closed) { return; }
+        if ($this->hasKeyboard()) { ObjC::msg('b:p', $this->host->ns, 'makeFirstResponder:', $this->host->contentView()); } // the keyboard stays in the window it was in
+        ObjC::msg('v:b', $this->clip, 'setHidden:', true);
+        $this->shown = false;
+        ObjC::msg('v:', $this->clip, 'removeFromSuperview'); // this object holds the clip view, which keeps it
+        ObjC::msg('v:plp', $host->container, 'addSubview:positioned:relativeTo:', $this->clip, -1, $host->contentView()); // NSWindowBelow: under the native view
+        if ($this->scrollToContainer) { $this->page->scrollTo = $host->contentView(); }
+        $this->host = $host;
     }
 
     public function close(): void

@@ -41,4 +41,7 @@ interface WebView
 
     /** Takes it out of the window. */
     public function close(): void;
+
+    /** Moves it into $host's native UI, hidden until $host places it, its page as it is (WebView::moveTo). */
+    public function moveTo(Window $host): void;
 }

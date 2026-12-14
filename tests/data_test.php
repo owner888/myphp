@@ -509,6 +509,12 @@ $memory = fn(): ModelContainer => new ModelContainer(for: [DataTask::class], con
     [$v4] = (new ModelContext($c4))->fetch(new FetchDescriptor('MyPHP\\Tests\\DataV4\\DataItem'));
     same(['old', 7], [$v4->label, $v4->count], 'a property renamed, originalName: its column renamed, its values kept');
     $c4->close();
+    // A promoted property's default is its constructor parameter's.
+    eval('namespace MyPHP\\Tests\\DataV5; #[\\MyPHP\\Data\\Model] final class DataItem { use \\MyPHP\\Data\\PersistentModel; public function __construct(public string $label = "", public int $count = 0, public string $tag = "none") {} }');
+    $c5 = new ModelContainer(for: ['MyPHP\\Tests\\DataV5\\DataItem'], configuration: new ModelConfiguration(url: $path));
+    [$v5] = (new ModelContext($c5))->fetch(new FetchDescriptor('MyPHP\\Tests\\DataV5\\DataItem'));
+    same(['old', 'none'], [$v5->label, $v5->tag], 'a new promoted property: its parameter\'s default for the rows there');
+    $c5->close();
     check(str_contains(dataThrows(fn() => new Attribute(original: 'x'))?->getMessage() ?? '', 'originalName'), 'an #[Attribute] argument it has not');
     $e = dataThrows(fn() => new ModelContainer(for: ['MyPHP\Tests\DataV3\DataItem'], configuration: new ModelConfiguration(url: $path)));
     check($e instanceof \InvalidArgumentException && str_contains($e->getMessage(), 'no default'), 'a new column that is not nullable needs a default: ' . $e?->getMessage());

@@ -129,6 +129,7 @@ final class Win32
             int32_t ReleaseCapture(void);
             void *SetCapture(void *hwnd);
             int32_t IsChild(void *parent, void *hwnd);
+            void *SetParent(void *child, void *parent);
             void *GetFocus(void);
             int32_t SetWindowRgn(void *hwnd, void *region, int32_t redraw);
             int32_t TrackMouseEvent(TRACKMOUSEEVENT *e);

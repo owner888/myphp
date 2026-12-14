@@ -206,7 +206,8 @@ $context = $container->mainContext;
 The container makes the tables, and adds the columns a class has gained
 since the store was made (SwiftData's lightweight migration): a nullable one
 is null in the rows already there, one that is not nullable takes its
-property's default, and without a default the container throws. A property
+property's default (for a property its constructor promotes, the parameter's
+default), and without a default the container throws. A property
 renamed says what it was called, as SwiftData's does, and its column is
 renamed, its values kept: `#[Attribute(originalName: 'title')] public string
 $name = '';`. Columns a class lost stay in the table.

@@ -25,7 +25,7 @@ final class EmbeddedWebView implements Platform\WebView
     /** @var ?array{0: int, 1: int, 2: int, 3: int} where it was placed last, in pixels, which places it again only as it moves */
     private ?array $at = null;
 
-    public function __construct(private readonly Window $w, private readonly WebView $page)
+    public function __construct(private Window $w, private readonly WebView $page)
     {
         Win32::registerClass('MyPHPWebHost', 0);
         $this->hwnd = Win32::createWindow('MyPHPWebHost', '', self::WS_CHILD | self::WS_CLIPSIBLINGS | self::WS_CLIPCHILDREN, 0, function (int $m, int $wp, int $lp): ?int {
@@ -108,6 +108,20 @@ final class EmbeddedWebView implements Platform\WebView
     public function clipView(): mixed
     {
         return $this->hwnd;
+    }
+
+    /** The child window that holds the page's controller becomes $host's, hidden until $host places it; the controller moves with it. */
+    public function moveTo(Platform\Window $host): void
+    {
+        if (!$host instanceof Window) { throw new \InvalidArgumentException('myphp: a web view moves to a window of Windows'); }
+        if ($this->closed) { return; }
+        $u = Win32::user32();
+        $u->ShowWindow($this->hwnd, 0); // SW_HIDE
+        $this->shown = false;
+        $this->at = null;
+        if ($u->SetParent($this->hwnd, $host->hwnd) === null) { throw new \RuntimeException('myphp: SetParent failed moving a web view'); }
+        $this->w = $host;
+        $this->page->rehost($host);
     }
 
     public function close(): void

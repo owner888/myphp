@@ -214,6 +214,9 @@ final class App
     private static array $onReady = [], $onWindowAllClosed = [], $onDidBecomeActive = [], $onDidResignActive = [];
     /** @var array<int, Closure(Window): void> */
     private static array $onWindowCreated = [];
+    /** @var array<int, Closure(MemoryPressure): void> */
+    private static array $onMemoryPressure = [];
+    private static MemoryPressure $memoryPressure = MemoryPressure::Normal;
 
     private static function listen(array &$list, Closure $fn): Closure
     {
@@ -316,6 +319,28 @@ final class App
     public static function onDidResignActive(Closure $fn): Closure
     {
         return self::listen(self::$onDidResignActive, $fn);
+    }
+
+    /**
+     * Calls $fn(MemoryPressure) as the system's memory pressure changes, on the main thread: Warning asks the app to free
+     * what it can make again, Critical all it can; Normal again once it eased. macOS tells it; elsewhere it stays Normal
+     * and $fn is not called. Returns a function that removes it.
+     */
+    public static function onMemoryPressure(Closure $fn): Closure
+    {
+        if (PHP_OS_FAMILY === 'Darwin') { Native\MemoryPressure::watch(self::memoryPressureChanged(...)); }
+        return self::listen(self::$onMemoryPressure, $fn);
+    }
+
+    /** The system's memory pressure as last told (onMemoryPressure), Normal until then. */
+    public static function memoryPressure(): MemoryPressure { return self::$memoryPressure; }
+
+    /** @internal the system told the memory pressure $level */
+    public static function memoryPressureChanged(MemoryPressure $level): void
+    {
+        self::$memoryPressure = $level;
+        foreach (self::$onMemoryPressure as $fn) { $fn($level); }
+        UI\Reactive\Observer::sync();
     }
 
     /** Calls $fn(Window) for every new window. Returns a function that removes it. */
