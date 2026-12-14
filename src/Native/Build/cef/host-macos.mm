@@ -2287,6 +2287,7 @@ int myphp_cef_generate_noise_tile(int kind, int n, uint8_t* outRgba) {
     }
     return 1;
 }
+} // extern "C": the filter engine's own state and helpers are C++, with no C names
 namespace {
 std::mutex filterEngineMutex;
 std::unordered_set<std::string> flNetBlocked;
@@ -2312,7 +2313,8 @@ bool safeCssSel(std::string_view sv) {
     if (sv.empty() || sv.size() > 256) return false;
     return sv.find('{') == std::string_view::npos && sv.find('}') == std::string_view::npos && sv.find("</style") == std::string_view::npos;
 }
-}
+} // namespace
+extern "C" {
 void myphp_cef_filter_reset(void) {
     std::lock_guard lock(filterEngineMutex);
     flNetBlocked.clear(); flNetExcept.clear();
