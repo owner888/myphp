@@ -24,6 +24,23 @@ $view = fn() => Picker('Alignment', selection: $app->align)(
 )->pickerStyle(PickerStyle::radioGroup)->horizontalRadioGroupLayout()->padding();
 ```
 
+A choice can be any view, as SwiftUI's: each is a row of its button and the
+view, and a click anywhere on the row chooses it, as a list of app icons to
+pick from:
+
+```php
+$app = new class { public string $icon = 'blue'; };
+$view = fn() => Picker('App Icon', selection: $app->icon)(
+    Each(['blue' => Color::blue, 'green' => Color::green])(fn(Color $color, string $name) => HStack(spacing: 12)(
+        RoundedRectangle(cornerRadius: 12)->fill($color)->frame(width: 52, height: 52),
+        VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
+            Text(verbatim: ucfirst($name))->font(Font::headline),
+            $app->icon === $name ? Text('Current Icon')->font(Font::caption)->foregroundStyle(Color::accentColor) : null,
+        ),
+    )->tag($name)),
+)->pickerStyle(PickerStyle::radioGroup)->padding();
+```
+
 For a choice among many, a pop-up [select](select.md) or a
 [combobox](combobox.md); between views, a [segmented control](segmented.md).
 

@@ -200,6 +200,18 @@ same(2, $ctl->size, 'a segmented Picker writes the tag of the segment clicked');
 same(['1→2'], $ctl->changes, 'onChange runs with the old and the new value, not on the first frame');
 $h->clickText('Mode B'); $h->frame(2);
 same('b', $ctl->mode, 'a radioGroup Picker writes its tag');
+// As radio buttons a choice can be any view, as SwiftUI's: a row of its button and the view, a click anywhere on it choosing it.
+$rich = new class { public string $icon = 'one'; };
+$hr = new Headless(fn(Context $c) => Content::render(fn() => Picker('Icon', selection: $rich->icon)(
+    HStack(spacing: 8)(Rectangle()->fill(Color::red)->frame(width: 40, height: 40), VStack(alignment: HorizontalAlignment::leading)(Text('First'), $rich->icon === 'one' ? Text('Current') : null))->tag('one'),
+    HStack(spacing: 8)(Rectangle()->fill(Color::blue)->frame(width: 40, height: 40), VStack(alignment: HorizontalAlignment::leading)(Text('Second'), $rich->icon === 'two' ? Text('Current') : null))->tag('two'),
+)->pickerStyle(PickerStyle::radioGroup), $c), 400, 300);
+$hr->frame(2);
+$radios = []; $todo = [$hr->root]; while ($todo !== []) { $nd = array_pop($todo); if ($nd->kind === \MyPHP\UI\Node::RADIO) { $radios[] = $nd; } foreach ($nd->kids as $k) { $todo[] = $k; } }
+same([2, 1], [count($radios), count(array_filter($radios, fn($r) => $r->on))], 'a radioGroup of views: a button for each, the one chosen on');
+$hr->clickText('Second'); $hr->frame(2);
+same(['two', true], [$rich->icon, $hr->byText('Current') !== null && $hr->rect($hr->byText('Current'))[1] > $hr->rect($hr->byText('First'))[1]], 'a click on a choice view chooses it');
+unset($hr, $rich, $radios, $todo);
 check($h->byLabel('Flavor') !== null, 'a menu Picker shows, labeled by its title');
 check($h->byText('Hidden inside') === null, 'DisclosureGroup starts closed');
 $h->clickText('Advanced'); $h->frame(2);

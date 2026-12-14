@@ -10,7 +10,9 @@ use MyPHP\UI\{Context, Node};
  * or a Label tagged with its value (Text('Red')->tag(Flavor::red)), bound
  * to $selection; drawn as pickerStyle() says: a pop-up menu (menu, and
  * automatic), a segmented control (segmented), radio buttons (radioGroup,
- * inline). Its title leads it in a Form.
+ * inline). Its title leads it in a Form. As radio buttons, a choice can be any
+ * view (an HStack of an Image and its texts, tagged), as SwiftUI's: each a row,
+ * its button before it, a click anywhere on it choosing it.
  */
 final class Picker extends View
 {
@@ -48,15 +50,46 @@ final class Picker extends View
     }
 
     /** The labels of its choices and the values they choose. @return array{0: list<string>, 1: list<mixed>} */
+    /** Whether a choice is no Text or Label: a view of its own, which radio buttons show beside their buttons. */
+    private function viewChoices(): bool
+    {
+        foreach (ListView::flat($this->content) as $v) { if (!$v instanceof Text && !$v instanceof Label) { return true; } }
+        return false;
+    }
+
     private function choices(Env $env): array
     {
         $labels = $values = [];
         foreach (ListView::flat($this->content) as $v) {
             if (!$v->hasTag) { throw new \LogicException("a choice of Picker('{$this->title}') takes a tag(), the value it chooses: Text('Red')->tag(Flavor::red)"); }
-            $labels[] = $v instanceof Text ? ($v->verbatim ? $v->text : Localized::string($v->text, $env, $v->args)) : ($v instanceof Label ? Localized::string($v->text ?? $v->title, $env) : throw new \LogicException("a choice of Picker('{$this->title}') is a Text or a Label, not " . get_debug_type($v)));
+            $labels[] = $v instanceof Text ? ($v->verbatim ? $v->text : Localized::string($v->text, $env, $v->args)) : ($v instanceof Label ? Localized::string($v->text ?? $v->title, $env) : throw new \LogicException("a choice of Picker('{$this->title}') is a Text or a Label, not " . get_debug_type($v) . ", but as radio buttons (pickerStyle(.radioGroup))"));
             $values[] = $v->tagValue;
         }
         return [$labels, $values];
+    }
+
+    /** Radio buttons of choices that are views: each a row of its button and the view, a click on it choosing it. */
+    private function viewRadios(Context $c, Env $env): Node
+    {
+        $was = $this->selection;
+        $n = LabeledContent::control($c, $env, $this->title, function () use ($c, $env): Node {
+            $n = $c->radioGroup(function () use ($c, $env): void {
+                foreach (ListView::flat($this->content) as $v) {
+                    if (!$v->hasTag) { throw new \LogicException("a choice of Picker('{$this->title}') takes a tag(), the value it chooses"); }
+                    $value = $v->tagValue;
+                    $row = $c->open(new Node(Node::CONTAINER, Node::ROW))->gap($c->theme->space(3))->alignItems(Node::CENTER);
+                      $c->radio('', $this->selection, $value);
+                      $v->render($c, $env->along(Node::ROW));
+                    $c->end();
+                    if ($c->runtime?->clicked($row->id) && $this->selection !== $value) { $this->selection = $value; }
+                }
+            }, $env->radioRow);
+            $n->label(Localized::string($this->title, $env));
+            if ($env->disabled) { $n->disabled(); }
+            return $n;
+        });
+        if ($this->binding !== null && $this->selection !== $was) { $this->binding->set($this->selection); }
+        return $n;
     }
 
     /**
@@ -82,8 +115,9 @@ final class Picker extends View
 
     protected function build(Context $c, Env $env): ?Node
     {
-        [$labels, $values] = $this->choices($env);
         $style = $env->pickerStyle ?? \PickerStyle::automatic;
+        if (($style === \PickerStyle::radioGroup || $style === \PickerStyle::inline) && $this->viewChoices()) { return $this->viewRadios($c, $env); }
+        [$labels, $values] = $this->choices($env);
         $was = $this->selection;
         $n = LabeledContent::control($c, $env, $style === \PickerStyle::segmented && !$env->directFormRow ? '' : $this->title, function () use ($c, $env, $style, $labels, $values): Node {
             if ($style === \PickerStyle::radioGroup || $style === \PickerStyle::inline) {
