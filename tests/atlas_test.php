@@ -86,3 +86,16 @@ if (PHP_OS_FAMILY === 'Darwin') { // the text painter: a glyph atlas far smaller
     $again = $list->n;
     check($again === 20 && $text->resets === 0, 'the last line again, from its glyphs kept: ' . $again . ' quads');
 }
+// The texture array's slices go to pages as each is first used (ImageAtlas::slice): a renderer holds those in use, not MAX + PAGES of
+// them (96 MB at 2048², which an app with one page of images and one of canvases held all of); Metal grows its array as they come.
+$sliceProp = new \ReflectionProperty(ImageAtlas::class, 'slices'); $sliceWas = $sliceProp->getValue();
+$sliceProp->setValue(null, []);
+same([0, 1, 0, 2, 2], [ImageAtlas::slice('image:0'), ImageAtlas::slice('canvas:0'), ImageAtlas::slice('image:0'), ImageAtlas::slice('image:1'), ImageAtlas::slices() - 1], 'slices as first used, the same one asked for again');
+$sliceProp->setValue(null, []);
+$ia = new ImageAtlas(64, 64); $src = Mem::alloc(32 * 32 * 4);
+ImageAtlas::slice('canvas:0'); // a canvas drawn before any image
+same([1, 2], [$ia->add('a', 32, 32, Mem::addr($src))[0]['page'], ImageAtlas::slices()], "an image's page takes the next slice, after the canvases' first");
+Mem::free($src); $sliceProp->setValue(null, $sliceWas);
+$metal = (string)file_get_contents(__DIR__ . '/../src/Native/Metal.php');
+check(!str_contains($metal, "'setArrayLength:', ImageAtlas::MAX + CanvasAtlas::PAGES") && str_contains($metal, '$this->growImages(ImageAtlas::slices());') && str_contains($metal, 'sliceCount:levelCount:'), 'Metal makes the slices in use, grown with the old ones copied');
+unset($sliceProp, $sliceWas, $ia, $src, $metal);

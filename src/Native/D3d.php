@@ -346,7 +346,7 @@ final class D3d
         $this->atlasScale = $scale;
     }
 
-    /** The image atlas: a texture array of ImageAtlas::MAX layers, then CanvasAtlas::PAGES for canvases, each the glyph atlas's size; shared as the glyphs' is. */
+    /** The image atlas: a texture array of ImageAtlas::MAX + CanvasAtlas::PAGES layers (ImageAtlas::slice gives them out), each the glyph atlas's size; shared as the glyphs' is. */
     public function attachImages(ImageAtlas $images): void
     {
         if ($images->w !== self::$atlas?->w || $images->h !== self::$atlas->h) {
@@ -361,7 +361,7 @@ final class D3d
         Com::release(self::$imagesTexture);
         [self::$imagesTexture, self::$imagesView] = self::texture($images->w, $images->h, self::R8G8B8A8_UNORM, ImageAtlas::MAX + CanvasAtlas::PAGES, self::BIND_SHADER_RESOURCE, true);
         foreach ($images->pages as $i => $page) {
-            self::uploadRows(self::$imagesTexture, $i, $page, 0, $page->h);
+            self::uploadRows(self::$imagesTexture, ImageAtlas::slice("image:$i"), $page, 0, $page->h);
             $page->dirty = false;
         }
     }
@@ -983,7 +983,7 @@ final class D3d
         }
         foreach (self::$images?->pages ?? [] as $i => $page) {
             if ($page->dirty) {
-                self::uploadRows(self::$imagesTexture, $i, $page, $page->dirtyFrom, $page->dirtyTo);
+                self::uploadRows(self::$imagesTexture, ImageAtlas::slice("image:$i"), $page, $page->dirtyFrom, $page->dirtyTo);
                 $page->dirty = false;
             }
         }

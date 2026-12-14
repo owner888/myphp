@@ -49,10 +49,10 @@ same(3, $cv->list->n, 'what it was drawn with, in its own list');
 same([[0.0, 0.0, 4.0, 4.0], [1.0, 1.0, 1.0, 1.0]], [[$cv->list->buf[0], $cv->list->buf[1], $cv->list->buf[2], $cv->list->buf[3]], [$cv->list->buf[32], $cv->list->buf[33], $cv->list->buf[34], $cv->list->buf[35]]], 'in its pixels');
 same([0.0, 0.0, 8.0, 4.0], [$cv->list->buf[12], $cv->list->buf[13], $cv->list->buf[14], $cv->list->buf[15]], 'clipped to itself');
 $slot = $cv->slot();
-check($slot['page'] === ImageAtlas::MAX && $slot['w'] === 8 && $slot['h'] === 4, 'placed on the first of the canvases\' pages: ' . json_encode($slot));
+check($slot['page'] === ImageAtlas::slice('canvas:0') && $slot['w'] === 8 && $slot['h'] === 4, 'placed on the first of the canvases\' pages, its slice of the texture array: ' . json_encode($slot));
 same([$cv], CanvasAtlas::take(), 'rendered this frame');
 $img = canvasImages($win);
-check(count($img) === 1 && $img[0][2] == 32 && $img[0][4] == 8 && $img[0][5] == 4 && $img[0][6] == ImageAtlas::MAX && $img[0][7] == 13 && $img[0][8] == $slot['u'], 'shown from its place, scaled, pixelated: ' . json_encode($img));
+check(count($img) === 1 && $img[0][2] == 32 && $img[0][4] == 8 && $img[0][5] == 4 && $img[0][6] == ImageAtlas::slice('canvas:0') && $img[0][7] == 13 && $img[0][8] == $slot['u'], 'shown from its place, scaled, pixelated: ' . json_encode($img));
 $h->frame();
 check($draws === 1 && CanvasAtlas::take() === [] && count(canvasImages($h->paint())) === 1, 'frames after show it without drawing or rendering it again');
 
@@ -74,7 +74,7 @@ $h->frame();
 $h->paint();
 same([$inner, $outer], CanvasAtlas::take(), 'the inner first');
 $shown = canvasImages($outer->list);
-check(count($shown) === 1 && $shown[0][6] == ImageAtlas::MAX && $shown[0][8] == $inner->slot()['u'] && $shown[0][9] == $inner->slot()['v'], 'the outer shows the inner from its place');
+check(count($shown) === 1 && $shown[0][6] == ImageAtlas::slice('canvas:0') && $shown[0][8] == $inner->slot()['u'] && $shown[0][9] == $inner->slot()['v'], 'the outer shows the inner from its place');
 check($outer->list->n >= 2, 'and its text');
 
 // The pages fill: the canvases start over, those drawn render again where they go.

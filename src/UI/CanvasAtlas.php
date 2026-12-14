@@ -4,8 +4,9 @@ declare(strict_types=1);
 namespace MyPHP\UI;
 
 /**
- * Where canvases are on the GPU: pages after the image atlas's in its
- * texture array, which no upload from the CPU touches, packed in shelves.
+ * Where canvases are on the GPU: pages in the image atlas's texture array
+ * (a slice each, as first used: ImageAtlas::slice), which no upload from
+ * the CPU touches, packed in shelves.
  * The renderer takes the canvases to render each frame (take()): those
  * drawn, and those placed again after the pages filled up and started
  * over, rendered from the list they were last drawn with.
@@ -14,7 +15,7 @@ namespace MyPHP\UI;
  */
 final class CanvasAtlas
 {
-    /** How many pages canvases have, after ImageAtlas::MAX's. */
+    /** How many pages canvases have, beside ImageAtlas::MAX's. */
     public const PAGES = 2;
     public static int $w = 2048, $h = 2048;
     /** @var list<array{0: int, 1: int, 2: int}> the shelves of each page: [y, height, x of the free part] */
@@ -67,13 +68,13 @@ final class CanvasAtlas
             foreach (self::$shelves[$page] ?? [] as $i => [$y, $sh, $x]) {
                 if ($h <= $sh && $x + $w <= self::$w) {
                     self::$shelves[$page][$i][2] = $x + $w;
-                    return [$x, $y, ImageAtlas::MAX + $page];
+                    return [$x, $y, ImageAtlas::slice("canvas:$page")];
                 }
                 $top = $y + $sh;
             }
             if ($top + $h <= self::$h) {
                 self::$shelves[$page][] = [$top, $h, $w];
-                return [0, $top, ImageAtlas::MAX + $page];
+                return [0, $top, ImageAtlas::slice("canvas:$page")];
             }
         }
         return null;

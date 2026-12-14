@@ -14,6 +14,11 @@ use RuntimeException;
  * recently (Atlas::evict, none this frame draws); only when even that
  * does not do is the page used least recently emptied — so thumbnails
  * and a large image stop evicting each other, as they did in one atlas.
+ *
+ * The texture array's slices go to image pages and canvas pages as each is
+ * first used (slice()): a slot's page is its slice, so that a renderer
+ * holds only the slices in use (Metal grows its array as they come; an app
+ * with one page of images and one of canvases holds 2, not MAX + PAGES).
  */
 final class ImageAtlas
 {
@@ -23,6 +28,20 @@ final class ImageAtlas
     /** @var array<int, int> page => the frame it was last drawn from */
     private array $used = [];
     private int $frame = 0;
+    /** @var array<string, int> the slices of the texture array, as first used: "image:<page>" or "canvas:<page>" => slice */
+    private static array $slices = [];
+
+    /** The texture array slice of $what ("image:<page>", "canvas:<page>"), the next free one the first time it is asked for. */
+    public static function slice(string $what): int
+    {
+        return self::$slices[$what] ??= count(self::$slices);
+    }
+
+    /** How many slices are in use: the texture array's length a renderer needs. */
+    public static function slices(): int
+    {
+        return count(self::$slices);
+    }
 
     public function __construct(public int $w = 2048, public int $h = 2048) {}
 
@@ -40,7 +59,7 @@ final class ImageAtlas
             $slot = $page->get($key);
             if ($slot !== null) {
                 $this->used[$i] = $this->frame;
-                $slot['page'] = $i;
+                $slot['page'] = self::slice("image:$i");
                 return $slot;
             }
         }
@@ -97,7 +116,7 @@ final class ImageAtlas
             $slot = $this->pages[$i]->add($key, $w, $h, $src) ?? throw new RuntimeException("image {$w}x{$h} does not fit an empty page");
         }
         $this->used[$i] = $this->frame;
-        $slot['page'] = $i;
+        $slot['page'] = self::slice("image:$i");
         return [$slot, $emptied];
     }
 }

@@ -633,6 +633,8 @@ final class Metal
     private $atlasTexture = null;
     private ?ImageAtlas $images = null;
     private $imagesTexture = null;
+    /** How many slices $imagesTexture has: those in use (ImageAtlas::slices), grown as more come (growImages). */
+    private int $imageSlices = 0;
     private const TEXTURE_2D_ARRAY = 3; // MTLTextureType
     /** @var array<int, Closure> draw callbacks by view address */
     private static array $onDraw = [];
@@ -714,20 +716,47 @@ final class Metal
         $this->uniforms[5] = $scale;
     }
 
-    /** The image atlas: a texture array of ImageAtlas::MAX slices, then CanvasAtlas::PAGES for canvases, each the glyph atlas's size (the shader divides by one size). */
+    /**
+     * The image atlas: a texture array of the slices image and canvas pages use (ImageAtlas::slice), each the glyph atlas's
+     * size (the shader divides by one size); one to begin with, grown as more come into use: a slice is 16 MB at 2048², and
+     * all ImageAtlas::MAX + CanvasAtlas::PAGES of them made at once held 96 MB of an app with a page or two in use.
+     */
     public function attachImages(ImageAtlas $images): void
     {
         if ($images->w !== $this->atlas->w || $images->h !== $this->atlas->h) {
             throw new RuntimeException('the image atlas must be the glyph atlas\'s size');
         }
-        $desc = ObjC::msg('p:LLLb', ObjC::cls('MTLTextureDescriptor'), 'texture2DDescriptorWithPixelFormat:width:height:mipmapped:',
-            self::PIXEL_FORMAT_RGBA8, $images->w, $images->h, false);
-        ObjC::msg('v:L', $desc, 'setTextureType:', self::TEXTURE_2D_ARRAY);
-        ObjC::msg('v:L', $desc, 'setArrayLength:', ImageAtlas::MAX + CanvasAtlas::PAGES); // the canvases' pages after the images'
-        $this->imagesTexture = ObjC::msg('p:p', $this->device, 'newTextureWithDescriptor:', $desc)
-            ?? throw new RuntimeException('image atlas texture');
         $this->images = $images;
         [CanvasAtlas::$w, CanvasAtlas::$h] = [$images->w, $images->h];
+        $this->growImages(max(1, ImageAtlas::slices()));
+    }
+
+    /**
+     * The image array with $n slices, at least: a new one, what the old one's slices hold copied into it on the GPU (canvases'
+     * pixels are only there) and waited for, before anything is uploaded to it or drawn from it.
+     */
+    private function growImages(int $n): void
+    {
+        if ($n <= $this->imageSlices) {
+            return;
+        }
+        $desc = ObjC::msg('p:LLLb', ObjC::cls('MTLTextureDescriptor'), 'texture2DDescriptorWithPixelFormat:width:height:mipmapped:',
+            self::PIXEL_FORMAT_RGBA8, $this->images->w, $this->images->h, false);
+        ObjC::msg('v:L', $desc, 'setTextureType:', self::TEXTURE_2D_ARRAY);
+        ObjC::msg('v:L', $desc, 'setArrayLength:', $n);
+        $grown = ObjC::msg('p:p', $this->device, 'newTextureWithDescriptor:', $desc) ?? throw new RuntimeException('image atlas texture');
+        if ($this->imagesTexture !== null) {
+            $cb = ObjC::msg('p:', $this->queue, 'commandBuffer');
+            $blit = ObjC::msg('p:', $cb, 'blitCommandEncoder');
+            ObjC::msg('v:pLLpLLLL', $blit, 'copyFromTexture:sourceSlice:sourceLevel:toTexture:destinationSlice:destinationLevel:sliceCount:levelCount:',
+                $this->imagesTexture, 0, 0, $grown, 0, 0, $this->imageSlices, 1);
+            ObjC::msg('v:', $blit, 'endEncoding');
+            ObjC::msg('v:', $cb, 'commit');
+            ObjC::msg('v:', $cb, 'waitUntilCompleted');
+            ObjC::msg('v:', $this->imagesTexture, 'release');
+        }
+        $this->imagesTexture = $grown;
+        $this->imageSlices = $n;
     }
 
     /** The quad pipeline (blended), the blur pipeline (opaque, for the backdrop textures), the web views' holes' pipeline and the quads' unblended (a part of a frame cleared, FrameDamage), drawing to $format. @return array{0: mixed, 1: mixed, 2: mixed, 3: mixed} */
@@ -1168,9 +1197,10 @@ final class Metal
             $this->upload($this->atlasTexture, 0, $this->atlas);
         }
         if ($this->imagesTexture !== null) {
+            $this->growImages(ImageAtlas::slices()); // a page of images or canvases first used this frame
             foreach ($this->images->pages as $i => $page) {
                 if ($page->dirty) {
-                    $this->upload($this->imagesTexture, $i, $page);
+                    $this->upload($this->imagesTexture, ImageAtlas::slice("image:$i"), $page);
                 }
             }
         }

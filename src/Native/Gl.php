@@ -342,7 +342,7 @@ final class Gl
         $this->atlasScale = $scale;
     }
 
-    /** The image atlas: a texture array of ImageAtlas::MAX layers, then CanvasAtlas::PAGES for canvases, each the glyph atlas's size. */
+    /** The image atlas: a texture array of ImageAtlas::MAX + CanvasAtlas::PAGES layers (ImageAtlas::slice gives them out), each the glyph atlas's size. */
     public function attachImages(ImageAtlas $images): void
     {
         if ($images->w !== $this->atlas->w || $images->h !== $this->atlas->h) {
@@ -356,7 +356,7 @@ final class Gl
         ($g->epoxy_glTexImage3D)(self::TEXTURE_2D_ARRAY, 0, self::RGBA8, $images->w, $images->h, ImageAtlas::MAX + CanvasAtlas::PAGES, 0, self::RGBA, self::UNSIGNED_BYTE, null);
         $this->params(self::TEXTURE_2D_ARRAY, self::LINEAR, self::CLAMP_TO_EDGE);
         foreach ($images->pages as $i => $page) {
-            $this->uploadRows(self::TEXTURE_2D_ARRAY, $i, $page, 0, $page->h);
+            $this->uploadRows(self::TEXTURE_2D_ARRAY, ImageAtlas::slice("image:$i"), $page, 0, $page->h);
         }
         $this->images = $images;
         [CanvasAtlas::$w, CanvasAtlas::$h] = [$images->w, $images->h];
@@ -448,7 +448,7 @@ final class Gl
             $this->uploadIfDirty(self::TEXTURE_2D, 0, $this->atlas);
         }
         foreach ($this->images?->pages ?? [] as $i => $page) {
-            $this->uploadIfDirty(self::TEXTURE_2D_ARRAY, $i, $page);
+            $this->uploadIfDirty(self::TEXTURE_2D_ARRAY, ImageAtlas::slice("image:$i"), $page);
         }
     }
 
