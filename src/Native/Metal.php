@@ -979,7 +979,6 @@ final class Metal
         self::drawLater($view, max(0.0, $p['every'] * $refresh - (microtime(true) - $p['last'])));
     }
 
-    /** Lets go of the drawables view $key's frames tracked, and of its last frame: the next is drawn whole. */
     /** A render pass into $drawable's texture as MTKView's currentRenderPassDescriptor is: cleared to $clear, stored. */
     private static function passFor($drawable, $clear)
     {
@@ -992,11 +991,12 @@ final class Metal
         return $pass;
     }
 
+    /** Releases the tracked drawables and drops the last frame, if the view ever drew. */
     private static function letGo(int $key): void
     {
         foreach (self::$held[$key] ?? [] as $t) { ObjC::msg('v:', $t, 'release'); }
         unset(self::$held[$key]);
-        self::$damage[$key]?->forget();
+        (self::$damage[$key] ?? null)?->forget();
     }
 
     /** Stops pacing a view whose window closed: its link goes. */

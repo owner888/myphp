@@ -8889,6 +8889,18 @@ configured with `--disable-all`, also lacked the tokenizer, which
 `ViewFile::declared()` reads a view file with (`PhpToken`):
 `build-ios-php.sh` enables it, as Android's PHP has it by default.
 
+## Desktop reloads do not authorize a restart
+
+`myphp dev` separates the watcher from the process lifetime. Desktop view
+files are reevaluated with the original state. The entry, framework and
+packaged build inputs only prompt for a rebuild by default; a generated
+file under `resources/` no longer has the side effect of closing an editor.
+Existing view edits in the same poll still reload. The app only picks up
+code already declared in PHP, new packaged resources and regenerated
+bindings after an explicit restart (`R`), or if started with
+`--auto-restart`. Unlike an explicit `App::relaunch()` request, a nonzero
+exit is not treated as permission to start a new process on the next save.
+
 ## Images on Android (v1.177)
 
 `UI\Image` decoded with Core Image alone, so an Android app showed no

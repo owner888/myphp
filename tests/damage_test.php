@@ -8,8 +8,13 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\Native\FrameDamage;
+use MyPHP\Native\{FrameDamage, Metal};
 use MyPHP\UI\{Affine, DisplayList};
+
+if (PHP_OS_FAMILY === 'Darwin') {
+    // A window can close before a first render; there is no tracked damage to drop yet.
+    same(null, new \ReflectionMethod(Metal::class, 'letGo')->invoke(null, 0), 'Metal releases an undrawn view without a missing-slot warning');
+}
 
 $ffi = \FFI::cdef();
 $list = new DisplayList($ffi->new('float[' . (256 * DisplayList::FLOATS_PER_RECT) . ']'), 256, $ffi->new('float[' . (16 * DisplayList::FLOATS_PER_TRANSFORM) . ']'), 16);

@@ -601,7 +601,7 @@ foreach (['"a" = "b"' => 'line 1: want a ; after', "\n\"a\" = \"b" => 'line 2: w
     check(str_contains(bldThrows(fn() => \MyPHP\Native\Build\Strings::parse($data)), $err), 'a malformed file: ' . $err);
 }
 
-// myphp dev: the development app built, launched, relaunched as App::relaunch() asks, hot reloaded on a saved view file (the file MYPHP_HOT_RELOAD names lists it), restarted on a saved entry (its classes, which a hot reload cannot take), built again on another change, until it quits.
+// myphp dev with --auto-restart: launch, app-requested relaunch, view reload, entry and resource rebuilds, then quit.
 $stub = bldDir();
 file_put_contents("$stub/cc", <<<'SH'
 #!/bin/sh
@@ -632,7 +632,7 @@ file_put_contents("$root/d/view.php", "<?php
 return fn() => null;
 ");
 $devEnv = ['DEVAPP' => "$stub/app.sh", 'DEVLOG' => "$stub/log", 'PATH' => "$stub:" . getenv('PATH')] + (PHP_OS_FAMILY === 'Linux' ? ['MYPHP_PHP' => "$stub/app.sh"] : []) + getenv();
-$p = proc_open([PHP_BINARY, '-d', 'ffi.enable=1', dirname(__DIR__) . '/bin/myphp', 'dev'], [0 => ['file', DEVNULL, 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, "$root/d", $devEnv);
+$p = proc_open([PHP_BINARY, '-d', 'ffi.enable=1', dirname(__DIR__) . '/bin/myphp', 'dev', '--auto-restart'], [0 => ['file', DEVNULL, 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, "$root/d", $devEnv);
 for ($i = 0; $i < 100 && substr_count((string)@file_get_contents("$stub/log"), "
 ") < 2; $i++) { usleep(100_000); }
 usleep(300_000);
@@ -651,7 +651,7 @@ usleep(300_000);
 file_put_contents("$root/d/resources/data.txt", 'data!');
 $out = stream_get_contents($pipes[1]);
 same(0, proc_close($p), 'myphp dev ends as the app quits: ' . $out);
-check(str_contains($out, 'Built Demo Dev') && str_contains($out, 'Relaunched Demo Dev') && str_contains($out, 'Reloaded Demo Dev (view.php changed)') && str_contains($out, 'Restarting: app.php changed, which a hot reload cannot take') && str_contains($out, 'Restarted Demo Dev')
+check(str_contains($out, 'Built Demo Dev') && str_contains($out, 'Relaunched Demo Dev') && str_contains($out, 'Reloaded Demo Dev (view.php changed)') && str_contains($out, 'Rebuilt Demo Dev (app.php changed)')
     && str_contains($out, 'Rebuilt Demo Dev (resources/data.txt changed)') && str_contains($out, 'Demo Dev quit'), 'built, relaunched, hot reloaded, restarted for the entry, rebuilt, quit: ' . str_replace("
 ", ' | ', $out));
 same(array_fill(0, 4, "1 development $root/d"), file("$stub/log", FILE_IGNORE_NEW_LINES), 'run in the project, told it is under myphp dev');
@@ -662,6 +662,50 @@ if (PHP_OS_FAMILY === 'Linux') {
 } else {
     $devApp = glob("$root/d/.myphp/dev/darwin-*/Demo Dev.app")[0] ?? '';
     same(['com.example.demo.dev', 'Demo Dev', 'icns', 'data!'], [\MyPHP\Native\Plist::parse(file_get_contents("$devApp/Contents/Info.plist"))['CFBundleIdentifier'], \MyPHP\Native\Plist::parse(file_get_contents("$devApp/Contents/Info.plist"))['CFBundleName'], substr((string)file_get_contents("$devApp/Contents/Resources/AppIcon.icns"), 0, 4), file_get_contents("$devApp/Contents/Resources/data.txt")], 'the development app: its own identifier, name, icon and resources');
+}
+// By default the same running process survives a save that mixes a packaged resource and a view,
+// and still survives an entry edit. An abnormal exit is reported but a subsequent save cannot relaunch it.
+file_put_contents("$stub/app.sh", <<<'SH'
+#!/bin/sh
+echo "$$" >> "$DEVLOG"
+while [ ! -f .finish-dev ]; do sleep 0.1; done
+exit 17
+SH);
+unlink("$root/d/.myphp/hot-reload");
+$liveEnv = ['DEVLOG' => "$stub/live"] + $devEnv;
+$devOutput = "$stub/dev-output";
+$p = proc_open([PHP_BINARY, '-d', 'ffi.enable=1', dirname(__DIR__) . '/bin/myphp', 'dev'],
+    [0 => ['file', DEVNULL, 'r'], 1 => ['file', $devOutput, 'w'], 2 => ['redirect', 1]], $pipes, "$root/d", $liveEnv);
+$watch = static function (string $text) use ($devOutput): bool {
+    $until = microtime(true) + 6;
+    do {
+        if (str_contains((string)file_get_contents($devOutput), $text)) { return true; }
+        usleep(50_000);
+    } while (microtime(true) < $until);
+    return false;
+};
+try {
+    check($watch('Watching for changes'), 'default dev started');
+    // Wait for the first watch snapshot before saving a mix of files.
+    usleep(500_000);
+    file_put_contents("$root/d/resources/generated.php", '<?php return [];');
+    file_put_contents("$root/d/view.php", "// live edit\n", FILE_APPEND);
+    check($watch('Rebuild pending (resources/generated.php changed)'), 'a packaged PHP resource awaits an explicit restart');
+    check($watch('Reloaded Demo Dev (view.php changed)'), 'the view still reloads during a resource edit');
+    check(str_starts_with((string)@file_get_contents("$root/d/.myphp/hot-reload"), "$root/d/view.php\n# "),
+        'the resource never enters the view hot-reload request');
+    file_put_contents("$root/d/app.php", "\n// edit entry without restarting\n", FILE_APPEND);
+    check($watch('Rebuild pending (app.php changed)'), 'saving an entry file also awaits restart');
+    same(1, count(file("$stub/live", FILE_IGNORE_NEW_LINES)), 'file changes leave the original process and its state alone');
+    file_put_contents("$root/d/.finish-dev", '');
+    check($watch('exited (exit status 17)'), 'a crash reports its status separately');
+    file_put_contents("$root/d/resources/data.txt", 'do not restart after exit');
+    usleep(650_000);
+    same(1, count(file("$stub/live", FILE_IGNORE_NEW_LINES)), 'a save does not silently relaunch a crashed app');
+} finally {
+    file_put_contents("$root/d/.finish-dev", '');
+    proc_terminate($p);
+    proc_close($p);
 }
 // Linux (the reference implementation's build.go for linux, deb_test.go and pkgbuild_test.go): the desktop entry, the MIME package, the Debian package and the PKGBUILD.
 /** The entries of a tar archive, by name: [type, mode, contents or link target]; PAX paths followed. @return array<string, array{string, int, string}> */

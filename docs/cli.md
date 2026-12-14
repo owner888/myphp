@@ -96,21 +96,23 @@ What follows the folder goes to the app, its `$argv`, at each launch:
 `myphp dev examples/photos ~/Pictures` opens that folder; a path is made
 absolute, as the app runs in its project's folder.
 
-A saved PHP file hot reloads the app, as Flutter's run: the app loads its
-views of files (`Content::file`) again with its state kept, and says in its
-log which other files changed, which `R` takes ([view
-files](ui/views.md#view-files-and-hot-reload)). A saved entry
-(`main.php`, whose classes the state is made of) or a framework file is
-what a hot reload cannot take: the app restarts, as `R` does. A view that
-throws shows its error in the window, as Flutter's red screen, the app and
-its state kept, until the view, saved fixed, reloads (`UI\ViewError`; a
-packaged app ends on the error as before). Changes to the
-configuration, the icon, the resources or the catalogs of messages, and to
-PHP files when the app has a TypeScript client, rebuild the app,
-regenerate the TypeScript client and the accessors of the catalogs, and
-relaunch it. A build that fails keeps the previous one running; the next
-change tries again. Frontend changes are left to the dev server. Quitting
-the app ends `myphp dev`.
+Saving a [view file](ui/views.md#view-files-and-hot-reload)
+(`Content::file`) hot reloads it in the running app, keeping its state.
+A view that throws during rendering shows its error until the view is
+fixed and reloaded (`UI\ViewError`; a packaged app still ends on the error).
+PHP cannot replace classes already loaded into the process. The CLI or the
+app reports changes that require a restart: the entry, framework,
+configuration, icon, resources, message catalogs, and PHP files in a
+project with TypeScript bindings. This does not close the running app.
+Save your in-memory work before pressing `R` to rebuild and restart.
+When shortcuts are unavailable, stop and run `myphp dev` again instead.
+
+Use `--auto-restart` to opt in to automatic rebuilds and relaunches
+on changes that cannot be hot reloaded. A failed rebuild keeps the previous
+app running. In the default mode, an abnormal app exit is reported in the
+terminal and further saves do not relaunch it. A normal quit ends `myphp dev`;
+an explicit `App::relaunch()` still relaunches. Frontend changes are left
+to the dev server.
 
 On a terminal, as in Flutter's `run`, press `r` (no Enter) to hot reload,
 `R` to rebuild and restart the app, `c` to clear the console, `q` to quit,
@@ -120,6 +122,7 @@ On a terminal, as in Flutter's `run`, press `r` (no Enter) to hot reload,
 |---|---|
 | `-lang tag` | run the app in this language, a BCP 47 tag such as `de` or `zh-Hant`, or a pseudo locale, `en-XA` (accented and longer text) or `ar-XB` (right to left), without keeping it |
 | `-sign identity` | the signing identity of the development app (default: the keychain's Apple Development certificate; `-` for ad hoc) |
+| `--auto-restart` | allow file changes that require a rebuild to restart the running app |
 
 ## myphp build
 

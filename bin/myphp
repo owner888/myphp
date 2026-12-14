@@ -20,7 +20,7 @@ Usage:
 Project:
 
 	create <dir>         create a new project (alias: init)
-	dev                  run the app in development, restarting it on changes
+	dev                  run the app in development with state-preserving view reloads
 	run [flags] [dir]    run the app on an Android device, iOS simulator or desktop
 	build                build production apps (.app/.dmg, .exe, .deb, APK/AAB, .ipa)
 	test [file ...]      run the project's tests (tests/*_test.php) on this MyPHP
@@ -559,14 +559,13 @@ the app serves frontendDist from disk. The development app is "<name> Dev"
 with the identifier "<identifier>.dev", in .myphp/dev: a real bundle, with
 the app's icon and resources, whose launcher runs the project's files.
 
-A saved PHP file hot reloads the app, as Flutter's run: the app loads its
-views of files (Content::file) again, its state kept, and says in its log
-which other files changed, which R takes. Changes to myphp.json, the icon,
-the resources or the catalogs of messages, and to PHP files when the app
-has a TypeScript client (bindings), rebuild the app, regenerate the
-TypeScript client and the accessors of the catalogs, and relaunch it. A build that fails keeps the
-previous one running; the next change tries again. Frontend changes are
-left to the dev server. Quitting the app ends myphp dev.
+Saving a view file (Content::file) hot reloads it and keeps the app's state.
+Changes that need a rebuild (the entry, framework, configuration, resources,
+catalogs, or PHP in a project with TypeScript bindings) are reported without
+restarting the app. Press R to apply them and restart, or opt in to automatic
+restarts with --auto-restart. Loaded PHP classes cannot be hot reloaded.
+A build that fails keeps the previous one running; fix it and press R again.
+Frontend changes are left to the dev server. Quitting the app ends myphp dev.
 
 On a terminal, as in Flutter's run, press r (no Enter) to hot reload, R to
 rebuild and restart the app, c to clear the console, q to quit, h for help.
@@ -584,6 +583,7 @@ Flags:
   -lang tag           run the app in this language, without keeping it
   -sign identity      signing identity for the development app (default: the keychain's Apple Development; "-" for ad hoc)
   -skip-dev-command   do not run devCommand
+  --auto-restart      allow file changes to rebuild and restart a running app
 TXT;
 
 /** The exit code of an app that App::relaunch() asks myphp dev to start again. */
@@ -894,7 +894,7 @@ final class DevSession
         }
         proc_close($this->app);
         $this->app = null;
-        return $s['exitcode'];
+        return $s['signaled'] ? 128 + $s['termsig'] : $s['exitcode'];
     }
 
     /** Asks the app to quit, like Quit (SIGTERM, which App takes as Quit), and kills it when it has not exited after 3 seconds. */
@@ -921,6 +921,7 @@ function dev(array $args): void
     $lang = option($args, 'lang', '');
     $sign = option($args, 'sign', '');
     $skipDevCommand = flag($args, 'skip-dev-command');
+    $autoRestart = flag($args, 'auto-restart');
     ['dir' => $dir, 'config' => $c] = project($args);
     if ($c['chromium']) { fail('Chromium preview needs a static app bundle: use myphp run -d macos (hot reload is not ready)'); }
     if ($sign === '') { $sign = macIdentity(Codesign::DEVELOPMENT, 'development'); }
@@ -960,7 +961,8 @@ function dev(array $args): void
     $s->appArgs = array_map(fn(string $a) => !str_starts_with($a, '-') && ($real = realpath($a)) !== false ? $real : $a, array_slice(array_values($args), 1));
     $keys = singleKeys();
     $serverExited = false;
-    $build = function (string $title, string $verb, array $changed) use ($s, $dir): bool {
+    $restartHint = $keys ? 'Press R to rebuild and restart.' : 'Restart myphp dev to apply these changes.';
+    $build = function (string $title, string $verb, array $changed) use ($s, $dir, $autoRestart, $restartHint): bool {
         $why = $changed !== [] ? ' (' . changeSummary($dir, $changed) . ')' : '';
         logf("$title {$s->name}$why");
         try {
@@ -972,13 +974,17 @@ function dev(array $args): void
             return true;
         } catch (Failure $e) {
             fwrite(STDERR, "myphp: ✗ {$e->getMessage()}\n");
-            fwrite(STDERR, '  ' . ($s->app !== null ? 'The previous build keeps running: save a fix to try again.' : 'Save a fix to try again.') . "\n");
+            fwrite(STDERR, '  ' . ($s->app !== null
+                ? 'The previous build keeps running. ' . ($autoRestart ? 'Save a fix to try again.' : $restartHint)
+                : 'Save a fix to try again.') . "\n");
             return false;
         }
     };
     $build('Building', 'Built', []);
     echo "\n  → Watching for changes\n" . ($keys ? "  → press h to show help\n" : '') . "\n";
-    $seen = devInputs($dir, project([$dir])['config']);
+    $current = project([$dir])['config'];
+    $seen = devInputs($dir, $current);
+    $crashed = false;
     $limit = MyPHP\MemoryWatch::bytes((string)ini_get('memory_limit'));
     $polls = 0;
     while (true) {
@@ -998,8 +1004,10 @@ function dev(array $args): void
             logf("{$s->name} quit");
             return;
         } elseif ($code !== null) {
-            fwrite(STDERR, "myphp: ✗ {$s->name} exited (exit status $code)\n  Save a change to start it again.\n");
+            $hint = $autoRestart ? 'Save a change to start it again.' : $restartHint;
+            fwrite(STDERR, "myphp: ✗ {$s->name} exited (exit status $code)\n  $hint\n");
             $s->sum = '';
+            $crashed = true;
         }
         $restart = $hot = false;
         while ($keys && ($k = pressedKey()) !== null) {
@@ -1008,11 +1016,15 @@ function dev(array $args): void
                 case 'R': $restart = true; break;
                 case 'c': echo "\033[H\033[2J"; break;
                 case 'q': $s->stop(); return;
-                case 'h': echo "\n  Shortcuts\n  r  hot reload: the app loads its views of files (Content::file) again, its state kept\n  R  rebuild and restart the app, its state lost\n  c  clear the console\n  q  quit\n  A saved PHP file hot reloads too; other changes rebuild.\n\n"; break;
+                case 'h':
+                    $policy = $autoRestart ? 'Other changes can rebuild and restart the app.' : 'Other changes wait for R.';
+                    echo "\n  Shortcuts\n  r  hot reload the views of files (Content::file), keeping app state\n  R  rebuild and restart the app, losing in-memory state\n  c  clear the console\n  q  quit\n  Saved view files hot reload too. $policy\n\n";
+                    break;
             }
         }
         try {
-            $now = devInputs($dir, project([$dir])['config']);
+            $current = project([$dir])['config'];
+            $now = devInputs($dir, $current);
         } catch (Failure $e) {
             $now = $seen; // myphp.json does not read: its next change tries again
             fwrite(STDERR, "myphp: ✗ {$e->getMessage()}\n");
@@ -1023,27 +1035,42 @@ function dev(array $args): void
         $changed = array_keys(array_diff_assoc($now, $seen) + array_diff_key($seen, $now));
         sort($changed);
         $seen = $now;
-        // The framework's PHP or the entry's (main.php: the state's classes) changed: what a hot reload cannot take, the
-        // view files alone being loaded again; the app restarts, as R does, rather than run new views on old classes.
-        $entry = path($dir, $c['entry']);
-        $code = array_filter($changed, fn(string $p) => str_ends_with($p, '.php') && (!str_starts_with($p, "$dir/") || $p === $entry));
-        if ($code !== [] && $s->app !== null && !$restart) {
-            logf('Restarting: ' . changeSummary($dir, array_values($code)) . ', which a hot reload cannot take');
-            $restart = true;
-        }
-        // PHP files alone, the app running and no TypeScript client to write from them: a hot reload, as Flutter's
-        $php = $changed !== [] && array_filter($changed, fn(string $p) => !str_ends_with($p, '.php') || !is_file($p)) === [];
-        if (!$restart && $s->app !== null && ($c['bindings'] ?? '') === '' && ($hot || $php)) {
-            is_dir(dirname($reload)) || mkdir(dirname($reload), 0755, true);
-            file_put_contents($reload, implode("\n", $changed !== [] ? $changed : ['*']) . "\n# " . microtime(true) . "\n");
-            logf("Reloaded {$s->name}" . ($changed !== [] ? ' (' . changeSummary($dir, $changed) . ')' : ''));
-            continue;
-        }
         if ($restart) {
             $s->sum = '';
-            $build('Restarting', 'Restarted', []);
-        } else {
-            $build('Rebuilding', 'Rebuilt', $changed);
+            if ($build('Restarting', 'Restarted', [])) { $crashed = false; }
+            continue;
+        }
+        if ($s->app === null) {
+            if ($changed !== [] && (!$crashed || $autoRestart)) { $build('Rebuilding', 'Rebuilt', $changed); }
+            elseif ($hot) { logf("No app to reload. $restartHint"); }
+            continue;
+        }
+
+        // Only existing project PHP files outside packaged resources go to ViewFile. It reloads views and reports
+        // files it cannot apply (including PHP classes). A resource change in the same poll must not mask a view edit.
+        $entry = path($dir, $current['entry']);
+        $frameworkSrc = frameworkOf($current) . '/src/';
+        $resources = array_map(fn(string $p) => rtrim(path($dir, $p), '/'), [Resources::DIR, ...$current['resources']]);
+        $php = ($current['bindings'] ?? '') === '' ? array_values(array_filter($changed, static fn(string $p): bool =>
+            str_ends_with($p, '.php') && is_file($p) && $p !== $entry && str_starts_with($p, "$dir/")
+            && !str_starts_with($p, $frameworkSrc)
+            && !array_any($resources, static fn(string $root): bool => $p === $root || str_starts_with($p, "$root/")))) : [];
+        $pending = array_values(array_diff($changed, $php));
+        if ($pending !== []) {
+            if ($autoRestart) {
+                $build('Rebuilding', 'Rebuilt', $changed);
+                continue;
+            }
+            logf('Rebuild pending (' . changeSummary($dir, $pending) . "). $restartHint The running app was not restarted.");
+        }
+        if ($hot || $php !== []) {
+            $files = $hot ? ['*', ...$php] : $php;
+            is_dir(dirname($reload)) || mkdir(dirname($reload), 0755, true);
+            if (file_put_contents($reload, implode("\n", $files) . "\n# " . microtime(true) . "\n") === false) {
+                warnf('Could not request a hot reload');
+            } else {
+                logf("Reloaded {$s->name}" . ($php !== [] ? ' (' . changeSummary($dir, $php) . ')' : ''));
+            }
         }
     }
 }
