@@ -232,6 +232,15 @@ final class App implements Platform\AppController
         $img = null;
         if ($png !== '') {
             $img = ObjC::msg('p:p', ObjC::alloc('NSImage'), 'initWithData:', ObjC::msg('p:sL', ObjC::cls('NSData'), 'dataWithBytes:length:', $png, strlen($png))) ?? throw new RuntimeException('myphp: Dock::setIcon: not an image');
+            // An app icon's largest size is 512pt (its 1024px at 2x): a PNG with no resolution would be as many points as pixels,
+            // which AppKit draws at twice that for a Retina Dock (a 1024px icon held as a 32 MB image).
+            $size = ObjC::msg('z:', $img, 'size');
+            if ($size->w > 512 || $size->h > 512) {
+                $k = 512 / max($size->w, $size->h);
+                $s = ObjC::$c->new('CGSize');
+                [$s->w, $s->h] = [$size->w * $k, $size->h * $k];
+                ObjC::msg('v:z', $img, 'setSize:', $s);
+            }
         }
         ObjC::msg('v:p', $this->ns(), 'setApplicationIconImage:', $img);
         if ($img !== null) { ObjC::msg('v:', $img, 'release'); }
