@@ -282,7 +282,7 @@ myphp doctor                       # the toolchain: PHP, the NDK, Xcode, adb, th
 myphp devices                      # phones over adb, and the simulators
 myphp emulators --launch <id>      # starts an Android emulator or the iOS Simulator (--create makes one)
 myphp run -d macos|linux|windows|android|ios   # packages, installs, starts, follows the log (the first run builds a phone's PHP runtime); on Windows bin\myphp.cmd is the command
-myphp dev                          # the desktop app in development: hot reload views; R rebuilds and restarts
+myphp dev                          # the desktop app in development: confirmed view reloads; R restarts, rebuilding only when needed
 myphp build                        # build/darwin-arm64/my-app.app and its .dmg, carrying a static PHP (downloaded once); -platform linux/amd64 the Linux packages, android/arm64 the APK, ios/arm64 the .ipa
 myphp build -launcher exec         # a launcher that runs this machine's PHP instead, with the JIT: an app for this machine
 myphp screenshot                   # runs the app once, saves a PNG of its window and its elements (for agents without a display)

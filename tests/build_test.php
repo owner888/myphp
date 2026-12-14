@@ -618,6 +618,7 @@ chmod("$stub/cc", 0755); chmod("$stub/codesign", 0755);
 file_put_contents("$stub/app.sh", <<<'SH'
 #!/bin/sh
 echo "$MYPHP_DEV $MYPHP_ENV $(pwd)" >> "$DEVLOG"
+printf '%s' "$MYPHP_HOT_RELOAD" > "$DEVLOG.request"
 n=$(wc -l < "$DEVLOG")
 [ $n -eq 1 ] && exit 75
 [ $n -eq 2 ] || [ $n -eq 3 ] && { sleep 5; exit 3; }
@@ -632,15 +633,30 @@ file_put_contents("$root/d/view.php", "<?php
 return fn() => null;
 ");
 $devEnv = ['DEVAPP' => "$stub/app.sh", 'DEVLOG' => "$stub/log", 'PATH' => "$stub:" . getenv('PATH')] + (PHP_OS_FAMILY === 'Linux' ? ['MYPHP_PHP' => "$stub/app.sh"] : []) + getenv();
-$p = proc_open([PHP_BINARY, '-d', 'ffi.enable=1', dirname(__DIR__) . '/bin/myphp', 'dev', '--auto-restart'], [0 => ['file', DEVNULL, 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, "$root/d", $devEnv);
+$p = proc_open([PHP_BINARY, '-d', 'ffi.enable=1', dirname(__DIR__) . '/bin/myphp', 'dev', '-sign', '-', '--auto-restart'], [0 => ['file', DEVNULL, 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, "$root/d", $devEnv);
 for ($i = 0; $i < 100 && substr_count((string)@file_get_contents("$stub/log"), "
 ") < 2; $i++) { usleep(100_000); }
 usleep(300_000);
-file_put_contents("$root/d/view.php", "// changed
-", FILE_APPEND);
-for ($i = 0; $i < 30 && !is_file("$root/d/.myphp/hot-reload"); $i++) { usleep(100_000); }
-check(str_starts_with((string)@file_get_contents("$root/d/.myphp/hot-reload"), "$root/d/view.php
-# "), 'a saved view file: a hot reload, the file named, no build');
+$devRequest = static function (string $file, string $after = ''): array {
+    $until = microtime(true) + 4;
+    do {
+        $path = (string)@file_get_contents($file);
+        $text = $path === '' ? '' : (string)@file_get_contents($path);
+        if (preg_match('/^# request ([a-f0-9]{16})$/m', $text, $match) && $match[1] !== $after) {
+            return [$path, $text, $match[1]];
+        }
+        usleep(50_000);
+    } while (microtime(true) < $until);
+    return [$path, '', ''];
+};
+$devAck = static function (string $path, string $id, array $applied = [], array $rejected = [], array $restart = []): void {
+    file_put_contents("$path.result.tmp", json_encode(compact('id', 'applied', 'rejected', 'restart'), JSON_THROW_ON_ERROR));
+    rename("$path.result.tmp", "$path.result");
+};
+file_put_contents("$root/d/view.php", "// changed\n", FILE_APPEND);
+[$request, $text, $id] = $devRequest("$stub/log.request");
+check(str_starts_with($text, "$root/d/view.php\n# request "), 'a saved view file requests a reload without building');
+if ($id !== '') { $devAck($request, $id, ["$root/d/view.php"]); }
 usleep(300_000);
 file_put_contents("$root/d/app.php", "
 // changed
@@ -651,7 +667,7 @@ usleep(300_000);
 file_put_contents("$root/d/resources/data.txt", 'data!');
 $out = stream_get_contents($pipes[1]);
 same(0, proc_close($p), 'myphp dev ends as the app quits: ' . $out);
-check(str_contains($out, 'Built Demo Dev') && str_contains($out, 'Relaunched Demo Dev') && str_contains($out, 'Reloaded Demo Dev (view.php changed)') && str_contains($out, 'Rebuilt Demo Dev (app.php changed)')
+check(str_contains($out, 'Built Demo Dev') && str_contains($out, 'Relaunched Demo Dev') && str_contains($out, 'Reloaded Demo Dev (view.php changed)') && str_contains($out, 'Restarted Demo Dev (app.php changed); reused the development bundle')
     && str_contains($out, 'Rebuilt Demo Dev (resources/data.txt changed)') && str_contains($out, 'Demo Dev quit'), 'built, relaunched, hot reloaded, restarted for the entry, rebuilt, quit: ' . str_replace("
 ", ' | ', $out));
 same(array_fill(0, 4, "1 development $root/d"), file("$stub/log", FILE_IGNORE_NEW_LINES), 'run in the project, told it is under myphp dev');
@@ -668,13 +684,13 @@ if (PHP_OS_FAMILY === 'Linux') {
 file_put_contents("$stub/app.sh", <<<'SH'
 #!/bin/sh
 echo "$$" >> "$DEVLOG"
+printf '%s' "$MYPHP_HOT_RELOAD" > "$DEVLOG.request"
 while [ ! -f .finish-dev ]; do sleep 0.1; done
 exit 17
 SH);
-unlink("$root/d/.myphp/hot-reload");
 $liveEnv = ['DEVLOG' => "$stub/live"] + $devEnv;
 $devOutput = "$stub/dev-output";
-$p = proc_open([PHP_BINARY, '-d', 'ffi.enable=1', dirname(__DIR__) . '/bin/myphp', 'dev'],
+$p = proc_open([PHP_BINARY, '-d', 'ffi.enable=1', dirname(__DIR__) . '/bin/myphp', 'dev', '-sign', '-'],
     [0 => ['file', DEVNULL, 'r'], 1 => ['file', $devOutput, 'w'], 2 => ['redirect', 1]], $pipes, "$root/d", $liveEnv);
 $watch = static function (string $text) use ($devOutput): bool {
     $until = microtime(true) + 6;
@@ -689,13 +705,48 @@ try {
     // Wait for the first watch snapshot before saving a mix of files.
     usleep(500_000);
     file_put_contents("$root/d/resources/generated.php", '<?php return [];');
-    file_put_contents("$root/d/view.php", "// live edit\n", FILE_APPEND);
-    check($watch('Rebuild pending (resources/generated.php changed)'), 'a packaged PHP resource awaits an explicit restart');
-    check($watch('Reloaded Demo Dev (view.php changed)'), 'the view still reloads during a resource edit');
-    check(str_starts_with((string)@file_get_contents("$root/d/.myphp/hot-reload"), "$root/d/view.php\n# "),
-        'the resource never enters the view hot-reload request');
+    $view = "$root/d/view.php";
+    $viewStat = stat($view);
+    file_put_contents($view, str_replace('=> null', '=> true', file_get_contents($view)));
+    touch($view, $viewStat['mtime']);
+    clearstatcache(true, $view);
+    same([$viewStat['size'], $viewStat['mtime'], $viewStat['ino']], [filesize($view), filemtime($view), fileinode($view)],
+        'same-size and same-mtime in-place fixture, no atomic-save inode change to help');
+    check($watch('Restart pending (resources/generated.php changed)'), 'a packaged PHP resource awaits an explicit restart');
+    [$request, $text, $id] = $devRequest("$stub/live.request");
+    check(str_starts_with($text, "$view\n# request ") && !str_contains($text, 'generated.php'),
+        'the changed view is detected by content and the resource never enters the request');
+    if ($id !== '') {
+        $devAck($request, '1000000000000000', [$view]);
+        usleep(350_000);
+        check(!str_contains(file_get_contents($devOutput), 'Reloaded Demo Dev'), 'a stale acknowledgement cannot report success');
+        $devAck($request, $id, rejected: [$view]);
+        check($watch('Hot reload rejected (view.php changed)'), 'the CLI reports the app rejecting the view');
+        check(!str_contains(file_get_contents($devOutput), 'Reloaded Demo Dev'), 'no false success on rejection');
+        file_put_contents($view, "// fixed\n", FILE_APPEND);
+        [, , $nextId] = $devRequest("$stub/live.request", $id);
+        check($nextId !== '', 'a fix sends a new request');
+        $extra = "$root/d/extra.php";
+        file_put_contents($extra, '<?php return fn() => null;');
+        usleep(550_000);
+        check(str_contains((string)@file_get_contents($request), "# request $nextId"), 'a second save does not overwrite the in-flight request');
+        if ($nextId !== '') { $devAck($request, $nextId, [$view]); }
+        check($watch('Reloaded Demo Dev (view.php changed)'), 'success follows a matching acknowledgement');
+        [, $queuedText, $queuedId] = $devRequest("$stub/live.request", $nextId);
+        check(str_starts_with($queuedText, "$extra\n# request "), 'an edit made during the first request is sent after acknowledgement');
+        if ($queuedId !== '') { $devAck($request, $queuedId, restart: [$extra]); }
+        check($watch('Restart required (extra.php changed)'), 'the CLI reports a restart-only acknowledgement without success');
+        file_put_contents($view, "// delayed edit\n", FILE_APPEND);
+        [, , $delayedId] = $devRequest("$stub/live.request", $queuedId);
+        check($delayedId !== '' && $watch('Hot reload was not confirmed'), 'a missed acknowledgement times out without claiming success');
+        file_put_contents($extra, "\n// after the timeout\n", FILE_APPEND);
+        [, $retryText, $retryId] = $devRequest("$stub/live.request", $delayedId);
+        check(str_contains($retryText, "$view\n") && str_contains($retryText, "$extra\n"),
+            'the next request carries the unconfirmed view as well as the new edit');
+        if ($retryId !== '') { $devAck($request, $retryId, [$view], restart: [$extra]); }
+    }
     file_put_contents("$root/d/app.php", "\n// edit entry without restarting\n", FILE_APPEND);
-    check($watch('Rebuild pending (app.php changed)'), 'saving an entry file also awaits restart');
+    check($watch('Restart pending (app.php changed)'), 'saving an entry file also awaits restart');
     same(1, count(file("$stub/live", FILE_IGNORE_NEW_LINES)), 'file changes leave the original process and its state alone');
     file_put_contents("$root/d/.finish-dev", '');
     check($watch('exited (exit status 17)'), 'a crash reports its status separately');

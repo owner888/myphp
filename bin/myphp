@@ -564,11 +564,12 @@ Changes that need a rebuild (the entry, framework, configuration, resources,
 catalogs, or PHP in a project with TypeScript bindings) are reported without
 restarting the app. Press R to apply them and restart, or opt in to automatic
 restarts with --auto-restart. Loaded PHP classes cannot be hot reloaded.
+Reload success is reported only after the app confirms it loaded the view.
 A build that fails keeps the previous one running; fix it and press R again.
 Frontend changes are left to the dev server. Quitting the app ends myphp dev.
 
-On a terminal, as in Flutter's run, press r (no Enter) to hot reload, R to
-rebuild and restart the app, c to clear the console, q to quit, h for help.
+On a terminal, press r (no Enter) to hot reload, R to restart (rebuilding the
+bundle only if its inputs changed), c to clear the console, q to quit, h for help.
 
 With -lang, the app runs in that language, a BCP 47 tag such as de or
 zh-Hant, or a pseudo locale: en-XA (accented and longer text) or ar-XB
@@ -644,16 +645,15 @@ function changeSummary(string $root, array $paths): string
 }
 
 /**
- * What a development build is made of, by path: its modification time and
- * size, polled for changes: the
- * project's PHP files and the framework's, myphp.json, the icon, the
- * entitlements, the resources and the catalogs of messages; not the
+ * Development inputs by path: PHP, configuration, icons, signing inputs, resources and catalogs.
+ * Compare project PHP by content as well as metadata, without rereading large media at every poll.
+ * Skip the
  * accessors and the client written from them, the output, the hidden
  * directories or the frontend, which is the dev server's.
  *
  * @return array<string, string>
  */
-function devInputs(string $dir, array $c): array
+function devInputs(string $dir, array $c, bool $bundleOnly = false): array
 {
     clearstatcache();
     $skip = [path($dir, $c['out']), "$dir/vendor", "$dir/node_modules", "$dir/myphp"];
@@ -672,40 +672,128 @@ function devInputs(string $dir, array $c): array
         }
     }
     $out = [];
-    $add = function (string $p) use (&$out): void {
+    $add = function (string $p, bool $byContent = false) use (&$out): void {
         $st = @stat($p);
         if ($st !== false) {
-            $out[$p] = "{$st['mtime']}:{$st['size']}";
+            $out[$p] = devFileStamp($st) . ':' . ($byContent ? @hash_file('xxh3', $p) : '');
         }
     };
-    $walk = function (string $root, ?string $ext) use (&$walk, $add, $skip, $generated): void {
+    $walk = function (string $root, ?string $ext, bool $byContent = false) use (&$walk, $add, $skip, $generated): void {
         foreach (@scandir($root) ?: [] as $name) {
             $p = "$root/$name";
             if ($name === '.' || $name === '..' || $name[0] === '.' || in_array($p, $skip, true) || in_array($p, $generated, true)) {
                 continue;
             }
             if (is_dir($p)) {
-                $walk($p, $ext);
+                $walk($p, $ext, $byContent);
             } elseif ($ext === null || str_ends_with($name, $ext)) {
-                $add($p);
+                $add($p, $byContent);
             }
         }
     };
-    $walk($dir, '.php');
-    $walk(frameworkOf($c) . '/src', '.php');
-    $walk("$dir/" . Resources::DIR, null);
-    foreach ($c['resources'] as $r) {
-        is_dir(path($dir, $r)) ? $walk(path($dir, $r), null) : $add(path($dir, $r));
+    if (!$bundleOnly) {
+        $walk(frameworkOf($c) . '/src', '.php');
+        $walk($dir, '.php', true);
+        $walk("$dir/" . Resources::DIR, null);
+        foreach ($c['resources'] as $r) {
+            is_dir(path($dir, $r)) ? $walk(path($dir, $r), null) : $add(path($dir, $r));
+        }
     }
     if ($i18n !== null) {
-        $walk($i18n['path'], '.json');
+        $walk($i18n['path'], '.json', true);
     }
     foreach (array_filter([CONFIG, $c['icon'] ?? '', $c['macos']['entitlements'] ?? '', $c['macos']['provisioningProfile'], ...array_values($c['macos']['helperEntitlements'])]) as $f) {
-        $add(path($dir, $f));
+        $add(path($dir, $f), true);
     }
     $walk = null; // the closure held itself, and through $add the inputs: polled 4 times a second, each poll's stayed until the memory ran out
     ksort($out, SORT_STRING);
     return $out;
+}
+
+function devFileStamp(array $st): string
+{
+    return "{$st['dev']}:{$st['ino']}:{$st['ctime']}:{$st['mtime']}:{$st['size']}:{$st['mode']}";
+}
+
+/** One acknowledged view reload at a time; edits arriving meanwhile are combined into the next request. */
+final class DevReload
+{
+    private const TIMEOUT_NS = 4_000_000_000;
+    private string $id = '';
+    private int $deadline = 0;
+    private bool $timedOut = false;
+    /** @var array<string,true> */
+    private array $queued = [];
+    /** @var array<string,true> */
+    private array $inFlight = [];
+
+    public function __construct(public readonly string $file, private readonly string $root, private readonly string $name) {}
+
+    public function reset(): void
+    {
+        $this->id = '';
+        $this->queued = $this->inFlight = [];
+        $this->timedOut = false;
+        @unlink($this->file);
+        @unlink($this->file . '.result');
+    }
+
+    /** @param list<string> $files */
+    public function enqueue(array $files): void
+    {
+        foreach ($files as $file) { $this->queued[$file] = true; }
+        $this->poll();
+    }
+
+    public function poll(): void
+    {
+        if ($this->id !== '') {
+            $result = json_decode((string)@file_get_contents($this->file . '.result'), true);
+            if (($result['id'] ?? null) === $this->id) {
+                $this->id = '';
+                $this->inFlight = [];
+                @unlink($this->file . '.result');
+                $this->report($result);
+            } elseif (!$this->timedOut && hrtime(true) >= $this->deadline) {
+                $this->timedOut = true;
+                warnf('Hot reload was not confirmed by the running app');
+            }
+        }
+        if (($this->id !== '' && !$this->timedOut) || $this->queued === []) { return; }
+        $id = bin2hex(random_bytes(8));
+        // If the app was busy and missed the previous request, carry those edits into the retry.
+        $files = $this->inFlight + $this->queued;
+        $this->queued = [];
+        $request = implode("\n", array_keys($files)) . "\n# request $id\n";
+        $tmp = $this->file . '.tmp';
+        if (@file_put_contents($tmp, $request) !== strlen($request) || !@rename($tmp, $this->file)) {
+            @unlink($tmp);
+            warnf('Could not request a hot reload');
+            return;
+        }
+        $this->id = $id;
+        $this->inFlight = $files;
+        $this->timedOut = false;
+        $this->deadline = hrtime(true) + self::TIMEOUT_NS;
+    }
+
+    private function report(array $result): void
+    {
+        foreach (['applied', 'rejected', 'restart'] as $key) {
+            $paths = $result[$key] ?? null;
+            if (!is_array($paths) || !array_is_list($paths) || !array_all($paths, static fn(mixed $path): bool => is_string($path))) {
+                warnf('The app returned an invalid hot reload result');
+                return;
+            }
+        }
+        ['applied' => $applied, 'rejected' => $rejected, 'restart' => $restart] = $result;
+        if ($applied !== []) { logf("Reloaded {$this->name} (" . changeSummary($this->root, $applied) . ')'); }
+        if ($rejected !== []) {
+            warnf('Hot reload rejected (' . changeSummary($this->root, $rejected) . '); the previous views stay loaded. See the app log.');
+        }
+        if ($restart !== []) { logf('Restart required (' . changeSummary($this->root, $restart) . ').'); }
+        if ($applied === [] && $rejected === [] && $restart === []) { logf('No loaded views to hot reload.'); }
+    }
 }
 
 /**
@@ -723,17 +811,18 @@ final class DevSession
     public string $bundle = '';
     /** @var list<string> what follows the project's folder on the command line, for the app's \$argv */
     public array $appArgs = [];
-    /** The fingerprint of the running build. */
-    public string $sum = '';
+    /** The fingerprint of the installed development bundle, not of the live PHP source tree. */
+    private string $bundleSum = '';
     private string $iconKey = '';
     private ?string $icns = null;
 
     /** @param array<string, string> $env */
-    public function __construct(public readonly string $root, public readonly string $sign, public readonly string $name, private readonly array $env) {}
+    public function __construct(public readonly string $root, public readonly string $sign, public readonly string $name,
+        private array $env, private readonly DevReload $reload) {}
 
     /**
-     * Builds the app and launches it once it differs from the running
-     * build, stopping that one first; returns false when nothing changed.
+     * Starts a fresh process. Reuses the executable and resources if the installed bundle is current.
+     * Returns true when the bundle had to be rebuilt.
      */
     public function buildAndLaunch(): bool
     {
@@ -758,10 +847,10 @@ final class DevSession
         $meta = $os === 'darwin'
             ? Bundle::xml(Bundle::infoPlist($dc, $name, $icns !== null, false, [], [], false))
             : json_encode(Linux::info($dc, $slug, false) + ($png !== null ? ['MyPHPIcon' => "$slug.png"] : []), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . PHP_EOL;
-        // Fingerprint what the app is made of, to skip relaunching when a change did not affect it.
+        // The launcher opens PHP from the checkout; ordinary PHP edits do not change the bundle.
         $h = hash_init('sha256');
-        foreach (devInputs($this->root, $c) as $p => $_) {
-            hash_update($h, "$p\0" . (is_file($p) ? hash_file('sha256', $p) : '') . "\0");
+        foreach (devInputs($this->root, $c, bundleOnly: true) as $p => $stamp) {
+            hash_update($h, "$p\0$stamp\0");
         }
         foreach ($res as $r) {
             if ($r['src'] === '') {
@@ -769,15 +858,18 @@ final class DevSession
                 continue;
             }
             Resources::walk($r['src'], $r['nested'], function (string $path, array $st) use ($h, $r): void {
-                hash_update($h, "{$r['name']}\0" . substr($path, strlen($r['src'])) . "\0{$st['mode']}\0" . (($st['mode'] & 0170000) === 0040000 ? '' : "{$st['size']}\0{$st['mtime']}\0"));
+                hash_update($h, "{$r['name']}\0" . substr($path, strlen($r['src'])) . "\0{$st['mode']}\0" . (($st['mode'] & 0170000) === 0040000 ? '' : devFileStamp($st) . "\0"));
             });
         }
-        hash_update($h, ($icns ?? $png ?? '') . $meta . PHP_BINARY);
+        hash_update($h, serialize([$meta, $c['entry'], $framework, $this->sign, PHP_BINARY, PHP_FLAGS, $icns ?? $png]));
         $sum = hash_final($h);
-        if ($sum === $this->sum) {
+        generateNativeInterop($this->root, $c);
+        generateBindings($this->root, $c);
+        if ($sum === $this->bundleSum && is_file($this->cmd[0] ?? '') && ($this->bundle === '' || is_dir($this->bundle))) {
+            $this->stop();
+            $this->launch($this->cmd, $this->bundle);
             return false;
         }
-        generateBindings($this->root, $c);
         $stage = "$dir/.staging-" . getmypid();
         removeTree($stage);
         try {
@@ -819,8 +911,9 @@ final class DevSession
             removeTree($stage);
         }
         $this->stop();
+        $this->env['MYPHP_HOME'] = $framework;
         $this->launch($cmd, $bundle);
-        $this->sum = $sum;
+        $this->bundleSum = $sum;
         return true;
     }
 
@@ -865,7 +958,7 @@ final class DevSession
         }
         $p = path($this->root, $c['icon']);
         $st = @stat($p) ?: fail("icon {$c['icon']}: cannot read it");
-        $key = "$p:{$st['size']}:{$st['mtime']}";
+        $key = $p . ':' . devFileStamp($st) . ':' . (string)@hash_file('xxh3', $p);
         if ($key !== $this->iconKey) {
             [$this->iconKey, $this->icns] = [$key, appIcon($this->root, $c)];
         }
@@ -875,9 +968,11 @@ final class DevSession
     /** Starts the build at $cmd in the project, with MYPHP_DEV=1, which App::relaunch() asks to be started again. @param list<string> $cmd */
     public function launch(array $cmd, string $bundle = ''): void
     {
+        $this->reload->reset();
         $env = $this->env + ['MYPHP_DEV' => '1'] + ($bundle !== '' ? ['MYPHP_BUNDLE' => $bundle] : []) + getenv();
-        $this->app = proc_open([...$cmd, ...$this->appArgs], [0 => ['file', Cmd::NULL, 'r'], 1 => ['file', 'php://stdout', 'w'], 2 => ['file', 'php://stderr', 'w']], $pipes, $this->root, $env);
-        $this->app !== false || fail('cannot start ' . $cmd[0]);
+        $app = proc_open([...$cmd, ...$this->appArgs], [0 => ['file', Cmd::NULL, 'r'], 1 => ['file', 'php://stdout', 'w'], 2 => ['file', 'php://stderr', 'w']], $pipes, $this->root, $env);
+        $app !== false || fail('cannot start ' . $cmd[0]);
+        $this->app = $app;
         $this->cmd = $cmd;
         $this->bundle = $bundle;
     }
@@ -951,25 +1046,30 @@ function dev(array $args): void
     if (($c['devUrl'] ?? '') === '' && ($c['frontendDist'] ?? '') !== '') {
         $env['MYPHP_FRONTEND_DIST'] = path($dir, $c['frontendDist']); // served from disk
     }
-    $reload = "$dir/.myphp/hot-reload"; // the app's views of files (Content::file) load again when it names them
-    $env['MYPHP_HOT_RELOAD'] = $reload;
-    $s = new DevSession($dir, $sign, devConfig($c)['name'], $env);
-    // Ctrl+C ends myphp (singleKeys: exit, which runs this), and the app with it, as Flutter's run does; else the app
-    // went on without its terminal, writing its log over the shell's prompt
-    register_shutdown_function(fn() => $s->stop());
+    $reloadDir = "$dir/.myphp/reload-" . bin2hex(random_bytes(8));
+    mkdir($reloadDir, 0700, true) || fail('cannot create the hot reload directory');
+    $name = devConfig($c)['name'];
+    $reload = new DevReload("$reloadDir/request", $dir, $name);
+    $env['MYPHP_HOT_RELOAD'] = $reload->file;
+    $env['MYPHP_HOT_RELOAD_ACK'] = '1';
+    $s = new DevSession($dir, $sign, $name, $env, $reload);
+    register_shutdown_function(static function () use ($s, $reloadDir): void {
+        $s->stop();
+        removeTree($reloadDir);
+    });
     // The rest of the command line is the app's ($argv): a file or folder named relative to here, absolute, as the app runs in its project's folder.
     $s->appArgs = array_map(fn(string $a) => !str_starts_with($a, '-') && ($real = realpath($a)) !== false ? $real : $a, array_slice(array_values($args), 1));
     $keys = singleKeys();
     $serverExited = false;
-    $restartHint = $keys ? 'Press R to rebuild and restart.' : 'Restart myphp dev to apply these changes.';
-    $build = function (string $title, string $verb, array $changed) use ($s, $dir, $autoRestart, $restartHint): bool {
+    $restartHint = $keys ? 'Press R to restart.' : 'Restart myphp dev to apply these changes.';
+    $build = function (array $changed, bool $initial = false) use ($s, $dir, $autoRestart, $restartHint): bool {
         $why = $changed !== [] ? ' (' . changeSummary($dir, $changed) . ')' : '';
-        logf("$title {$s->name}$why");
+        logf(($initial ? 'Building' : 'Restarting') . " {$s->name}$why");
         try {
             if ($s->buildAndLaunch()) {
-                logf("$verb {$s->name}$why");
+                logf(($initial ? 'Built' : 'Rebuilt') . " {$s->name}$why");
             } else {
-                logf("No change to {$s->name}$why");
+                logf("Restarted {$s->name}$why; reused the development bundle");
             }
             return true;
         } catch (Failure $e) {
@@ -980,7 +1080,7 @@ function dev(array $args): void
             return false;
         }
     };
-    $build('Building', 'Built', []);
+    $build([], initial: true);
     echo "\n  → Watching for changes\n" . ($keys ? "  → press h to show help\n" : '') . "\n";
     $current = project([$dir])['config'];
     $seen = devInputs($dir, $current);
@@ -997,6 +1097,7 @@ function dev(array $args): void
             warnf('The dev server exited');
         }
         $code = $s->exited();
+        if ($code === null && $s->app !== null) { $reload->poll(); }
         if ($code === DEV_RELAUNCH_CODE) { // App::relaunch(): start the same build again
             $s->launch($s->cmd, $s->bundle);
             logf("Relaunched {$s->name}");
@@ -1006,7 +1107,7 @@ function dev(array $args): void
         } elseif ($code !== null) {
             $hint = $autoRestart ? 'Save a change to start it again.' : $restartHint;
             fwrite(STDERR, "myphp: ✗ {$s->name} exited (exit status $code)\n  $hint\n");
-            $s->sum = '';
+            $reload->reset();
             $crashed = true;
         }
         $restart = $hot = false;
@@ -1018,7 +1119,7 @@ function dev(array $args): void
                 case 'q': $s->stop(); return;
                 case 'h':
                     $policy = $autoRestart ? 'Other changes can rebuild and restart the app.' : 'Other changes wait for R.';
-                    echo "\n  Shortcuts\n  r  hot reload the views of files (Content::file), keeping app state\n  R  rebuild and restart the app, losing in-memory state\n  c  clear the console\n  q  quit\n  Saved view files hot reload too. $policy\n\n";
+                    echo "\n  Shortcuts\n  r  hot reload the views of files (Content::file), keeping app state\n  R  restart the app, rebuilding the bundle only if needed; in-memory state is lost\n  c  clear the console\n  q  quit\n  Saved view files hot reload too. $policy\n\n";
                     break;
             }
         }
@@ -1036,12 +1137,11 @@ function dev(array $args): void
         sort($changed);
         $seen = $now;
         if ($restart) {
-            $s->sum = '';
-            if ($build('Restarting', 'Restarted', [])) { $crashed = false; }
+            if ($build($changed)) { $crashed = false; }
             continue;
         }
         if ($s->app === null) {
-            if ($changed !== [] && (!$crashed || $autoRestart)) { $build('Rebuilding', 'Rebuilt', $changed); }
+            if ($changed !== [] && (!$crashed || $autoRestart)) { $build($changed); }
             elseif ($hot) { logf("No app to reload. $restartHint"); }
             continue;
         }
@@ -1058,19 +1158,13 @@ function dev(array $args): void
         $pending = array_values(array_diff($changed, $php));
         if ($pending !== []) {
             if ($autoRestart) {
-                $build('Rebuilding', 'Rebuilt', $changed);
+                $build($changed);
                 continue;
             }
-            logf('Rebuild pending (' . changeSummary($dir, $pending) . "). $restartHint The running app was not restarted.");
+            logf('Restart pending (' . changeSummary($dir, $pending) . "). $restartHint The running app was not restarted.");
         }
         if ($hot || $php !== []) {
-            $files = $hot ? ['*', ...$php] : $php;
-            is_dir(dirname($reload)) || mkdir(dirname($reload), 0755, true);
-            if (file_put_contents($reload, implode("\n", $files) . "\n# " . microtime(true) . "\n") === false) {
-                warnf('Could not request a hot reload');
-            } else {
-                logf("Reloaded {$s->name}" . ($php !== [] ? ' (' . changeSummary($dir, $php) . ')' : ''));
-            }
+            $reload->enqueue($hot ? ['*', ...$php] : $php);
         }
     }
 }

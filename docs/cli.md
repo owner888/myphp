@@ -98,24 +98,28 @@ absolute, as the app runs in its project's folder.
 
 Saving a [view file](ui/views.md#view-files-and-hot-reload)
 (`Content::file`) hot reloads it in the running app, keeping its state.
-A view that throws during rendering shows its error until the view is
-fixed and reloaded (`UI\ViewError`; a packaged app still ends on the error).
+The CLI waits for the app to confirm which view files loaded, which were
+rejected (the previous views stay loaded), and which changes need a restart.
+A view that loads but throws during rendering shows an error in the window
+until it is fixed (`UI\ViewError`; a packaged app still ends on the error).
 PHP cannot replace classes already loaded into the process. The CLI or the
 app reports changes that require a restart: the entry, framework,
 configuration, icon, resources, message catalogs, and PHP files in a
 project with TypeScript bindings. This does not close the running app.
-Save your in-memory work before pressing `R` to rebuild and restart.
-When shortcuts are unavailable, stop and run `myphp dev` again instead.
+Save your in-memory work before pressing `R` to restart. PHP-only edits
+reuse the existing bundle unless they change its native dependencies. The CLI
+rebuilds when bundle inputs change, such as the entry path, assets or signing
+configuration. When shortcuts are unavailable, run `myphp dev` again.
 
-Use `--auto-restart` to opt in to automatic rebuilds and relaunches
-on changes that cannot be hot reloaded. A failed rebuild keeps the previous
+Use `--auto-restart` to opt in to automatic relaunches on changes the watcher
+already knows require a restart, such as edits to the entry or resources. A failed rebuild keeps the previous
 app running. In the default mode, an abnormal app exit is reported in the
 terminal and further saves do not relaunch it. A normal quit ends `myphp dev`;
 an explicit `App::relaunch()` still relaunches. Frontend changes are left
 to the dev server.
 
 On a terminal, as in Flutter's `run`, press `r` (no Enter) to hot reload,
-`R` to rebuild and restart the app, `c` to clear the console, `q` to quit,
+`R` to restart the app (rebuild only when needed), `c` to clear the console, `q` to quit,
 `h` for help.
 
 | Flag | |

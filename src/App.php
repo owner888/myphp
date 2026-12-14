@@ -420,6 +420,9 @@ final class App
         if (($forced = (string)getenv('MYPHP_THEME')) !== '' && self::isDev() && !self::isPackaged()) {
             \MyPHP\Theme::setSource(ThemeSource::tryFrom($forced) ?? throw new RuntimeException("myphp: MYPHP_THEME=\"$forced\" is not light, dark or system"));
         }
+        if (getenv('MYPHP_HOT_RELOAD_ACK') === '1') {
+            UI\ViewFile::watch(); // A desktop app without file-backed views can still acknowledge a request.
+        }
         $b = self::backend();
         self::$initialized = true;
         $b->init(self::$policy);

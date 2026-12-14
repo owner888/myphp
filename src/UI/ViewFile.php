@@ -116,13 +116,18 @@ final class ViewFile
         return $view;
     }
 
-    /** Loads the file again (a hot reload); its error, or what it declares, said, keeps the view it had. Whether it loaded. */
-    private function reload(): bool
+    /** Reload one bound view. On failure the previously loaded view stays in place. */
+    private function reload(): string
     {
-        $declared = self::declared((string)file_get_contents($this->path));
+        $source = @file_get_contents($this->path);
+        if ($source === false) {
+            Logger::error(basename($this->path) . ' cannot be read, the view stays as it was', 'ui');
+            return 'rejected';
+        }
+        $declared = self::declared($source);
         if ($declared !== []) {
             Logger::warn(basename($this->path) . ' declares ' . implode(', ', $declared) . ': PHP cannot load it twice, so the change waits for a restart (R); keep the view a file of closures', 'ui');
-            return false;
+            return 'restart';
         }
         if (function_exists('opcache_invalidate')) {
             opcache_invalidate($this->path, true);
@@ -130,10 +135,10 @@ final class ViewFile
         Reactive\Observer::forgetFile($this->path); // its closures' dependencies parsed from the new source, not the one it replaced
         try {
             $this->loaded = $this->load();
-            return true;
+            return 'applied';
         } catch (\Throwable $e) {
             Logger::error(basename($this->path) . ' did not load, the view stays as it was: ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')', 'ui');
-            return false;
+            return 'rejected';
         }
     }
 
@@ -167,7 +172,8 @@ final class ViewFile
      * launchers, beside app.php), or .myphp-reload beside the script PHP
      * runs. Its lines are the changed files, absolute or from its own
      * directory, or * for every view of a file; a line of # a comment, as
-     * the time of the request. @internal
+     * the time of the request. Desktop requests with a `# request <id>` line
+     * receive a JSON result at the same path with `.result` appended. @internal
      */
     public static function hotReloadFile(): string
     {
@@ -181,14 +187,19 @@ final class ViewFile
         return dirname(self::hotReloadFile());
     }
 
-    /** In development, looks at the hot reload's file three times a second, from when the app is ready. */
-    private static function watch(): void
+    /** In development, looks at the hot reload's file three times a second, from when the app is ready. @internal */
+    public static function watch(): void
     {
         if (self::$watching || !App::isDev()) {
             return;
         }
         self::$watching = true;
-        self::$seen = self::stamp();
+        // A desktop session removes old requests at launch. Accept one sent during startup.
+        if (getenv('MYPHP_HOT_RELOAD_ACK') !== '1') {
+            $file = self::hotReloadFile();
+            clearstatcache(true, $file);
+            self::$seen = hash('xxh3', (string)@file_get_contents($file));
+        }
         $tick = null;
         $tick = static function () use (&$tick): void {
             self::check();
@@ -197,37 +208,36 @@ final class ViewFile
         App::whenReady(static fn() => App::after(0.3, $tick));
     }
 
-    private static function stamp(): string
-    {
-        clearstatcache(true, self::hotReloadFile());
-        $f = self::hotReloadFile();
-        return is_file($f) ? filemtime($f) . ':' . filesize($f) . ':' . md5((string)file_get_contents($f)) : '';
-    }
-
     /** Loads again the views of the files the hot reload's file names, if it changed, and draws the windows; says which other files changed, which a restart takes. @internal */
     public static function check(): void
     {
-        $stamp = self::stamp();
-        if ($stamp === self::$seen || $stamp === '') {
-            return;
-        }
+        $trigger = self::hotReloadFile();
+        clearstatcache(true, $trigger);
+        $data = is_file($trigger) ? @file_get_contents($trigger) : false;
+        if ($data === false || $data === '' || ($stamp = hash('xxh3', $data)) === self::$seen) { return; }
         self::$seen = $stamp;
         $root = self::root();
         $changed = [];
         $all = false;
-        foreach (file(self::hotReloadFile(), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
-            if ($line[0] === '#') { continue; } // a comment: the request's time, which tells one request from the next of the same files
+        $request = null;
+        foreach (explode("\n", $data) as $line) {
+            $line = rtrim($line, "\r");
+            if (preg_match('/^# request ([a-f0-9]{16})$/D', $line, $match) === 1) { $request = $match[1]; }
+            if ($line === '' || $line[0] === '#') { continue; }
             if ($line === '*') { $all = true; continue; } // r with nothing changed: every view of a file
             $p = \MyPHP\Native\Paths::absolute($line, $root);
             $changed[realpath($p) ?: $p] = $line;
         }
-        $loaded = [];
-        $views = [];
+        $loaded = $rejected = $restart = $views = [];
         foreach (self::all() as $file) {
-            $views[$file->path] = true;
-            if (($all || isset($changed[$file->path])) && $file->reload()) {
-                $loaded[$file->path] = true;
-            }
+            $path = $file->path;
+            $views[$path] = true;
+            if (!$all && !isset($changed[$path])) { continue; }
+            match ($file->reload()) {
+                'applied' => $loaded[$path] = true,
+                'rejected' => $rejected[$path] = true,
+                'restart' => $restart[$path] = true,
+            };
         }
         $others = array_values(array_diff_key($changed, $views));
         if ($loaded !== []) {
@@ -236,6 +246,19 @@ final class ViewFile
         }
         if ($others !== []) {
             Logger::warn('changed outside the views of files (ViewFile): ' . implode(', ', array_slice($others, 0, 3)) . (count($others) > 3 ? ' and ' . (count($others) - 3) . ' more' : '') . '; a restart (R) takes them', 'ui');
+        }
+        if ($request !== null) {
+            $result = json_encode([
+                'id' => $request,
+                'applied' => array_keys(array_diff_key($loaded, $rejected, $restart)),
+                'rejected' => array_keys($rejected),
+                'restart' => array_values(array_unique([...array_keys($restart), ...$others])),
+            ], JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+            $tmp = "$trigger.result.tmp";
+            if (@file_put_contents($tmp, $result) !== strlen($result) || !@rename($tmp, "$trigger.result")) {
+                @unlink($tmp);
+                Logger::warn('could not confirm the hot reload to myphp dev', 'ui');
+            }
         }
     }
 }

@@ -63,5 +63,35 @@ check($h->byText('all 1') !== null, '* loads every view of a file again (r with 
 $ask("$dir/other.php");
 check(str_contains($lastLog(), 'other.php') && str_contains($lastLog(), 'restart'), 'another file: a restart takes it: ' . $lastLog());
 
+$desktop = static function (string $id, string ...$files) use ($trigger): ?array {
+    file_put_contents($trigger, implode("\n", $files) . "\n# request $id\n");
+    ViewFile::check();
+    return json_decode((string)file_get_contents($trigger . '.result'), true);
+};
+$path = realpath($view);
+$write('return fn() => Text(verbatim: "confirmed {$this->n}");');
+$id = '0000000000000001';
+same(['id' => $id, 'applied' => [$path], 'rejected' => [], 'restart' => []], $desktop($id, $view),
+    'reports success with the same request ID, only after the new closure loaded');
+$h->frame();
+check($h->byText('confirmed 1') !== null, 'acknowledged view uses the original state');
+$write('return fn() => Text("invalid" ;');
+$id = '0000000000000002';
+same(['id' => $id, 'applied' => [], 'rejected' => [$path], 'restart' => []], $desktop($id, $view),
+    'syntax error is reported as rejection rather than a successful reload');
+$write('class NewlyDeclared {} return fn() => Text("class");');
+$id = '0000000000000003';
+same(['id' => $id, 'applied' => [], 'rejected' => [], 'restart' => [$path, "$dir/other.php"]], $desktop($id, $view, "$dir/other.php"),
+    'named declarations in views and non-view source edits require restart');
+unlink($view);
+$id = '0000000000000004';
+same(['id' => $id, 'applied' => [], 'rejected' => [$path], 'restart' => []], $desktop($id, '*'),
+    'manually reloading a deleted view acknowledges rejection without a PHP file warning');
+$h->frame();
+check($h->byText('confirmed 1') !== null, 'rejected and restart-only edits leave the previous view in memory');
+unlink($trigger . '.result');
+unlink($trigger);
+rmdir($dir);
+
 same(['class A', 'function f', 'enum E'], ViewFile::declared('<?php class A { function m() {} } function f() {} enum E {} $x = new class {}; $y = function () {}; A::class;'), 'the named declarations at the top level, not anonymous ones');
 putenv('MYPHP_HOT_RELOAD');

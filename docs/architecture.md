@@ -8901,6 +8901,24 @@ bindings after an explicit restart (`R`), or if started with
 `--auto-restart`. Unlike an explicit `App::relaunch()` request, a nonzero
 exit is not treated as permission to start a new process on the next save.
 
+### Acknowledged desktop reloads and bundle reuse
+
+The CLI watches project PHP content in addition to metadata, so a same-length
+edit with an unchanged timestamp is not lost. It uses a private session
+directory and publishes each desktop request atomically. `ViewFile`
+acknowledges it after loading or rejecting the new closures and invalidating
+any windows. The CLI correlates results by ID, keeps one request in flight,
+and combines later edits instead of replacing the pending request. A timeout
+is not a success. This acknowledgement concerns view source loading, not
+whether a later render throws. Mobile still accepts the existing request
+format without acknowledgements.
+
+The development launcher reads PHP from the checkout, so the bundle
+fingerprint is separate from the PHP watcher. A restart recomputes the inputs
+that affect the bundle (metadata, launcher entry, signing inputs, catalogs,
+resources and the detected native libraries). It reuses the installed
+launcher and resources if they still match, then starts a fresh PHP process.
+
 ## Images on Android (v1.177)
 
 `UI\Image` decoded with Core Image alone, so an Android app showed no
