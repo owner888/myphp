@@ -1,6 +1,6 @@
 # forms
 
-Generated for MyPHP 1.215.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 1.216.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## Global functions (`src/UI/Declarative/declarations.php`)
 - `function Form(): D\ListView;` — SwiftUI's Form: sections of controls, an inset grouped list.
@@ -70,7 +70,7 @@ Toggle, as SwiftUI's: $isOn, bound, its title beside a switch, a checkbox or a b
 - `public static function of(string $title, array &$sources): self;` — A Toggle of the bindings $sources: on while all are, mixed while some are; switching it switches them all, as SwiftUI's Toggle(sources:isOn:). @param list<bool> $sources references
 - `public function toggleStyle(\ToggleStyle $style): static;`
 
-## `MyPHP\UI\Declarative\Picker` (`src/UI/Declarative/Picker.php:15`)
+## `MyPHP\UI\Declarative\Picker` (`src/UI/Declarative/Picker.php:17`)
 - `public function __invoke(View|array|null ...$content): static;` — The choices: Text and Label views, each with its tag(), or Each of them.
 
 ## `MyPHP\UI\Declarative\ContentUnavailableView` (`src/UI/Declarative/ContentUnavailableView.php:15`)
