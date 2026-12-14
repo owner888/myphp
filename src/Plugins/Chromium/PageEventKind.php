@@ -29,4 +29,5 @@ enum PageEventKind: int
     case PermissionRefused = 21;
     case Focus = 22;
     case MouseDown = 23;
+    case ThemeColor = 24;
 }

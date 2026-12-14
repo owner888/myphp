@@ -118,7 +118,9 @@ final class Page
      * The page's theme color as its bridge told it, [0xRRGGBB, alpha] or
      * null; pending from a navigation's commit until the new page tells
      * it, which it does by the time its DOM is ready: a page without the
-     * bridge (an image) never does, and has none once it loaded.
+     * bridge (an image) never does, and has none once it loaded. A
+     * Chromium page's host tells it once the page loaded, and as it
+     * changes, while a themeColorChanged listener is set.
      * @var ?array{0: int, 1: float}
      */
     private ?array $themeColor = null;
@@ -185,16 +187,19 @@ final class Page
         $tabRequests = $chromium && $event === 'newTabRequested';
         $downloadRequests = $chromium && $event === 'willDownload';
         $faviconRequests = $chromium && $event === 'faviconChanged';
+        $themeRequests = $chromium && $event === 'themeColorChanged';
         if ($tabRequests && empty($this->listeners[$event])) { $this->web->setTabRequests(true); }
         if ($downloadRequests && empty($this->listeners[$event])) { $this->web->setDownloadRequests(true); }
         if ($faviconRequests && empty($this->listeners[$event])) { $this->web->setFaviconRequests(true); }
+        if ($themeRequests && empty($this->listeners[$event])) { $this->web->setThemeColorRequests(true); }
         $this->listeners[$event][$k] = $fn;
-        return function () use ($event, $k, $tabRequests, $downloadRequests, $faviconRequests): void {
+        return function () use ($event, $k, $tabRequests, $downloadRequests, $faviconRequests, $themeRequests): void {
             unset($this->listeners[$event][$k]);
             if (!$this->destroyed && empty($this->listeners[$event])) {
                 if ($tabRequests) { $this->web->setTabRequests(false); }
                 if ($downloadRequests) { $this->web->setDownloadRequests(false); }
                 if ($faviconRequests) { $this->web->setFaviconRequests(false); }
+                if ($themeRequests) { $this->web->setThemeColorRequests(false); }
             }
         };
     }
@@ -243,6 +248,9 @@ final class Page
      * with one for light and one for dark appearance has the app's
      * appearance's. MyPHP's runtime in the page tells it, in pages of any
      * origin; a page it does not run in, as an image or a PDF, has none.
+     * Chromium tells a remote page's while themeColorChanged has a
+     * listener, read in a world of its own that the page's scripts do not
+     * see, once the page loaded and as it changes.
      * A page that just started loading has the color of the one before
      * until its DOM is ready, so that going between pages of one color
      * changes nothing. themeColorChanged tells its changes.
@@ -258,6 +266,12 @@ final class Page
     {
         if (preg_match('/^#([0-9a-f]{6})([0-9a-f]{2})$/iD', $v, $m) !== 1) { return null; }
         return [(int)hexdec($m[1]), hexdec($m[2]) / 255.0];
+    }
+
+    /** Whether Chromium's host tells the theme color, after the load: a page that loaded keeps the one before until it does. */
+    private function hostTellsThemeColor(): bool
+    {
+        return $this->web instanceof Plugins\Chromium\LocalPage && !empty($this->listeners['themeColorChanged']);
     }
 
     /** The page's theme color, as its bridge told it, its listeners told when it changed. */
@@ -1024,7 +1038,7 @@ final class Page
             $config['fit'] = $fit->limits($this->zoomNow()); // the bridge lays the root out within them, in the page's CSS pixels
         }
         $tell = fn(string $name, mixed $p) => 'window.myphp&&window.myphp.__deliver(' . json_encode(['t' => 'event', 'n' => $name, 'p' => $p], JSON_THROW_ON_ERROR) . ');';
-        $scripts = [str_replace('__CONFIG__', json_encode($config, JSON_THROW_ON_ERROR), (string)file_get_contents(__DIR__ . '/Native/bridge.js'))];
+        $scripts = [strtr((string)file_get_contents(__DIR__ . '/Native/bridge.js'), ['__CONFIG__' => json_encode($config, JSON_THROW_ON_ERROR), '__THEME_COLOR__' => trim((string)file_get_contents(__DIR__ . '/Native/theme-color.js'))])];
         $scripts[] = $tell('myphp:preferences', Theme::preferences());
         if ($this->webView === null && $this->window->hasHiddenTitleBar()) {
             $scripts[] = $tell('myphp:title-bar', $this->titleBar());
@@ -1242,12 +1256,12 @@ final class Page
             }
         };
         $w->onFinish = function (): void {
-            if ($this->themeColorPending) { $this->setThemeColor(null); } // no bridge told one
+            if ($this->themeColorPending && !$this->hostTellsThemeColor()) { $this->setThemeColor(null); } // no bridge told one
             $this->emit('didFinishLoad');
             $this->window->pageReady($this); // pages without the bridge, as images, never tell their DOM is ready
         };
         $w->onFail = function (string $url, int $code, string $desc): void {
-            if ($this->themeColorPending) { $this->setThemeColor(null); }
+            if ($this->themeColorPending && !$this->hostTellsThemeColor()) { $this->setThemeColor(null); }
             $this->emit('didFailLoad', new LoadError($url, $code, $desc));
         };
         $w->onGone = fn(string $reason) => $this->emit('renderProcessGone', $reason);
@@ -1255,6 +1269,7 @@ final class Page
             $w->onStatusMessage = fn(string $text) => $this->emit('statusMessage', $text);
             $w->onFocus = fn() => $this->emit('focus');
             $w->onMouseDown = fn() => $this->emit('mouseDown');
+            $w->onThemeColor = fn(string $color) => $this->setThemeColor(self::parseThemeColor($color));
         }
         $w->onTitle = function (string $title): void {
             if ($title === '' || $this->stubFor !== null) {

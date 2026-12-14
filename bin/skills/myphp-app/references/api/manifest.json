@@ -25,7 +25,7 @@
         "src/Dialog.php": "1d4dae3499cfb9578b5a2bc7dad6a18f4de1296f083203bee5743f900f960924",
         "src/FileFilter.php": "74b0a92854c1dc53c19d677aff8302f643e019cb6e38456747a49b4c8def4f2e",
         "src/OpenDialogOptions.php": "969eb3d665e1c4c13456de2b14a99f0859d4ae3b8ce8744dd8afa20cc61388dd",
-        "src/Page.php": "eb25ab601787e6032b21639425ecb9d73e62bdb3aefee662ae3a0d85cfc17b18",
+        "src/Page.php": "a67266ef16eb31ef55316cfe566ed341624583c6758b97da1411c52a31621d0f",
         "src/PageOptions.php": "3d6c9fccd300d82283718cca93428b1b8f266e510a548ef1a414102e465cee14",
         "src/SaveDialogOptions.php": "0d5fadfb46891c44793a2f0cf43eb7954e7b24c22ef9d3ace0c875a5c67735bb",
         "src/UI/Animation.php": "960a270230b55423fbb833827b448e237d49c25abb1e68c9d3df1afe6f95e0f4",

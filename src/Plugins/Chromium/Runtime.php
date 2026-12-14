@@ -80,6 +80,7 @@ final class Runtime
             int myphp_cef_download_requests(uint64_t, int);
             int myphp_cef_download_url(uint64_t, const char*);
             int myphp_cef_favicon_requests(uint64_t, int);
+            int myphp_cef_theme_color_requests(uint64_t, const char*);
             int myphp_cef_clear_site_data(uint64_t, const char*, uint64_t);
             int myphp_cef_download_decide(uint64_t, uint32_t, const char*);
             int myphp_cef_download_control(uint64_t, uint32_t, int);

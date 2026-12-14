@@ -68,8 +68,17 @@ try { new PageHandle(\FFI::cdef(''), 0); }
 catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'Invalid Chromium page handle'); }
 check($rejected, 'CEF: typed page rejects zero native handle');
 check(!str_contains($smoke, 'FFI::cdef') && str_contains($smoke, 'ChromiumRuntime::start'), 'CEF: smoke uses the reusable PHP runtime rather than its own FFI declarations');
-same([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
-check(str_contains($host, 'method("Storage.clearDataForOrigin")') && str_contains($host, 'current != origin') && str_contains($host, 'release(page->siteDataObserver);') && !str_contains($host, 'send_dev_tools_message('), 'CEF: fixed origin cleanup only, with confirmation check and observer teardown');
+same([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
+check(str_contains($host, 'method("Storage.clearDataForOrigin")') && str_contains($host, 'current != origin') && str_contains($host, 'release(page->devToolsObserver);') && !str_contains($host, 'send_dev_tools_message('), 'CEF: fixed origin cleanup only, with confirmation check and observer teardown');
+// The theme color: only fixed methods, its script run in an isolated world (not the page's), its chain let go as the document goes.
+preg_match_all('/themeColorCall\(page, \d, "([A-Za-z.]+)"/', $host, $themeMethods);
+$themeMethods = $themeMethods[1]; sort($themeMethods);
+same(['Page.createIsolatedWorld', 'Page.getFrameTree', 'Runtime.evaluate'], $themeMethods, 'CEF: the theme color reads by three fixed DevTools methods');
+check(str_contains($host, 'awaitKey("awaitPromise")') && str_contains($host, 'contextKey("contextId")') && !str_contains($host, '"Runtime.enable"'), 'CEF: the theme color is evaluated in its isolated world, awaited, without enabling the Runtime domain');
+check(substr_count($host, 'page->themeMessage = page->themeStep = 0;') >= 4 && str_contains($host, '            startThemeColor(page);'), 'CEF: a new document, a closing page and a detached agent let the chain go; a load starts it');
+check(str_contains((string)file_get_contents(__DIR__ . '/../src/Plugins/Chromium/Runtime.php'), 'int myphp_cef_theme_color_requests(uint64_t, const char*);') && str_contains($host, 'int myphp_cef_theme_color_requests(uint64_t id, const char* script) {'), 'CEF: theme color requests exported and declared alike');
+$themeScript = \MyPHP\Plugins\Chromium\LocalPage::themeColorScript();
+check(str_contains($themeScript, trim((string)file_get_contents(__DIR__ . '/../src/Native/theme-color.js'))) && str_contains((string)file_get_contents(__DIR__ . '/../src/Native/bridge.js'), '(__THEME_COLOR__)(report)'), 'CEF: Chromium pages and MyPHP pages pick the theme color by the same theme-color.js');
 check(str_contains($host, 'if (page->overflow) return -2;') && str_contains($host, 'maxPending = 256'), 'CEF: event queue overflow is bounded and explicit');
 check(str_contains($host, 'if (eventsPending && eventWakeup)') && str_contains($host, 'eventWakeup = nullptr;'), 'CEF: native wakeup only after pump and cleared at shutdown');
 check(str_contains($host, 'CEF_RESULT_CODE_NORMAL_EXIT_PROCESS_NOTIFIED') && str_contains($runtimeSource, 'catch (AlreadyRunning $e)'), 'CEF: forwarded singleton is a normal app exit');
@@ -139,13 +148,13 @@ check(method_exists(\MyPHP\Page::class, 'setFileSelectionHandler') && method_exi
     && property_exists(\MyPHP\AuthRequest::class, 'origin'), 'CEF: typed auth and explicit file-selection APIs');
 same([0, 1, 2], array_map(fn(\MyPHP\PermissionDecision $decision) => $decision->value, \MyPHP\PermissionDecision::cases()), 'CEF: permission decision ABI distinguishes dismissal');
 // A prompt the host answers itself is told to the app's log with its reasons: the app is not asked, and nothing else said why a page's request failed.
-check(str_contains($host, 'StatusMessage, PermissionRefused, Focus, MouseDown };') && \MyPHP\Plugins\Chromium\PageEventKind::PermissionRefused->value === 21
+check(str_contains($host, 'StatusMessage, PermissionRefused, Focus, MouseDown, ThemeColor };') && \MyPHP\Plugins\Chromium\PageEventKind::PermissionRefused->value === 21
     && str_contains($host, 'page->post({PermissionRefused, why, static_cast<int>(mask), origin});')
     && str_contains($host, 'enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16 };'),
     'CEF: a permission prompt answered without the app posts why, with the kinds asked and the origin');
 // Page's 'focus' (Electron's webContents 'focus'): the host's focus handler posts Focus, the ABI's 22nd event, as the browser gets
 // the focus; LocalPage hands it on, Page emits it.
-check(str_contains($host, 'PermissionRefused, Focus, MouseDown };') && \MyPHP\Plugins\Chromium\PageEventKind::Focus->value === 22
+check(str_contains($host, 'PermissionRefused, Focus, MouseDown, ThemeColor };') && \MyPHP\Plugins\Chromium\PageEventKind::Focus->value === 22
     && str_contains($host, 'client->get_focus_handler = focusHandler;') && str_contains($host, 'handler->on_got_focus') && str_contains($host, 'page->post({Focus,'), 'CEF: the browser getting the focus is posted as Focus');
 $focusPage = (new \ReflectionClass(\MyPHP\Plugins\Chromium\LocalPage::class))->newInstanceWithoutConstructor();
 $focused = 0; $focusPage->onFocus = function () use (&$focused): void { $focused++; };

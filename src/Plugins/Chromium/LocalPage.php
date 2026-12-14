@@ -13,7 +13,7 @@ use WeakReference;
 /** @internal Restricted preview adapter; never injects the PHP bridge. */
 final class LocalPage implements Platform\Page
 {
-    public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null, $onAddress = null, $onNewTab = null, $onFavicon = null, $onStatusMessage = null, $onFocus = null, $onMouseDown = null;
+    public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null, $onAddress = null, $onNewTab = null, $onFavicon = null, $onStatusMessage = null, $onFocus = null, $onMouseDown = null, $onThemeColor = null;
     public ?Closure $onOpen = null, $onClosedByPage = null, $onPanel = null, $onContextMenu = null, $onPermission = null, $onFiles = null;
     public ?Closure $onDownload = null, $onDownloadDone = null, $onDownloadProgress = null, $onScheme = null, $onSchemeDownload = null, $onAuth = null, $onCertificate = null;
     private bool $closed = false;
@@ -54,6 +54,7 @@ final class LocalPage implements Platform\Page
             case PageEventKind::StatusMessage: ($this->onStatusMessage)?->__invoke($e->text); break;
             case PageEventKind::Focus: ($this->onFocus)?->__invoke(); break;
             case PageEventKind::MouseDown: ($this->onMouseDown)?->__invoke(); break;
+            case PageEventKind::ThemeColor: ($this->onThemeColor)?->__invoke($e->text); break;
             case PageEventKind::Finish: ($this->onFinish)?->__invoke(); break;
             case PageEventKind::Fail: ($this->onFail)?->__invoke($e->url, $e->code, $e->text); break;
             case PageEventKind::Closed: ($this->onClosedByPage)?->__invoke(); break;
@@ -268,6 +269,21 @@ final class LocalPage implements Platform\Page
     public function setFaviconRequests(bool $enabled): void
     {
         if (!$this->closed && !$this->page->setFaviconRequests($enabled)) { throw new RuntimeException('Chromium favicon request policy refused'); }
+    }
+    /** The theme color told as it changes (onThemeColor, #rrggbbaa or "" for none), by MyPHP's theme-color.js in a world of the page's own. */
+    public function setThemeColorRequests(bool $enabled): void
+    {
+        if (!$this->closed && !$this->page->setThemeColorRequests($enabled ? self::themeColorScript() : null)) { throw new RuntimeException('Chromium theme color requests refused'); }
+    }
+    /**
+     * The host's script: a function of the color told last that answers, as a promise when it must wait, the color once it is another;
+     * theme-color.js's watcher, started on its first call, kept on the world's global.
+     */
+    public static function themeColorScript(): string
+    {
+        return '(told) => { const w = globalThis.__myphpThemeColor ??= (() => { const w = { color: "", waiting: [] };'
+            . ' (' . trim((string)file_get_contents(__DIR__ . '/../../Native/theme-color.js')) . "\n)((c) => { c ??= \"\"; if (c === w.color) return; w.color = c; for (const r of w.waiting.splice(0)) r(c); });"
+            . ' return w; })(); return w.color !== told ? w.color : new Promise((r) => w.waiting.push(r)); }';
     }
     public function controlDownload(int $id, int $action): bool { return !$this->closed && $this->page->controlDownload($id, $action); }
 

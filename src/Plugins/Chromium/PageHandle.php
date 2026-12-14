@@ -74,6 +74,7 @@ final class PageHandle
         return (bool)$this->ffi->myphp_cef_download_url($this->activeId(), $url);
     }
     public function setFaviconRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_favicon_requests($this->activeId(), $enabled ? 1 : 0); }
+    public function setThemeColorRequests(?string $script): bool { return (bool)$this->ffi->myphp_cef_theme_color_requests($this->activeId(), $script); }
     private function requireHttpURL(string $url): void
     {
         if (!Runtime::allowsDocumentURL($url, $this->remote) || (!str_starts_with($url, 'http://') && !str_starts_with($url, 'https://'))) {

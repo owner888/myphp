@@ -48,7 +48,7 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus, MouseDown };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus, MouseDown, ThemeColor };
 // Why a permission prompt was answered here, the app not asked (PermissionRefused's code).
 enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16 };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
@@ -107,8 +107,13 @@ struct PageState {
     uint64_t loadCount = 0;
     uint64_t findRequest = 0;
     int lastFindIdentifier = -1, findFloor = -1;
-    cef_registration_t* siteDataObserver = nullptr;
+    cef_registration_t* devToolsObserver = nullptr; // for the fixed DevTools methods below only
     int siteDataMessage = 0;
+    // The theme color (Page::themeColor): MyPHP's theme-color.js run in an isolated world of the main frame, which the page's
+    // own scripts do not see, by fixed DevTools methods; it answers when the color differs from the one told last.
+    std::string themeScript; // empty: not asked
+    std::string themeTold; // #rrggbbaa, or "" for none
+    int themeMessage = 0, themeStep = 0, themeContext = 0; // the method awaited, and which: 1 frame tree, 2 isolated world, 3 the color
     uint64_t siteDataRequest = 0;
     bool closing = false, closed = false, tabRequests = false;
     bool permissionRequests = false;
@@ -640,6 +645,7 @@ bool allowedFavicon(const std::string& url) {
     return url.size() <= 131072 && ((remoteEnabled && httpURL(url)) || url.rfind("data:image/", 0) == 0);
 }
 void startFavicon(const std::shared_ptr<PageState>& page);
+void startThemeColor(const std::shared_ptr<PageState>& page);
 void queueFavicon(std::shared_ptr<PageState> page) {
     // Objective-C blocks capture a C++ reference as a reference, not as a
     // shared_ptr copy. The temporary CEF handler may die before this turn.
@@ -747,6 +753,7 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
             page->approvedDownloadURL.clear(); // unused approval belongs to the prior document
             ++page->faviconRevision;
             page->faviconCandidates.clear(); page->faviconDocument.clear(); page->faviconIndex = 0;
+            page->themeMessage = page->themeStep = 0; // its world goes with the old document
             page->post({Commit, static_cast<int>(transition), 0, frameURL(frame), {}});
         }
         release(frame);
@@ -757,6 +764,7 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
         if (frame->is_main(frame)) {
             page->loadStatus = status; ++page->loadCount;
             page->post({Finish, status, 0, frameURL(frame), {}});
+            startThemeColor(page);
         }
         release(frame);
         release(source);
@@ -1256,8 +1264,9 @@ cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
         cancelFileSelection(page);
         changeAuthNavigation(page, {}, true);
         page->siteDataRequest = 0;
-        release(page->siteDataObserver);
-        page->siteDataObserver = nullptr;
+        page->themeMessage = page->themeStep = 0;
+        release(page->devToolsObserver);
+        page->devToolsObserver = nullptr;
         release(page->browser); // our reference from create_browser_sync
         page->browser = nullptr;
         // A parent destroyed externally may skip do_close.
@@ -1269,6 +1278,107 @@ cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
         page->post({Closed, 0, 0, {}, {}});
     };
     return handler;
+}
+// The fixed DevTools methods' results: site data cleanup's, the theme color's.
+void themeColorResult(const std::shared_ptr<PageState>& page, int success, const void* result, size_t size);
+bool attachDevTools(const std::shared_ptr<PageState>& page, cef_browser_host_t* host) {
+    if (page->devToolsObserver) return true;
+    auto* observer = Ref<cef_dev_tools_message_observer_t>::make(page);
+    observer->on_dev_tools_method_result = [](cef_dev_tools_message_observer_t* self, cef_browser_t* source, int message, int success, const void* result, size_t size) {
+        auto state = Ref<cef_dev_tools_message_observer_t>::fromApi(self)->page;
+        if (state->siteDataRequest && state->siteDataMessage == message) {
+            state->post({SiteDataCleared, success ? 1 : 0, 0, {}, {}, state->siteDataRequest});
+            state->siteDataRequest = 0;
+        } else if (state->themeMessage && state->themeMessage == message) {
+            themeColorResult(state, success, result, size);
+        }
+        release(source);
+    };
+    observer->on_dev_tools_agent_detached = [](cef_dev_tools_message_observer_t* self, cef_browser_t* source) {
+        auto state = Ref<cef_dev_tools_message_observer_t>::fromApi(self)->page;
+        if (state->siteDataRequest) {
+            state->post({SiteDataCleared, 0, 0, {}, {}, state->siteDataRequest});
+            state->siteDataRequest = 0;
+        }
+        state->themeMessage = state->themeStep = 0; // the next load starts again
+        release(source);
+    };
+    page->devToolsObserver = host->add_dev_tools_message_observer(host, observer);
+    return page->devToolsObserver != nullptr;
+}
+// One of the theme color's fixed methods, its params transferred; the message awaited, 0 when it could not be sent.
+int themeColorCall(const std::shared_ptr<PageState>& page, int step, const char* method, cef_dictionary_value_t* params) {
+    auto* host = page->browser && !page->closing && !page->closed ? page->browser->get_host(page->browser) : nullptr;
+    if (!host || !attachDevTools(page, host)) { release(params); release(host); return 0; }
+    String name(method);
+    page->themeStep = step;
+    page->themeMessage = host->execute_dev_tools_method(host, 0, &name.value, params);
+    release(host);
+    return page->themeMessage;
+}
+void themeColorTell(const std::shared_ptr<PageState>& page, const std::string& color) {
+    if (color == page->themeTold) return;
+    page->themeTold = color;
+    page->post({ThemeColor, 0, 0, {}, color});
+}
+// The color's next answer: the script's watcher, given the color told last, answers once the page's differs.
+void awaitThemeColor(const std::shared_ptr<PageState>& page) {
+    auto* params = cef_dictionary_value_create();
+    const auto expression = "(" + page->themeScript + ")(\"" + page->themeTold + "\")";
+    String expressionKey("expression"), expressionValue(expression.c_str()), contextKey("contextId"), awaitKey("awaitPromise"), byValueKey("returnByValue");
+    if (!params || !params->set_string(params, &expressionKey.value, &expressionValue.value) || !params->set_int(params, &contextKey.value, page->themeContext)
+        || !params->set_bool(params, &awaitKey.value, 1) || !params->set_bool(params, &byValueKey.value, 1)) { release(params); return; }
+    themeColorCall(page, 3, "Runtime.evaluate", params);
+}
+void startThemeColor(const std::shared_ptr<PageState>& page) {
+    if (page->themeScript.empty()) return;
+    page->themeMessage = page->themeStep = 0;
+    themeColorCall(page, 1, "Page.getFrameTree", nullptr);
+}
+void themeColorResult(const std::shared_ptr<PageState>& page, int success, const void* result, size_t size) {
+    const int step = page->themeStep;
+    page->themeMessage = page->themeStep = 0;
+    const std::string json(result ? static_cast<const char*>(result) : "", result ? size : 0);
+    String text(json.c_str());
+    auto* value = success ? cef_parse_json(&text.value, JSON_PARSER_RFC) : nullptr;
+    auto* answer = value ? value->get_dictionary(value) : nullptr;
+    release(value);
+    // A page whose color cannot be read (the method refused, or the script threw) has none, as a page MyPHP's runtime does not run in.
+    auto fail = [&]() {
+        NSLog(@"MyPHP CEF: theme color, %s: %s", step == 1 ? "Page.getFrameTree" : step == 2 ? "Page.createIsolatedWorld" : "Runtime.evaluate", json.c_str());
+        release(answer);
+        themeColorTell(page, "");
+    };
+    if (!answer) return fail();
+    String frameTreeKey("frameTree"), frameKey("frame"), idKey("id"), contextKey("executionContextId"), resultKey("result"), valueKey("value"), exceptionKey("exceptionDetails");
+    if (step == 1) {
+        auto* tree = answer->get_dictionary(answer, &frameTreeKey.value);
+        auto* frame = tree ? tree->get_dictionary(tree, &frameKey.value) : nullptr;
+        const auto frameId = frame ? contextString(frame->get_string(frame, &idKey.value)) : std::string();
+        release(frame); release(tree);
+        if (frameId.empty()) return fail();
+        release(answer);
+        auto* params = cef_dictionary_value_create();
+        String frameIdKey("frameId"), frameIdValue(frameId.c_str()), worldKey("worldName"), worldValue("MyPHP theme color");
+        if (!params || !params->set_string(params, &frameIdKey.value, &frameIdValue.value) || !params->set_string(params, &worldKey.value, &worldValue.value)) { release(params); return; }
+        themeColorCall(page, 2, "Page.createIsolatedWorld", params);
+        return;
+    }
+    if (step == 2) {
+        if (answer->get_type(answer, &contextKey.value) != VTYPE_INT) return fail();
+        page->themeContext = answer->get_int(answer, &contextKey.value);
+        release(answer);
+        awaitThemeColor(page);
+        return;
+    }
+    auto* evaluated = answer->has_key(answer, &exceptionKey.value) ? nullptr : answer->get_dictionary(answer, &resultKey.value);
+    const bool told = evaluated && evaluated->get_type(evaluated, &valueKey.value) == VTYPE_STRING;
+    const auto color = told ? contextString(evaluated->get_string(evaluated, &valueKey.value)) : std::string();
+    release(evaluated);
+    if (!told || (!color.empty() && (color.size() != 9 || color[0] != '#'))) return fail();
+    release(answer);
+    themeColorTell(page, color);
+    awaitThemeColor(page);
 }
 } // namespace
 
@@ -1411,8 +1521,9 @@ int myphp_cef_private_profile_count() {
     if (![NSThread isMainThread]) return -1;
     return static_cast<int>(std::count_if(profileContexts.begin(), profileContexts.end(), [](const auto& entry) { return entry.second.ephemeral; }));
 }
-// Only this fixed storage-management command is exposed to trusted PHP.
-// No generic protocol transport, DevTools front-end, or remote debug port.
+// Only this fixed storage-management command is exposed to trusted PHP (the
+// theme color's fixed methods are the host's own). No generic protocol
+// transport, DevTools front-end, or remote debug port.
 int myphp_cef_clear_site_data(uint64_t id, const char* expectedURL, uint64_t request) {
     auto page = findPage(id);
     if (!remoteEnabled || !page || !page->browser || page->closing || page->closed || page->siteDataRequest || !expectedURL || !request) return 0;
@@ -1424,27 +1535,7 @@ int myphp_cef_clear_site_data(uint64_t id, const char* expectedURL, uint64_t req
     auto* host = page->browser->get_host(page->browser);
     if (!host) return 0;
     NativeCall call;
-    if (!page->siteDataObserver) {
-        auto* observer = Ref<cef_dev_tools_message_observer_t>::make(page);
-        observer->on_dev_tools_method_result = [](cef_dev_tools_message_observer_t* self, cef_browser_t* source, int message, int success, const void*, size_t) {
-            auto state = Ref<cef_dev_tools_message_observer_t>::fromApi(self)->page;
-            if (state->siteDataRequest && state->siteDataMessage == message) {
-                state->post({SiteDataCleared, success ? 1 : 0, 0, {}, {}, state->siteDataRequest});
-                state->siteDataRequest = 0;
-            }
-            release(source);
-        };
-        observer->on_dev_tools_agent_detached = [](cef_dev_tools_message_observer_t* self, cef_browser_t* source) {
-            auto state = Ref<cef_dev_tools_message_observer_t>::fromApi(self)->page;
-            if (state->siteDataRequest) {
-                state->post({SiteDataCleared, 0, 0, {}, {}, state->siteDataRequest});
-                state->siteDataRequest = 0;
-            }
-            release(source);
-        };
-        page->siteDataObserver = host->add_dev_tools_message_observer(host, observer);
-    }
-    if (!page->siteDataObserver) { release(host); return 0; }
+    if (!attachDevTools(page, host)) { release(host); return 0; }
     auto* params = cef_dictionary_value_create();
     String originKey("origin"), originValue(origin.c_str()), typesKey("storageTypes"), typesValue("all"), method("Storage.clearDataForOrigin");
     if (!params || !params->set_string(params, &originKey.value, &originValue.value) || !params->set_string(params, &typesKey.value, &typesValue.value)) {
@@ -1462,6 +1553,21 @@ int myphp_cef_favicon_requests(uint64_t id, int enabled) {
     page->faviconRequests = enabled != 0;
     ++page->faviconRevision; page->faviconIndex = 0;
     if (enabled) queueFavicon(page);
+    return 1;
+}
+// The page's theme color, told as it changes while script (MyPHP's theme-color.js, a function of the color told last) is set; null stops.
+int myphp_cef_theme_color_requests(uint64_t id, const char* script) {
+    auto page = findPage(id);
+    if (!page || page->closing || page->closed || (script && std::strlen(script) > 65536)) return 0;
+    NativeCall call;
+    page->themeScript = script ? script : "";
+    page->themeMessage = page->themeStep = 0; // an answer awaited is let go
+    if (script && page->browser) {
+        auto* frame = page->browser->get_main_frame(page->browser);
+        const bool loaded = !page->browser->is_loading(page->browser) && frame;
+        release(frame);
+        if (loaded) startThemeColor(page);
+    }
     return 1;
 }
 int myphp_cef_download_requests(uint64_t id, int enabled) {

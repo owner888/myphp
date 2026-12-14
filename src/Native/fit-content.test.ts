@@ -24,7 +24,7 @@ function page(fit: Record<string, number> | null) {
   };
   const win: Record<string, unknown> = { webkit: { messageHandlers: { myphp: { postMessage: (raw: string) => posted.push(JSON.parse(raw)) } } } };
   const config = { platform: "darwin", windowId: 1, version: "0", secret: "s", locale: "en", dir: "ltr", ...(fit ? { fit } : {}) };
-  const source = readFileSync(new URL("./bridge.js", import.meta.url), "utf8").replaceAll("__CONFIG__", JSON.stringify(config));
+  const source = readFileSync(new URL("./bridge.js", import.meta.url), "utf8").replaceAll("__THEME_COLOR__", readFileSync(new URL("./theme-color.js", import.meta.url), "utf8").trim()).replaceAll("__CONFIG__", JSON.stringify(config));
   new Function("window", "document", "addEventListener", "MutationObserver", "matchMedia", "ResizeObserver", "requestAnimationFrame", "innerWidth", "innerHeight", source)(
     win, document, (e: string, fn: () => void) => { if (e === "resize") resized = fn; },
     class { observe() {} }, () => ({ matches: false, addEventListener() {} }),
