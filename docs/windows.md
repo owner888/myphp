@@ -458,7 +458,8 @@ Page events, with `$win->page()->on($event, $fn)`:
 | `didFinishLoad` | the page finished loading |
 | `didFailLoad` (with a `LoadError`) | the page failed to load |
 | `pageTitleUpdated` (with a `TitleEvent`) | the page's `<title>` changed; preventing the event keeps the window title as it is |
-| `themeColorChanged` | the page's theme color changed (`themeColor()`); a Chromium page's is read once the page loaded, and as it changes, while this event has a listener |
+| `themeColorChanged` | the page's theme color changed (`themeColor()`) |
+| `topColorChanged` (with `0xRRGGBB`) | Chromium preview: the color along the page's top edge as it is drawn changed (`topColor()`), as Arc's split panes take it; read as the page draws, at most once a second, while this event has a listener |
 | `renderProcessGone` | the web content process crashed or was killed; `reload()` recovers |
 | `audibleChanged` | the page started or stopped making sound (`isAudible()`, `setAudioMuted()`) |
 | `captureStateChanged` | the page started or stopped capturing the camera, the microphone or the display (`captureState()`, `setCaptureState()`) |

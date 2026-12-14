@@ -12,7 +12,7 @@ function page(pip: boolean) {
   };
   const win: Record<string, unknown> = { webkit: { messageHandlers: { myphp: { postMessage: (raw: string) => posted.push(JSON.parse(raw)) } } } };
   const config = { platform: "darwin", windowId: 1, version: "0", secret: "s", locale: "en", dir: "ltr", ...(pip ? { pip } : {}) };
-  const source = readFileSync(new URL("./bridge.js", import.meta.url), "utf8").replaceAll("__THEME_COLOR__", readFileSync(new URL("./theme-color.js", import.meta.url), "utf8").trim()).replaceAll("__CONFIG__", JSON.stringify(config));
+  const source = readFileSync(new URL("./bridge.js", import.meta.url), "utf8").replaceAll("__CONFIG__", JSON.stringify(config));
   new Function("window", "document", "addEventListener", "MutationObserver", "matchMedia", source)(
     win, document, (e: string, fn: () => void) => { on[e] = fn; }, class { observe() {} }, () => ({ matches: false, addEventListener() {} }));
   const told = () => posted.filter((m) => m.t === "pip").map((m) => m.v);

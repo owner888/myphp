@@ -24,7 +24,7 @@ function page(metas: Attrs[], dark = false) {
     createElement: () => ({ getContext: () => ctx, isConnected: false }),
   };
   const win: Record<string, unknown> = { webkit: { messageHandlers: { myphp: { postMessage: (raw: string) => posted.push(JSON.parse(raw)) } } } };
-  const source = readFileSync(new URL("./bridge.js", import.meta.url), "utf8").replaceAll("__THEME_COLOR__", readFileSync(new URL("./theme-color.js", import.meta.url), "utf8").trim()).replaceAll("__CONFIG__", JSON.stringify({ platform: "darwin", windowId: 1, version: "0", secret: "s", locale: "en", dir: "ltr" }));
+  const source = readFileSync(new URL("./bridge.js", import.meta.url), "utf8").replaceAll("__CONFIG__", JSON.stringify({ platform: "darwin", windowId: 1, version: "0", secret: "s", locale: "en", dir: "ltr" }));
   new Function("window", "document", "addEventListener", "MutationObserver", "matchMedia", source)(win, document, () => {},
     class { constructor(fn: (r: unknown[]) => void) { mutated = fn; } observe() {} },
     (media: string) => ({ matches: dark === (media === "(prefers-color-scheme: dark)"), addEventListener: (_: string, fn: () => void) => changes.push(fn) }));

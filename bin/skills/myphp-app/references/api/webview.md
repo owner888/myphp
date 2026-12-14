@@ -163,6 +163,7 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function themeColor(): ?array;`
 - `public function toggleDevTools(): void;`
 - `public function togglePictureInPicture(): void;`
+- `public function topColor(): ?int;`
 - `public function url(): string;` — The URL of the page shown, '' before any; about:blank for HTML loaded without a base URL.
 - `public function userAgent(): string;`
 - `public function webView(): ?WebView;` — The web view whose page this is, null for a window's.

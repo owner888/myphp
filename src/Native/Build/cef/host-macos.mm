@@ -7,6 +7,7 @@
 #include <sys/xattr.h>
 #include <algorithm>
 #include <atomic>
+#include <cstdio>
 #include <cstring>
 #include <deque>
 #include <memory>
@@ -26,6 +27,7 @@
 #include "include/capi/cef_auth_callback_capi.h"
 #include "include/capi/cef_devtools_message_observer_capi.h"
 #include "include/capi/cef_parser_capi.h"
+#include "include/capi/cef_image_capi.h"
 #include "include/capi/cef_values_capi.h"
 #include "include/capi/cef_request_context_capi.h"
 #include "include/capi/cef_request_context_handler_capi.h"
@@ -48,7 +50,7 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus, MouseDown, ThemeColor };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus, MouseDown, TopColor };
 // Why a permission prompt was answered here, the app not asked (PermissionRefused's code).
 enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16 };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
@@ -109,11 +111,13 @@ struct PageState {
     int lastFindIdentifier = -1, findFloor = -1;
     cef_registration_t* devToolsObserver = nullptr; // for the fixed DevTools methods below only
     int siteDataMessage = 0;
-    // The theme color (Page::themeColor): MyPHP's theme-color.js run in an isolated world of the main frame, which the page's
-    // own scripts do not see, by fixed DevTools methods; it answers when the color differs from the one told last.
-    std::string themeScript; // empty: not asked
-    std::string themeTold; // #rrggbbaa, or "" for none
-    int themeMessage = 0, themeStep = 0, themeContext = 0; // the method awaited, and which: 1 frame tree, 2 isolated world, 3 the color
+    // The color along the page's top edge as drawn (Page::topColor), as Arc's split panes take it: the top row of the page's
+    // frames as Chromium's screencast sends them, scaled down, the color most of it has. A frame is acknowledged a second on,
+    // so that at most one a second comes, and only as the page draws; a capture of a part of the page would change its
+    // viewport for the time of it, which shows as a flash.
+    bool topRequests = false;
+    std::string topTold, topError; // #rrggbb told last; the failure logged last, logged once
+    int topMessage = 0; // Page.startScreencast awaited
     uint64_t siteDataRequest = 0;
     bool closing = false, closed = false, tabRequests = false;
     bool permissionRequests = false;
@@ -645,7 +649,7 @@ bool allowedFavicon(const std::string& url) {
     return url.size() <= 131072 && ((remoteEnabled && httpURL(url)) || url.rfind("data:image/", 0) == 0);
 }
 void startFavicon(const std::shared_ptr<PageState>& page);
-void startThemeColor(const std::shared_ptr<PageState>& page);
+void startTopColor(const std::shared_ptr<PageState>& page);
 void queueFavicon(std::shared_ptr<PageState> page) {
     // Objective-C blocks capture a C++ reference as a reference, not as a
     // shared_ptr copy. The temporary CEF handler may die before this turn.
@@ -753,7 +757,6 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
             page->approvedDownloadURL.clear(); // unused approval belongs to the prior document
             ++page->faviconRevision;
             page->faviconCandidates.clear(); page->faviconDocument.clear(); page->faviconIndex = 0;
-            page->themeMessage = page->themeStep = 0; // its world goes with the old document
             page->post({Commit, static_cast<int>(transition), 0, frameURL(frame), {}});
         }
         release(frame);
@@ -764,7 +767,7 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
         if (frame->is_main(frame)) {
             page->loadStatus = status; ++page->loadCount;
             page->post({Finish, status, 0, frameURL(frame), {}});
-            startThemeColor(page);
+            startTopColor(page);
         }
         release(frame);
         release(source);
@@ -1264,7 +1267,7 @@ cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
         cancelFileSelection(page);
         changeAuthNavigation(page, {}, true);
         page->siteDataRequest = 0;
-        page->themeMessage = page->themeStep = 0;
+        page->topRequests = false; page->topMessage = 0;
         release(page->devToolsObserver);
         page->devToolsObserver = nullptr;
         release(page->browser); // our reference from create_browser_sync
@@ -1279,8 +1282,9 @@ cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
     };
     return handler;
 }
-// The fixed DevTools methods' results: site data cleanup's, the theme color's.
-void themeColorResult(const std::shared_ptr<PageState>& page, int success, const void* result, size_t size);
+// The fixed DevTools methods' results: site data cleanup's, the top color's.
+void topColorFrame(const std::shared_ptr<PageState>& page, const void* params, size_t size);
+void topColorFailed(const std::shared_ptr<PageState>& page, const std::string& error);
 bool attachDevTools(const std::shared_ptr<PageState>& page, cef_browser_host_t* host) {
     if (page->devToolsObserver) return true;
     auto* observer = Ref<cef_dev_tools_message_observer_t>::make(page);
@@ -1289,9 +1293,15 @@ bool attachDevTools(const std::shared_ptr<PageState>& page, cef_browser_host_t* 
         if (state->siteDataRequest && state->siteDataMessage == message) {
             state->post({SiteDataCleared, success ? 1 : 0, 0, {}, {}, state->siteDataRequest});
             state->siteDataRequest = 0;
-        } else if (state->themeMessage && state->themeMessage == message) {
-            themeColorResult(state, success, result, size);
+        } else if (state->topMessage && state->topMessage == message) {
+            state->topMessage = 0;
+            if (!success) topColorFailed(state, "Page.startScreencast: " + std::string(result ? static_cast<const char*>(result) : "", result ? size : 0));
         }
+        release(source);
+    };
+    observer->on_dev_tools_event = [](cef_dev_tools_message_observer_t* self, cef_browser_t* source, const cef_string_t* method, const void* params, size_t size) {
+        auto state = Ref<cef_dev_tools_message_observer_t>::fromApi(self)->page;
+        if (utf8(method) == "Page.screencastFrame") topColorFrame(state, params, size);
         release(source);
     };
     observer->on_dev_tools_agent_detached = [](cef_dev_tools_message_observer_t* self, cef_browser_t* source) {
@@ -1300,85 +1310,87 @@ bool attachDevTools(const std::shared_ptr<PageState>& page, cef_browser_host_t* 
             state->post({SiteDataCleared, 0, 0, {}, {}, state->siteDataRequest});
             state->siteDataRequest = 0;
         }
-        state->themeMessage = state->themeStep = 0; // the next load starts again
+        state->topMessage = 0; // the next load starts again
         release(source);
     };
     page->devToolsObserver = host->add_dev_tools_message_observer(host, observer);
     return page->devToolsObserver != nullptr;
 }
-// One of the theme color's fixed methods, its params transferred; the message awaited, 0 when it could not be sent.
-int themeColorCall(const std::shared_ptr<PageState>& page, int step, const char* method, cef_dictionary_value_t* params) {
+// One of the top color's fixed methods, its params transferred; its message, 0 when it could not be sent.
+int topColorCall(const std::shared_ptr<PageState>& page, const char* method, cef_dictionary_value_t* params) {
     auto* host = page->browser && !page->closing && !page->closed ? page->browser->get_host(page->browser) : nullptr;
     if (!host || !attachDevTools(page, host)) { release(params); release(host); return 0; }
     String name(method);
-    page->themeStep = step;
-    page->themeMessage = host->execute_dev_tools_method(host, 0, &name.value, params);
+    const int message = host->execute_dev_tools_method(host, 0, &name.value, params);
     release(host);
-    return page->themeMessage;
+    return message;
 }
-void themeColorTell(const std::shared_ptr<PageState>& page, const std::string& color) {
-    if (color == page->themeTold) return;
-    page->themeTold = color;
-    page->post({ThemeColor, 0, 0, {}, color});
+void topColorFailed(const std::shared_ptr<PageState>& page, const std::string& error) {
+    if (error != page->topError) { page->topError = error; NSLog(@"MyPHP CEF: top color, %s", error.c_str()); }
 }
-// The color's next answer: the script's watcher, given the color told last, answers once the page's differs.
-void awaitThemeColor(const std::shared_ptr<PageState>& page) {
+// The screencast started, or started again for a page that loaded: frames of at most 400 by 400, as PNG, so that no
+// compression changes the colors.
+void startTopColor(const std::shared_ptr<PageState>& page) {
+    if (!page->topRequests || page->topMessage || page->closing || page->closed) return;
     auto* params = cef_dictionary_value_create();
-    const auto expression = "(" + page->themeScript + ")(\"" + page->themeTold + "\")";
-    String expressionKey("expression"), expressionValue(expression.c_str()), contextKey("contextId"), awaitKey("awaitPromise"), byValueKey("returnByValue");
-    if (!params || !params->set_string(params, &expressionKey.value, &expressionValue.value) || !params->set_int(params, &contextKey.value, page->themeContext)
-        || !params->set_bool(params, &awaitKey.value, 1) || !params->set_bool(params, &byValueKey.value, 1)) { release(params); return; }
-    themeColorCall(page, 3, "Runtime.evaluate", params);
+    String formatKey("format"), formatValue("png"), widthKey("maxWidth"), heightKey("maxHeight");
+    if (!params || !params->set_string(params, &formatKey.value, &formatValue.value) || !params->set_int(params, &widthKey.value, 400)
+        || !params->set_int(params, &heightKey.value, 400)) { release(params); return; }
+    page->topMessage = topColorCall(page, "Page.startScreencast", params);
 }
-void startThemeColor(const std::shared_ptr<PageState>& page) {
-    if (page->themeScript.empty()) return;
-    page->themeMessage = page->themeStep = 0;
-    themeColorCall(page, 1, "Page.getFrameTree", nullptr);
+// The color most of a PNG's top row of pixels has, as #rrggbb; empty when it is no image.
+std::string topRowColor(const std::string& png) {
+    auto* image = cef_image_create();
+    if (!image) return {};
+    std::string color;
+    int width = 0, height = 0;
+    auto* bitmap = image->add_png(image, 1.0f, png.data(), png.size()) ? image->get_as_bitmap(image, 1.0f, CEF_COLOR_TYPE_RGBA_8888, CEF_ALPHA_TYPE_OPAQUE, &width, &height) : nullptr;
+    const size_t size = bitmap ? bitmap->get_size(bitmap) : 0;
+    if (width > 0 && height > 0 && size >= static_cast<size_t>(width) * 4) {
+        std::vector<uint8_t> row(static_cast<size_t>(width) * 4);
+        bitmap->get_data(bitmap, row.data(), row.size(), 0);
+        std::unordered_map<uint32_t, int> counts;
+        uint32_t best = 0; int bestCount = 0;
+        for (size_t i = 0; i + 3 < row.size(); i += 4) {
+            const uint32_t rgb = row[i] << 16 | row[i + 1] << 8 | row[i + 2];
+            if (++counts[rgb] > bestCount) { bestCount = counts[rgb]; best = rgb; }
+        }
+        char hex[8];
+        std::snprintf(hex, sizeof hex, "#%06x", best);
+        color = hex;
+    }
+    release(bitmap);
+    release(image);
+    return color;
 }
-void themeColorResult(const std::shared_ptr<PageState>& page, int success, const void* result, size_t size) {
-    const int step = page->themeStep;
-    page->themeMessage = page->themeStep = 0;
-    const std::string json(result ? static_cast<const char*>(result) : "", result ? size : 0);
+void topColorFrame(const std::shared_ptr<PageState>& page, const void* params, size_t size) {
+    const std::string json(params ? static_cast<const char*>(params) : "", params ? size : 0);
     String text(json.c_str());
-    auto* value = success ? cef_parse_json(&text.value, JSON_PARSER_RFC) : nullptr;
-    auto* answer = value ? value->get_dictionary(value) : nullptr;
+    auto* value = cef_parse_json(&text.value, JSON_PARSER_RFC);
+    auto* frame = value ? value->get_dictionary(value) : nullptr;
     release(value);
-    // A page whose color cannot be read (the method refused, or the script threw) has none, as a page MyPHP's runtime does not run in.
-    auto fail = [&]() {
-        NSLog(@"MyPHP CEF: theme color, %s: %s", step == 1 ? "Page.getFrameTree" : step == 2 ? "Page.createIsolatedWorld" : "Runtime.evaluate", json.c_str());
-        release(answer);
-        themeColorTell(page, "");
-    };
-    if (!answer) return fail();
-    String frameTreeKey("frameTree"), frameKey("frame"), idKey("id"), contextKey("executionContextId"), resultKey("result"), valueKey("value"), exceptionKey("exceptionDetails");
-    if (step == 1) {
-        auto* tree = answer->get_dictionary(answer, &frameTreeKey.value);
-        auto* frame = tree ? tree->get_dictionary(tree, &frameKey.value) : nullptr;
-        const auto frameId = frame ? contextString(frame->get_string(frame, &idKey.value)) : std::string();
-        release(frame); release(tree);
-        if (frameId.empty()) return fail();
-        release(answer);
-        auto* params = cef_dictionary_value_create();
-        String frameIdKey("frameId"), frameIdValue(frameId.c_str()), worldKey("worldName"), worldValue("MyPHP theme color");
-        if (!params || !params->set_string(params, &frameIdKey.value, &frameIdValue.value) || !params->set_string(params, &worldKey.value, &worldValue.value)) { release(params); return; }
-        themeColorCall(page, 2, "Page.createIsolatedWorld", params);
-        return;
-    }
-    if (step == 2) {
-        if (answer->get_type(answer, &contextKey.value) != VTYPE_INT) return fail();
-        page->themeContext = answer->get_int(answer, &contextKey.value);
-        release(answer);
-        awaitThemeColor(page);
-        return;
-    }
-    auto* evaluated = answer->has_key(answer, &exceptionKey.value) ? nullptr : answer->get_dictionary(answer, &resultKey.value);
-    const bool told = evaluated && evaluated->get_type(evaluated, &valueKey.value) == VTYPE_STRING;
-    const auto color = told ? contextString(evaluated->get_string(evaluated, &valueKey.value)) : std::string();
-    release(evaluated);
-    if (!told || (!color.empty() && (color.size() != 9 || color[0] != '#'))) return fail();
-    release(answer);
-    themeColorTell(page, color);
-    awaitThemeColor(page);
+    String dataKey("data"), sessionKey("sessionId");
+    const int session = frame && frame->get_type(frame, &sessionKey.value) == VTYPE_INT ? frame->get_int(frame, &sessionKey.value) : -1;
+    const auto data = frame && frame->get_type(frame, &dataKey.value) == VTYPE_STRING ? contextString(frame->get_string(frame, &dataKey.value)) : std::string();
+    release(frame);
+    String base64(data.c_str());
+    auto* png = data.empty() ? nullptr : cef_base64_decode(&base64.value);
+    std::string bytes(png ? png->get_size(png) : 0, '\0');
+    if (png && !bytes.empty()) png->get_data(png, bytes.data(), bytes.size(), 0);
+    release(png);
+    const auto color = bytes.empty() ? std::string() : topRowColor(bytes);
+    if (color.empty()) topColorFailed(page, "Page.screencastFrame: no image");
+    else if (page->topRequests && color != page->topTold) { page->topTold = color; page->post({TopColor, 0, 0, {}, color}); }
+    if (session < 0) return topColorFailed(page, "Page.screencastFrame: no session");
+    // The next frame comes once this one is acknowledged: a second on.
+    auto held = page;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (held->closing || held->closed) return;
+        auto* ack = cef_dictionary_value_create();
+        String sessionKey("sessionId");
+        if (!ack || !ack->set_int(ack, &sessionKey.value, session)) { release(ack); return; }
+        topColorCall(held, "Page.screencastFrameAck", ack);
+    });
 }
 } // namespace
 
@@ -1522,7 +1534,7 @@ int myphp_cef_private_profile_count() {
     return static_cast<int>(std::count_if(profileContexts.begin(), profileContexts.end(), [](const auto& entry) { return entry.second.ephemeral; }));
 }
 // Only this fixed storage-management command is exposed to trusted PHP (the
-// theme color's fixed methods are the host's own). No generic protocol
+// top color's fixed methods are the host's own). No generic protocol
 // transport, DevTools front-end, or remote debug port.
 int myphp_cef_clear_site_data(uint64_t id, const char* expectedURL, uint64_t request) {
     auto page = findPage(id);
@@ -1555,19 +1567,15 @@ int myphp_cef_favicon_requests(uint64_t id, int enabled) {
     if (enabled) queueFavicon(page);
     return 1;
 }
-// The page's theme color, told as it changes while script (MyPHP's theme-color.js, a function of the color told last) is set; null stops.
-int myphp_cef_theme_color_requests(uint64_t id, const char* script) {
+// The color along the page's top edge, told as it changes while enabled: from the screencast's frames, at most one a second.
+int myphp_cef_top_color_requests(uint64_t id, int enabled) {
     auto page = findPage(id);
-    if (!page || page->closing || page->closed || (script && std::strlen(script) > 65536)) return 0;
+    if (!page || page->closing || page->closed) return 0;
     NativeCall call;
-    page->themeScript = script ? script : "";
-    page->themeMessage = page->themeStep = 0; // an answer awaited is let go
-    if (script && page->browser) {
-        auto* frame = page->browser->get_main_frame(page->browser);
-        const bool loaded = !page->browser->is_loading(page->browser) && frame;
-        release(frame);
-        if (loaded) startThemeColor(page);
-    }
+    page->topRequests = enabled != 0;
+    page->topMessage = 0;
+    if (enabled) startTopColor(page);
+    else topColorCall(page, "Page.stopScreencast", nullptr);
     return 1;
 }
 int myphp_cef_download_requests(uint64_t id, int enabled) {

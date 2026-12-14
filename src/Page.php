@@ -28,7 +28,7 @@ use RuntimeException;
  * (a DownloadEvent, to choose where a download goes or prevent it),
  * downloadDone (a Download), downloadProgress (Chromium preview only:
  * DownloadProgress snapshot, native id/status/bytes), themeColorChanged (themeColor()'s, null for
- * none), audibleChanged (isAudible()'s), captureStateChanged (a
+ * none), topColorChanged (Chromium preview only: topColor()'s), audibleChanged (isAudible()'s), captureStateChanged (a
  * CaptureKind and its CaptureState), contextMenu (a ContextMenuEvent,
  * as the page's context menu is about to open, the reference implementation's OnContextMenu: what
  * was right-clicked, and the web view's menu to change or replace), and
@@ -61,7 +61,7 @@ use RuntimeException;
  */
 final class Page
 {
-    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'faviconChanged', 'newTabRequested', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'downloadProgress', 'themeColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message', 'statusMessage', 'focus', 'mouseDown'];
+    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'faviconChanged', 'newTabRequested', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'downloadProgress', 'themeColorChanged', 'topColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message', 'statusMessage', 'focus', 'mouseDown'];
     /** How many events wait for a page that never gets ready, as an image. */
     private const MAX_HELD = 1024;
     /** The forms Page::eval tries, an expression first: one that does not compile is no expression (the reference implementation's evalExpr, evalBody). */
@@ -118,12 +118,12 @@ final class Page
      * The page's theme color as its bridge told it, [0xRRGGBB, alpha] or
      * null; pending from a navigation's commit until the new page tells
      * it, which it does by the time its DOM is ready: a page without the
-     * bridge (an image) never does, and has none once it loaded. A
-     * Chromium page's host tells it once the page loaded, and as it
-     * changes, while a themeColorChanged listener is set.
+     * bridge (an image) never does, and has none once it loaded.
      * @var ?array{0: int, 1: float}
      */
     private ?array $themeColor = null;
+    /** The color along the page's top edge as its host last told it (topColor()), 0xRRGGBB. */
+    private ?int $topColor = null;
     private bool $themeColorPending = false;
     /** What WebKit last told of the page's sound and capture, by CaptureKind, so that listeners hear changes alone. */
     private bool $audible = false;
@@ -187,19 +187,19 @@ final class Page
         $tabRequests = $chromium && $event === 'newTabRequested';
         $downloadRequests = $chromium && $event === 'willDownload';
         $faviconRequests = $chromium && $event === 'faviconChanged';
-        $themeRequests = $chromium && $event === 'themeColorChanged';
+        $topRequests = $chromium && $event === 'topColorChanged';
         if ($tabRequests && empty($this->listeners[$event])) { $this->web->setTabRequests(true); }
         if ($downloadRequests && empty($this->listeners[$event])) { $this->web->setDownloadRequests(true); }
         if ($faviconRequests && empty($this->listeners[$event])) { $this->web->setFaviconRequests(true); }
-        if ($themeRequests && empty($this->listeners[$event])) { $this->web->setThemeColorRequests(true); }
+        if ($topRequests && empty($this->listeners[$event])) { $this->web->setTopColorRequests(true); }
         $this->listeners[$event][$k] = $fn;
-        return function () use ($event, $k, $tabRequests, $downloadRequests, $faviconRequests, $themeRequests): void {
+        return function () use ($event, $k, $tabRequests, $downloadRequests, $faviconRequests, $topRequests): void {
             unset($this->listeners[$event][$k]);
             if (!$this->destroyed && empty($this->listeners[$event])) {
                 if ($tabRequests) { $this->web->setTabRequests(false); }
                 if ($downloadRequests) { $this->web->setDownloadRequests(false); }
                 if ($faviconRequests) { $this->web->setFaviconRequests(false); }
-                if ($themeRequests) { $this->web->setThemeColorRequests(false); }
+                if ($topRequests) { $this->web->setTopColorRequests(false); }
             }
         };
     }
@@ -248,9 +248,6 @@ final class Page
      * with one for light and one for dark appearance has the app's
      * appearance's. MyPHP's runtime in the page tells it, in pages of any
      * origin; a page it does not run in, as an image or a PDF, has none.
-     * Chromium tells a remote page's while themeColorChanged has a
-     * listener, read in a world of its own that the page's scripts do not
-     * see, once the page loaded and as it changes.
      * A page that just started loading has the color of the one before
      * until its DOM is ready, so that going between pages of one color
      * changes nothing. themeColorChanged tells its changes.
@@ -268,10 +265,15 @@ final class Page
         return [(int)hexdec($m[1]), hexdec($m[2]) / 255.0];
     }
 
-    /** Whether Chromium's host tells the theme color, after the load: a page that loaded keeps the one before until it does. */
-    private function hostTellsThemeColor(): bool
+    /**
+     * The color along the top edge of the page as it is drawn, 0xRRGGBB, as Arc's split panes take it: the color most of
+     * the top row of the drawn page has, scaled down, whatever painted it (a background, an image, a gradient), read as
+     * the page draws, at most once a second, null until then. Chromium preview only, while topColorChanged has a listener,
+     * which hears it as it changes; a page not drawn (in the background) is read once it is again.
+     */
+    public function topColor(): ?int
     {
-        return $this->web instanceof Plugins\Chromium\LocalPage && !empty($this->listeners['themeColorChanged']);
+        return $this->topColor;
     }
 
     /** The page's theme color, as its bridge told it, its listeners told when it changed. */
@@ -1038,7 +1040,7 @@ final class Page
             $config['fit'] = $fit->limits($this->zoomNow()); // the bridge lays the root out within them, in the page's CSS pixels
         }
         $tell = fn(string $name, mixed $p) => 'window.myphp&&window.myphp.__deliver(' . json_encode(['t' => 'event', 'n' => $name, 'p' => $p], JSON_THROW_ON_ERROR) . ');';
-        $scripts = [strtr((string)file_get_contents(__DIR__ . '/Native/bridge.js'), ['__CONFIG__' => json_encode($config, JSON_THROW_ON_ERROR), '__THEME_COLOR__' => trim((string)file_get_contents(__DIR__ . '/Native/theme-color.js'))])];
+        $scripts = [str_replace('__CONFIG__', json_encode($config, JSON_THROW_ON_ERROR), (string)file_get_contents(__DIR__ . '/Native/bridge.js'))];
         $scripts[] = $tell('myphp:preferences', Theme::preferences());
         if ($this->webView === null && $this->window->hasHiddenTitleBar()) {
             $scripts[] = $tell('myphp:title-bar', $this->titleBar());
@@ -1256,12 +1258,12 @@ final class Page
             }
         };
         $w->onFinish = function (): void {
-            if ($this->themeColorPending && !$this->hostTellsThemeColor()) { $this->setThemeColor(null); } // no bridge told one
+            if ($this->themeColorPending) { $this->setThemeColor(null); } // no bridge told one
             $this->emit('didFinishLoad');
             $this->window->pageReady($this); // pages without the bridge, as images, never tell their DOM is ready
         };
         $w->onFail = function (string $url, int $code, string $desc): void {
-            if ($this->themeColorPending && !$this->hostTellsThemeColor()) { $this->setThemeColor(null); }
+            if ($this->themeColorPending) { $this->setThemeColor(null); }
             $this->emit('didFailLoad', new LoadError($url, $code, $desc));
         };
         $w->onGone = fn(string $reason) => $this->emit('renderProcessGone', $reason);
@@ -1269,7 +1271,12 @@ final class Page
             $w->onStatusMessage = fn(string $text) => $this->emit('statusMessage', $text);
             $w->onFocus = fn() => $this->emit('focus');
             $w->onMouseDown = fn() => $this->emit('mouseDown');
-            $w->onThemeColor = fn(string $color) => $this->setThemeColor(self::parseThemeColor($color));
+            $w->onTopColor = function (string $hex): void {
+                if (preg_match('/^#([0-9a-f]{6})$/iD', $hex, $m) !== 1) { throw new RuntimeException("myphp: the page's top color, \"$hex\", is no color"); }
+                if (($c = (int)hexdec($m[1])) === $this->topColor) { return; }
+                $this->topColor = $c;
+                $this->emit('topColorChanged', $c);
+            };
         }
         $w->onTitle = function (string $title): void {
             if ($title === '' || $this->stubFor !== null) {
