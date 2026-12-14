@@ -68,7 +68,7 @@ try { new PageHandle(\FFI::cdef(''), 0); }
 catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'Invalid Chromium page handle'); }
 check($rejected, 'CEF: typed page rejects zero native handle');
 check(!str_contains($smoke, 'FFI::cdef') && str_contains($smoke, 'ChromiumRuntime::start'), 'CEF: smoke uses the reusable PHP runtime rather than its own FFI declarations');
-same([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
+same([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
 check(str_contains($host, 'method("Storage.clearDataForOrigin")') && str_contains($host, 'current != origin') && str_contains($host, 'release(page->siteDataObserver);') && !str_contains($host, 'send_dev_tools_message('), 'CEF: fixed origin cleanup only, with confirmation check and observer teardown');
 check(str_contains($host, 'if (page->overflow) return -2;') && str_contains($host, 'maxPending = 256'), 'CEF: event queue overflow is bounded and explicit');
 check(str_contains($host, 'if (eventsPending && eventWakeup)') && str_contains($host, 'eventWakeup = nullptr;'), 'CEF: native wakeup only after pump and cleared at shutdown');
@@ -139,10 +139,19 @@ check(method_exists(\MyPHP\Page::class, 'setFileSelectionHandler') && method_exi
     && property_exists(\MyPHP\AuthRequest::class, 'origin'), 'CEF: typed auth and explicit file-selection APIs');
 same([0, 1, 2], array_map(fn(\MyPHP\PermissionDecision $decision) => $decision->value, \MyPHP\PermissionDecision::cases()), 'CEF: permission decision ABI distinguishes dismissal');
 // A prompt the host answers itself is told to the app's log with its reasons: the app is not asked, and nothing else said why a page's request failed.
-check(str_contains($host, 'StatusMessage, PermissionRefused };') && \MyPHP\Plugins\Chromium\PageEventKind::PermissionRefused->value === 21
+check(str_contains($host, 'StatusMessage, PermissionRefused, Focus };') && \MyPHP\Plugins\Chromium\PageEventKind::PermissionRefused->value === 21
     && str_contains($host, 'page->post({PermissionRefused, why, static_cast<int>(mask), origin});')
     && str_contains($host, 'enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16 };'),
     'CEF: a permission prompt answered without the app posts why, with the kinds asked and the origin');
+// Page's 'focus' (Electron's webContents 'focus'): the host's focus handler posts Focus, the ABI's 22nd event, as the browser gets
+// the focus; LocalPage hands it on, Page emits it.
+check(str_contains($host, 'PermissionRefused, Focus };') && \MyPHP\Plugins\Chromium\PageEventKind::Focus->value === 22
+    && str_contains($host, 'client->get_focus_handler = focusHandler;') && str_contains($host, 'handler->on_got_focus') && str_contains($host, 'page->post({Focus,'), 'CEF: the browser getting the focus is posted as Focus');
+$focusPage = (new \ReflectionClass(\MyPHP\Plugins\Chromium\LocalPage::class))->newInstanceWithoutConstructor();
+$focused = 0; $focusPage->onFocus = function () use (&$focused): void { $focused++; };
+(new \ReflectionMethod($focusPage, 'dispatch'))->invoke($focusPage, new \MyPHP\Plugins\Chromium\PageEvent(\MyPHP\Plugins\Chromium\PageEventKind::Focus, 0, 0, '', ''));
+same(1, $focused, 'CEF: a Focus event reaches the page\'s focus handler');
+check(in_array('focus', \MyPHP\Page::EVENTS, true) && str_contains((string) file_get_contents(__DIR__ . '/../src/Page.php'), "\$w->onFocus = fn() => \$this->emit('focus');"), "Page: Chromium's Focus is the page's 'focus' event");
 same([['another request is waiting, or the page\'s events overflowed'], ['the origin is not the main page\'s', 'a kind the host does not pass on'], ['reason 0']],
     [\MyPHP\Plugins\Chromium\LocalPage::permissionRefusals(2), \MyPHP\Plugins\Chromium\LocalPage::permissionRefusals(8 | 16), \MyPHP\Plugins\Chromium\LocalPage::permissionRefusals(0)],
     'CEF: the log names each reason');

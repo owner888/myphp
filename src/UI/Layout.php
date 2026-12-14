@@ -334,7 +334,7 @@ final class Layout
                     if ($k->shrink == 0) { $kw = max($kw, $b); }
                 }
                 $main += $kw; if ($k->mh > $cross) $cross = $k->mh;
-                $least += $k->minMw;
+                $least += $k->shrink == 0 ? max($k->minMw, $kw) : $k->minMw; // one that cannot shrink takes no less than its size here too, or what wraps it (a background, a padding) would squeeze it (CSS flexbox §9.9.1)
             } else {
                 $main += $k->basis ?? $k->mh; if ($k->mw > $cross) $cross = $k->mw;
                 $least = max($least, $k->minMw);
@@ -366,7 +366,7 @@ final class Layout
             if ($n->dir === Node::COLUMN ? $n->scrollX : $n->scrollY) { $cross = $padCross; }
         }
         if ($n->dir === Node::ROW) { $n->mw = $main; $n->mh = $cross; } else { $n->mw = $cross; $n->mh = $main; }
-        if ($n->fw > 0) { $n->mw = $n->fw; $n->minMw = min($n->minMw, $n->fw); } // a container given a size (Node::size) takes it over its content's
+        if ($n->fw > 0) { $n->mw = $n->fw; $n->minMw = $n->shrink == 0 ? $n->fw : min($n->minMw, $n->fw); } // a container given a size (Node::size) takes it over its content's; one that cannot shrink, as SwiftUI's frame(width:), keeps it as its least too
         if ($n->fh > 0) { $n->mh = $n->fh; }
         if ($n->scrollX || $n->wraps) { $n->minMw = $n->padW; } // what scrolls or wraps across has no least width
         $n->natW = $n->mw; $n->natH = $n->mh;

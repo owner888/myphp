@@ -13,7 +13,7 @@ use WeakReference;
 /** @internal Restricted preview adapter; never injects the PHP bridge. */
 final class LocalPage implements Platform\Page
 {
-    public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null, $onAddress = null, $onNewTab = null, $onFavicon = null, $onStatusMessage = null;
+    public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null, $onAddress = null, $onNewTab = null, $onFavicon = null, $onStatusMessage = null, $onFocus = null;
     public ?Closure $onOpen = null, $onClosedByPage = null, $onPanel = null, $onContextMenu = null, $onPermission = null, $onFiles = null;
     public ?Closure $onDownload = null, $onDownloadDone = null, $onDownloadProgress = null, $onScheme = null, $onSchemeDownload = null, $onAuth = null, $onCertificate = null;
     private bool $closed = false;
@@ -52,6 +52,7 @@ final class LocalPage implements Platform\Page
                 break;
             case PageEventKind::Title: ($this->onTitle)?->__invoke($e->text); break;
             case PageEventKind::StatusMessage: ($this->onStatusMessage)?->__invoke($e->text); break;
+            case PageEventKind::Focus: ($this->onFocus)?->__invoke(); break;
             case PageEventKind::Finish: ($this->onFinish)?->__invoke(); break;
             case PageEventKind::Fail: ($this->onFail)?->__invoke($e->url, $e->code, $e->text); break;
             case PageEventKind::Closed: ($this->onClosedByPage)?->__invoke(); break;

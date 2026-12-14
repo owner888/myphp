@@ -47,6 +47,7 @@ final class NavigationSplitView extends View
         $asList = $this->asList($sidebarContent); // a list keeps its own selection, if it has one: a list of a search finding nothing has none
         if (!$asList) { $selection = &$this->sidebar->selection(); }
         $chosen = $asList ? '' : (string)($selection ?? ''); // the sidebar's items are keyed by their tags as strings
+        $chosenBefore = $chosen; // what the sidebar's items choose changes it; a view of the sidebar choosing in its own action changes the selection itself
         $touch = $c->runtime?->touch ?? false;
         if (!$touch) { $c->runtime?->askWindow('splitChrome', true); }
         [$safeTop, $safeRight, $safeBottom, $safeLeft] = $c->safeArea;
@@ -147,7 +148,10 @@ final class NavigationSplitView extends View
             if ($quiet) { $side->ignoreInput(); }
             if ($unread) { $side->accessHidden = true; }
           $c->end();
-          if (!$asList && $chosen !== (string)($selection ?? '')) { $selection = self::tagOf($sidebarContent, $chosen) ?? $chosen; $this->sidebar->commitBinding(); } // chosen in the sidebar, the tag itself (an int id stays an int, as SwiftUI's Hashable): before the detail, whose actions may choose too
+          // Chosen by the sidebar's items, the tag itself (an int id stays an int, as SwiftUI's Hashable): before the detail, whose
+          // actions may choose too. Only when they chose: a view of the sidebar (a row of the app's, its onTapGesture) choosing in
+          // its action, while the sidebar was built, keeps its choice, which the items show from the next frame.
+          if (!$asList && $chosen !== $chosenBefore && $chosen !== (string)($selection ?? '')) { $selection = self::tagOf($sidebarContent, $chosen) ?? $chosen; $this->sidebar->commitBinding(); }
           if ($w > 0 && !$customBackground) { $c->attach(new Node(Node::BOX, 0, 0, 0, 1, 0, 0, null, $t->dark ? 0x000000 : $t->border)); }
           $detail = $c->open(new Node(Node::CONTAINER, Node::COLUMN, 0, 0, 0, 0, 1))->minWidth(0)->minHeight(0)->alignSelf(Node::STRETCH);
             $views = is_array($this->detail) ? $this->detail : [$this->detail];
@@ -329,7 +333,7 @@ final class NavigationSplitView extends View
                 if ($rowEnv->color !== null) { $text->textColor($rowEnv->color->rgb($rowEnv), $rowEnv->color->alpha); }
                 foreach ($v->mods as [$kind, $args]) {
                     if ($kind === 'frame' && $args[1] !== null) { $row->size(0, $args[1]); }
-                    elseif ($kind === 'radius') { $row->radius($args[0]); }
+                    elseif ($kind === 'radius') { $row->radius($args[0])->clip(); }
                     elseif ($kind === 'opacity') { $text->opacity($args[0]); $iconNode?->opacity($args[0]); }
                     elseif ($kind === 'padding') {
                         [$edges, $l] = $args;

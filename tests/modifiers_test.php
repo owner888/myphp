@@ -181,3 +181,34 @@ $clipCase = function (bool $unclipped): array {
 same([false, true], [$u0, $u1], 'scrollClipDisabled sets scrollUnclipped on the scroll container');
 check($clipY0 > 0 && !$tap0, 'clipped by default: quad clip is constrained to ScrollView and top half ignores clicks');
 same([0.0, true], [$clipY1, $tap1], 'scrollClipDisabled(): quad clip stays at window root (0) and top half above ScrollView takes clicks');
+
+// A symbol takes the foreground's opacity, not its color alone, as SwiftUI's: foregroundStyle(\Color::primary->opacity(0.68)) dims it,
+// in a plain button's label too (a browser's toolbar icons and close buttons showed at full white).
+$dimmed = new Headless(fn() => VStack()(
+    Image(systemName: 'xmark')->foregroundStyle(\Color::primary->opacity(0.68)),
+    Button(action: fn() => null, label: Image(systemName: 'arrow.left')->foregroundStyle(\Color::primary->opacity(0.25)))->buttonStyle(\ButtonStyle::plain),
+    Image(systemName: 'link'),
+), 300, 200);
+$dimmed->frame(2);
+$symbolAlphas = [];
+$collect = function (\MyPHP\UI\Node $n) use (&$collect, &$symbolAlphas): void {
+    if ($n->kind === \MyPHP\UI\Node::IMAGE && $n->image !== null) { $symbolAlphas[] = round($n->alpha, 2); }
+    foreach ($n->kids as $k) { $collect($k); }
+};
+$collect($dimmed->root);
+same([0.68, 0.25, 1.0], $symbolAlphas, 'a symbol takes the opacity of its foregroundStyle, in a plain button too; none, it is opaque');
+unset($dimmed, $collect);
+
+// cornerRadius cuts what the view holds to its corners, as SwiftUI's (it rounded only its own background, a child's square
+// corner showing past it); clipped() cuts to its rectangle.
+$cut = new Headless(fn(Context $c) => Content::render(fn() => VStack(spacing: 0)(
+    VStack(spacing: 0)(Text('a'))->background(\Color::gray)->cornerRadius(6)->id('rounded'),
+    VStack(spacing: 0)(Text('b'))->clipped()->id('clipped'),
+    VStack(spacing: 0)(Text('c'))->background(\Color::gray)->id('plain'),
+), $c), 200, 200);
+$cut->frame(2);
+$cutNodes = [];
+$cutWalk = function (\MyPHP\UI\Node $n) use (&$cutWalk, &$cutNodes): void { if ($n->kind === \MyPHP\UI\Node::CONTAINER && count($n->kids) === 1 && $n->kids[0]->kind === \MyPHP\UI\Node::TEXT) { $cutNodes[$n->kids[0]->text] = $n; } foreach ($n->kids as $k) { $cutWalk($k); } };
+$cutWalk($cut->root);
+same([[6.0, true], [0.0, true], [0.0, false]], array_map(fn(string $t) => [$cutNodes[$t]->radius, $cutNodes[$t]->clip !== 0], ['a', 'b', 'c']), 'cornerRadius rounds and clips what it holds; clipped() clips to the rectangle; neither, nothing is cut');
+unset($cut, $cutNodes, $cutWalk);

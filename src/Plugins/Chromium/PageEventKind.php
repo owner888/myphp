@@ -27,4 +27,5 @@ enum PageEventKind: int
     case FileSelectionCanceled = 19;
     case StatusMessage = 20;
     case PermissionRefused = 21;
+    case Focus = 22;
 }

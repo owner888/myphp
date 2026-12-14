@@ -47,7 +47,7 @@ return fn() => ZStack(alignment: Alignment::bottom)(
                 HStack(spacing: 6)(Each($this->basket)(fn(string $w) => $chip($w)->onTapGesture(fn() => withAnimation(Animation::snappy(), fn() => $this->move($w, false))))),
             )
                 ->padding(10)->frame(width: 240, alignment: Alignment::leading)
-                ->background($this->targeted ? Color::accentColor->opacity(0.15) : Color::gray->opacity(0.12))->cornerRadius(8)
+                ->background(RoundedRectangle(cornerRadius: 8)->fill($this->targeted ? Color::accentColor->opacity(0.15) : Color::gray->opacity(0.12))) // a rounded fill behind, not a clip: a word flying in stays seen on its way
                 ->overlay(RoundedRectangle(cornerRadius: 8)->stroke($this->targeted ? Color::accentColor : Color::clear, lineWidth: 2))
                 ->dropDestination(for: 'string', action: fn(string $w) => withAnimation(Animation::snappy(), fn() => $this->move($w, true)), isTargeted: fn(bool $over) => $this->targeted = $over),
         ),

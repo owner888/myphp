@@ -290,6 +290,22 @@ check($h->byText('Showing travel') !== null, 'and the detail follows');
 same([0.0, 0.0, 800.0, 500.0], $h->rect($h->root->kids[0]), 'the split view takes the window');
 $h->clickText('Folders'); $h->frame(3);
 check($h->byText('Work') === null, 'a section folds on a click on its title');
+// A row of the app's in the sidebar, untagged, that chooses in its own action (onTapGesture), keeps its choice: the sidebar
+// writes back only what its items choose, not the choice it started the frame with.
+$own = new class { public ?string $page = ''; };
+$h = new Headless(fn(Context $c) => Content::render(fn() => NavigationSplitView(
+    sidebar: ListView(selection: $own->page)(
+        Label('Inbox', systemImage: 'tray')->tag('inbox'),
+        HStack()(Text('Pair'))->onTapGesture(function () use ($own): void { $own->page = 'pair'; }),
+    ),
+    detail: Text("Showing {$own->page}"),
+), $c), 800, 500);
+$h->frame(2);
+$h->clickText('Pair'); $h->frame(2);
+same('pair', $own->page, 'a sidebar row choosing in its own action keeps its choice');
+check($h->byText('Showing pair') !== null, 'and the detail follows it');
+$h->clickText('Inbox'); $h->frame(2);
+same('inbox', $own->page, 'a click on a tagged item still writes its tag');
 
 // A field of lines (axis: vertical) and a TextEditor keep their caret and what is typed from frame to frame: their state
 // is keyed by the text area they build, not a one-line field's id, which the runtime let go every frame.
@@ -1726,3 +1742,13 @@ $h->press($gx, $gy); $h->frame(2);
 check(end($bs->pressed) === true, 'pressed while the button is down');
 $h->input->push(['up', $gx, $gy, 0, 1, 0]); $h->frame(2);
 same([1, false], [$bs->taps, end($bs->pressed)], 'released over it: clicked, no longer pressed');
+
+// A button of a fixed size keeps it in a crowded row when a modifier wraps it (a background, a corner, a padding), as SwiftUI's
+// frame(width:): the wrapper took the button's least as its glyph's and squeezed it against the row's edge.
+$rigid = new Headless(fn(Context $c) => Content::render(fn() => HStack(spacing: 0)(
+    Text(verbatim: str_repeat('A long title ', 8))->lineLimit(1)->frame(maxWidth: INF),
+    Button(action: fn() => null, label: Image(systemName: 'xmark')->frame(width: 20, height: 20))->buttonStyle(ButtonStyle::plain)->background(\Color::clear)->cornerRadius(6)->padding(Edge::trailing, 8),
+)->frame(width: 240, height: 36), $c), 240, 100);
+$rigid->frame(2);
+$rigidRow = $rigid->root->kids[0]; while (count($rigidRow->kids) === 1) { $rigidRow = $rigidRow->kids[0]; }
+same([28.0, 20.0], [round($rigidRow->kids[1]->w, 2), round($rigidRow->kids[1]->kids[0]->w, 2)], 'a fixed-size button wrapped in a background keeps its 20pt and its padding in a crowded row');

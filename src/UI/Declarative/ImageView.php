@@ -54,6 +54,7 @@ final class ImageView extends View
             $img = Image::symbol($this->systemName, $size, $env->color?->rgb($env) ?? $env->theme->text, \MyPHP\UI\Font::symbolWeight($weight), $scale);
             $n = $c->attach(new Node(Node::IMAGE, 0, 0, 0, $explicit === null ? $size : $img->w / $scale, $explicit === null ? $size : $img->h / $scale));
             $n->image = $img;
+            $n->alpha *= $env->color?->alpha ?? 1.0; // the foreground's opacity too, not its color alone: foregroundStyle(Color::primary->opacity(0.7)), as SwiftUI's symbols
             return $n;
         }
         if ($this->image instanceof SVG && !$this->resizable) { // an icon, as a symbol: the font's size, the foreground color
@@ -62,6 +63,7 @@ final class ImageView extends View
             $color = $env->color?->rgb($env) ?? $env->theme->text;
             $n = $c->attach(new Node(Node::BOX, 0, 0, 0, $h * $svg->w / $svg->h, $h));
             $n->svg = $svg;
+            $n->alpha *= $env->color?->alpha ?? 1.0; // and its opacity, as a symbol's
             $n->draw(static function (Painter $p, array $r, Node $n) use ($svg, $color): void {
                 $rgb = $n->ts?->color ?? $color;
                 Painter::paintIcon($p->displayList(), $p->textPainter(), $svg, $r[0], $r[1], $r[2], $r[3], $n->gray ? Theme::luminance($rgb) : $rgb, $n->alpha, $n->rotation);

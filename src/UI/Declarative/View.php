@@ -1107,7 +1107,7 @@ abstract class View
                     $n->hitTestable = true;
                     break;
                 case 'ignoresSafeArea': $n->ignoresSafeArea = self::safeAreaReach($n, $a[0], $a[1]); break;
-                case 'radius': $n->radius($a[0]); break;
+                case 'radius': $n->radius($a[0])->clip(); break; // rounds and cuts what it holds to its corners, as SwiftUI's cornerRadius (clipped(): to its rectangle)
                 case 'clip': $a[0]->clip($n); break;
                 case 'border': if ($a[0]->alpha > 0) { $n->border($a[1], $a[0]->rgb($env), $a[0]->alpha); } break; // a clear one draws nothing
                 case 'shadow': $n->shadow($a[2], $a[3], $a[1] * 2, 0, $a[0]?->rgb($env) ?? 0x000000, $a[0]?->alpha ?? 0.2); break;

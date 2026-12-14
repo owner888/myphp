@@ -48,7 +48,7 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus };
 // Why a permission prompt was answered here, the app not asked (PermissionRefused's code).
 enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16 };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
@@ -1198,6 +1198,17 @@ cef_dialog_handler_t* dialogHandler(cef_client_t* client) {
     };
     return handler;
 }
+// The browser got the focus: a click in the page, the keyboard moved into it, or the app's own focus(). Page's 'focus' event,
+// as Electron's webContents 'focus'.
+cef_focus_handler_t* focusHandler(cef_client_t* client) {
+    auto* handler = Ref<cef_focus_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
+    handler->on_got_focus = [](cef_focus_handler_t* self, cef_browser_t* source) {
+        auto& page = Ref<cef_focus_handler_t>::fromApi(self)->page;
+        if (!page->closing) page->post({Focus, 0, 0, {}, {}});
+        release(source);
+    };
+    return handler;
+}
 cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
     auto* handler = Ref<cef_life_span_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
     handler->on_before_popup = [](cef_life_span_handler_t* self, cef_browser_t* source, cef_frame_t* frame, int,
@@ -1637,6 +1648,7 @@ uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const ch
     client->get_context_menu_handler = contextMenuHandler;
     client->get_download_handler = downloadHandler;
     client->get_life_span_handler = lifeHandler;
+    client->get_focus_handler = focusHandler;
     client->get_request_handler = requestHandler;
     client->get_permission_handler = permissionHandler;
     client->get_dialog_handler = dialogHandler;
