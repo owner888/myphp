@@ -85,8 +85,9 @@ same(['id' => $id, 'applied' => [], 'rejected' => [], 'restart' => [$path, "$dir
     'named declarations in views and non-view source edits require restart');
 unlink($view);
 $id = '0000000000000004';
-same(['id' => $id, 'applied' => [], 'rejected' => [$path], 'restart' => []], $desktop($id, '*'),
-    'manually reloading a deleted view acknowledges rejection without a PHP file warning');
+// Target this view only; a wildcard legitimately reloads views held by other tests in the same process.
+same(['id' => $id, 'applied' => [], 'rejected' => [$path], 'restart' => []], $desktop($id, $path),
+    'reloading the requested deleted view acknowledges rejection without a PHP file warning');
 $h->frame();
 check($h->byText('confirmed 1') !== null, 'rejected and restart-only edits leave the previous view in memory');
 unlink($trigger . '.result');

@@ -21,7 +21,7 @@
         "StrokeStyle": "MyPHP\\UI\\Declarative\\StrokeStyle"
     },
     "source_sha256": {
-        "src/App.php": "97245448103053e0aae798a82c7ae106ebf9e87f294f0fed2834e2bf904549ca",
+        "src/App.php": "4dc3d668e36b4b48c5bd10897c8d62a15b71c909a93a32a613cd9f596367e8bc",
         "src/Dialog.php": "1d4dae3499cfb9578b5a2bc7dad6a18f4de1296f083203bee5743f900f960924",
         "src/FileFilter.php": "74b0a92854c1dc53c19d677aff8302f643e019cb6e38456747a49b4c8def4f2e",
         "src/OpenDialogOptions.php": "969eb3d665e1c4c13456de2b14a99f0859d4ae3b8ce8744dd8afa20cc61388dd",
