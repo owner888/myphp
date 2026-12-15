@@ -907,6 +907,11 @@ abstract class View
         if ($c->runtime?->touch ?? false) { $row->padding(8, 16, 10, 16); } // a phone's: 16 in from the sides, as UISearchBar's
           $field = $c->searchField($kept->state, 0)->label(Localized::string($f[1], $env))->grow(1);
           $field->text = Localized::string($f[1], $env); // the prompt shows in it, as SwiftUI's
+          if ($env->inSidebar) { // a sidebar's, as System Settings': a capsule of a faint fill, no border
+              $field->radius($field->fh / 2)->borderWidth(0);
+              $field->color = null;
+              $field->background($env->theme->dark ? 0xffffff : 0x000000, $env->theme->dark ? 0.1 : 0.05);
+          }
         $c->end();
         $f[0] = $kept->app = $kept->state->text;
         if (isset($f[3]) && $f[3] !== []) { // the scopes: a Picker's segments across under the field, as UISearchBar's scope bar

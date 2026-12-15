@@ -1799,3 +1799,26 @@ $chromeAt = strpos($chrome, 'public function enableSplitChrome');
 $chromeBody = $chromeAt === false ? '' : substr($chrome, $chromeAt, 2000);
 check(str_contains($chromeBody, "\$frame = ObjC::msg('r:', \$this->ns, 'frame');\n            \$this->setFullSizeContentView(true);") && str_contains($chromeBody, "ObjC::msg('v:rb', \$this->ns, 'setFrame:display:', \$frame, false);"), 'the split chrome puts the window back at the frame it had');
 unset($chrome, $chromeAt, $chromeBody);
+// A sidebar of rows of any views with a search field (System Settings'): its rows the source list's on a Mac, rounded and
+// inset, the choice filled, no separators; its search field a capsule; Back and Forward placed .navigation before the
+// title, in one capsule of a ControlGroup.
+$ss = new class { public string $tab = 'general', $query = ''; public int $back = 0; };
+$ssUI = new Headless(fn() => NavigationSplitView(
+    ListView([['id' => 'general', 'name' => 'General'], ['id' => 'privacy', 'name' => 'Privacy']], id: 'id', selection: $ss->tab)(fn(array $r) => HStack(spacing: 8)(
+        Image(systemName: 'gearshape')->frame(width: 20, height: 20), Text(verbatim: $r['name']),
+    ))->searchable(text: $ss->query),
+    Text('Page')->navigationTitle('General')->toolbar(ToolbarItem('navigation', fn() => ControlGroup()(
+        Button('Back', action: fn() => $ss->back++, systemImage: 'chevron.backward'),
+        Button('Forward', action: fn() => null, systemImage: 'chevron.forward'),
+    ))),
+), 780, 500);
+$ssUI->frame(3);
+$ssAll = []; $todo = [$ssUI->root];
+while ($todo !== []) { $nd = array_pop($todo); $ssAll[] = $nd; foreach ($nd->kids as $k) { $todo[] = $k; } }
+$ssChosen = array_values(array_filter($ssAll, fn($nd) => $nd->selected));
+$ssField = array_values(array_filter($ssAll, fn($nd) => $nd->search));
+same([1, true, true], [count($ssChosen), ($ssChosen[0]->radius ?? 0) >= 8, ($ssUI->rect($ssChosen[0])[0] ?? 0) >= 10], 'a sidebar of any rows: the chosen one rounded and inset from the column, as the source list\'s');
+check($ssField !== [] && $ssField[0]->radius === $ssField[0]->fh / 2, 'a sidebar\'s search field is a capsule');
+$ssBack = $ssUI->byLabel('Back');
+check($ssBack !== null && $ssUI->rect($ssBack)[0] < 400 && array_any($ssAll, fn($nd) => $nd->radius === 16.0 && $nd->dir === Node::ROW && count($nd->kids) === 3), 'Back and Forward at the toolbar\'s start, in one capsule with a hairline between');
+unset($ss, $ssUI, $ssAll, $todo, $ssChosen, $ssField, $ssBack);

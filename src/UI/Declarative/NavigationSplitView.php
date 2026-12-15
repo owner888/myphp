@@ -103,8 +103,12 @@ final class NavigationSplitView extends View
                   }
               }
               if ($asList) { // a list of the app's data, or one with modifiers (searchable, contextMenu): the ListView itself in the sidebar, as SwiftUI's
-                  $c->open(new Node(Node::CONTAINER, Node::COLUMN, 0, 0, 0, 0, 1))->alignSelf(Node::STRETCH)->minHeight(0)->padding(0, 0, $safeBottom, $safeLeft);
-                    $list = $this->sidebar->render($c, $env->along(Node::COLUMN)->with(['toolbarTaken' => $sidebarToolbar !== null]));
+                  // On a Mac its rows are the source list's (SwiftUI's sidebar list style): rounded, inset from the column's
+                  // edges, no separators, the choice filled with the accent; a phone's are cells.
+                  $pad = $touch ? 0.0 : $t->space(2.5);
+                  $c->open(new Node(Node::CONTAINER, Node::COLUMN, 0, $touch ? 0 : $t->space(2.5), 0, 0, 1))->alignSelf(Node::STRETCH)->minHeight(0)->padding(0, $pad, $safeBottom + $pad, $safeLeft + $pad);
+                    $list = $this->sidebar->render($c, $env->along(Node::COLUMN)->with(['toolbarTaken' => $sidebarToolbar !== null]
+                        + ($touch ? [] : ['inSidebar' => true, 'listStyle' => \ListStyle::plain])));
                   $c->end();
                   if ($list !== null) { $list->color = null; }
               } else {
@@ -157,7 +161,13 @@ final class NavigationSplitView extends View
             $views = is_array($this->detail) ? $this->detail : [$this->detail];
             $title = count($views) === 1 && $views[0] instanceof View ? ($views[0]->sets['title'] ?? null) : null;
             $toolbar = count($views) === 1 && $views[0] instanceof View ? ($views[0]->sets['toolbar'] ?? null) : null; // the detail's toolbar, at the end of the window's toolbar, as SwiftUI's on a Mac / iPad
-            $items = $toolbar === null ? null : function () use ($c, $env, $toolbar): void { View::renderAll($c, $env->along(Node::ROW)->with(['buttonStyle' => \ButtonStyle::borderless, 'labelStyle' => Label::inToolbar($env)]), $toolbar); };
+            // Items placed at the start (ToolbarItem('navigation'), 'leading') go before the title, as SwiftUI's .navigation
+            // on a Mac: System Settings' Back and Forward; the others at the end.
+            $leading = $toolbar === null ? [] : array_values(array_filter($toolbar, static fn($i) => $i instanceof Group && $i->isLeading()));
+            $trailing = $toolbar === null ? [] : array_values(array_filter($toolbar, static fn($i) => !($i instanceof Group && $i->isLeading())));
+            $render = static fn(array $list): \Closure => static function () use ($c, $env, $list): void { View::renderAll($c, $env->along(Node::ROW)->with(['buttonStyle' => \ButtonStyle::borderless, 'labelStyle' => Label::inToolbar($env)]), $list); };
+            $items = $trailing === [] ? null : $render($trailing);
+            $leadItems = $leading === [] ? null : $render($leading);
             // A background of the detail reaches under the title bar too, as SwiftUI's backgrounds go into the safe area.
             $bg = null;
             if (count($views) === 1 && $views[0] instanceof View) { foreach ($views[0]->mods as [$name, $m]) { if ($name === 'background') { $bg = $m[0]; } } }
@@ -179,11 +189,13 @@ final class NavigationSplitView extends View
                 $trailPad = ($inset ? $bar['right'] : $safeRight) + 20;
                 $hdrRow = $c->open(new Node(Node::CONTAINER, Node::ROW))->size(0, $topOffset + $barH)->fillWidth()->shrink(0)->alignItems(Node::CENTER)->padding($topOffset, $trailPad, 0, $leadPad);
                 if ($inset) { $hdrRow->dragWindow(); }
+                  if ($leadItems !== null) { $c->toolbar($leadItems, padding: 0)->shrink(0)->margin(0, 12, 0, 0); }
                   if ($title !== null) { ($title instanceof Text ? $title : new Text($title))->font($touch ? \Font::headline : \Font::title3)->bold()->lineLimit(1)->render($c, $env->along(Node::ROW)); }
                   if ($items !== null) { $c->toolbar($items)->grow(1)->minWidth(0)->justify(Node::END); }
                 $c->end();
-            } elseif (!$hideDetailBar && ($title !== null || $items !== null)) { // a title bar of the system's: the detail's title and toolbar a row under it
+            } elseif (!$hideDetailBar && ($title !== null || $items !== null || $leadItems !== null)) { // a title bar of the system's: the detail's title and toolbar a row under it
                 $c->open(new Node(Node::CONTAINER, Node::ROW))->size(0, 44)->fillWidth()->shrink(0)->alignItems(Node::CENTER)->padding(0, 20, 0, 20);
+                  if ($leadItems !== null) { $c->toolbar($leadItems, padding: 0)->shrink(0)->margin(0, 12, 0, 0); }
                   if ($title !== null) { ($title instanceof Text ? $title : new Text($title))->font(\Font::title3)->bold()->lineLimit(1)->render($c, $env->along(Node::ROW)); }
                   if ($items !== null) { $c->toolbar($items)->grow(1)->minWidth(0)->justify(Node::END); }
                 $c->end();

@@ -16,7 +16,7 @@ final class Group extends View
 
     public function isLeading(): bool
     {
-        return in_array($this->placement, ['leading', 'topBarLeading', 'navigationBarLeading', 'cancellationAction'], true);
+        return in_array($this->placement, ['leading', 'topBarLeading', 'navigationBarLeading', 'cancellationAction', 'navigation'], true);
     }
 
     public function __invoke(View|Closure|array|null ...$content): static

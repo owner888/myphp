@@ -60,6 +60,10 @@ $view = fn() => NavigationSplitView(
 );
 ```
 
+On the Mac such a list is drawn as the source list is, as SwiftUI's sidebar list style: its rows
+rounded and inset from the column's edges, no separators, the one chosen filled with the accent, and
+its search field a capsule (System Settings').
+
 With nothing found, a list of its own says so, the same `searchable` on
 it, so the field stays as the rows go. `examples/notes` is a whole app of
 this shape. `->bottomAccessory(fn() => UpdateCapsule(version: $app->updateVersion, onAction: …))`

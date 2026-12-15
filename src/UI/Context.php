@@ -2464,6 +2464,12 @@ final class Context
      * item choose among its items; it is one stop of Tab, and changed()
      * reports a new choice.
      */
+    /** Whether what is built now is inside a toolbar, whose controls take its look (a ControlGroup's capsule). @internal */
+    public function inToolbar(): bool
+    {
+        return array_any($this->stack, static fn(Node $n): bool => $n->role === Role::TOOLBAR);
+    }
+
     public function sidebar(string &$selected, Closure $fn, float $width = 200): Node
     {
         $t = $this->theme;

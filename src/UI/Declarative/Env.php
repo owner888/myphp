@@ -50,6 +50,8 @@ final class Env
     public ?NavigationStack $stack = null;
     /** Whether a bar above takes the toolbar of the view built (a NavigationSplitView's detail): no bar of its own. @internal */
     public bool $toolbarTaken = false;
+    /** In a Mac's NavigationSplitView sidebar drawn as its ListView: rows as the source list's, its search field a capsule, as SwiftUI's sidebar list style. @internal */
+    public bool $inSidebar = false;
     public string|Text|null $title = null;
     public ?\TitleDisplayMode $titleMode = null;
     /** What the page's scroll is painted in, which the stack and tabs around it take behind their bars (iOS's bars, clear over the page). */
