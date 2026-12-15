@@ -162,7 +162,7 @@ The web page a window shows: what it loads, the scripts it runs, its developer t
 - `public function stopFindInPage(): void;` — Removes highlights and cancels a pending find result.
 - `public function themeColor(): ?array;`
 - `public function toggleDevTools(): void;`
-- `public function togglePictureInPicture(): void;`
+- `public function togglePictureInPicture(?bool $on = null, bool $automatic = false): void;`
 - `public function topColor(): ?int;`
 - `public function url(): string;` — The URL of the page shown, '' before any; about:blank for HTML loaded without a base URL.
 - `public function userAgent(): string;`

@@ -103,15 +103,44 @@ final class Page
     /** What the bridge recorded of the page's latest contextmenu event, while 'contextMenu' listeners listen: the target, at x, y CSS pixels of the viewport */
     private ?array $contextTarget = null;
     /**
-     * The script that moves the page's video into picture in picture, or the
-     * one out back: the video
-     * playing, else the largest that loaded, of the page's document, run as
-     * a user's gesture, which requestPictureInPicture() needs.
+     * The script that moves the video a person is watching into picture in picture, or the one there back, run as a user's
+     * gesture, which requestPictureInPicture() needs: the video picked as Nook picks it (SidebarPiPController.pickerScript),
+     * the one in picture in picture, else playing, audible, largest, an open shadow root's too. $on null toggles; $automatic
+     * leaves a video that is not playing, is muted, loops or stands upright (a feed's short) where it is. A refusal rejects
+     * the promise, which the platform reports.
      */
-    private const TOGGLE_PIP = '(() => { if (document.pictureInPictureElement) { document.exitPictureInPicture().catch(() => {}); return; }'
-        . ' let video, most = -1; for (const v of document.querySelectorAll("video")) { if (v.disablePictureInPicture || v.readyState === 0) continue;'
-        . ' const r = v.getBoundingClientRect(), score = (v.paused ? 0 : 1e9) + r.width * r.height; if (score > most) { video = v; most = score; } }'
-        . ' if (video) video.requestPictureInPicture().catch(() => {}); })()';
+    private static function pipScript(?bool $on, bool $automatic): string
+    {
+        $mode = $on === null ? '-1' : ($on ? '1' : '0');
+        $auto = $automatic ? 'true' : 'false';
+        return <<<JS
+        (async () => {
+          const playing = v => !v.paused && !v.ended && v.readyState >= 2;
+          const refuses = v => !playing(v) || v.muted || v.volume === 0 || v.loop || v.videoHeight > v.videoWidth;
+          const area = v => { const r = v.getBoundingClientRect(); return r.width * r.height; };
+          const found = [...document.querySelectorAll('video')];
+          if (!found.some(playing)) {
+            const roots = [document];
+            while (roots.length) {
+              for (const el of roots.pop().querySelectorAll('*')) {
+                if (!el.shadowRoot) continue;
+                roots.push(el.shadowRoot);
+                found.push(...el.shadowRoot.querySelectorAll('video'));
+              }
+            }
+          }
+          const current = document.pictureInPictureElement;
+          const score = v => (v === current ? 8 : 0) + (playing(v) ? 4 : 0) + (!v.muted && v.volume > 0 ? 2 : 0);
+          const v = found.filter(v => area(v) > 1 || v === current).sort((a, b) => score(b) - score(a) || area(b) - area(a))[0] || null;
+          const on = $mode < 0 ? !current : $mode === 1;
+          if (!on) { if (current) await document.exitPictureInPicture(); return !!current; }
+          if (!v || v.disablePictureInPicture || !document.pictureInPictureEnabled) return false;
+          if ($auto && refuses(v)) return false;
+          if (v !== current) await v.requestPictureInPicture();
+          return true;
+        })()
+        JS;
+    }
     /** The largest message an untrusted page may post: what the bridge posts in pages that call no PHP method is much smaller. */
     private const MAX_UNTRUSTED_MESSAGE = 4 << 10;
     private string $preload;
@@ -910,12 +939,22 @@ final class Page
      * Mac with a Touch Bar); elsewhere the page's script moves the video
      * playing, else the largest, of its document. Nothing in a page without
      * PageOptions::$pictureInPicture, where WebKit refuses it.
+     *
+     * $on true or false puts it there or takes it back, null toggles. $automatic is the app's own request, not the user's
+     * (Nook's on a tab switched away from): a video not playing, muted, looping or upright (a feed's short) stays. Chromium
+     * (CEF, WebView2) runs the page's script with a user's gesture, which knows the video's state.
      */
-    public function togglePictureInPicture(): void
+    public function togglePictureInPicture(?bool $on = null, bool $automatic = false): void
     {
-        if ($this->pip && !$this->destroyed) {
-            $this->web->togglePictureInPicture(self::TOGGLE_PIP);
+        if (!$this->pip || $this->destroyed) { return; }
+        // Chromium's (CEF's, WebView2's) runs the script, which knows the video's state; WebKit's picks its video itself.
+        if ($this->web instanceof Plugins\Chromium\LocalPage || $this->web instanceof Platform\Windows\WebView) {
+            $this->web->togglePictureInPicture(self::pipScript($on, $automatic));
+            return;
         }
+        if ($automatic) { throw new Platform\Unsupported('Automatic picture in picture needs Chromium: WebKit picks its video itself'); }
+        if ($on !== null && $on === $this->isPictureInPictureActive()) { return; }
+        $this->web->togglePictureInPicture(self::pipScript(null, false));
     }
 
     /** Whether a video of the page is in picture in picture, whoever put it there: togglePictureInPicture, the video's controls or the page's script. */

@@ -339,10 +339,12 @@ final class I18n
         return (string)Locale::getDisplayName($t, $t);
     }
 
-    /** The locales ICU has formatting data of, as BCP 47 tags, sorted: "af", "ar", "ar-AE"... @return list<string> */
+    /** The locales ICU has formatting data of, as BCP 47 tags, sorted: "af", "ar", "ar-AE"... Where PHP has no ICU (the app a Mac
+     * builds), the locales of CLDR, whose names, numbers and dates MyPHP carries in their place. @return list<string> */
     public static function formatLocales(): array
     {
-        $out = array_values(array_filter(array_map(fn(string $l) => str_replace('_', '-', $l), \ResourceBundle::getLocales('') ?: []), fn(string $l) => $l !== 'root' && self::normalize($l) !== ''));
+        $icu = extension_loaded('intl') ? array_map(fn(string $l) => str_replace('_', '-', $l), \ResourceBundle::getLocales('') ?: []) : array_keys(CldrNames::AUTONYMS);
+        $out = array_values(array_filter($icu, fn(string $l) => $l !== 'root' && self::normalize($l) !== ''));
         sort($out, SORT_STRING);
         return $out;
     }

@@ -161,6 +161,8 @@ final class PageHandle
     public function navigationHistory(): string { return (string)$this->ffi->myphp_cef_navigation_history($this->activeId()); }
     public function setZapMode(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_set_zap_mode($this->activeId(), $enabled ? 1 : 0); }
     public function mediaControl(int $action): bool { return (bool)$this->ffi->myphp_cef_media_control($this->activeId(), $action); }
+    /** Runs Page's picture in picture script with a user's gesture, which requestPictureInPicture needs. */
+    public function pictureInPicture(string $script): bool { return (bool)$this->ffi->myphp_cef_picture_in_picture($this->activeId(), $script); }
     public function close(): void { $this->ffi->myphp_cef_close($this->activeId()); }
     public function closed(): bool { return (bool)$this->ffi->myphp_cef_closed($this->activeId()); }
 

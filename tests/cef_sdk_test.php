@@ -75,7 +75,7 @@ check(str_contains($host, 'method("Storage.clearDataForOrigin")') && str_contain
 preg_match_all('/topColorCall\\((?:page|held), "([A-Za-z.]+)"/', $host, $topMethods);
 $topMethods = array_values(array_unique($topMethods[1])); sort($topMethods);
 same(['Page.screencastFrameAck', 'Page.startScreencast', 'Page.stopScreencast'], $topMethods, 'CEF: the top color by three fixed DevTools methods, from the screencast');
-check(str_contains($host, 'utf8(method) == "Page.screencastFrame"') && str_contains($host, 'dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC)') && !str_contains($host, 'Page.captureScreenshot') && !str_contains($host, 'Runtime.evaluate'), 'CEF: frames acknowledged a second on, no screenshot that flashes the page, no script run in it');
+check(str_contains($host, 'utf8(method) == "Page.screencastFrame"') && str_contains($host, 'dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC)') && !str_contains($host, 'Page.captureScreenshot') && substr_count($host, 'Runtime.evaluate') === 1 && str_contains($host, 'awaitKey("awaitPromise"), method("Runtime.evaluate");'), 'CEF: frames acknowledged a second on, no screenshot that flashes the page, no script run in it (the one script is picture in picture\'s)');
 check(str_contains($host, '            startTopColor(page);') && str_contains($host, 'page->topRequests = false;'), 'CEF: a load starts the screencast again; a closing page stops reading');
 check(str_contains((string)file_get_contents(__DIR__ . '/../src/Plugins/Chromium/Runtime.php'), 'int myphp_cef_top_color_requests(uint64_t, int);') && str_contains($host, 'int myphp_cef_top_color_requests(uint64_t id, int enabled) {'), 'CEF: top color requests exported and declared alike');
 check(in_array('topColorChanged', \MyPHP\Page::EVENTS, true) && \MyPHP\Plugins\Chromium\PageEventKind::TopColor->value === 24, 'CEF: topColorChanged is a page event, TopColor the 24th');
@@ -188,6 +188,15 @@ check(str_contains($host, 'if (fullscreen) enterPageFullscreen(page); else leave
     && str_contains($host, "if (width <= 0 || height <= 0 || cw <= 0 || ch <= 0) exitPageFullscreen(page);")
     && str_contains($host, 'addObserverForName:NSWindowWillExitFullScreenNotification')
     && substr_count($host, 'leavePageFullscreen(page);') >= 3, 'CEF: a page in fullscreen covers the full-screen window and goes back when it leaves');
+// Picture in picture: the video picked as Nook picks it, asked for through DevTools with the user gesture it needs; an
+// automatic request leaves a feed's video alone; a refusal is logged.
+$pageSource = (string)file_get_contents(__DIR__ . '/../src/Page.php');
+check(str_contains($runtimeSource, 'int myphp_cef_picture_in_picture(uint64_t, const char*);') && str_contains($host, 'int myphp_cef_picture_in_picture(uint64_t id, const char* script) {')
+    && str_contains($host, '!params->set_bool(params, &gestureKey.value, 1)') && str_contains($pageSource, 'if ($auto && refuses(v)) return false;')
+    && str_contains($pageSource, 'const refuses = v => !playing(v) || v.muted || v.volume === 0 || v.loop || v.videoHeight > v.videoWidth;')
+    && str_contains($host, 'NSLog(@"MyPHP CEF: picture in picture refused: %s"'), 'CEF: picture in picture of the video a person is watching, with a user gesture');
+check(str_contains($host, 'client->get_keyboard_handler = keyboardHandler;')
+    && str_contains($host, 'page->fullscreen && event->type == KEYEVENT_RAWKEYDOWN && event->windows_key_code == 0x1B && !event->modifiers'), 'CEF: Esc takes a page out of fullscreen');
 // No HTTPS-Upgrades and no HTTPS-First Mode: an http address loads over http. HTTPS-First's warning is Chrome's window's
 // dialog, which a CEF page lacks (the page was left on ERR_BLOCKED_BY_CLIENT); an upgrade's fallback crashed CEF's network thread.
 check(str_contains($host, 'const std::string off = "HttpsUpgrades,HttpsFirstBalancedMode,HttpsFirstModeV2ForEngagedSites,HttpsFirstModeV2ForTypicallySecureUsers";')

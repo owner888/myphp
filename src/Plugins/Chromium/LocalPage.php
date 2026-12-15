@@ -415,7 +415,10 @@ final class LocalPage implements Platform\Page
     public function mediaControl(int $action): bool { return !$this->closed && $this->page->mediaControl($action); }
     public function printToPDF($window, float $width, float $height, bool $landscape, array $margins, bool $background, Closure $done): void { $this->unsupported('PDF'); }
     public function allowsPictureInPicture(): ?bool { return false; }
-    public function togglePictureInPicture(string $script): void { $this->unsupported('picture in picture'); }
+    public function togglePictureInPicture(string $script): void
+    {
+        if (!$this->closed && !$this->page->pictureInPicture($script)) { throw new \RuntimeException('Chromium did not take the picture in picture request'); }
+    }
     public function pictureInPictureActive(): bool { return false; }
     public function leavingPage(bool $pip): void { if ($pip) { $this->unsupported('picture in picture'); } }
     public function evaluate(string $js, $completion = null): void { $this->unsupported('PHP JavaScript evaluation'); }

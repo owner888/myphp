@@ -111,6 +111,7 @@ struct PageState {
     int lastFindIdentifier = -1, findFloor = -1;
     cef_registration_t* devToolsObserver = nullptr; // for the fixed DevTools methods below only
     int siteDataMessage = 0;
+    int pipMessage = 0; // picture in picture's script awaited, its failure logged
     // The color along the page's top edge as drawn (Page::topColor), as Arc's split panes take it: the top row of the page's
     // frames as Chromium's screencast sends them, scaled down, the color most of it has. A frame is acknowledged a second on,
     // so that at most one a second comes, and only as the page draws; a capture of a part of the page would change its
@@ -1378,6 +1379,18 @@ cef_dialog_handler_t* dialogHandler(cef_client_t* client) {
     };
     return handler;
 }
+// Esc takes a page out of fullscreen, as in Chrome and Arc; a windowed CEF page has no Chrome window to catch it for it.
+cef_keyboard_handler_t* keyboardHandler(cef_client_t* client) {
+    auto* handler = Ref<cef_keyboard_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
+    handler->on_pre_key_event = [](cef_keyboard_handler_t* self, cef_browser_t* source, const cef_key_event_t* event, cef_event_handle_t, int*) -> int {
+        auto& page = Ref<cef_keyboard_handler_t>::fromApi(self)->page;
+        const bool escape = page->fullscreen && event->type == KEYEVENT_RAWKEYDOWN && event->windows_key_code == 0x1B && !event->modifiers;
+        if (escape) exitPageFullscreen(page);
+        release(source);
+        return escape ? 1 : 0;
+    };
+    return handler;
+}
 // The browser got the focus: a click in the page, the keyboard moved into it, or the app's own focus(). Page's 'focus' event,
 // as Electron's webContents 'focus'.
 cef_focus_handler_t* focusHandler(cef_client_t* client) {
@@ -1464,6 +1477,10 @@ bool attachDevTools(const std::shared_ptr<PageState>& page, cef_browser_host_t* 
         if (state->siteDataRequest && state->siteDataMessage == message) {
             state->post({SiteDataCleared, success ? 1 : 0, 0, {}, {}, state->siteDataRequest});
             state->siteDataRequest = 0;
+        } else if (state->pipMessage && state->pipMessage == message) {
+            state->pipMessage = 0;
+            std::string answer(result ? static_cast<const char*>(result) : "", result ? std::min<size_t>(size, 600) : 0);
+            if (!success || answer.find("\"exceptionDetails\"") != std::string::npos) NSLog(@"MyPHP CEF: picture in picture refused: %s", answer.c_str());
         } else if (state->topMessage && state->topMessage == message) {
             state->topMessage = 0;
             if (!success) topColorFailed(state, "Page.startScreencast: " + std::string(result ? static_cast<const char*>(result) : "", result ? size : 0));
@@ -1981,6 +1998,7 @@ uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const ch
     client->get_download_handler = downloadHandler;
     client->get_life_span_handler = lifeHandler;
     client->get_focus_handler = focusHandler;
+    client->get_keyboard_handler = keyboardHandler;
     client->get_request_handler = requestHandler;
     client->get_permission_handler = permissionHandler;
     client->get_dialog_handler = dialogHandler;
@@ -2672,6 +2690,23 @@ int myphp_cef_media_control(uint64_t id, int action) {
     frame->execute_java_script(frame, &code.value, &origin.value, 0);
     release(frame);
     return 1;
+}
+// Picture in picture (Page::togglePictureInPicture): Page's script, run through DevTools with a user gesture, which
+// requestPictureInPicture needs and a script of the app's would not have; its promise awaited, a refusal logged.
+int myphp_cef_picture_in_picture(uint64_t id, const char* script) {
+    auto page = findPage(id);
+    if (!page || !page->browser || page->closing || page->closed || !script) return 0;
+    NativeCall call;
+    auto* host = page->browser->get_host(page->browser);
+    if (!host) return 0;
+    if (!attachDevTools(page, host)) { release(host); return 0; }
+    auto* params = cef_dictionary_value_create();
+    String expressionKey("expression"), expression(script), gestureKey("userGesture"), awaitKey("awaitPromise"), method("Runtime.evaluate");
+    if (!params || !params->set_string(params, &expressionKey.value, &expression.value) || !params->set_bool(params, &gestureKey.value, 1)
+        || !params->set_bool(params, &awaitKey.value, 1)) { release(params); release(host); return 0; }
+    page->pipMessage = host->execute_dev_tools_method(host, 0, &method.value, params); // transfers params
+    release(host);
+    return page->pipMessage != 0;
 }
 int myphp_cef_is_quit_key_held(void) {
     // kVK_ANSI_Q = 12; check physical Q key + Command modifier without needing Accessibility permission.
