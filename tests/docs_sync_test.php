@@ -14,7 +14,7 @@ namespace MyPHP\Tests;
 $root = dirname(__DIR__);
 $docsDir = "$root/docs";
 // The repository's own engineering records, not guides for people who use MyPHP (AGENTS.md Rule 17).
-$internal = ['architecture.md', 'development-log.md', 'browser-roadmap.md', 'manual-checks.md'];
+$internal = ['architecture.md', 'development-log.md', 'browser-roadmap.md', 'manual-checks.md', 'cef-codecs-build.md'];
 
 // 1. Check that no public user-facing doc regresses to "Install PHP 8.3" or "PHP ≥ 8.3"
 $readme = (string)file_get_contents("$root/README.md");
