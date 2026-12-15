@@ -145,8 +145,9 @@ final class Runtime
         if ($result === 2) { throw new AlreadyRunning('Chromium forwarded the launch to the existing browser session'); }
         if ($result !== 1) { throw new RuntimeException('Chromium initialization failed (CEF result ' . $ffi->myphp_cef_init_exit_code() . ')'); }
         $runtime = self::$active = new self($ffi, $remote, $profile);
-        // A page's context menu says the app's language, and the language it changes to.
-        $runtime->sayMenu();
+        // A page's context menu says the app's language, and the language it changes to. Before the app is ready the language
+        // is not known yet (Locales::start reads the saved one and the user's), so the menu is told once it is.
+        if (App::isReady()) { $runtime->sayMenu(); } else { App::onReady(static function (): void { self::$active?->sayMenu(); }); }
         App::onLocaleChanged(static function (): void { self::$active?->sayMenu(); });
         return $runtime;
     }

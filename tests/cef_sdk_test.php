@@ -205,6 +205,9 @@ same([25, 25, 25, [], 34], [$wordCount, $enumCount, count($menuKeys), $untransla
 check(str_contains($host, 'case SaveImage: if (params->get_media_type(params) == CM_MEDIATYPE_IMAGE) save(') && str_contains($host, 'case SaveMedia: if (media(params)) save(')
     && str_contains($host, 'if (saves) menuItem(model, SaveImage, LSaveImage);') && str_contains($host, 'int myphp_cef_set_menu_labels(const char* labels) {'),
     'CEF: Save Image, Video and Audio As… download as Save Link As… does');
+// The menu's words are told once the app is ready: before, the language is not known yet and the menu said English.
+check(str_contains($runtimeSource, 'if (App::isReady()) { $runtime->sayMenu(); } else { App::onReady(static function (): void { self::$active?->sayMenu(); }); }'),
+    'CEF: the context menu says the language the app shows once it is ready');
 check(\MyPHP\Plugins\Chromium\PageEventKind::Gone->value === 25 && str_contains($host, 'handler->on_render_process_terminated')
     && str_contains($host, "cancelPermission(page); cancelFileSelection(page);\n        page->post({Gone, code, 0, {}, terminationReason(status)});"), 'CEF: a page\'s process ending is posted as Gone');
 preg_match('/std::string terminationReason\(cef_termination_status_t status\) \{(.*?)\n\}/s', $host, $reasons);
