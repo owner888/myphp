@@ -110,7 +110,9 @@ final class Locales
     public static function start(): void
     {
         if (!self::$chosen) { self::$loaded = false; }
-        self::update(false);
+        // What was said before (a menu bar set before App::run, a menu built as the app starts) was said in the language worked
+        // out then, without the saved one and the user's: its listeners hear the one the app shows now, when it differs.
+        self::update(true);
     }
 
     /** The user's languages or formats may have changed (NSCurrentLocaleDidChangeNotification). */

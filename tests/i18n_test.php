@@ -148,3 +148,11 @@ same(2, count(array_filter($n['t']->kids, fn($k) => $k->focusable)), 'two segmen
 same(['2026年10月', '周一', '周日'], [$n['c']->kids[0]->kids[1]->kids[0]->text, $n['c']->kids[1]->kids[0]->kids[0]->text, $n['c']->kids[1]->kids[6]->kids[0]->text], 'the calendar\'s title and weekdays, Monday first');
 same('搜索', (function () { $n = null; $h = new Headless(function (Context $c) use (&$n) { $n = $c->searchField(new \MyPHP\UI\TextState); }, 300, 100); $h->frame(); return $n->text; })(), 'a search field\'s placeholder');
 App::setLocale(''); App::setLanguages(); same('en', App::locale(), 'back to English');
+// A language asked for before the app runs is English, the saved one and the user's not read yet; when the app starts with
+// another, what was said in English hears of it (a menu bar set before App::run builds itself again).
+App::setLanguages('en', 'zh-Hans'); same('en', App::locale(), 'before the app runs: its own language');
+$heard = []; $off = App::onLocaleChanged(function (string $l) use (&$heard) { $heard[] = $l; });
+(new \ReflectionProperty(\MyPHP\Locales::class, 'chosen'))->setValue(null, false);
+putenv('MYPHP_LOCALE=zh-Hans'); \MyPHP\Locales::start(); putenv('MYPHP_LOCALE');
+same(['zh-Hans', ['zh-Hans']], [App::locale(), $heard], 'the language the app starts in is told to those who asked before');
+$off(); (new \ReflectionProperty(\MyPHP\Locales::class, 'chosen'))->setValue(null, false); \MyPHP\Locales::start(); App::setLanguages(); same('en', App::locale(), 'and back to English');
