@@ -96,7 +96,57 @@ final class ListView extends View
 
     protected function build(Context $c, Env $env): ?Node
     {
+        if ($this->items === null && $this->selects && $env->inSidebar) { return $this->sidebarRows($c, $env); }
         return $this->items !== null ? $this->dataRows($c, $env) : self::grouped($c, $env, $this->content);
+    }
+
+    /**
+     * A Mac sidebar's List(selection:) of tagged rows of any views in Sections, as SwiftUI's (System Settings'): the
+     * rows the source list's, a Section set apart by space, or by its header in small muted letters, which is not
+     * chosen; the row chosen is its tag.
+     */
+    private function sidebarRows(Context $c, Env $env): Node
+    {
+        $rows = []; // [true, the row] or [false, a section's header, '' for a space]
+        $loose = [];
+        $sections = [];
+        foreach (self::flat($this->content) as $v) {
+            if ($v instanceof Section) {
+                if ($loose !== []) { $sections[] = ['', $loose]; $loose = []; }
+                $sections[] = [$v->header, self::flat($v->content())];
+            } else { $loose[] = $v; }
+        }
+        if ($loose !== []) { $sections[] = ['', $loose]; }
+        foreach ($sections as $k => [$header, $views]) {
+            if ($views === []) { continue; }
+            if ($rows !== [] || $header !== '') { $rows[] = [false, $header]; }
+            foreach ($views as $v) {
+                if (!$v->hasTag) { throw new \LogicException('a sidebar row takes a tag(), what it chooses: HStack(…)->tag(\'general\')'); }
+                $rows[] = [true, $v];
+            }
+        }
+        $rt = $c->runtime;
+        $state = $rt === null ? new ListState() : $rt->local($c->upcomingId(), static fn() => new ListState(), ListState::class);
+        $count = count($rows);
+        $idOf = static fn(int $i): mixed => $rows[$i][0] ? $rows[$i][1]->tagValue : "\0section$i";
+        $state->header = static fn(int $i): bool => !$rows[$i][0]; // a section's space or header is not chosen
+        self::bind($state, $count, $idOf, $this->selection);
+        $rowEnv = $env->along(Node::COLUMN)->with(['inList' => true]);
+        $n = $c->list($state, $count, function (int $i) use ($c, $env, $rowEnv, $rows): void {
+            [$isRow, $v] = $rows[$i];
+            if ($isRow) { self::row($c, $rowEnv, $v); return; }
+            if ($v === '') { $c->box(0, 13, 0)->color = null; return; } // the space between groups, System Settings' (91 points from row to row where its rows are 64 apart, at 2x)
+            $h = $c->open(new Node(Node::CONTAINER, Node::ROW))->alignSelf(Node::STRETCH)->padding(10, 10, 4, 10);
+              (new Text($v))->font(\Font::system(11, \Weight::semibold))->foregroundStyle(\Color::secondary)->render($c, $env->along(Node::ROW));
+            $c->end();
+            $h->color = null;
+        });
+        self::chose($state, $idOf, $this->selection, null);
+        $this->commitBinding();
+        View::scrollTraits($c, $env, $n);
+        $n->alignSelf(Node::STRETCH);
+        $n->grow = max($n->grow, 1);
+        return $n;
     }
 
     /** The rows of $items, those in view built. */
@@ -222,7 +272,7 @@ final class ListView extends View
     {
         if ($v instanceof NavigationLink || $v instanceof Section || $v instanceof LabeledContent) { // cells of their own
             $n = $v->render($c, $env);
-        } elseif ($v instanceof Button && $v->label === null) {
+        } elseif ($v instanceof Button && $v->label === null && ($c->runtime?->touch ?? false)) { // a phone's: a cell in the tint, as UIKit's; a Mac's Form has a push button in the row (below), as System Settings'
             $n = $c->cell(Localized::string($v->title, $env));
             // A title-only Button is rendered as a cell here, bypassing View::render().
             // Respect both its own disabled modifier and the inherited environment.

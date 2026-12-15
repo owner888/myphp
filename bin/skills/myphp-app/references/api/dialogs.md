@@ -43,7 +43,9 @@ DisclosureGroup, as SwiftUI's: $title, and its content shown while expanded: $is
 - `public static function save(SaveDialogOptions $o = new SaveDialogOptions()): string;`
 
 ## `MyPHP\OpenDialogOptions` (`src/OpenDialogOptions.php:6`)
-- `public function __construct( public ?Window $parent = null, public string $title = '', public string $defaultPath = '', public string $buttonLabel = '', public string $message = '', public array $filters = [], public bool $directory = false, public bool $multiple = false, public bool $showHiddenFiles = false, public bool $createDirectories = true, );`
+- `public function __construct( public ?Window $parent = null, public string $title = '', public string $defaultPath = '', public string $buttonLabel = '', public string $message = '', public array $filters = [], public bool $directory = false, public bool $multiple = false, public bool $showHiddenFiles = false, public bool $createDirectories = true,   public ?bool $files = null, public ?bool $directories = null, );`
+- `public function choosesDirectories(): bool;` — Whether directories can be chosen: $directories, else $directory.
+- `public function choosesFiles(): bool;` — Whether files can be chosen: $files, else not when $directory.
 
 ## `MyPHP\SaveDialogOptions` (`src/SaveDialogOptions.php:6`)
 - `public function __construct( public ?Window $parent = null, public string $title = '', public string $defaultPath = '', public string $buttonLabel = '', public string $message = '', public string $nameFieldLabel = '', public array $filters = [], public bool $showHiddenFiles = false, public bool $createDirectories = true, );`

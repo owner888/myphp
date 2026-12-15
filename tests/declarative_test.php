@@ -1133,6 +1133,19 @@ $h2->rightClick($mx, $my); $h2->frame(3);
 $lr = $h2->rt->touchMenu['rect']; $grownR = min(1.02, (393 - 16) / $lr[2]);
 $menuRight = null; $walk = function (Node $n) use (&$walk, &$menuRight, $h2) { if ($n->role === \MyPHP\UI\Role::MENU) { $r = $h2->rect($n); $menuRight = $r[0] + $r[2]; } foreach ($n->kids as $k) { $walk($k); } }; $walk($h2->frame());
 same(round($lr[0] + $lr[2] / 2 + $lr[2] * $grownR / 2, 3), round($menuRight, 3), 'a node on the right: the menu lined up with its right edge');
+// disabled() in a context menu greys the item out and its action does not run, as SwiftUI's: a Button's, a Menu's whole submenu.
+$greyRan = 0;
+$h3 = new Headless(fn(Context $c) => Content::render(fn() => Text('Item')->padding(12)->contextMenu(
+    Button('Mute', action: function () use (&$greyRan) { $greyRan++; })->disabled(),
+    Button('Copy', action: function () use (&$greyRan) { $greyRan += 10; }),
+    Menu('More')(Button('Inside', action: fn() => null))->disabled(),
+), $c), 300, 200);
+$h3->frame(2);
+[$mx, $my] = $h3->middle($h3->byText('Item'));
+$h3->rightClick($mx, $my); $h3->frame(2);
+$items = $h3->menu['items'] ?? [];
+same([['Mute', true], ['Copy', false], ['More', true]], array_map(fn(\MyPHP\MenuItem $it) => [$it->label, $it->disabled], $items), 'disabled() greys out a context menu\'s Button and Menu');
+check(!$h3->chooseMenuItem('Mute') && $greyRan === 0, 'a disabled item is not chosen, its action not run');
 
 // The finger that opened it held on: slid onto an item it presses it, lifted there chooses it, as UIKit's; lifted where it opened, nothing.
 $h->rightClick($x, $y); $h->rt->touchMenuFinger = [$x, $y, false]; $h->frame(2);
@@ -1819,6 +1832,40 @@ $ssChosen = array_values(array_filter($ssAll, fn($nd) => $nd->selected));
 $ssField = array_values(array_filter($ssAll, fn($nd) => $nd->search));
 same([1, true, true], [count($ssChosen), ($ssChosen[0]->radius ?? 0) >= 8, ($ssUI->rect($ssChosen[0])[0] ?? 0) >= 10], 'a sidebar of any rows: the chosen one rounded and inset from the column, as the source list\'s');
 check($ssField !== [] && $ssField[0]->radius === $ssField[0]->fh / 2, 'a sidebar\'s search field is a capsule');
+same([$ssUI->rect($ssChosen[0])[0], $ssUI->rect($ssChosen[0])[2]], [$ssUI->rect($ssField[0])[0], $ssUI->rect($ssField[0])[2]], 'and as wide as its rows, as System Settings\'');
 $ssBack = $ssUI->byLabel('Back');
 check($ssBack !== null && $ssUI->rect($ssBack)[0] < 400 && array_any($ssAll, fn($nd) => $nd->radius === 16.0 && $nd->dir === Node::ROW && count($nd->kids) === 3), 'Back and Forward at the toolbar\'s start, in one capsule with a hairline between');
 unset($ss, $ssUI, $ssAll, $todo, $ssChosen, $ssField, $ssBack);
+// A Button in a Mac's Form is a push button in its row, as System Settings' (Check for Updates…), not a phone's cell in the tint.
+$fb = new class { public int $runs = 0; };
+$fbUI = new Headless(fn() => Form()(Section()(Button('Check for Updates…', action: fn() => $fb->runs++))), 500, 200);
+$fbUI->frame(3);
+$fbText = $fbUI->byText('Check for Updates…');
+check($fbText !== null && $fbText->fg !== $fbUI->root->theme?->accent && $fbText->fg !== \MyPHP\UI\Theme::light()->accent, 'a Form\'s Button on a Mac is a push button, its title not in the tint');
+$fbUI->clickText('Check for Updates…'); $fbUI->frame(2);
+same(1, $fb->runs, 'and a click runs its action');
+unset($fb, $fbUI, $fbText);
+// Its groups: Sections of tagged rows of any views, a space between them outside the rows, the space never chosen.
+$sg = new class { public string $tab = 'a'; };
+$sgUI = new Headless(fn() => NavigationSplitView(
+    ListView(selection: $sg->tab)(
+        Section()(HStack()(Text(verbatim: 'Alpha'))->tag('a'), HStack()(Text(verbatim: 'Beta'))->tag('b')),
+        Section()(HStack()(Text(verbatim: 'Gamma'))->tag('c')),
+    ),
+    Text('Page'),
+), 780, 500);
+$sgUI->frame(3);
+$sgUI->clickText('Gamma'); $sgUI->frame(2);
+[$ra, $rb, $rc] = [$sgUI->rect($sgUI->byText('Alpha')), $sgUI->rect($sgUI->byText('Beta')), $sgUI->rect($sgUI->byText('Gamma'))];
+same(['c', true], [$sg->tab, abs(($rc[1] - $rb[1]) - ($rb[1] - $ra[1]) - 13) < 0.5], 'a sidebar\'s Sections of any rows: a click chooses by tag, 13 points between groups outside the rows, as System Settings\'');
+$sgUI->down(); $sgUI->frame(2); $sgUI->up(); $sgUI->up(); $sgUI->frame(2);
+same('a', $sg->tab, 'the keys pass over the space between groups');
+unset($sg, $sgUI, $ra, $rb, $rc);
+// An open panel's choice: files, else directories with $directory; both, a folder or a .zip (an unpacked extension), on macOS.
+same([true, false, false, true, true, true], [(new \MyPHP\OpenDialogOptions())->choosesFiles(), (new \MyPHP\OpenDialogOptions())->choosesDirectories(),
+    (new \MyPHP\OpenDialogOptions(directory: true))->choosesFiles(), (new \MyPHP\OpenDialogOptions(directory: true))->choosesDirectories(),
+    (new \MyPHP\OpenDialogOptions(files: true, directories: true))->choosesFiles(), (new \MyPHP\OpenDialogOptions(files: true, directories: true))->choosesDirectories()],
+    'OpenDialogOptions: files, directories with directory:, both with files: and directories:');
+$odRefused = false; try { new \MyPHP\OpenDialogOptions(files: false); } catch (\InvalidArgumentException) { $odRefused = true; }
+check($odRefused, 'OpenDialogOptions: choosing neither is refused');
+unset($odRefused);

@@ -17,5 +17,17 @@ final class OpenDialogOptions
         public bool $multiple = false,
         public bool $showHiddenFiles = false,
         public bool $createDirectories = true,
-    ) {}
+        // What can be chosen, as NSOpenPanel's canChooseFiles and canChooseDirectories; null follows $directory. Both true
+        // (a folder or a .zip) is macOS's alone.
+        public ?bool $files = null,
+        public ?bool $directories = null,
+    ) {
+        if (!$this->choosesFiles() && !$this->choosesDirectories()) { throw new \InvalidArgumentException('OpenDialogOptions: files and directories cannot both be false'); }
+    }
+
+    /** Whether files can be chosen: $files, else not when $directory. */
+    public function choosesFiles(): bool { return $this->files ?? !$this->directory; }
+
+    /** Whether directories can be chosen: $directories, else $directory. */
+    public function choosesDirectories(): bool { return $this->directories ?? $this->directory; }
 }

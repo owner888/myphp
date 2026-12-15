@@ -905,6 +905,7 @@ abstract class View
         if ($f[0] !== $kept->app) { $kept->state->text = $f[0]; $kept->state->setCursor(strlen($f[0])); } // set by the app
         $row = $c->open(new Node(Node::CONTAINER, Node::ROW, 8, 0))->alignSelf(Node::STRETCH);
         if ($c->runtime?->touch ?? false) { $row->padding(8, 16, 10, 16); } // a phone's: 16 in from the sides, as UISearchBar's
+        elseif ($env->inSidebar) { $row->padding(0); } // a sidebar's as wide as its rows, as System Settings'
           $field = $c->searchField($kept->state, 0)->label(Localized::string($f[1], $env))->grow(1);
           $field->text = Localized::string($f[1], $env); // the prompt shows in it, as SwiftUI's
           if ($env->inSidebar) { // a sidebar's, as System Settings': a capsule of a faint fill, no border

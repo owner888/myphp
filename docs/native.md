@@ -42,7 +42,8 @@ if ($res->button === 1) { /* Delete */ }
 Dialog::error('Import failed', $e->getMessage());
 ```
 
-`OpenDialogOptions` also pick directories (`directory`), show hidden files
+`OpenDialogOptions` also pick directories (`directory`), or on macOS a file or a
+directory in one panel (`files: true, directories: true`), show hidden files
 and, on macOS, a message and a New Folder button. In message dialogs Enter
 activates `defaultButton` and Escape `cancelButton` (by default the first
 button labeled Cancel or No); on macOS Cmd+. cancels too.

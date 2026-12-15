@@ -29,8 +29,8 @@ final class Dialogs implements Platform\Dialogs
     public function open(OpenDialogOptions $o): array
     {
         $panel = ObjC::msg('p:', ObjC::cls('NSOpenPanel'), 'openPanel');
-        ObjC::msg('v:b', $panel, 'setCanChooseFiles:', !$o->directory);
-        ObjC::msg('v:b', $panel, 'setCanChooseDirectories:', $o->directory);
+        ObjC::msg('v:b', $panel, 'setCanChooseFiles:', $o->choosesFiles());
+        ObjC::msg('v:b', $panel, 'setCanChooseDirectories:', $o->choosesDirectories());
         ObjC::msg('v:b', $panel, 'setAllowsMultipleSelection:', $o->multiple);
         ObjC::msg('v:b', $panel, 'setShowsHiddenFiles:', $o->showHiddenFiles);
         ObjC::msg('v:b', $panel, 'setCanCreateDirectories:', $o->createDirectories);

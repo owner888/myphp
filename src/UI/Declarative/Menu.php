@@ -57,14 +57,16 @@ final class Menu extends View
     {
         $before = null; // what came before: a Section's end and what follows it are apart by a line, as SwiftUI's
         foreach (ListView::flat($content) as $v) {
+            // disabled(), its own or the menu's, greys the item out, as SwiftUI's in a menu: MenuItem::chosen() runs no action of it.
+            $off = $env->disabled || (($v instanceof View) && ($v->sets['disabled'] ?? false));
             if ($before !== null && ($v instanceof Section || $before instanceof Section) && !($v instanceof Divider) && !($before instanceof Divider)) { $m->separator(); }
             $before = $v;
             match (true) {
-                $v instanceof Button => $m->item(Localized::string($v->title, $env))->destructive($v->role === \ButtonRole::destructive)->systemImage($v->systemImage)->chosen() && $v->run(),
-                $v instanceof Toggle => $m->item(Localized::string($v->title, $env))->checked($v->isOn())->chosen() && $v->flip(),
+                $v instanceof Button => $m->item(Localized::string($v->title, $env))->disabled($off)->destructive($v->role === \ButtonRole::destructive)->systemImage($v->systemImage)->chosen() && $v->run(),
+                $v instanceof Toggle => $m->item(Localized::string($v->title, $env))->disabled($off)->checked($v->isOn())->chosen() && $v->flip(),
                 $v instanceof Picker => $v->menuItems($m, $env), // its choices inline, the one chosen checked
                 $v instanceof Divider => $m->separator(),
-                $v instanceof Menu => $m->submenu(Localized::string($v->title, $env), fn(UIMenu $sub) => self::items($sub, $v->content, $env)),
+                $v instanceof Menu => $m->submenu(Localized::string($v->title, $env), fn(UIMenu $sub) => self::items($sub, $v->content, $env))->disabled($off),
                 $v instanceof Section => self::section($m, $v, $env),
                 default => throw new \LogicException('a menu holds Buttons, Toggles, Pickers, Dividers, Sections and Menus, not ' . get_debug_type($v)),
             };

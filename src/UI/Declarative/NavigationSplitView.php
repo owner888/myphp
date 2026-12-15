@@ -293,7 +293,10 @@ final class NavigationSplitView extends View
         $nonOffsetMods = array_filter($this->sidebar->mods, static fn(array $m): bool => $m[0] !== 'offset' && $m[0] !== 'opacity');
         if ($this->sidebar->items !== null || $nonWheelEvents !== [] || $nonOffsetMods !== []) { $flat = []; return true; }
         $flat = ListView::flat($this->sidebar->content());
-        return array_any($flat, static fn(View $v): bool => !$v instanceof Section && !$v instanceof Divider && !$v instanceof Button && !$v instanceof TextField && !$v instanceof Stack && (!($v instanceof Label || $v instanceof Text) || !$v->hasTag));
+        $any = static fn(View $v): bool => !$v instanceof Section && !$v instanceof Divider && !$v instanceof Button && !$v instanceof TextField && !$v instanceof Stack && (!($v instanceof Label || $v instanceof Text) || !$v->hasTag);
+        // A row of any view a Section holds, tagged (an HStack of an icon and a name, System Settings'), makes it a list too.
+        $inSections = array_merge([], ...array_map(static fn(View $v): array => $v instanceof Section ? ListView::flat($v->content()) : [], $flat));
+        return array_any($flat, $any) || array_any($inSections, static fn(View $v): bool => $v->hasTag && !($v instanceof Label || $v instanceof Text));
     }
 
     /** The tag of the item of $content keyed $key, null for none. @param array<mixed> $content */

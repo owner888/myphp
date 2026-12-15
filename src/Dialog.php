@@ -13,6 +13,12 @@ final class Dialog
     /** @return string[] chosen paths; empty when canceled */
     public static function open(OpenDialogOptions $o = new OpenDialogOptions()): array
     {
+        // Files and directories in one panel: NSOpenPanel's; GTK's, Windows', iOS's and Android's choose one or the other.
+        if ($o->choosesFiles() && $o->choosesDirectories() && PHP_OS_FAMILY !== 'Darwin') {
+            throw new Platform\Unsupported('Choosing files and directories in one dialog needs macOS');
+        }
+        // The other platforms read $directory: what can be chosen, said as it.
+        if ($o->files !== null || $o->directories !== null) { $o->directory = $o->choosesDirectories() && !$o->choosesFiles(); }
         return App::backend()->dialogs()->open($o);
     }
 
