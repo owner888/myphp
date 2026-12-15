@@ -362,6 +362,10 @@ function project(array $args): array
     $m['infoPlist'] ??= [];
     is_array($m['infoPlist']) && ($m['infoPlist'] === [] || !array_is_list($m['infoPlist'])) || $bad('macos.infoPlist is an object of Info.plist keys');
     !array_key_exists('MyPHPChromium', $m['infoPlist']) || $bad('MyPHPChromium is reserved: set the chromium config option');
+    // Chromium reaches for Bluetooth as a site signs in with a passkey on a phone (Google's sign-in does), and macOS ends an
+    // app that does so without saying why: the app says it, in its words, rather than MyPHP putting words in its mouth.
+    !$c['chromium'] || (is_string($m['infoPlist']['NSBluetoothAlwaysUsageDescription'] ?? null) && trim($m['infoPlist']['NSBluetoothAlwaysUsageDescription']) !== '')
+        || $bad('chromium needs macos.infoPlist.NSBluetoothAlwaysUsageDescription: Chromium uses Bluetooth to sign in with a passkey on a phone, and macOS ends an app that does without saying why');
     $m['helperEntitlements'] ??= [];
     is_array($m['helperEntitlements']) || $bad('macos.helperEntitlements is an object');
     foreach ($m['helperEntitlements'] as $name => $ent) {

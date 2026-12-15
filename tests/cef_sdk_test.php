@@ -68,14 +68,14 @@ try { new PageHandle(\FFI::cdef(''), 0); }
 catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'Invalid Chromium page handle'); }
 check($rejected, 'CEF: typed page rejects zero native handle');
 check(!str_contains($smoke, 'FFI::cdef') && str_contains($smoke, 'ChromiumRuntime::start'), 'CEF: smoke uses the reusable PHP runtime rather than its own FFI declarations');
-same([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
+same([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
 check(str_contains($host, 'method("Storage.clearDataForOrigin")') && str_contains($host, 'current != origin') && str_contains($host, 'release(page->devToolsObserver);') && !str_contains($host, 'send_dev_tools_message('), 'CEF: fixed origin cleanup only, with confirmation check and observer teardown');
 // The top color (Arc's split panes): the top row of the screencast's frames, one a second at most, as acknowledging them a second on
 // asks; no capture of a part of the page, which changes its viewport for the time of it and flashes the page.
 preg_match_all('/topColorCall\\((?:page|held), "([A-Za-z.]+)"/', $host, $topMethods);
 $topMethods = array_values(array_unique($topMethods[1])); sort($topMethods);
 same(['Page.screencastFrameAck', 'Page.startScreencast', 'Page.stopScreencast'], $topMethods, 'CEF: the top color by three fixed DevTools methods, from the screencast');
-check(str_contains($host, 'utf8(method) == "Page.screencastFrame"') && str_contains($host, 'dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC)') && !str_contains($host, 'Page.captureScreenshot') && substr_count($host, 'Runtime.evaluate') === 1 && str_contains($host, 'awaitKey("awaitPromise"), method("Runtime.evaluate");'), 'CEF: frames acknowledged a second on, no screenshot that flashes the page, no script run in it (the one script is picture in picture\'s)');
+check(str_contains($host, 'if (name == "Page.screencastFrame") topColorFrame(state, params, size);') && str_contains($host, 'dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC)') && !str_contains($host, 'Page.captureScreenshot') && substr_count($host, 'Runtime.evaluate') === 3 && str_contains($host, 'awaitKey("awaitPromise"), method("Runtime.evaluate");') && str_contains($host, 'devToolsCall(page, "Runtime.evaluate", now)'), 'CEF: frames acknowledged a second on, no screenshot that flashes the page, no script run in it (the scripts are picture in picture\'s and the audible state\'s)');
 check(str_contains($host, '            startTopColor(page);') && str_contains($host, 'page->topRequests = false;'), 'CEF: a load starts the screencast again; a closing page stops reading');
 check(str_contains((string)file_get_contents(__DIR__ . '/../src/Plugins/Chromium/Runtime.php'), 'int myphp_cef_top_color_requests(uint64_t, int);') && str_contains($host, 'int myphp_cef_top_color_requests(uint64_t id, int enabled) {'), 'CEF: top color requests exported and declared alike');
 check(in_array('topColorChanged', \MyPHP\Page::EVENTS, true) && \MyPHP\Plugins\Chromium\PageEventKind::TopColor->value === 24, 'CEF: topColorChanged is a page event, TopColor the 24th');
@@ -151,13 +151,13 @@ check(method_exists(\MyPHP\Page::class, 'setFileSelectionHandler') && method_exi
     && property_exists(\MyPHP\AuthRequest::class, 'origin'), 'CEF: typed auth and explicit file-selection APIs');
 same([0, 1, 2], array_map(fn(\MyPHP\PermissionDecision $decision) => $decision->value, \MyPHP\PermissionDecision::cases()), 'CEF: permission decision ABI distinguishes dismissal');
 // A prompt the host answers itself is told to the app's log with its reasons: the app is not asked, and nothing else said why a page's request failed.
-check(str_contains($host, 'StatusMessage, PermissionRefused, Focus, MouseDown, TopColor, Gone };') && \MyPHP\Plugins\Chromium\PageEventKind::PermissionRefused->value === 21
+check(str_contains($host, 'StatusMessage, PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen };') && \MyPHP\Plugins\Chromium\PageEventKind::PermissionRefused->value === 21
     && str_contains($host, 'page->post({PermissionRefused, why, static_cast<int>(mask), origin});')
     && str_contains($host, 'enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16 };'),
     'CEF: a permission prompt answered without the app posts why, with the kinds asked and the origin');
 // Page's 'focus' (Electron's webContents 'focus'): the host's focus handler posts Focus, the ABI's 22nd event, as the browser gets
 // the focus; LocalPage hands it on, Page emits it.
-check(str_contains($host, 'PermissionRefused, Focus, MouseDown, TopColor, Gone };') && \MyPHP\Plugins\Chromium\PageEventKind::Focus->value === 22
+check(str_contains($host, 'PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen };') && \MyPHP\Plugins\Chromium\PageEventKind::Focus->value === 22
     && str_contains($host, 'client->get_focus_handler = focusHandler;') && str_contains($host, 'handler->on_got_focus') && str_contains($host, 'page->post({Focus,'), 'CEF: the browser getting the focus is posted as Focus');
 $focusPage = (new \ReflectionClass(\MyPHP\Plugins\Chromium\LocalPage::class))->newInstanceWithoutConstructor();
 $focused = 0; $focusPage->onFocus = function () use (&$focused): void { $focused++; };
@@ -198,6 +198,12 @@ check(str_contains($runtimeSource, 'int myphp_cef_picture_in_picture(uint64_t, c
     && str_contains($host, '!params->set_bool(params, &gestureKey.value, 1)') && str_contains($pageSource, 'if ($auto && refuses(v)) return false;')
     && str_contains($pageSource, 'const refuses = v => !playing(v) || v.muted || v.volume === 0 || v.loop || v.videoHeight > v.videoWidth;')
     && str_contains($host, 'NSLog(@"MyPHP CEF: picture in picture refused: %s"'), 'CEF: picture in picture of the video a person is watching, with a user gesture');
+// Whether a page plays sound (Page::isAudible, audibleChanged), as WebKit's _isPlayingAudio: while listened to, the page's
+// script tells through a DevTools binding whether a video or a sound plays audibly; a new document starts silent.
+check(\MyPHP\Plugins\Chromium\PageEventKind::Audible->value === 26 && str_contains($runtimeSource, 'int myphp_cef_audible_requests(uint64_t, int);')
+    && str_contains($host, 'int myphp_cef_audible_requests(uint64_t id, int enabled) {') && str_contains($host, 'devToolsCall(page, "Runtime.addBinding", binding)')
+    && str_contains($host, "!m.paused && !m.ended && !m.muted && m.volume > 0 && m.readyState >= 2") && str_contains($host, 'tellAudible(page, false); // the new document') && str_contains($host, "startAudible(page);\n            runAudibleScript(page);")
+    && str_contains((string)file_get_contents(__DIR__ . '/../src/Page.php'), "\$audibleRequests = \$chromium && \$event === 'audibleChanged';"), 'CEF: a page tells whether it plays sound while audibleChanged is listened to');
 check(str_contains($host, 'client->get_keyboard_handler = keyboardHandler;')
     && str_contains($host, 'page->fullscreen && event->type == KEYEVENT_RAWKEYDOWN && event->windows_key_code == 0x1B && !event->modifiers'), 'CEF: Esc takes a page out of fullscreen');
 // No HTTPS-Upgrades and no HTTPS-First Mode: an http address loads over http. HTTPS-First's warning is Chrome's window's
@@ -304,7 +310,20 @@ check(str_contains($host, 'client->get_context_menu_handler = contextMenuHandler
 check(str_contains($host, 'CM_EDITFLAG_CAN_PASTE') && str_contains($host, 'menuItem(model, CopyLink, LCopyLink);') && str_contains($host, 'menuItem(model, OpenLink, LOpenLink);'), 'CEF: context menu uses native edit flags and explicit link actions');
 check(str_contains($host, 'tabRequests = false') && str_contains($host, 'main && page->tabRequests') && str_contains((string)file_get_contents(dirname(__DIR__) . '/src/Page.php'), 'setTabRequests(false)'), 'CEF: link menu actions exist only with an app tab request listener');
 check(str_contains($host, 'client->get_find_handler = findHandler') && str_contains($host, 'identifier > page->findFloor && finalUpdate') && str_contains($host, 'Ref<cef_find_handler_t>::live'), 'CEF: native find filters final requests and counts handler ownership');
-check(str_contains($host, '!remoteEnabled || !userGesture') && str_contains($host, 'frame->is_main(frame)') && str_contains($host, 'actual Chromium popup creation remains denied'), 'CEF: new tab routing retains native popup denial and user gesture guard');
+check(str_contains($host, '!remoteEnabled || !userGesture') && str_contains($host, 'frame->is_main(frame)') && str_contains($host, 'other Chromium popup creation remains denied'), 'CEF: new tab routing retains native popup denial and user gesture guard');
+// A site's sign-in popup (window.open with its features, CEF_WOD_NEW_POPUP) is made for real, with its opener, only while the
+// app decides (Page::setWindowOpenHandler): its own client and page, outside any window until adopted, told to the opener once
+// Chromium made its browser; a refused popup is logged, and the client reference CEF hands over is dropped either way.
+$pageSrc = (string)file_get_contents(dirname(__DIR__) . '/src/Page.php');
+check(str_contains($host, 'disposition == CEF_WOD_NEW_POPUP && gesture && frame && makePopup(page, utf8(target), features, info, client)')
+    && str_contains($host, '!opener->windowOpenRequests') && str_contains($host, 'release(*client); // the opener\'s') && str_contains($host, '*client = makeClient(popup);')
+    && str_contains($host, 'release(*client); // unchanged') && str_contains($host, 'handler->on_after_created') && str_contains($host, 'Event event{WindowOpen, 0, 0, page->openURL, {}};')
+    && str_contains($host, 'int myphp_cef_adopt(uint64_t id, void* container, void* below)') && str_contains($host, 'MyPHP CEF: popup refused: disposition=%d'),
+    'CEF: a sign-in popup is made with its opener only while the app decides, adopted into its window or closed');
+check(\MyPHP\Plugins\Chromium\PageEventKind::WindowOpen->value === 27 && str_contains($pageSrc, '$this->web->setWindowOpenRequests($fn !== null);')
+    && str_contains($pageSrc, '$w->onWindowOpen = $this->chromiumPopup(...);') && str_contains($pageSrc, 'Plugins\\Chromium\\Preview::adopting($popup')
+    && str_contains($pageSrc, '$this->webView === null || $this->closesWindow'),
+    'CEF: Page hands a Chromium popup to setWindowOpenHandler, its window shows it and closes as it closes itself');
 foreach (['zoomIn', 'zoomOut', 'resetZoom'] as $method) {
     check(method_exists(\MyPHP\Page::class, $method), 'CEF: public Page native zoom command ' . $method);
 }

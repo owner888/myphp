@@ -44,6 +44,7 @@ final class PageHandle
 
     public function focus(): void { $this->ffi->myphp_cef_focus($this->activeId()); }
     public function setTabRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_tab_requests($this->activeId(), $enabled ? 1 : 0); }
+    public function setWindowOpenRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_window_open_requests($this->activeId(), $enabled ? 1 : 0); }
     public function setFileSelectionRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_file_selection_requests($this->activeId(), $enabled ? 1 : 0); }
     public function fileSelectionPending(int $request): bool { return (bool)$this->ffi->myphp_cef_file_selection_pending($this->activeId(), $request); }
     public function decideFileSelection(int $request, #[\SensitiveParameter] array $paths): bool
@@ -74,6 +75,7 @@ final class PageHandle
         return (bool)$this->ffi->myphp_cef_download_url($this->activeId(), $url);
     }
     public function setFaviconRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_favicon_requests($this->activeId(), $enabled ? 1 : 0); }
+    public function setAudibleRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_audible_requests($this->activeId(), $enabled ? 1 : 0); }
     public function setTopColorRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_top_color_requests($this->activeId(), $enabled ? 1 : 0); }
     private function requireHttpURL(string $url): void
     {

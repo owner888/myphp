@@ -13,10 +13,12 @@ use WeakReference;
 /** @internal Restricted preview adapter; never injects the PHP bridge. */
 final class LocalPage implements Platform\Page
 {
-    public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null, $onAddress = null, $onNewTab = null, $onFavicon = null, $onStatusMessage = null, $onFocus = null, $onMouseDown = null, $onTopColor = null;
+    public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null, $onAddress = null, $onNewTab = null, $onFavicon = null, $onStatusMessage = null, $onFocus = null, $onMouseDown = null, $onTopColor = null, $onWindowOpen = null;
     public ?Closure $onOpen = null, $onClosedByPage = null, $onPanel = null, $onContextMenu = null, $onPermission = null, $onFiles = null;
     public ?Closure $onDownload = null, $onDownloadDone = null, $onDownloadProgress = null, $onScheme = null, $onSchemeDownload = null, $onAuth = null, $onCertificate = null;
     private bool $closed = false;
+    /** Whether the page plays sound, as it last told (setAudibleRequests). */
+    private bool $audible = false;
     private int $findRequest = 0;
     private ?Closure $findCompletion = null;
     private ?string $findText = null;
@@ -56,6 +58,7 @@ final class LocalPage implements Platform\Page
             case PageEventKind::MouseDown: ($this->onMouseDown)?->__invoke(); break;
             case PageEventKind::TopColor: ($this->onTopColor)?->__invoke($e->text); break;
             case PageEventKind::Gone: ($this->onGone)?->__invoke($e->text); break;
+            case PageEventKind::Audible: $this->audible = $e->code === 1; ($this->onChange)?->__invoke('_isPlayingAudio'); break; // as WebKit's KVO of it
             case PageEventKind::Finish: ($this->onFinish)?->__invoke(); break;
             case PageEventKind::Fail: ($this->onFail)?->__invoke($e->url, $e->code, $e->text); break;
             case PageEventKind::Closed: ($this->onClosedByPage)?->__invoke(); break;
@@ -121,6 +124,14 @@ final class LocalPage implements Platform\Page
                     $error = match ($status) { DownloadStatus::Completed => $quarantined ? null : 'Download completed but macOS quarantine could not be verified', DownloadStatus::Canceled => 'Download canceled', default => 'Download interrupted (' . $e->flags . ')' };
                     ($this->onDownloadDone)?->__invoke($e->url, $e->text, $error);
                 }
+                break;
+            case PageEventKind::WindowOpen:
+                if ($this->onWindowOpen === null) { // nobody decides: it goes, as a refused popup
+                    $runtime = Runtime::current();
+                    $runtime->closePage($runtime->popup($e->request), static fn() => null);
+                    break;
+                }
+                ($this->onWindowOpen)($e->request, $e->url, (int)$e->received, (int)$e->total);
                 break;
             case PageEventKind::NewTab:
                 // Native popup creation is always canceled. Without an app
@@ -272,6 +283,13 @@ final class LocalPage implements Platform\Page
         if (!$this->closed && !$this->page->setFaviconRequests($enabled)) { throw new RuntimeException('Chromium favicon request policy refused'); }
     }
     /** The color along the page's top edge, told as it changes (onTopColor, #rrggbb), read from the drawn page at most once a second. */
+    /** While audibleChanged has a listener: the page tells whether it plays sound. */
+    public function setAudibleRequests(bool $enabled): void
+    {
+        if (!$this->closed && !$this->page->setAudibleRequests($enabled)) { throw new RuntimeException('Chromium audible requests refused'); }
+        if (!$enabled) { $this->audible = false; }
+    }
+
     public function setTopColorRequests(bool $enabled): void
     {
         if (!$this->closed && !$this->page->setTopColorRequests($enabled)) { throw new RuntimeException('Chromium top color requests refused'); }
@@ -316,6 +334,10 @@ final class LocalPage implements Platform\Page
     }
 
     public function handle(): mixed { return $this->page->nativeClipView(); }
+    public function setWindowOpenRequests(bool $enabled): void
+    {
+        if (!$this->closed && !$this->page->setWindowOpenRequests($enabled)) { throw new RuntimeException('Chromium window open policy refused'); }
+    }
     public function setTabRequests(bool $enabled): void
     {
         if (!$this->closed && !$this->page->setTabRequests($enabled)) { throw new RuntimeException('Chromium tab request policy refused'); }
@@ -359,7 +381,7 @@ final class LocalPage implements Platform\Page
     public function isDevToolsOpened(): bool { return !$this->closed && $this->page->isDevToolsOpened(); }
     public function setUserScripts(array $scripts): void { $this->unsupported('user scripts'); }
     public function setContentRules(array $lists): void { $this->unsupported('content rules'); }
-    public function isAudible(): bool { return false; }
+    public function isAudible(): bool { return !$this->closed && $this->audible; }
     public function setAudioMuted(bool $muted): void { if (!$this->closed) { $this->page->setAudioMuted($muted); } }
     public function isAudioMuted(): bool { return !$this->closed && $this->page->isAudioMuted(); }
     public function captureState(int $kind): int { $this->unsupported('capture state'); }

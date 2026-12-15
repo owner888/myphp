@@ -88,6 +88,8 @@ final class Page
     private ?Closure $permissionHandler = null;
     /** @var ?Closure(WindowOpenRequest): ?WindowOptions */
     private ?Closure $openHandler = null;
+    /** A Chromium popup's page, in the window the opener's handler gave it: closing itself (window.close()) closes the window. */
+    private bool $closesWindow = false;
     /** The document loadHTML() loaded, whose reload loads it again: [html, base URL, committed]. @var ?array{0: string, 1: string, 2: bool} */
     private ?array $html = null;
     /** @var list<string> PageOptions::$trustedOrigins */
@@ -219,18 +221,21 @@ final class Page
         $downloadRequests = $chromium && $event === 'willDownload';
         $faviconRequests = $chromium && $event === 'faviconChanged';
         $topRequests = $chromium && $event === 'topColorChanged';
+        $audibleRequests = $chromium && $event === 'audibleChanged'; // Chromium's page tells whether it plays sound while it is listened to
+        if ($audibleRequests && empty($this->listeners[$event])) { $this->web->setAudibleRequests(true); }
         if ($tabRequests && empty($this->listeners[$event])) { $this->web->setTabRequests(true); }
         if ($downloadRequests && empty($this->listeners[$event])) { $this->web->setDownloadRequests(true); }
         if ($faviconRequests && empty($this->listeners[$event])) { $this->web->setFaviconRequests(true); }
         if ($topRequests && empty($this->listeners[$event])) { $this->web->setTopColorRequests(true); }
         $this->listeners[$event][$k] = $fn;
-        return function () use ($event, $k, $tabRequests, $downloadRequests, $faviconRequests, $topRequests): void {
+        return function () use ($event, $k, $tabRequests, $downloadRequests, $faviconRequests, $topRequests, $audibleRequests): void {
             unset($this->listeners[$event][$k]);
             if (!$this->destroyed && empty($this->listeners[$event])) {
                 if ($tabRequests) { $this->web->setTabRequests(false); }
                 if ($downloadRequests) { $this->web->setDownloadRequests(false); }
                 if ($faviconRequests) { $this->web->setFaviconRequests(false); }
                 if ($topRequests) { $this->web->setTopColorRequests(false); }
+                if ($audibleRequests) { $this->web->setAudibleRequests(false); }
             }
         };
     }
@@ -713,12 +718,15 @@ final class Page
      * returns the options of the window to open the page in, or null to
      * deny it. Without a handler, http(s) URLs open in the browser and
      * the rest is denied. The new page keeps its opener (window.opener).
-     * Chromium preview instead denies native popups and offers the optional
-     * newTabRequested URL-only event; it does not use this window handler.
+     * Chromium preview hands it only a popup a user's gesture opened with
+     * window.open's features (a site's sign-in window): the window the
+     * handler gives shows the page whole and closes as the page closes
+     * itself; other new pages remain the newTabRequested URL-only event.
      */
     public function setWindowOpenHandler(?Closure $fn): void
     {
         $this->openHandler = $fn;
+        if ($this->web instanceof Plugins\Chromium\LocalPage) { $this->web->setWindowOpenRequests($fn !== null); }
     }
 
     /**
@@ -1236,6 +1244,38 @@ final class Page
         return !$e->prevented;
     }
 
+    /**
+     * A popup Chromium made with this page as its opener (a sign-in window): the handler decides as it does for the
+     * system's, and the window it gives shows the page whole, its own web view; refused, or its handler gone, it goes.
+     */
+    private function chromiumPopup(int $id, string $url, int $width, int $height): void
+    {
+        $runtime = Plugins\Chromium\Runtime::current();
+        $popup = $runtime->popup($id);
+        $refuse = static fn() => $runtime->closePage($popup, static fn() => null);
+        try {
+            $opts = $this->openHandler === null ? null : ($this->openHandler)(new WindowOpenRequest($url, '', $width, $height, true));
+        } catch (\Throwable $e) {
+            $refuse();
+            throw $e;
+        }
+        if ($opts === null) { $refuse(); return; }
+        $o = clone $opts;
+        if ($width > 0 && $height > 0) { [$o->width, $o->height] = [$width, $height]; }
+        [$o->url, $o->html] = [null, null];
+        $view = null;
+        $o->content = UI\Content::view(static function () use (&$view) { return $view === null ? \EmptyView() : \WebView($view); });
+        try {
+            $child = new Window($o);
+            $view = Plugins\Chromium\Preview::adopting($popup, static fn() => $child->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium)));
+        } catch (\Throwable $e) {
+            if (isset($child)) { $child->close(); }
+            if ($view === null) { $refuse(); }
+            throw $e;
+        }
+        $view->page()->closesWindow = true;
+    }
+
     /** The native web view's hooks. */
     private function wire(): void
     {
@@ -1246,6 +1286,7 @@ final class Page
             // history.pushState must not reset DOM readiness or document state.
             $w->onAddress = function (string $url): void { if (self::historyStub($url) === null) { $this->emit('addressChanged', $url); } };
             $w->onNewTab = fn(string $url, bool $background) => $this->emit('newTabRequested', $url, $background);
+            $w->onWindowOpen = $this->chromiumPopup(...);
             $w->onFavicon = fn(string $url, string $png) => $this->emit('faviconChanged', $url, $png);
             $w->onDownloadProgress = fn(DownloadProgress $progress) => $this->emit('downloadProgress', $progress);
         }
@@ -1330,7 +1371,7 @@ final class Page
             }
         };
         $w->onClosedByPage = function (): void {
-            if ($this->webView === null) { // a web view's page does not close its window
+            if ($this->webView === null || $this->closesWindow) { // a web view's page does not close its window, a popup's does
                 App::later($this->window->close(...));
             }
         };

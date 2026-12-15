@@ -50,7 +50,7 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus, MouseDown, TopColor, Gone };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen };
 // Why a permission prompt was answered here, the app not asked (PermissionRefused's code).
 enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16 };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
@@ -112,6 +112,9 @@ struct PageState {
     cef_registration_t* devToolsObserver = nullptr; // for the fixed DevTools methods below only
     int siteDataMessage = 0;
     int pipMessage = 0; // picture in picture's script awaited, its failure logged
+    // Whether the page plays sound (Page::isAudible, audibleChanged), as WebKit's _isPlayingAudio, while the app listens: a
+    // script of the page's tells, through a DevTools binding, whether a video or a sound of it plays audibly.
+    bool audibleRequests = false, audible = false, audibleStarted = false;
     // The color along the page's top edge as drawn (Page::topColor), as Arc's split panes take it: the top row of the page's
     // frames as Chromium's screencast sends them, scaled down, the color most of it has. A frame is acknowledged a second on,
     // so that at most one a second comes, and only as the page draws; a capture of a part of the page would change its
@@ -121,6 +124,14 @@ struct PageState {
     int topMessage = 0; // Page.startScreencast awaited
     uint64_t siteDataRequest = 0;
     bool closing = false, closed = false, tabRequests = false;
+    // A site's popup (window.open with its features: a sign-in window) made as a real page while the app decides
+    // (Page::setWindowOpenHandler), so that window.opener carries its result back. windowOpenRequests: the app decides.
+    // A popup's own: the page that opened it, its address and size, told to the opener once Chromium made its browser.
+    bool windowOpenRequests = false;
+    std::weak_ptr<PageState> opener;
+    std::string openURL;
+    int openWidth = 0, openHeight = 0;
+    uint64_t popupId = 0;
     // The page in fullscreen (the Fullscreen API: a video's fullscreen button or double click), as Chrome and Arc show it:
     // the window goes full screen if it was not, and the page covers it, over the app's own content. Where the page was, and
     // where the app lays it out meanwhile, apply when it leaves; the window leaves full screen if the page put it there.
@@ -660,6 +671,9 @@ bool allowedFavicon(const std::string& url) {
 }
 void startFavicon(const std::shared_ptr<PageState>& page);
 void startTopColor(const std::shared_ptr<PageState>& page);
+void startAudible(const std::shared_ptr<PageState>& page);
+void runAudibleScript(const std::shared_ptr<PageState>& page);
+void tellAudible(const std::shared_ptr<PageState>& page, bool audible);
 void queueFavicon(std::shared_ptr<PageState> page) {
     // Objective-C blocks capture a C++ reference as a reference, not as a
     // shared_ptr copy. The temporary CEF handler may die before this turn.
@@ -860,6 +874,7 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
             ++page->faviconRevision;
             page->faviconCandidates.clear(); page->faviconDocument.clear(); page->faviconIndex = 0;
             page->post({Commit, static_cast<int>(transition), 0, frameURL(frame), {}});
+            tellAudible(page, false); // the new document has played nothing yet
         }
         release(frame);
         release(source);
@@ -870,6 +885,8 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
             page->loadStatus = status; ++page->loadCount;
             page->post({Finish, status, 0, frameURL(frame), {}});
             startTopColor(page);
+            startAudible(page);
+            runAudibleScript(page);
         }
         release(frame);
         release(source);
@@ -909,8 +926,14 @@ cef_find_handler_t* findHandler(cef_client_t* client) {
 // the owning PHP application (no opener, POST replay or JS access).
 void requestNewTab(const std::shared_ptr<PageState>& page, cef_frame_t* frame, const cef_string_t* target,
                    cef_window_open_disposition_t disposition, int userGesture) {
-    if (!remoteEnabled || !userGesture || !frame || !frame->is_main(frame) || !page || !page->tabRequests || page->closing || page->closed) return;
-    if (disposition != CEF_WOD_NEW_FOREGROUND_TAB && disposition != CEF_WOD_NEW_BACKGROUND_TAB && disposition != CEF_WOD_NEW_WINDOW) return;
+    // Every popup Chromium would make is refused (on_before_popup returns 1); one that becomes no tab request is said so,
+    // not dropped unseen: a site's sign-in window (window.open with a size, CEF_WOD_NEW_POPUP) ends here.
+    const bool main = frame && frame->is_main(frame);
+    if (!remoteEnabled || !userGesture || !main || !page || !page->tabRequests || page->closing || page->closed
+        || (disposition != CEF_WOD_NEW_FOREGROUND_TAB && disposition != CEF_WOD_NEW_BACKGROUND_TAB && disposition != CEF_WOD_NEW_WINDOW)) {
+        NSLog(@"MyPHP CEF: popup refused: disposition=%d gesture=%d main=%d listened=%d", int(disposition), userGesture, main ? 1 : 0, page && page->tabRequests ? 1 : 0);
+        return;
+    }
     const auto url = utf8(target);
     if (httpURL(url)) page->post({NewTab, 0, disposition == CEF_WOD_NEW_BACKGROUND_TAB ? 1 : 0, url, {}});
 }
@@ -1420,14 +1443,80 @@ void watchMouseDowns() {
             return event;
         }];
 }
+cef_life_span_handler_t* lifeHandler(cef_client_t* client);
+// Each page's client and handlers, each holding the page's state: a page myphp_cef_open makes and a popup Chromium makes.
+cef_client_t* makeClient(const std::shared_ptr<PageState>& page) {
+    auto* client = Ref<cef_client_t>::make(page);
+    client->get_display_handler = displayHandler;
+    client->get_load_handler = loadHandler;
+    client->get_find_handler = findHandler;
+    client->get_context_menu_handler = contextMenuHandler;
+    client->get_download_handler = downloadHandler;
+    client->get_life_span_handler = lifeHandler;
+    client->get_focus_handler = focusHandler;
+    client->get_keyboard_handler = keyboardHandler;
+    client->get_request_handler = requestHandler;
+    client->get_permission_handler = permissionHandler;
+    client->get_dialog_handler = dialogHandler;
+    return client;
+}
+// A site's popup as a real page, outside any window until the app adopts it (myphp_cef_adopt) or closes it: CEF makes
+// its browser in popup->parent, and on_after_created tells the opener. false: no app decides, refused as before.
+bool makePopup(const std::shared_ptr<PageState>& opener, const std::string& url, const cef_popup_features_t* features,
+               cef_window_info_t* info, cef_client_t** client) {
+    if (!remoteEnabled || !opener || !opener->windowOpenRequests || opener->closing || opener->closed || !httpURL(url) || !info || !client) return false;
+    auto popup = std::make_shared<PageState>();
+    popup->contextId = opener->contextId; popup->privateContext = opener->privateContext; // Chromium gives it the opener's context
+    popup->opener = opener; popup->openURL = url;
+    popup->openWidth = features && features->widthSet ? std::max(0, features->width) : 0;
+    popup->openHeight = features && features->heightSet ? std::max(0, features->height) : 0;
+    const NSRect frame = NSMakeRect(0, 0, popup->openWidth > 0 ? popup->openWidth : 500, popup->openHeight > 0 ? popup->openHeight : 600);
+    popup->parent = [[NSView alloc] initWithFrame:frame];
+    popup->parent.autoresizingMask = NSViewNotSizable;
+    popup->parent.wantsLayer = YES; popup->parent.layer.masksToBounds = YES; popup->parent.hidden = YES;
+    info->parent_view = (__bridge void*)popup->parent;
+    info->bounds = {0, 0, static_cast<int>(frame.size.width), static_cast<int>(frame.size.height)};
+    release(*client); // the opener's, with the reference CEF gave us (CefCToCppRefCounted::Unwrap)
+    *client = makeClient(popup); // CEF takes its one reference
+    popup->popupId = nextPage++;
+    pages.emplace(popup->popupId, popup);
+    return true;
+}
 cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
     auto* handler = Ref<cef_life_span_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
     handler->on_before_popup = [](cef_life_span_handler_t* self, cef_browser_t* source, cef_frame_t* frame, int,
-        const cef_string_t* target, const cef_string_t*, cef_window_open_disposition_t disposition, int gesture, const cef_popup_features_t*,
-        cef_window_info_t*, cef_client_t**, cef_browser_settings_t*, cef_dictionary_value_t**, int*) -> int {
-        requestNewTab(Ref<cef_life_span_handler_t>::fromApi(self)->page, frame, target, disposition, gesture);
+        const cef_string_t* target, const cef_string_t*, cef_window_open_disposition_t disposition, int gesture, const cef_popup_features_t* features,
+        cef_window_info_t* info, cef_client_t** client, cef_browser_settings_t*, cef_dictionary_value_t**, int*) -> int {
+        auto page = Ref<cef_life_span_handler_t>::fromApi(self)->page;
+        if (disposition == CEF_WOD_NEW_POPUP && gesture && frame && makePopup(page, utf8(target), features, info, client)) {
+            release(frame); release(source);
+            return 0; // Chromium makes it, with its opener
+        }
+        requestNewTab(page, frame, target, disposition, gesture);
+        release(*client); // unchanged: CEF releases nothing of it, the reference it gave us is ours to drop
         release(frame); release(source);
-        return 1; // actual Chromium popup creation remains denied
+        return 1; // other Chromium popup creation remains denied
+    };
+    handler->on_after_created = [](cef_life_span_handler_t* self, cef_browser_t* browser) {
+        auto page = Ref<cef_life_span_handler_t>::fromApi(self)->page;
+        if (page->browser || !page->popupId) { release(browser); return; } // myphp_cef_open's page holds create_browser_sync's
+        page->browser = browser; // a popup's: ours until on_before_close, as an opened page's
+        auto* host = browser->get_host(browser);
+        NSView* view = (__bridge NSView*)host->get_window_handle(host);
+        view.autoresizingMask = NSViewNotSizable;
+        release(host);
+        auto opener = page->opener.lock();
+        if (!opener || opener->closing || opener->closed) {
+            NSLog(@"MyPHP CEF: popup closed: its opener went first");
+            page->closing = true;
+            auto* closer = browser->get_host(browser);
+            closer->close_browser(closer, 1);
+            release(closer);
+            return;
+        }
+        Event event{WindowOpen, 0, 0, page->openURL, {}};
+        event.request = page->popupId; event.received = page->openWidth; event.total = page->openHeight;
+        opener->post(std::move(event));
     };
     // Close only this page's native child, never another page or the window.
     handler->do_close = [](cef_life_span_handler_t* self, cef_browser_t* source) -> int {
@@ -1489,7 +1578,12 @@ bool attachDevTools(const std::shared_ptr<PageState>& page, cef_browser_host_t* 
     };
     observer->on_dev_tools_event = [](cef_dev_tools_message_observer_t* self, cef_browser_t* source, const cef_string_t* method, const void* params, size_t size) {
         auto state = Ref<cef_dev_tools_message_observer_t>::fromApi(self)->page;
-        if (utf8(method) == "Page.screencastFrame") topColorFrame(state, params, size);
+        const auto name = utf8(method);
+        if (name == "Page.screencastFrame") topColorFrame(state, params, size);
+        else if (name == "Runtime.bindingCalled" && state->audibleRequests && params) {
+            const std::string body(static_cast<const char*>(params), size);
+            if (body.find("\"name\":\"__myphpAudible\"") != std::string::npos) tellAudible(state, body.find("\"payload\":\"1\"") != std::string::npos);
+        }
         release(source);
     };
     observer->on_dev_tools_agent_detached = [](cef_dev_tools_message_observer_t* self, cef_browser_t* source) {
@@ -1499,19 +1593,67 @@ bool attachDevTools(const std::shared_ptr<PageState>& page, cef_browser_host_t* 
             state->siteDataRequest = 0;
         }
         state->topMessage = 0; // the next load starts again
+        state->audibleStarted = false; // and asks for the page's sound again
         release(source);
     };
     page->devToolsObserver = host->add_dev_tools_message_observer(host, observer);
     return page->devToolsObserver != nullptr;
 }
 // One of the top color's fixed methods, its params transferred; its message, 0 when it could not be sent.
+int devToolsCall(const std::shared_ptr<PageState>& page, const char* method, cef_dictionary_value_t* params);
 int topColorCall(const std::shared_ptr<PageState>& page, const char* method, cef_dictionary_value_t* params) {
+    return devToolsCall(page, method, params);
+}
+// A fixed DevTools method of the page's, its params transferred; its message, 0 when it could not be sent.
+int devToolsCall(const std::shared_ptr<PageState>& page, const char* method, cef_dictionary_value_t* params) {
     auto* host = page->browser && !page->closing && !page->closed ? page->browser->get_host(page->browser) : nullptr;
     if (!host || !attachDevTools(page, host)) { release(params); release(host); return 0; }
     String name(method);
     const int message = host->execute_dev_tools_method(host, 0, &name.value, params);
     release(host);
     return message;
+}
+// The page's script telling whether it plays sound: a video or a sound of it playing, not muted, its volume above 0, told
+// through the binding when that changes, as media plays, pauses, ends or its volume changes.
+const char* audibleScript = R"JS((() => {
+  if (window.__myphpAudibleOn) return; window.__myphpAudibleOn = true;
+  let told = null;
+  const tell = () => {
+    const on = [...document.querySelectorAll('video,audio')].some(m => !m.paused && !m.ended && !m.muted && m.volume > 0 && m.readyState >= 2);
+    if (on !== told) { told = on; __myphpAudible(on ? '1' : '0'); }
+  };
+  for (const type of ['play', 'playing', 'pause', 'ended', 'volumechange', 'emptied']) document.addEventListener(type, tell, true);
+  tell();
+})())JS";
+void startAudible(const std::shared_ptr<PageState>& page) {
+    if (!page->audibleRequests || page->audibleStarted || page->closing || page->closed) return;
+    String nameKey("name"), name("__myphpAudible"), sourceKey("source"), expressionKey("expression"), script(audibleScript);
+    auto* binding = cef_dictionary_value_create();
+    auto* onNew = cef_dictionary_value_create();
+    auto* now = cef_dictionary_value_create();
+    if (!binding || !onNew || !now || !binding->set_string(binding, &nameKey.value, &name.value) || !onNew->set_string(onNew, &sourceKey.value, &script.value)
+        || !now->set_string(now, &expressionKey.value, &script.value)) { release(binding); release(onNew); release(now); NSLog(@"MyPHP CEF: audible state could not be asked for"); return; }
+    // Each call takes its params, sent or not; all four are made.
+    const bool enabled = devToolsCall(page, "Runtime.enable", nullptr) != 0;
+    const bool bound = devToolsCall(page, "Runtime.addBinding", binding) != 0;
+    const bool added = devToolsCall(page, "Page.addScriptToEvaluateOnNewDocument", onNew) != 0;
+    const bool ran = devToolsCall(page, "Runtime.evaluate", now) != 0;
+    page->audibleStarted = enabled && bound && added && ran;
+    if (!page->audibleStarted) NSLog(@"MyPHP CEF: audible state could not be asked for: enable %d, binding %d, script %d, now %d", enabled, bound, added, ran);
+}
+// The script in the document the main frame finished: Page.addScriptToEvaluateOnNewDocument did not reach YouTube's
+// (its window.__myphpAudibleOn was undefined, the binding there), so each document gets it as it loads; it runs once.
+void runAudibleScript(const std::shared_ptr<PageState>& page) {
+    if (!page->audibleRequests || !page->audibleStarted || page->closing || page->closed) return;
+    String expressionKey("expression"), script(audibleScript);
+    auto* params = cef_dictionary_value_create();
+    if (!params || !params->set_string(params, &expressionKey.value, &script.value)) { release(params); NSLog(@"MyPHP CEF: audible script could not be run"); return; }
+    if (!devToolsCall(page, "Runtime.evaluate", params)) NSLog(@"MyPHP CEF: audible script could not be run");
+}
+void tellAudible(const std::shared_ptr<PageState>& page, bool audible) {
+    if (page->audible == audible) return;
+    page->audible = audible;
+    page->post({Audible, audible ? 1 : 0, 0, {}, {}});
 }
 void topColorFailed(const std::shared_ptr<PageState>& page, const std::string& error) {
     if (error != page->topError) { page->topError = error; NSLog(@"MyPHP CEF: top color, %s", error.c_str()); }
@@ -1794,6 +1936,14 @@ int myphp_cef_top_color_requests(uint64_t id, int enabled) {
     else topColorCall(page, "Page.stopScreencast", nullptr);
     return 1;
 }
+int myphp_cef_audible_requests(uint64_t id, int enabled) {
+    auto page = findPage(id);
+    if (!page || page->closing || page->closed) return 0;
+    NativeCall call;
+    page->audibleRequests = enabled != 0;
+    if (enabled) startAudible(page); else tellAudible(page, false);
+    return 1;
+}
 int myphp_cef_download_requests(uint64_t id, int enabled) {
     auto page = findPage(id);
     if (!page || page->closing || page->closed) return 0;
@@ -1970,6 +2120,21 @@ int myphp_cef_tab_requests(uint64_t id, int enabled) {
     page->tabRequests = enabled != 0;
     return 1;
 }
+int myphp_cef_window_open_requests(uint64_t id, int enabled) {
+    auto page = findPage(id);
+    if (!page || page->closing || page->closed) return 0;
+    page->windowOpenRequests = enabled != 0;
+    return 1;
+}
+// A popup Chromium made (WindowOpen's request) into the app's window container, hidden under below as myphp_cef_open puts a page.
+int myphp_cef_adopt(uint64_t id, void* container, void* below) {
+    auto page = findPage(id);
+    if (!page || !page->popupId || !page->browser || !page->parent || page->parent.superview || page->closing || page->closed || !container || !below) return 0;
+    NativeCall call;
+    watchMouseDowns();
+    [(__bridge NSView*)container addSubview:page->parent positioned:NSWindowBelow relativeTo:(__bridge NSView*)below];
+    return 1;
+}
 uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const char* url, const char* profileId, int ephemeral) {
     if (!ready || ![NSThread isMainThread] || !url || !allowedDocument(url) || (ephemeral && !profileId)) return 0;
     NativeCall call;
@@ -1990,18 +2155,7 @@ uint64_t myphp_cef_open(void* container, void* below, int sidebarWidth, const ch
     info.bounds = {0, 0, static_cast<int>(page->parent.bounds.size.width), static_cast<int>(page->parent.bounds.size.height)};
     cef_browser_settings_t settings{};
     settings.size = sizeof(settings);
-    auto* client = Ref<cef_client_t>::make(page);
-    client->get_display_handler = displayHandler;
-    client->get_load_handler = loadHandler;
-    client->get_find_handler = findHandler;
-    client->get_context_menu_handler = contextMenuHandler;
-    client->get_download_handler = downloadHandler;
-    client->get_life_span_handler = lifeHandler;
-    client->get_focus_handler = focusHandler;
-    client->get_keyboard_handler = keyboardHandler;
-    client->get_request_handler = requestHandler;
-    client->get_permission_handler = permissionHandler;
-    client->get_dialog_handler = dialogHandler;
+    auto* client = makeClient(page);
     String address(url);
     // CEF receives the client reference; each handler retains its page state.
     if (context) retainContext(context); // create_browser_sync consumes this reference

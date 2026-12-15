@@ -66,6 +66,8 @@ final class Runtime
             int myphp_cef_release_private_profile(const char*);
             int myphp_cef_private_profile_count(void);
             int myphp_cef_tab_requests(uint64_t, int);
+            int myphp_cef_window_open_requests(uint64_t, int);
+            int myphp_cef_adopt(uint64_t, void*, void*);
             int myphp_cef_file_selection_requests(uint64_t, int);
             int myphp_cef_file_selection_pending(uint64_t, uint64_t);
             int myphp_cef_decide_file_selection(uint64_t, uint64_t, const char*);
@@ -81,6 +83,7 @@ final class Runtime
             int myphp_cef_download_url(uint64_t, const char*);
             int myphp_cef_favicon_requests(uint64_t, int);
             int myphp_cef_top_color_requests(uint64_t, int);
+            int myphp_cef_audible_requests(uint64_t, int);
             int myphp_cef_set_menu_labels(const char*);
             int myphp_cef_clear_site_data(uint64_t, const char*, uint64_t);
             int myphp_cef_download_decide(uint64_t, uint32_t, const char*);
@@ -282,6 +285,22 @@ final class Runtime
         $page = new PageHandle($this->ffi, $id, $this->remote);
         $this->pages[$page] = true;
         return $page;
+    }
+
+    /** @internal The popup Chromium made as page $id (PageEventKind::WindowOpen), outside any window until adopt() or closePage(). */
+    public function popup(int $id): PageHandle
+    {
+        $page = new PageHandle($this->ffi, $id, $this->remote);
+        $this->pages[$page] = true;
+        return $page;
+    }
+
+    /** @internal Popup $page into $container under $below, hidden, as open() puts a page there (Preview::make). */
+    public function adopt(PageHandle $page, mixed $container, mixed $below): void
+    {
+        $parent = $this->ffi->cast('void*', Mem::addr($container));
+        $under = $this->ffi->cast('void*', Mem::addr($below));
+        if (!$this->ffi->myphp_cef_adopt($page->id, $parent, $under)) { throw new RuntimeException('Chromium popup adoption failed'); }
     }
 
     /** @internal Initiate asynchronous destruction without spinning a Cocoa loop inside a native delegate. */

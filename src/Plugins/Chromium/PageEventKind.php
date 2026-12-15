@@ -31,4 +31,6 @@ enum PageEventKind: int
     case MouseDown = 23;
     case TopColor = 24;
     case Gone = 25;
+    case Audible = 26;
+    case WindowOpen = 27; // a popup Chromium made with its opener: request its page id, received and total its size
 }

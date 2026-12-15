@@ -3,5 +3,10 @@
     "identifier": "org.myphp.chromium.preview",
     "version": "0.1.0",
     "entry": "main.php",
-    "chromium": true
+    "chromium": true,
+    "macos": {
+        "infoPlist": {
+            "NSBluetoothAlwaysUsageDescription": "Allow a website to use Bluetooth, such as to sign in with a passkey on your phone."
+        }
+    }
 }
