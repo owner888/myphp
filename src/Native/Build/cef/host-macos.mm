@@ -120,6 +120,15 @@ struct PageState {
     int topMessage = 0; // Page.startScreencast awaited
     uint64_t siteDataRequest = 0;
     bool closing = false, closed = false, tabRequests = false;
+    // The page in fullscreen (the Fullscreen API: a video's fullscreen button or double click), as Chrome and Arc show it:
+    // the window goes full screen if it was not, and the page covers it, over the app's own content. Where the page was, and
+    // where the app lays it out meanwhile, apply when it leaves; the window leaves full screen if the page put it there.
+    bool fullscreen = false, fullscreenWindow = false, fullscreenHidden = false, fullscreenPlace = false;
+    NSView* fullscreenAbove = nil; // the sibling the page was under
+    NSRect fullscreenParent{}, fullscreenView{};
+    NSAutoresizingMaskOptions fullscreenParentMask = 0, fullscreenViewMask = 0;
+    double fullscreenPlaceArgs[8]{};
+    id fullscreenObserver = nil;
     bool permissionRequests = false;
     std::unique_ptr<NativePermission> permission;
     // Auth arrives on CEF's IO thread. Only this short locked slot is
@@ -696,6 +705,88 @@ void startFavicon(const std::shared_ptr<PageState>& page) {
     host->download_image(host, &address.value, 1, 32, 0, callback);
     release(host);
 }
+int placeNow(const std::shared_ptr<PageState>& page, double x, double y, double width, double height, double cx, double cy, double cw, double ch) {
+    if (!page->parent || !page->browser || page->closing) return 0;
+    NativeCall call;
+    page->parent.hidden = width <= 0 || height <= 0 || cw <= 0 || ch <= 0;
+    if (page->parent.hidden) return 1;
+    page->parent.frame = NSMakeRect(cx, page->parent.superview.bounds.size.height - cy - ch, cw, ch);
+    auto* host = page->browser->get_host(page->browser);
+    NSView* view = (__bridge NSView*)host->get_window_handle(host);
+    // Parent clips the visible intersection; the browser keeps its full
+    // viewport size and does not reflow when the clip changes.
+    NSRect frame = NSMakeRect(x - cx, cy + ch - y - height, width, height);
+    if (view) view.frame = frame;
+    const bool matches = view && NSEqualRects(view.frame, frame);
+    release(host);
+    return matches;
+}
+NSView* browserView(const std::shared_ptr<PageState>& page) {
+    if (!page->browser) return nil;
+    auto* host = page->browser->get_host(page->browser);
+    NSView* view = (__bridge NSView*)host->get_window_handle(host);
+    release(host);
+    return view;
+}
+void exitPageFullscreen(const std::shared_ptr<PageState>& page) {
+    if (!page->browser) return;
+    auto* host = page->browser->get_host(page->browser);
+    host->exit_fullscreen(host, 1);
+    release(host);
+}
+void enterPageFullscreen(const std::shared_ptr<PageState>& page) {
+    if (page->fullscreen || !page->parent || !page->browser || page->closing) return;
+    NSView* container = page->parent.superview;
+    NSWindow* window = container.window;
+    if (!window) { NSLog(@"MyPHP CEF: a page asked for fullscreen outside a window"); return; }
+    NSView* view = browserView(page);
+    NSArray<NSView*>* siblings = container.subviews;
+    const NSUInteger index = [siblings indexOfObjectIdenticalTo:page->parent];
+    page->fullscreenAbove = index + 1 < siblings.count ? siblings[index + 1] : nil;
+    page->fullscreenParent = page->parent.frame; page->fullscreenView = view ? view.frame : NSZeroRect;
+    page->fullscreenParentMask = page->parent.autoresizingMask; page->fullscreenViewMask = view ? view.autoresizingMask : 0;
+    page->fullscreenHidden = page->parent.hidden;
+    page->fullscreen = true; page->fullscreenPlace = false;
+    [container addSubview:page->parent positioned:NSWindowAbove relativeTo:nil];
+    page->parent.hidden = NO;
+    page->parent.frame = container.bounds;
+    page->parent.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    if (view) { view.frame = page->parent.bounds; view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; }
+    page->fullscreenWindow = !(window.styleMask & NSWindowStyleMaskFullScreen);
+    // The window leaving full screen by itself (the green button, Control-Command-F) takes the page out of fullscreen too.
+    std::weak_ptr<PageState> weak = page;
+    page->fullscreenObserver = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowWillExitFullScreenNotification
+        object:window queue:nil usingBlock:^(NSNotification*) {
+            auto held = weak.lock();
+            if (!held || !held->fullscreen) return;
+            held->fullscreenWindow = false;
+            exitPageFullscreen(held);
+        }];
+    if (page->fullscreenWindow) [window toggleFullScreen:nil];
+}
+void leavePageFullscreen(const std::shared_ptr<PageState>& page) {
+    if (!page->fullscreen) return;
+    page->fullscreen = false;
+    if (page->fullscreenObserver) { [NSNotificationCenter.defaultCenter removeObserver:page->fullscreenObserver]; page->fullscreenObserver = nil; }
+    NSView* container = page->parent.superview;
+    NSWindow* window = container.window;
+    if (container) {
+        NSView* view = browserView(page);
+        if (page->fullscreenAbove.superview == container) [container addSubview:page->parent positioned:NSWindowBelow relativeTo:page->fullscreenAbove];
+        page->parent.autoresizingMask = page->fullscreenParentMask;
+        page->parent.frame = page->fullscreenParent;
+        page->parent.hidden = page->fullscreenHidden;
+        if (view) { view.autoresizingMask = page->fullscreenViewMask; view.frame = page->fullscreenView; }
+    }
+    page->fullscreenAbove = nil;
+    if (page->fullscreenWindow && (window.styleMask & NSWindowStyleMaskFullScreen)) [window toggleFullScreen:nil];
+    page->fullscreenWindow = false;
+    if (page->fullscreenPlace) {
+        page->fullscreenPlace = false;
+        const double* a = page->fullscreenPlaceArgs;
+        placeNow(page, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]);
+    }
+}
 cef_display_handler_t* displayHandler(cef_client_t* client) {
     auto* handler = Ref<cef_display_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
     handler->on_address_change = [](cef_display_handler_t* self, cef_browser_t* source, cef_frame_t* frame, const cef_string_t* url) {
@@ -738,6 +829,11 @@ cef_display_handler_t* displayHandler(cef_client_t* client) {
         auto& page = Ref<cef_display_handler_t>::fromApi(self)->page;
         page->title = utf8(value);
         page->post({Title, 0, 0, {}, page->title});
+        release(source);
+    };
+    handler->on_fullscreen_mode_change = [](cef_display_handler_t* self, cef_browser_t* source, int fullscreen) {
+        auto& page = Ref<cef_display_handler_t>::fromApi(self)->page;
+        if (fullscreen) enterPageFullscreen(page); else leavePageFullscreen(page);
         release(source);
     };
     return handler;
@@ -1326,6 +1422,7 @@ cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
         // Retain the state through the queued teardown, even if PHP releases
         // its handle as soon as on_before_close has been delivered.
         dispatch_async(dispatch_get_main_queue(), ^{
+            leavePageFullscreen(page);
             NSView* removing = page->parent;
             page->parent = nil;
             [removing removeFromSuperview];
@@ -1345,6 +1442,7 @@ cef_life_span_handler_t* lifeHandler(cef_client_t* client) {
         page->devToolsObserver = nullptr;
         release(page->browser); // our reference from create_browser_sync
         page->browser = nullptr;
+        leavePageFullscreen(page);
         // A parent destroyed externally may skip do_close.
         NSView* removing = page->parent;
         page->parent = nil;
@@ -1907,19 +2005,15 @@ void* myphp_cef_clip_view(uint64_t id) {
 int myphp_cef_place_clipped(uint64_t id, double x, double y, double width, double height, double cx, double cy, double cw, double ch) {
     auto page = findPage(id);
     if (!page || !page->parent || !page->browser || page->closing) return 0;
-    NativeCall call;
-    page->parent.hidden = width <= 0 || height <= 0 || cw <= 0 || ch <= 0;
-    if (page->parent.hidden) return 1;
-    page->parent.frame = NSMakeRect(cx, page->parent.superview.bounds.size.height - cy - ch, cw, ch);
-    auto* host = page->browser->get_host(page->browser);
-    NSView* view = (__bridge NSView*)host->get_window_handle(host);
-    // Parent clips the visible intersection; the browser keeps its full
-    // viewport size and does not reflow when the clip changes.
-    NSRect frame = NSMakeRect(x - cx, cy + ch - y - height, width, height);
-    if (view) view.frame = frame;
-    const bool matches = view && NSEqualRects(view.frame, frame);
-    release(host);
-    return matches;
+    if (page->fullscreen) {
+        // The page covers the window; the app's layout applies when it leaves. Hidden by the app (another tab), it leaves now.
+        page->fullscreenPlace = true;
+        const double args[8] = {x, y, width, height, cx, cy, cw, ch};
+        std::copy(args, args + 8, page->fullscreenPlaceArgs);
+        if (width <= 0 || height <= 0 || cw <= 0 || ch <= 0) exitPageFullscreen(page);
+        return 1;
+    }
+    return placeNow(page, x, y, width, height, cx, cy, cw, ch);
 }
 int myphp_cef_place(uint64_t id, double x, double y, double width, double height) {
     return myphp_cef_place_clipped(id, x, y, width, height, x, y, width, height);

@@ -180,6 +180,14 @@ check(str_contains($host, "if (frameURL(frame) != \"about:blank\") {\n          
 // A download's quarantine mark names the app, as Safari's and Chrome's do; Chromium's own mark, kept, leaves the name out.
 check(str_contains($host, "mark.insert(second + 1, agent.UTF8String);")
     && str_contains($host, '(__bridge NSString*)kLSQuarantineAgentNameKey: agent,'), 'CEF: a download\'s quarantine mark names the app');
+// A page in fullscreen (a video's double click) covers the window, full screen, as Chrome and Arc show it; the app's layout
+// waits until it leaves, a page the app hides leaves, and the window leaving full screen takes the page out.
+check(str_contains($host, 'if (fullscreen) enterPageFullscreen(page); else leavePageFullscreen(page);')
+    && str_contains($host, "[container addSubview:page->parent positioned:NSWindowAbove relativeTo:nil];")
+    && str_contains($host, "if (page->fullscreenWindow) [window toggleFullScreen:nil];")
+    && str_contains($host, "if (width <= 0 || height <= 0 || cw <= 0 || ch <= 0) exitPageFullscreen(page);")
+    && str_contains($host, 'addObserverForName:NSWindowWillExitFullScreenNotification')
+    && substr_count($host, 'leavePageFullscreen(page);') >= 3, 'CEF: a page in fullscreen covers the full-screen window and goes back when it leaves');
 // No HTTPS-Upgrades and no HTTPS-First Mode: an http address loads over http. HTTPS-First's warning is Chrome's window's
 // dialog, which a CEF page lacks (the page was left on ERR_BLOCKED_BY_CLIENT); an upgrade's fallback crashed CEF's network thread.
 check(str_contains($host, 'const std::string off = "HttpsUpgrades,HttpsFirstBalancedMode,HttpsFirstModeV2ForEngagedSites,HttpsFirstModeV2ForTypicallySecureUsers";')
