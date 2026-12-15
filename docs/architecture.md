@@ -2,6 +2,8 @@
 
 Companion to AGENTS.md: the reasoning behind its rules, with the numbers. Historical comparisons refer to the reference implementation used in early development; the current public design is in [Native architecture](native-architecture.md).
 
+The planned real-device frame profiler is tracked in the [device performance handoff](device-performance-handoff.md): reuse existing phase timers and device logs, but do not mistake CPU submission for GPU presentation.
+
 ## Current framework identity
 
 Keep the project's own name in source-facing documentation, examples, CLI output and diagnostics. `App::use()` reserves only `myphp`; a valid ordinary plugin name has no historical restriction. The shader compiler's internal-symbol conflict message uses MyPHP, including the exact expected diagnostic in its compressed oracle. The branding test checks tracked files and shader fixtures, while leaving legal attribution intact.
