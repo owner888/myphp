@@ -1,0 +1,16 @@
+Restore scrolling to active find matches (CEF 32b9e355, fixes #4372; on CEF master, not on branch 8127).
+Chromium 158 put scroll_to_match before run_synchronously_for_testing, so the find bound false to it: Enter found the
+next match without scrolling to it.
+
+diff --git a/libcef/browser/browser_host_base.cc b/libcef/browser/browser_host_base.cc
+index b6ae7570..ee63fd38 100644
+--- a/libcef/browser/browser_host_base.cc
++++ b/libcef/browser/browser_host_base.cc
+@@ -654,6 +654,7 @@ void CefBrowserHostBase::Find(const CefString& searchText,
+ 
+   find_in_page::FindTabHelper::FromWebContents(web_contents)
+       ->StartFinding(searchText.ToString16(), forward, matchCase, findNext,
++                     /*scroll_to_match=*/true,
+                      /*run_synchronously_for_testing=*/false);
+ }
+ 
