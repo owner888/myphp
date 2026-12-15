@@ -28,6 +28,7 @@ Entry point for coding agents and contributors. `docs/architecture.md` has the r
 
 21. **Classify Runtime impact before handing back a change.** Rebuild affected bundled PHP binaries when changing PHP/phpmicro/Embed sources, statically linked dependencies, extensions, or compile-time settings (JIT, ABI, minimum OS/glibc, page alignment). Changes limited to app or framework PHP, assets, docs, or launcher/INI settings already supported by the existing binary do not require a PHP rebuild; repackage the app when needed.
     With authorization to publish Runtime assets, use `.github/workflows/phone-runtimes.yml` (`desktop` for macOS/Linux micro, `phones` for Android/iOS Embed, `all` only if both are affected). Check cache invalidation when an archive keeps its name. Verify the target CI smoke tests and the downloaded assets (SHA-256 and any applicable compatibility marker) before reporting them updated. Previously distributed apps need repackaging to pick up a new bundled Runtime. For target selection, cache checks, and release evidence, use the internal [Runtime maintenance skill](bin/skills/myphp-runtime-maintenance/SKILL.md).
+22. **Keep repository skills in `bin/skills/`.** Link contributor skills from this file. Do not create `.agent/`, `.agents/`, or `.claude/` at the repository root, or add tool-specific skill symlinks, unless the developer explicitly requests it. The global `myphp install-skills` command is unchanged.
 
 ## What this is
 
