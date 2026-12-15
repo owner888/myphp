@@ -88,7 +88,8 @@ final class Menu extends View
         $item = $v->item;
         $m->submenu($title, static function (UIMenu $sub) use ($item): void {
             foreach (\MyPHP\Platform\Darwin\Sharing::services($item) as $service) {
-                $sub->item($service)->chosen() && \MyPHP\Platform\Darwin\Sharing::share($item, $service);
+                $sub->item($service['title'])->icon($service['png'] === null ? null : \MyPHP\MenuIcon::of($service['png']))->chosen()
+                    && \MyPHP\Platform\Darwin\Sharing::share($item, $service['title']);
             }
         })->disabled($off)->systemImage($v->systemImage);
     }

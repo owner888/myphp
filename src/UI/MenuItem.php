@@ -37,6 +37,13 @@ final class MenuItem
         return $this;
     }
 
+    /** Shows $icon beside the label, as an NSMenuItem's image (the Share submenu's service icons); null for none. */
+    public function icon(?\MyPHP\MenuIcon $icon): static
+    {
+        if ($this->p !== null) { $this->p->icon = $icon; }
+        return $this;
+    }
+
     /** Shows a check mark by the item when $on is true, as for a setting that choosing the item toggles. */
     public function checked(bool $on): static
     {

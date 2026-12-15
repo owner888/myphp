@@ -1154,7 +1154,7 @@ $h4->frame(2);
 $h4->rightClick($mx, $my); $h4->frame(2);
 same(['Share', 'Copy'], $h4->menuLabels(), 'a ShareLink is a menu item, Share');
 $menuSrc = (string)file_get_contents(dirname(__DIR__) . '/src/UI/Declarative/Menu.php');
-check(str_contains($menuSrc, '$v instanceof ShareLink => self::share(') && str_contains($menuSrc, 'Platform\\Darwin\\Sharing::services($item)')
+check(str_contains($menuSrc, '$v instanceof ShareLink => self::share(') && str_contains($menuSrc, 'Platform\\Darwin\\Sharing::services($item)') && str_contains($menuSrc, '->icon($service[\'png\'] === null ? null : \\MyPHP\\MenuIcon::of($service[\'png\']))')
     && str_contains((string)file_get_contents(dirname(__DIR__) . '/src/Platform/Darwin/Sharing.php'), "'sharingServicesForItems:'"), 'on a Mac it is a submenu of the sharing services that take its item');
 
 // The finger that opened it held on: slid onto an item it presses it, lifted there chooses it, as UIKit's; lifted where it opened, nothing.

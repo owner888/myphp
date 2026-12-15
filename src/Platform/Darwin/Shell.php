@@ -197,7 +197,8 @@ final class Shell implements Platform\Shell
     }
 
     /** $img drawn in an sRGB bitmap of $size by $size pixels, as PNG. */
-    private static function png($img, int $size): ?string
+    /** @internal NSImage $img drawn $size pixels square, as PNG bytes (Sharing's service icons too); null when it cannot be drawn */
+    public static function png($img, int $size): ?string
     {
         $rep = ObjC::msg('p:pllllbbpll', ObjC::alloc('NSBitmapImageRep'), 'initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bytesPerRow:bitsPerPixel:',
             null, $size, $size, 8, 4, true, false, ObjC::str('NSCalibratedRGBColorSpace'), 0, 0);

@@ -11,15 +11,17 @@ use MyPHP\Native\ObjC;
  */
 final class Sharing
 {
-    /** The titles of the services that take $item, in the system's order. @return list<string> */
+    /** The services that take $item, in the system's order: each one's title and icon (PNG, 32 pixels: a menu's 16 points on Retina). @return list<array{title: string, png: ?string}> */
     public static function services(string $item): array
     {
         $list = ObjC::msg('p:p', ObjC::cls('NSSharingService'), 'sharingServicesForItems:', self::items($item));
-        $titles = [];
+        $services = [];
         for ($i = 0, $n = $list === null ? 0 : ObjC::msg('L:', $list, 'count'); $i < $n; $i++) {
-            $titles[] = ObjC::phpStr(ObjC::msg('p:', ObjC::msg('p:L', $list, 'objectAtIndex:', $i), 'title'));
+            $service = ObjC::msg('p:L', $list, 'objectAtIndex:', $i);
+            $image = ObjC::msg('p:', $service, 'image');
+            $services[] = ['title' => ObjC::phpStr(ObjC::msg('p:', $service, 'title')), 'png' => $image === null ? null : Shell::png($image, 32)];
         }
-        return $titles;
+        return $services;
     }
 
     /** Shares $item with the service titled $title, as services() lists it; false when there is no such service now. */
