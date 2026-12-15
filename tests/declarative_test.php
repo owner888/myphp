@@ -1444,6 +1444,12 @@ $h = new Headless(fn() => VStack()(Button('Delete', action: fn() => $askApp->did
 $h->frame(2);
 $h->clickText('Delete'); $h->frame(2);
 same('alert', $askApp->did, 'the click lands on the alert, the button it covers left alone');
+// An alert with no actions has the system's OK, in MyPHP's words for the language ("好"), and closes on it.
+$okApp = new class { public bool $shown = true; };
+$h = new Headless(fn() => Text('Page')->alert('Done', isPresented: $okApp->shown)->environment(locale: 'zh-Hans'), 393, 600);
+$h->frame(2); $ok = $h->byText('好') !== null && $h->byText('OK') === null;
+$h->clickText('好'); $h->frame(2);
+same([true, false], [$ok, $okApp->shown], 'an alert with no actions: the system\'s OK in the app\'s language, closing it');
 
 // A test types into what has the focus: with nothing focused, type() throws rather than drop the text; a TextEditor(text:)
 // is found by its accessibilityLabel, and backspace() deletes back.

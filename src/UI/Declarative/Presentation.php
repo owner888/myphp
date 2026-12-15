@@ -49,8 +49,10 @@ final class Presentation
                     $first instanceof View ? $first->sheetCornerRadius : null, $first instanceof View ? $first->sheetGrabber : null, $flush); // the content's presentationCornerRadius and presentationDragIndicator
                 break;
             case 'alert':
-                $chosen = $c->alertDialog($this->shown, Localized::string($this->title, $env), Localized::string($this->message, $env), ...array_map(fn(Button $b) => Localized::string($b->title, $env), $this->actions));
-                if ($chosen >= 0) { $this->actions[$chosen]->run(); }
+                // An alert with no actions has the system's OK, in MyPHP's words for it ("好", "OK"), as SwiftUI's says the system's.
+                $labels = $this->actions === [] ? [\MyPHP\L10n::in($env->locale ?? \MyPHP\I18n::locale())->get('ok')] : array_map(fn(Button $b) => Localized::string($b->title, $env), $this->actions);
+                $chosen = $c->alertDialog($this->shown, Localized::string($this->title, $env), Localized::string($this->message, $env), ...$labels);
+                if ($chosen >= 0) { ($this->actions[$chosen] ?? null)?->run(); }
                 elseif ($chosen === \MyPHP\UI\Context::ALERT_DISMISSED) { array_find($this->actions, static fn(Button $b): bool => $b->role === \ButtonRole::cancel)?->run(); } // Escape: its cancel button's action, as SwiftUI's
                 break;
             case 'confirm':

@@ -784,7 +784,7 @@ abstract class View
     public function alert(string $title, bool &$isPresented, array $actions = [], string $message = ''): static
     {
         $p = new Presentation('alert', $isPresented);
-        [$p->title, $p->actions, $p->message] = [$title, $actions === [] ? [new Button('OK')] : $actions, $message];
+        [$p->title, $p->actions, $p->message] = [$title, $actions, $message]; // none: the system's OK, which Presentation says
         $this->presentations[] = $p;
         return $this;
     }
