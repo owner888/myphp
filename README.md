@@ -44,8 +44,9 @@ App::run();
 
 In an app the view is a file of its own, `view.php`, returning that closure
 (`return fn() => VStack()(…);`) with `$this` for the state (`Content::file(__DIR__ . '/view.php', $app)`):
-saved under `myphp dev` or `myphp run`, it hot reloads as Flutter's does,
-the state kept ([view files](docs/ui/views.md#view-files-and-hot-reload)).
+save it under `myphp dev` on desktop or `myphp run` on a phone to hot reload
+and keep the state ([view files](docs/ui/views.md#view-files-and-hot-reload)). Ordinary
+desktop `myphp run` supplies the framework path and returns the app's exit status.
 
 All five platforms collect `resources/` and `myphp.json`'s listed resources using the same rules, including `resources/android-arm64` and `resources/ios-arm64`. See [Resources](docs/distribution.md#resources).
 
@@ -450,7 +451,7 @@ App::whenReady(function () use ($app) {
 App::run();
 ```
 
-实际应用里，视图单独放在 `view.php`，返回这个闭包，`$this` 就是状态（`Content::file(__DIR__ . '/view.php', $app)`）：在 `myphp dev` 或 `myphp run` 下保存即热重载，和 Flutter 一样，状态保留（见 [视图文件](docs/ui/views.md#view-files-and-hot-reload)）。
+实际应用里，视图单独放在 `view.php`，返回这个闭包，`$this` 就是状态（`Content::file(__DIR__ . '/view.php', $app)`）：桌面用 `myphp dev`、手机用 `myphp run`，保存即可热重载并保留状态（见[视图文件](docs/ui/views.md#view-files-and-hot-reload)）。普通桌面 `myphp run` 会传入框架路径并返回应用的退出码。
 
 ### 现状
 

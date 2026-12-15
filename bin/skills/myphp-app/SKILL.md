@@ -146,7 +146,7 @@ See the independent [Live Translation app](https://github.com/owner888/live-tran
 
 ## 4. Verify & Package
 
-Desktop `myphp dev` hot reloads `Content::file()` views on save (or `r`) in the same process and waits for the app's result. Changes the current process cannot apply are reported without restarting it. Save your work and press `R` to restart; a PHP-only edit normally reuses the existing development bundle. `--auto-restart` is opt-in.
+Ordinary desktop `myphp run` sets `MYPHP_HOME` to the resolved framework checkout and returns the app's exit status. Desktop `myphp dev` hot reloads `Content::file()` views on save (or `r`) in the same process and waits for the app's result. Changes the current process cannot apply are reported without restarting it. Save your work and press `R` to restart; a PHP-only edit normally reuses the existing development bundle. `--auto-restart` is opt-in.
 
 1. `myphp analyze` — checks `php -l`, view hot-reload rules, Swift/PHP typos, and SwiftUI hints (must report **0 errors, 0 hints**).
 2. `myphp test` — runs headless `tests/*_test.php`:

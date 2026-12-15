@@ -257,6 +257,11 @@ libphp; 10-20 minutes), built again when its build script changes; `myphp
 doctor` tells where it stands. As Flutter's `run`, it is the one way to a
 device: the scripts under `scripts/` are its internals (docs/mobile.md).
 
+For an ordinary desktop app, `myphp run` runs the local PHP process with
+`MYPHP_HOME` set to the CLI's MyPHP checkout (or the one selected by
+`myphp.json`'s `framework`) and returns the app's exit status. Use
+`myphp dev` for desktop hot reload.
+
 On a phone it then reloads the app as Flutter's run does, without a build,
 the log going on. A PHP file saved (the app's or the framework's) is
 copied into the installed app: a hot reload, the app's views of files

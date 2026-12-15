@@ -4444,7 +4444,8 @@ function runCommand(array $args): void
         logf("Running on desktop...");
         $mainPhp = file_exists($dir . '/main.php') ? $dir . '/main.php' : $dir . '/app.php';
         $appArgs = array_map(fn(string $a) => !str_starts_with($a, '-') && ($real = realpath($a)) !== false ? $real : $a, array_slice(array_values($args), 1)); // as myphp dev's
-        passthru(implode(' ', array_map('escapeshellarg', [PHP_BINARY, ...PHP_FLAGS, $mainPhp, ...$appArgs])));
+        putenv('MYPHP_HOME=' . frameworkOf($c));
+        exit(sh([PHP_BINARY, ...PHP_FLAGS, $mainPhp, ...$appArgs]));
     }
 }
 
