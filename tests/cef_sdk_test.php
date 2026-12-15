@@ -184,6 +184,19 @@ check(str_contains($host, "mark.insert(second + 1, agent.UTF8String);")
 // dialog, which a CEF page lacks (the page was left on ERR_BLOCKED_BY_CLIENT); an upgrade's fallback crashed CEF's network thread.
 check(str_contains($host, 'const std::string off = "HttpsUpgrades,HttpsFirstBalancedMode,HttpsFirstModeV2ForEngagedSites,HttpsFirstModeV2ForTypicallySecureUsers";')
     && !str_contains($host, 'set_preference('), 'CEF: HTTPS-Upgrades and HTTPS-First Mode are off, by features, no profile\'s preference written');
+// A page's context menu says the app's language: the host's English words are as many as its MenuLabel and the runtime's keys,
+// each key one of MyPHP's strings in every language; an image, a video and a sound are saved as a link is.
+preg_match('/std::vector<std::string> menuLabels = \{(.*?)\};/s', $host, $menuWords);
+preg_match('/enum MenuLabel \{(.*?)MenuLabelCount \};/s', $host, $menuEnum);
+$menuKeys = \MyPHP\Plugins\Chromium\Runtime::MENU_LABELS;
+$wordCount = preg_match_all('/"[^"]+"/', $menuWords[1] ?? '');
+$enumCount = count(array_filter(array_map('trim', explode(',', $menuEnum[1] ?? ''))));
+$untranslated = [];
+foreach (\MyPHP\L10n::languages() as $lang) { foreach ($menuKeys as $key) { if (\MyPHP\L10n::catalog()->message($lang, $key) === null) { $untranslated[] = "$lang: $key"; } } }
+same([25, 25, 25, [], 34], [$wordCount, $enumCount, count($menuKeys), $untranslated, count(\MyPHP\L10n::languages())], 'CEF: the context menu\'s words, as many in host and runtime, each in every language');
+check(str_contains($host, 'case SaveImage: if (params->get_media_type(params) == CM_MEDIATYPE_IMAGE) save(') && str_contains($host, 'case SaveMedia: if (media(params)) save(')
+    && str_contains($host, 'if (saves) menuItem(model, SaveImage, LSaveImage);') && str_contains($host, 'int myphp_cef_set_menu_labels(const char* labels) {'),
+    'CEF: Save Image, Video and Audio As… download as Save Link As… does');
 check(\MyPHP\Plugins\Chromium\PageEventKind::Gone->value === 25 && str_contains($host, 'handler->on_render_process_terminated')
     && str_contains($host, "cancelPermission(page); cancelFileSelection(page);\n        page->post({Gone, code, 0, {}, terminationReason(status)});"), 'CEF: a page\'s process ending is posted as Gone');
 preg_match('/std::string terminationReason\(cef_termination_status_t status\) \{(.*?)\n\}/s', $host, $reasons);
@@ -265,7 +278,7 @@ same([0, 1, 2, 3, 4, 5], array_map(fn(\MyPHP\DownloadStatus $s) => $s->value, \M
 check(str_contains($host, 'downloadRequests{false}') && str_contains($host, 'approvedDownloadURL') && str_contains($host, 'never delegate to an unattended default download') && str_contains($host, 'cancelDownloads(page)'), 'CEF: download opt-in, user approval, no default destination and close cleanup');
 check(str_contains($host, 'postDownload(Event event)') && str_contains($host, 'Ref<cef_download_handler_t>::live'), 'CEF: coalesced progress and handler ownership');
 check(str_contains($host, 'client->get_context_menu_handler = contextMenuHandler') && str_contains($host, 'model->clear(model);') && str_contains($host, 'never fall through to unsupported Chromium actions') && str_contains($host, 'Ref<cef_context_menu_handler_t>::live'), 'CEF: context menu has explicit allowed commands and retained handler ownership');
-check(str_contains($host, 'CM_EDITFLAG_CAN_PASTE') && str_contains($host, 'CopyLink, "Copy Link Address"') && str_contains($host, 'OpenLink, "Open Link in New Tab"'), 'CEF: context menu uses native edit flags and explicit link actions');
+check(str_contains($host, 'CM_EDITFLAG_CAN_PASTE') && str_contains($host, 'menuItem(model, CopyLink, LCopyLink);') && str_contains($host, 'menuItem(model, OpenLink, LOpenLink);'), 'CEF: context menu uses native edit flags and explicit link actions');
 check(str_contains($host, 'tabRequests = false') && str_contains($host, 'main && page->tabRequests') && str_contains((string)file_get_contents(dirname(__DIR__) . '/src/Page.php'), 'setTabRequests(false)'), 'CEF: link menu actions exist only with an app tab request listener');
 check(str_contains($host, 'client->get_find_handler = findHandler') && str_contains($host, 'identifier > page->findFloor && finalUpdate') && str_contains($host, 'Ref<cef_find_handler_t>::live'), 'CEF: native find filters final requests and counts handler ownership');
 check(str_contains($host, '!remoteEnabled || !userGesture') && str_contains($host, 'frame->is_main(frame)') && str_contains($host, 'actual Chromium popup creation remains denied'), 'CEF: new tab routing retains native popup denial and user gesture guard');

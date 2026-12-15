@@ -81,6 +81,7 @@ final class Runtime
             int myphp_cef_download_url(uint64_t, const char*);
             int myphp_cef_favicon_requests(uint64_t, int);
             int myphp_cef_top_color_requests(uint64_t, int);
+            int myphp_cef_set_menu_labels(const char*);
             int myphp_cef_clear_site_data(uint64_t, const char*, uint64_t);
             int myphp_cef_download_decide(uint64_t, uint32_t, const char*);
             int myphp_cef_download_control(uint64_t, uint32_t, int);
@@ -143,7 +144,25 @@ final class Runtime
         $result = $ffi->myphp_cef_init($cefLibrary, $bundle, $cache, $executable, $keychainService, $keychainAccount, $fixtureKeychain ? 1 : 0, $remote ? 1 : 0);
         if ($result === 2) { throw new AlreadyRunning('Chromium forwarded the launch to the existing browser session'); }
         if ($result !== 1) { throw new RuntimeException('Chromium initialization failed (CEF result ' . $ffi->myphp_cef_init_exit_code() . ')'); }
-        return self::$active = new self($ffi, $remote, $profile);
+        $runtime = self::$active = new self($ffi, $remote, $profile);
+        // A page's context menu says the app's language, and the language it changes to.
+        $runtime->sayMenu();
+        App::onLocaleChanged(static function (): void { self::$active?->sayMenu(); });
+        return $runtime;
+    }
+
+    /** The words of a page's context menu, in the order of the host's MenuLabel, from MyPHP's strings in the app's language. */
+    public const MENU_LABELS = ['pageOpenLinkInNewTab', 'pageCopyLinkAddress', 'pageSaveLinkAs', 'pageOpenImageInNewTab', 'pageSaveImageAs',
+        'pageCopyImageAddress', 'pageOpenVideoInNewTab', 'pageSaveVideoAs', 'pageCopyVideoAddress', 'pageOpenAudioInNewTab', 'pageSaveAudioAs',
+        'pageCopyAudioAddress', 'menuUndo', 'menuRedo', 'menuCut', 'menuCopy', 'menuPaste', 'menuDelete', 'menuSelectAll', 'pageBack',
+        'pageForward', 'pageReload', 'pageStopLoading', 'pageCopyPageAddress', 'pageInspectElement'];
+
+    private function sayMenu(): void
+    {
+        if ($this->stopped) { return; }
+        $words = \MyPHP\L10n::in(App::locale());
+        $labels = implode("\n", array_map(static fn(string $key): string => str_replace("\n", ' ', $words->get($key)), self::MENU_LABELS));
+        if ($this->ffi->myphp_cef_set_menu_labels($labels) !== 1) { throw new RuntimeException('Chromium refused the context menu\'s words'); }
     }
 
     /** @internal App::run only for an explicitly opted-in static app bundle. */

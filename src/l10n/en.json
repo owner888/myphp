@@ -5764,5 +5764,77 @@
   "updateRestart": "Restart and Update",
   "@updateRestart": {
     "description": "The primary action button in the desktop sidebar update card."
+  },
+  "pageOpenLinkInNewTab": "Open Link in New Tab",
+  "@pageOpenLinkInNewTab": {
+    "description": "An item of a web page's context menu on a link."
+  },
+  "pageCopyLinkAddress": "Copy Link Address",
+  "@pageCopyLinkAddress": {
+    "description": "An item of a web page's context menu on a link."
+  },
+  "pageSaveLinkAs": "Save Link As…",
+  "@pageSaveLinkAs": {
+    "description": "An item of a web page's context menu on a link: downloads what it links to, asking where."
+  },
+  "pageOpenImageInNewTab": "Open Image in New Tab",
+  "@pageOpenImageInNewTab": {
+    "description": "An item of a web page's context menu on an image."
+  },
+  "pageSaveImageAs": "Save Image As…",
+  "@pageSaveImageAs": {
+    "description": "An item of a web page's context menu on an image: downloads it, asking where."
+  },
+  "pageCopyImageAddress": "Copy Image Address",
+  "@pageCopyImageAddress": {
+    "description": "An item of a web page's context menu on an image."
+  },
+  "pageOpenVideoInNewTab": "Open Video in New Tab",
+  "@pageOpenVideoInNewTab": {
+    "description": "An item of a web page's context menu on a video."
+  },
+  "pageSaveVideoAs": "Save Video As…",
+  "@pageSaveVideoAs": {
+    "description": "An item of a web page's context menu on a video: downloads it, asking where."
+  },
+  "pageCopyVideoAddress": "Copy Video Address",
+  "@pageCopyVideoAddress": {
+    "description": "An item of a web page's context menu on a video."
+  },
+  "pageOpenAudioInNewTab": "Open Audio in New Tab",
+  "@pageOpenAudioInNewTab": {
+    "description": "An item of a web page's context menu on an audio player."
+  },
+  "pageSaveAudioAs": "Save Audio As…",
+  "@pageSaveAudioAs": {
+    "description": "An item of a web page's context menu on an audio player: downloads the sound, asking where."
+  },
+  "pageCopyAudioAddress": "Copy Audio Address",
+  "@pageCopyAudioAddress": {
+    "description": "An item of a web page's context menu on an audio player."
+  },
+  "pageBack": "Back",
+  "@pageBack": {
+    "description": "An item of a web page's context menu: goes back a page."
+  },
+  "pageForward": "Forward",
+  "@pageForward": {
+    "description": "An item of a web page's context menu: goes forward a page."
+  },
+  "pageReload": "Reload Page",
+  "@pageReload": {
+    "description": "An item of a web page's context menu."
+  },
+  "pageStopLoading": "Stop Loading",
+  "@pageStopLoading": {
+    "description": "An item of a web page's context menu while it loads."
+  },
+  "pageCopyPageAddress": "Copy Page Address",
+  "@pageCopyPageAddress": {
+    "description": "An item of a web page's context menu."
+  },
+  "pageInspectElement": "Inspect Element",
+  "@pageInspectElement": {
+    "description": "An item of a web page's context menu: opens the developer tools at what was clicked."
   }
 }

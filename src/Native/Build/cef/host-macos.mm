@@ -920,15 +920,24 @@ cef_request_handler_t* requestHandler(cef_client_t* client) {
 }
 // The system renders this menu. Build only supported actions from CEF's
 // validated hit-test snapshot; never pass renderer menu objects to PHP.
-enum ContextCommand { OpenLink = MENU_ID_USER_FIRST, CopyLink, OpenImage, CopyImageAddress, CopyPageAddress, SaveLink, InspectElement };
+enum ContextCommand { OpenLink = MENU_ID_USER_FIRST, CopyLink, OpenImage, CopyImageAddress, CopyPageAddress, SaveLink, InspectElement,
+    SaveImage, OpenMedia, SaveMedia, CopyMediaAddress };
+// The menu's words, in this order, as the app's language says them (myphp_cef_set_menu_labels, MyPHP's L10n); English until then.
+enum MenuLabel { LOpenLink, LCopyLink, LSaveLink, LOpenImage, LSaveImage, LCopyImage, LOpenVideo, LSaveVideo, LCopyVideo,
+    LOpenAudio, LSaveAudio, LCopyAudio, LUndo, LRedo, LCut, LCopy, LPaste, LDelete, LSelectAll, LBack, LForward, LReload, LStop,
+    LCopyPage, LInspect, MenuLabelCount };
+std::vector<std::string> menuLabels = {"Open Link in New Tab", "Copy Link Address", "Save Link As…", "Open Image in New Tab",
+    "Save Image As…", "Copy Image Address", "Open Video in New Tab", "Save Video As…", "Copy Video Address", "Open Audio in New Tab",
+    "Save Audio As…", "Copy Audio Address", "Undo", "Redo", "Cut", "Copy", "Paste", "Delete", "Select All", "Back", "Forward",
+    "Reload Page", "Stop Loading", "Copy Page Address", "Inspect Element"};
 std::string contextString(cef_string_userfree_t value) {
     const auto text = utf8(value);
     if (value) cef_string_userfree_utf16_free(value);
     return text;
 }
 bool menuURL(const std::string& url) { return remoteEnabled && httpURL(url); }
-void menuItem(cef_menu_model_t* model, int command, const char* title, bool enabled = true) {
-    String label(title);
+void menuItem(cef_menu_model_t* model, int command, MenuLabel title, bool enabled = true) {
+    String label(menuLabels[title].c_str());
     model->add_item(model, command, &label.value);
     model->set_enabled(model, command, enabled);
 }
@@ -952,46 +961,58 @@ cef_context_menu_handler_t* contextMenuHandler(cef_client_t* client) {
             const bool editable = params->is_editable(params) != 0;
             const bool main = frame && frame->is_main(frame);
             const auto link = contextString(params->get_link_url(params));
-            const auto image = params->get_media_type(params) == CM_MEDIATYPE_IMAGE ? contextString(params->get_source_url(params)) : std::string{};
+            const auto mediaType = params->get_media_type(params);
+            const auto image = mediaType == CM_MEDIATYPE_IMAGE ? contextString(params->get_source_url(params)) : std::string{};
+            // A video's or a sound's own address, as Chrome's menu has them: not one a page builds (blob:, a stream's pieces).
+            const bool video = mediaType == CM_MEDIATYPE_VIDEO, audio = mediaType == CM_MEDIATYPE_AUDIO;
+            const auto media = video || audio ? contextString(params->get_source_url(params)) : std::string{};
+            const bool saves = main && page->downloadRequests.load();
             bool section = false;
             const auto separate = [&] { if (section) model->add_separator(model); section = true; };
             if ((types & CM_TYPEFLAG_LINK) && menuURL(link)) {
                 separate();
-                if (main && page->tabRequests) menuItem(model, OpenLink, "Open Link in New Tab");
-                menuItem(model, CopyLink, "Copy Link Address");
-                if (main && page->downloadRequests.load()) menuItem(model, SaveLink, "Save Link As…");
+                if (main && page->tabRequests) menuItem(model, OpenLink, LOpenLink);
+                menuItem(model, CopyLink, LCopyLink);
+                if (saves) menuItem(model, SaveLink, LSaveLink);
             }
             if (menuURL(image)) {
                 separate();
-                if (main && page->tabRequests) menuItem(model, OpenImage, "Open Image in New Tab");
-                menuItem(model, CopyImageAddress, "Copy Image Address");
+                if (main && page->tabRequests) menuItem(model, OpenImage, LOpenImage);
+                if (saves) menuItem(model, SaveImage, LSaveImage);
+                menuItem(model, CopyImageAddress, LCopyImage);
+            }
+            if (menuURL(media)) {
+                separate();
+                if (main && page->tabRequests) menuItem(model, OpenMedia, video ? LOpenVideo : LOpenAudio);
+                if (saves) menuItem(model, SaveMedia, video ? LSaveVideo : LSaveAudio);
+                menuItem(model, CopyMediaAddress, video ? LCopyVideo : LCopyAudio);
             }
             if (editable) {
                 separate();
-                menuItem(model, MENU_ID_UNDO, "Undo", (edit & CM_EDITFLAG_CAN_UNDO) != 0);
-                menuItem(model, MENU_ID_REDO, "Redo", (edit & CM_EDITFLAG_CAN_REDO) != 0);
+                menuItem(model, MENU_ID_UNDO, LUndo, (edit & CM_EDITFLAG_CAN_UNDO) != 0);
+                menuItem(model, MENU_ID_REDO, LRedo, (edit & CM_EDITFLAG_CAN_REDO) != 0);
                 model->add_separator(model);
-                menuItem(model, MENU_ID_CUT, "Cut", (edit & CM_EDITFLAG_CAN_CUT) != 0);
-                menuItem(model, MENU_ID_COPY, "Copy", (edit & CM_EDITFLAG_CAN_COPY) != 0);
-                menuItem(model, MENU_ID_PASTE, "Paste", (edit & CM_EDITFLAG_CAN_PASTE) != 0);
-                menuItem(model, MENU_ID_DELETE, "Delete", (edit & CM_EDITFLAG_CAN_DELETE) != 0);
+                menuItem(model, MENU_ID_CUT, LCut, (edit & CM_EDITFLAG_CAN_CUT) != 0);
+                menuItem(model, MENU_ID_COPY, LCopy, (edit & CM_EDITFLAG_CAN_COPY) != 0);
+                menuItem(model, MENU_ID_PASTE, LPaste, (edit & CM_EDITFLAG_CAN_PASTE) != 0);
+                menuItem(model, MENU_ID_DELETE, LDelete, (edit & CM_EDITFLAG_CAN_DELETE) != 0);
                 model->add_separator(model);
-                menuItem(model, MENU_ID_SELECT_ALL, "Select All", (edit & CM_EDITFLAG_CAN_SELECT_ALL) != 0);
+                menuItem(model, MENU_ID_SELECT_ALL, LSelectAll, (edit & CM_EDITFLAG_CAN_SELECT_ALL) != 0);
             } else if (types & CM_TYPEFLAG_SELECTION) {
                 separate();
-                menuItem(model, MENU_ID_COPY, "Copy", (edit & CM_EDITFLAG_CAN_COPY) != 0);
+                menuItem(model, MENU_ID_COPY, LCopy, (edit & CM_EDITFLAG_CAN_COPY) != 0);
             }
             if (!section) {
-                menuItem(model, MENU_ID_BACK, "Back", source->can_go_back(source) != 0);
-                menuItem(model, MENU_ID_FORWARD, "Forward", source->can_go_forward(source) != 0);
-                menuItem(model, source->is_loading(source) ? MENU_ID_STOPLOAD : MENU_ID_RELOAD, source->is_loading(source) ? "Stop Loading" : "Reload Page");
+                menuItem(model, MENU_ID_BACK, LBack, source->can_go_back(source) != 0);
+                menuItem(model, MENU_ID_FORWARD, LForward, source->can_go_forward(source) != 0);
+                menuItem(model, source->is_loading(source) ? MENU_ID_STOPLOAD : MENU_ID_RELOAD, source->is_loading(source) ? LStop : LReload);
                 if (menuURL(contextString(params->get_page_url(params)))) {
                     model->add_separator(model);
-                    menuItem(model, CopyPageAddress, "Copy Page Address");
+                    menuItem(model, CopyPageAddress, LCopyPage);
                 }
             }
             if (model->get_count(model) > 0) { model->add_separator(model); }
-            menuItem(model, InspectElement, "Inspect Element");
+            menuItem(model, InspectElement, LInspect);
         }
         release(model); release(params); release(frame); release(source);
     };
@@ -1004,21 +1025,25 @@ cef_context_menu_handler_t* contextMenuHandler(cef_client_t* client) {
             const auto open = [&](const std::string& url) {
                 if (page->tabRequests && frame && frame->is_main(frame) && menuURL(url)) page->post({NewTab, 0, 1, url, {}}); // explicit menu click, background tab
             };
+            // Save … As: a deliberate user action, which start_download does not ask can_download about, so approved here, as
+            // the page's own download is; then the app's save panel, as any download's.
+            const auto save = [&](const std::string& url) {
+                if (frame && frame->is_main(frame) && page->downloadRequests.load() && menuURL(url)) {
+                    page->approvedDownloadURL = url;
+                    auto* host = source->get_host(source);
+                    String address(url.c_str()); host->start_download(host, &address.value); release(host);
+                }
+            };
+            const auto media = [](cef_context_menu_params_t* p) { const auto t = p->get_media_type(p); return t == CM_MEDIATYPE_VIDEO || t == CM_MEDIATYPE_AUDIO; };
             switch (command) {
                 case OpenLink: open(contextString(params->get_link_url(params))); break;
                 case OpenImage: if (params->get_media_type(params) == CM_MEDIATYPE_IMAGE) open(contextString(params->get_source_url(params))); break;
                 case CopyLink: copyMenuAddress(contextString(params->get_link_url(params))); break;
-                case SaveLink: {
-                    const auto url = contextString(params->get_link_url(params));
-                    if (frame && frame->is_main(frame) && page->downloadRequests.load() && menuURL(url)) {
-                        // This native command is a deliberate user action;
-                        // start_download does not invoke can_download.
-                        page->approvedDownloadURL = url;
-                        auto* host = source->get_host(source);
-                        String address(url.c_str()); host->start_download(host, &address.value); release(host);
-                    }
-                    break;
-                }
+                case SaveLink: save(contextString(params->get_link_url(params))); break;
+                case SaveImage: if (params->get_media_type(params) == CM_MEDIATYPE_IMAGE) save(contextString(params->get_source_url(params))); break;
+                case OpenMedia: if (media(params)) open(contextString(params->get_source_url(params))); break;
+                case SaveMedia: if (media(params)) save(contextString(params->get_source_url(params))); break;
+                case CopyMediaAddress: if (media(params)) copyMenuAddress(contextString(params->get_source_url(params))); break;
                 case CopyImageAddress: if (params->get_media_type(params) == CM_MEDIATYPE_IMAGE) copyMenuAddress(contextString(params->get_source_url(params))); break;
                 case CopyPageAddress: copyMenuAddress(contextString(params->get_page_url(params))); break;
                 case MENU_ID_BACK: if (source->can_go_back(source)) source->go_back(source); break;
@@ -1629,6 +1654,21 @@ int myphp_cef_favicon_requests(uint64_t id, int enabled) {
     return 1;
 }
 // The color along the page's top edge, told as it changes while enabled: from the screencast's frames, at most one a second.
+// The context menu's words in the app's language, MenuLabelCount of them, one a line; refused unless all are there.
+int myphp_cef_set_menu_labels(const char* labels) {
+    if (!labels) return 0;
+    std::vector<std::string> words;
+    std::string_view all(labels);
+    for (size_t pos = 0; pos <= all.size();) {
+        const size_t nl = all.find('\n', pos);
+        words.emplace_back(all.substr(pos, nl == std::string_view::npos ? std::string_view::npos : nl - pos));
+        if (nl == std::string_view::npos) break;
+        pos = nl + 1;
+    }
+    if (words.size() != MenuLabelCount || std::any_of(words.begin(), words.end(), [](const std::string& w) { return w.empty(); })) return 0;
+    menuLabels = std::move(words);
+    return 1;
+}
 int myphp_cef_top_color_requests(uint64_t id, int enabled) {
     auto page = findPage(id);
     if (!page || page->closing || page->closed) return 0;

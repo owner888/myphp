@@ -120,7 +120,7 @@ foreach (L10n::languages() as $tag) {
         }
     }
 }
-same([224, []], [count($shared), $bad], 'the strings every language has, and their messages');
+same([242, []], [count($shared), $bad], 'the strings every language has, and their messages');
 try { L10n::in('en')->get('noSuchString'); check(false, 'a string MyPHP has not'); } catch (\RuntimeException) { check(true, 'a key MyPHP has no string of throws'); }
 $tmp = sys_get_temp_dir() . '/myphp-l10n-' . getmypid(); @mkdir($tmp);
 file_put_contents("$tmp/en.json", '{"title": "Notes"}'); file_put_contents("$tmp/bg.json", '{"title": "Бележки", "myphp.search": "Търсене"}');
