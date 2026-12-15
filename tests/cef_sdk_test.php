@@ -101,6 +101,9 @@ same(WebEngine::System, (new WebViewOptions())->engine, 'CEF: system WebView sta
 check(is_subclass_of(LocalPage::class, \MyPHP\Platform\Page::class) && is_subclass_of(LocalSurface::class, \MyPHP\Platform\WebView::class), 'CEF: preview implements existing backend contracts');
 $local = new WebViewOptions(url: 'data:text/html;charset=utf-8,fixture', page: new PageOptions(untrusted: true), engine: WebEngine::Chromium);
 Preview::validate($local);
+// A page with picture in picture on (PageOptions::$pictureInPicture, which a browser's tabs set) opens: refused, no tab opened.
+Preview::validate(new WebViewOptions(url: 'data:text/html;charset=utf-8,fixture', page: new PageOptions(untrusted: true, pictureInPicture: true), engine: WebEngine::Chromium));
+check(true, 'CEF: a page with picture in picture on is taken');
 foreach ([new WebViewOptions(engine: WebEngine::Chromium), new WebViewOptions(url: 'https://example.invalid/', page: new PageOptions(untrusted: true), engine: WebEngine::Chromium), new WebViewOptions(page: new PageOptions(untrusted: true, preloadScript: 'fixture'), engine: WebEngine::Chromium)] as $invalid) {
     $rejected = false;
     try { Preview::validate($invalid); } catch (\MyPHP\Platform\Unsupported) { $rejected = true; }

@@ -23,7 +23,8 @@ final class Preview
             throw new Unsupported('Chromium preview requires untrusted pages and no PHP bridge or preload');
         }
         if ($o->url !== '' && !Runtime::allowsDocumentURL($o->url, $remote)) { throw new Unsupported('Chromium preview URL is outside the enabled local fixture/HTTP(S) policy'); }
-        if ($p->session !== null || $p->sessionState !== null || $p->contentRules !== [] || $p->pictureInPicture
+        // pictureInPicture is taken: Page::togglePictureInPicture runs its script through DevTools (UI-51).
+        if ($p->session !== null || $p->sessionState !== null || $p->contentRules !== []
             || $p->devTools === DevTools::Enabled || $p->zoomFactor !== 1.0 || $p->userAgent !== '' || $p->userAgentSuffix !== ''
             || $p->swipeNavigation || $p->pinchZoom || $p->autoplay !== Autoplay::UserGesture || $p->backgroundThrottling !== BackgroundThrottling::On
             || $o->transparent || $o->scrollToContainer) {
