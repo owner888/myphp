@@ -50,7 +50,7 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus, MouseDown, TopColor };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus, MouseDown, TopColor, Gone };
 // Why a permission prompt was answered here, the app not asked (PermissionRefused's code).
 enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16 };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
@@ -812,6 +812,17 @@ void requestNewTab(const std::shared_ptr<PageState>& page, cef_frame_t* frame, c
     const auto url = utf8(target);
     if (httpURL(url)) page->post({NewTab, 0, disposition == CEF_WOD_NEW_BACKGROUND_TAB ? 1 : 0, url, {}});
 }
+// Why a page's process ended, in Electron's words for its render-process-gone.
+std::string terminationReason(cef_termination_status_t status) {
+    switch (status) {
+        case TS_PROCESS_WAS_KILLED: return "killed";
+        case TS_PROCESS_CRASHED: return "crashed";
+        case TS_PROCESS_OOM: return "oom";
+        case TS_LAUNCH_FAILED: return "launch-failed";
+        case TS_INTEGRITY_FAILURE: return "integrity-failure";
+        default: return "abnormal-exit";
+    }
+}
 cef_request_handler_t* requestHandler(cef_client_t* client) {
     auto* handler = Ref<cef_request_handler_t>::make(Ref<cef_client_t>::fromApi(client)->page);
     handler->on_before_browse = [](cef_request_handler_t* self, cef_browser_t* source, cef_frame_t* frame, cef_request_t* request, int, int) -> int {
@@ -884,6 +895,13 @@ cef_request_handler_t* requestHandler(cef_client_t* client) {
     handler->on_certificate_error = [](cef_request_handler_t*, cef_browser_t* source, cef_errorcode_t, const cef_string_t*, cef_sslinfo_t* ssl, cef_callback_t* callback) -> int {
         // Strict Chromium validation. Never continue an invalid connection.
         release(ssl); release(callback); release(source); return 0;
+    };
+    handler->on_render_process_terminated = [](cef_request_handler_t* self, cef_browser_t* source, cef_termination_status_t status, int code, const cef_string_t*) {
+        // The page's process ended while it showed: it shows nothing until it loads again. What it asked goes with it.
+        auto page = Ref<cef_request_handler_t>::fromApi(self)->page;
+        cancelPermission(page); cancelFileSelection(page);
+        page->post({Gone, code, 0, {}, terminationReason(status)});
+        release(source);
     };
     handler->on_select_client_certificate = [](cef_request_handler_t*, cef_browser_t* source, int, const cef_string_t*, int,
         size_t count, cef_x509_certificate_t* const* certificates, cef_select_client_certificate_callback_t* callback) -> int {

@@ -24,7 +24,9 @@ use RuntimeException;
  * faviconChanged (Chromium preview only: document URL and bounded PNG bytes),
  * newTabRequested (Chromium preview only: user-initiated HTTP(S) tab URL
  * and background flag, native popup canceled), domReady, didFinishLoad,
- * didFailLoad (a LoadError), renderProcessGone (the reason), willDownload
+ * didFailLoad (a LoadError), renderProcessGone (the reason: "terminated" for
+ * the system WebView; Chromium's as Electron's, "crashed", "killed", "oom",
+ * "abnormal-exit", "launch-failed", "integrity-failure"), willDownload
  * (a DownloadEvent, to choose where a download goes or prevent it),
  * downloadDone (a Download), downloadProgress (Chromium preview only:
  * DownloadProgress snapshot, native id/status/bytes), themeColorChanged (themeColor()'s, null for

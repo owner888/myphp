@@ -460,7 +460,7 @@ Page events, with `$win->page()->on($event, $fn)`:
 | `pageTitleUpdated` (with a `TitleEvent`) | the page's `<title>` changed; preventing the event keeps the window title as it is |
 | `themeColorChanged` | the page's theme color changed (`themeColor()`) |
 | `topColorChanged` (with `0xRRGGBB`) | Chromium preview: the color along the page's top edge as it is drawn changed (`topColor()`), as Arc's split panes take it; read as the page draws, at most once a second, while this event has a listener |
-| `renderProcessGone` | the web content process crashed or was killed; `reload()` recovers |
+| `renderProcessGone` (with the reason) | the web content process crashed or was killed, and the page shows nothing until it loads again; `reload()` recovers. The reason is `terminated` for the system WebView, and for Chromium Electron's: `crashed`, `killed`, `oom`, `abnormal-exit`, `launch-failed` or `integrity-failure` |
 | `audibleChanged` | the page started or stopped making sound (`isAudible()`, `setAudioMuted()`) |
 | `captureStateChanged` | the page started or stopped capturing the camera, the microphone or the display (`captureState()`, `setCaptureState()`) |
 | `willDownload`, `downloadDone` | a download requests a destination or ends (`DownloadEvent`, `Download`); Chromium requires an explicit `path` decision, default empty |

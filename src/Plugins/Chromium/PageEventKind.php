@@ -30,4 +30,5 @@ enum PageEventKind: int
     case Focus = 22;
     case MouseDown = 23;
     case TopColor = 24;
+    case Gone = 25;
 }

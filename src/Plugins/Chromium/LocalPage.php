@@ -55,6 +55,7 @@ final class LocalPage implements Platform\Page
             case PageEventKind::Focus: ($this->onFocus)?->__invoke(); break;
             case PageEventKind::MouseDown: ($this->onMouseDown)?->__invoke(); break;
             case PageEventKind::TopColor: ($this->onTopColor)?->__invoke($e->text); break;
+            case PageEventKind::Gone: ($this->onGone)?->__invoke($e->text); break;
             case PageEventKind::Finish: ($this->onFinish)?->__invoke(); break;
             case PageEventKind::Fail: ($this->onFail)?->__invoke($e->url, $e->code, $e->text); break;
             case PageEventKind::Closed: ($this->onClosedByPage)?->__invoke(); break;
