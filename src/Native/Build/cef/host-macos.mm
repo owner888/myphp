@@ -1050,16 +1050,34 @@ cef_context_menu_handler_t* contextMenuHandler(cef_client_t* client) {
 }
 bool quarantineDownload(const std::string& path, const std::string& source) {
     if (path.empty()) return false;
-    if (getxattr(path.c_str(), "com.apple.quarantine", nullptr, 0, 0, 0) > 0) return true; // preserve Chromium's existing mark
     NSString* file = [[NSString alloc] initWithBytes:path.data() length:path.size() encoding:NSUTF8StringEncoding];
-    NSString* origin = [[NSString alloc] initWithBytes:source.data() length:source.size() encoding:NSUTF8StringEncoding];
-    if (!file || !origin) return false;
+    if (!file) return false;
     NSURL* url = [NSURL fileURLWithPath:file];
+    NSString* agent = NSBundle.mainBundle.infoDictionary[@"CFBundleName"] ?: @"MyPHP";
+    if (getxattr(path.c_str(), "com.apple.quarantine", nullptr, 0, 0, 0) > 0) {
+        // Chromium's mark is kept, with the app named as what downloaded it, as Safari's and Chrome's name themselves: the
+        // system says so when the file is first opened. Chromium's own leaves the name, its third field, empty
+        // ("0081;6b212acb;;CB2A…": flags, time, agent, event); the quarantine properties API kept it so.
+        char raw[1024];
+        const ssize_t n = getxattr(path.c_str(), "com.apple.quarantine", raw, sizeof(raw) - 1, 0, 0);
+        if (n > 0) {
+            std::string mark(raw, static_cast<size_t>(n));
+            const size_t first = mark.find(';'), second = first == std::string::npos ? first : mark.find(';', first + 1);
+            if (second != std::string::npos && second + 1 < mark.size() && mark[second + 1] == ';') {
+                mark.insert(second + 1, agent.UTF8String);
+                if (setxattr(path.c_str(), "com.apple.quarantine", mark.data(), mark.size(), 0, 0) != 0)
+                    NSLog(@"MyPHP CEF: the download's quarantine mark keeps no app name: %s", strerror(errno));
+            }
+        }
+        return getxattr(path.c_str(), "com.apple.quarantine", nullptr, 0, 0, 0) > 0;
+    }
+    NSString* origin = [[NSString alloc] initWithBytes:source.data() length:source.size() encoding:NSUTF8StringEncoding];
+    if (!origin) return false;
     NSURL* sourceURL = [NSURL URLWithString:origin];
     if (!sourceURL) return false;
     NSDictionary* properties = @{
         (__bridge NSString*)kLSQuarantineTypeKey: (__bridge NSString*)kLSQuarantineTypeWebDownload,
-        (__bridge NSString*)kLSQuarantineAgentNameKey: NSBundle.mainBundle.infoDictionary[@"CFBundleName"] ?: @"MyPHP",
+        (__bridge NSString*)kLSQuarantineAgentNameKey: agent,
         (__bridge NSString*)kLSQuarantineTimeStampKey: [NSDate date],
         (__bridge NSString*)kLSQuarantineDataURLKey: sourceURL,
     };
@@ -1509,6 +1527,19 @@ int myphp_cef_init(const char* libraryPath, const char* bundlePath, const char* 
                 const std::string before = utf8(had);
                 if (had) cef_string_userfree_utf16_free(had);
                 String val((before.empty() ? std::string(features) : before + "," + features).c_str());
+                commandLine->append_switch_with_value(commandLine, &sw.value, &val.value);
+            }
+            // No HTTPS-Upgrades and no HTTPS-First Mode (chrome/browser/ssl): an http address loads over http, as a WebKit page's
+            // does, which the developer chose. HTTPS-First's warning for a site without https is a dialog of Chrome's window,
+            // which a CEF page lacks: the page was left on ERR_BLOCKED_BY_CLIENT. With it off, an upgrade that failed on the
+            // certificate and fell back to http crashed the network thread in CEF (a download, M158). HSTS is unchanged.
+            {
+                String sw("disable-features");
+                cef_string_userfree_t had = commandLine->get_switch_value(commandLine, &sw.value);
+                const std::string before = utf8(had);
+                if (had) cef_string_userfree_utf16_free(had);
+                const std::string off = "HttpsUpgrades,HttpsFirstBalancedMode,HttpsFirstModeV2ForEngagedSites,HttpsFirstModeV2ForTypicallySecureUsers";
+                String val((before.empty() ? off : before + "," + off).c_str());
                 commandLine->append_switch_with_value(commandLine, &sw.value, &val.value);
             }
 #if defined(MYPHP_CEF_SMOKE)
