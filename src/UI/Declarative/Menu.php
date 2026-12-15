@@ -68,9 +68,29 @@ final class Menu extends View
                 $v instanceof Divider => $m->separator(),
                 $v instanceof Menu => $m->submenu(Localized::string($v->title, $env), fn(UIMenu $sub) => self::items($sub, $v->content, $env))->disabled($off),
                 $v instanceof Section => self::section($m, $v, $env),
+                $v instanceof ShareLink => self::share($m, $v, $env, $off),
                 default => throw new \LogicException('a menu holds Buttons, Toggles, Pickers, Dividers, Sections and Menus, not ' . get_debug_type($v)),
             };
         }
+    }
+
+    /**
+     * A ShareLink in a menu, as SwiftUI's on a Mac: a Share submenu of the system's sharing services for its item (Mail,
+     * Messages, AirDrop…). Elsewhere it stays the one item that copies it, as its button does.
+     */
+    private static function share(UIMenu $m, ShareLink $v, Env $env, bool $off): void
+    {
+        $title = Localized::string($v->title, $env);
+        if (!\MyPHP\App::isMacOS()) {
+            $m->item($title)->disabled($off)->systemImage($v->systemImage)->chosen() && \MyPHP\Clipboard::writeText($v->item);
+            return;
+        }
+        $item = $v->item;
+        $m->submenu($title, static function (UIMenu $sub) use ($item): void {
+            foreach (\MyPHP\Platform\Darwin\Sharing::services($item) as $service) {
+                $sub->item($service)->chosen() && \MyPHP\Platform\Darwin\Sharing::share($item, $service);
+            }
+        })->disabled($off)->systemImage($v->systemImage);
     }
 
     private static function section(UIMenu $m, Section $s, Env $env): void

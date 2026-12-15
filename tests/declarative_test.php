@@ -1146,6 +1146,16 @@ $h3->rightClick($mx, $my); $h3->frame(2);
 $items = $h3->menu['items'] ?? [];
 same([['Mute', true], ['Copy', false], ['More', true]], array_map(fn(\MyPHP\MenuItem $it) => [$it->label, $it->disabled], $items), 'disabled() greys out a context menu\'s Button and Menu');
 check(!$h3->chooseMenuItem('Mute') && $greyRan === 0, 'a disabled item is not chosen, its action not run');
+// A ShareLink in a menu, as SwiftUI's on a Mac: a Share submenu of the system's sharing services (NSSharingService); off a Mac
+// the one item that copies, as its button does. A menu threw on it before.
+$h4 = new Headless(fn(Context $c) => Content::render(fn() => Text('Link')->padding(12)->contextMenu(ShareLink('https://example.com/'), Button('Copy', action: fn() => null)), $c), 300, 200);
+$h4->frame(2);
+[$mx, $my] = $h4->middle($h4->byText('Link'));
+$h4->rightClick($mx, $my); $h4->frame(2);
+same(['Share', 'Copy'], $h4->menuLabels(), 'a ShareLink is a menu item, Share');
+$menuSrc = (string)file_get_contents(dirname(__DIR__) . '/src/UI/Declarative/Menu.php');
+check(str_contains($menuSrc, '$v instanceof ShareLink => self::share(') && str_contains($menuSrc, 'Platform\\Darwin\\Sharing::services($item)')
+    && str_contains((string)file_get_contents(dirname(__DIR__) . '/src/Platform/Darwin/Sharing.php'), "'sharingServicesForItems:'"), 'on a Mac it is a submenu of the sharing services that take its item');
 
 // The finger that opened it held on: slid onto an item it presses it, lifted there chooses it, as UIKit's; lifted where it opened, nothing.
 $h->rightClick($x, $y); $h->rt->touchMenuFinger = [$x, $y, false]; $h->frame(2);
