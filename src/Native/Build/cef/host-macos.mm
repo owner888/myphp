@@ -542,6 +542,7 @@ uint64_t nextPage = 1; // never reuse a handle during this runtime
 
 // A named persistent context is selected only by an opaque ID. Never let
 // a website or an app-supplied path choose the native storage directory.
+void blockIdentityApi(cef_request_context_t* context);
 void releaseContext(cef_request_context_t* context) {
     if (context) context->base.base.release(&context->base.base);
 }
@@ -575,6 +576,7 @@ int prepareProfileContext(const std::string& id, bool ephemeral) {
                 if (context->is_sharing_with(context, other.context)) separate = false;
             }
             state.status = correctPath && separate && !context->is_global(context) ? 1 : -3;
+            if (state.status == 1) blockIdentityApi(context);
             break;
         }
         releaseContext(context);
@@ -589,6 +591,14 @@ int prepareProfileContext(const std::string& id, bool ephemeral) {
     it->second.context = cef_request_context_create_context(&settings, handler);
     if (!it->second.context) it->second.status = -2;
     return it->second.status;
+}
+// The browser's identity API (FedCM, navigator.credentials.get({identity})) off in context $context, as a default: Google's
+// one tap sign-in asks it on medium.com and chatgpt.com, and Chromium then shows its account chooser in Chrome's window, which a
+// CEF page lacks: the browser process crashed on a null pointer a few seconds after the page loaded (SIGSEGV at 0x8, every
+// time, and at each launch while the tab was restored). Blocked, the request is refused before any UI, and Google's script
+// shows its own prompt in the page instead. On the UI thread, as the context is initialized.
+void blockIdentityApi(cef_request_context_t* context) {
+    if (context) context->set_content_setting(context, nullptr, nullptr, CEF_CONTENT_SETTING_TYPE_FEDERATED_IDENTITY_API, CEF_CONTENT_SETTING_VALUE_BLOCK);
 }
 cef_request_context_t* profileContext(const std::string& id, bool ephemeral) {
     auto it = profileContexts.find(id);
@@ -654,7 +664,12 @@ void stopPump() {
 
 cef_browser_process_handler_t* processHandler(cef_app_t*) {
     auto* handler = Ref<cef_browser_process_handler_t>::make();
-    handler->on_context_initialized = [](cef_browser_process_handler_t*) { ready = true; };
+    handler->on_context_initialized = [](cef_browser_process_handler_t*) {
+        auto* global = cef_request_context_get_global_context();
+        blockIdentityApi(global);
+        releaseContext(global);
+        ready = true;
+    };
     handler->on_schedule_message_pump_work = [](cef_browser_process_handler_t*, int64_t delayMs) { schedulePump(delayMs); };
     handler->on_already_running_app_relaunch = [](cef_browser_process_handler_t*, cef_command_line_t* commandLine, const cef_string_t*) -> int {
         // The existing MyPHP app owns its windows, not a default Chrome UI.

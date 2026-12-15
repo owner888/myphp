@@ -332,6 +332,11 @@ check(\MyPHP\Plugins\Chromium\PageEventKind::PictureInPicture->value === 28 && s
     && str_contains($pageSrc, "\$w->onPictureInPicture = fn(bool \$active, bool \$playing) => \$this->emit('pictureInPictureChanged', \$active, \$playing);")
     && in_array('pictureInPictureChanged', \MyPHP\Page::EVENTS, true),
     'CEF: a page tells its video going into and out of picture in picture, and whether it plays on');
+// The identity API (FedCM) is blocked in every context, global and profile, as each is initialized: Google's one tap on
+// medium.com and chatgpt.com asked it, and Chromium's account chooser, a bubble of Chrome's window, crashed the browser.
+check(str_contains($host, 'CEF_CONTENT_SETTING_TYPE_FEDERATED_IDENTITY_API, CEF_CONTENT_SETTING_VALUE_BLOCK') && str_contains($host, 'if (state.status == 1) blockIdentityApi(context);')
+    && str_contains($host, "auto* global = cef_request_context_get_global_context();\n        blockIdentityApi(global);"),
+    'CEF: the browser identity API is off in the global and every profile context');
 foreach (['zoomIn', 'zoomOut', 'resetZoom'] as $method) {
     check(method_exists(\MyPHP\Page::class, $method), 'CEF: public Page native zoom command ' . $method);
 }
