@@ -30,7 +30,9 @@ use RuntimeException;
  * (a DownloadEvent, to choose where a download goes or prevent it),
  * downloadDone (a Download), downloadProgress (Chromium preview only:
  * DownloadProgress snapshot, native id/status/bytes), themeColorChanged (themeColor()'s, null for
- * none), topColorChanged (Chromium preview only: topColor()'s), audibleChanged (isAudible()'s), captureStateChanged (a
+ * none), topColorChanged (Chromium preview only: topColor()'s), audibleChanged (isAudible()'s), pictureInPictureChanged
+ * (Chromium preview only: a video in or out of picture in picture, and whether it plays: out of it and playing is the
+ * window's "Back to tab", Chromium pausing it as its window closes), captureStateChanged (a
  * CaptureKind and its CaptureState), contextMenu (a ContextMenuEvent,
  * as the page's context menu is about to open, the reference implementation's OnContextMenu: what
  * was right-clicked, and the web view's menu to change or replace), and
@@ -63,7 +65,7 @@ use RuntimeException;
  */
 final class Page
 {
-    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'faviconChanged', 'newTabRequested', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'downloadProgress', 'themeColorChanged', 'topColorChanged', 'audibleChanged', 'captureStateChanged', 'contextMenu', 'message', 'statusMessage', 'focus', 'mouseDown'];
+    public const EVENTS = ['pageTitleUpdated', 'willNavigate', 'didNavigate', 'addressChanged', 'faviconChanged', 'newTabRequested', 'loadingChanged', 'domReady', 'didFinishLoad', 'didFailLoad', 'renderProcessGone', 'willDownload', 'downloadDone', 'downloadProgress', 'themeColorChanged', 'topColorChanged', 'audibleChanged', 'pictureInPictureChanged', 'captureStateChanged', 'contextMenu', 'message', 'statusMessage', 'focus', 'mouseDown'];
     /** How many events wait for a page that never gets ready, as an image. */
     private const MAX_HELD = 1024;
     /** The forms Page::eval tries, an expression first: one that does not compile is no expression (the reference implementation's evalExpr, evalBody). */
@@ -222,13 +224,15 @@ final class Page
         $faviconRequests = $chromium && $event === 'faviconChanged';
         $topRequests = $chromium && $event === 'topColorChanged';
         $audibleRequests = $chromium && $event === 'audibleChanged'; // Chromium's page tells whether it plays sound while it is listened to
+        $pipRequests = $chromium && $event === 'pictureInPictureChanged';
+        if ($pipRequests && empty($this->listeners[$event])) { $this->web->setPictureInPictureRequests(true); }
         if ($audibleRequests && empty($this->listeners[$event])) { $this->web->setAudibleRequests(true); }
         if ($tabRequests && empty($this->listeners[$event])) { $this->web->setTabRequests(true); }
         if ($downloadRequests && empty($this->listeners[$event])) { $this->web->setDownloadRequests(true); }
         if ($faviconRequests && empty($this->listeners[$event])) { $this->web->setFaviconRequests(true); }
         if ($topRequests && empty($this->listeners[$event])) { $this->web->setTopColorRequests(true); }
         $this->listeners[$event][$k] = $fn;
-        return function () use ($event, $k, $tabRequests, $downloadRequests, $faviconRequests, $topRequests, $audibleRequests): void {
+        return function () use ($event, $k, $tabRequests, $downloadRequests, $faviconRequests, $topRequests, $audibleRequests, $pipRequests): void {
             unset($this->listeners[$event][$k]);
             if (!$this->destroyed && empty($this->listeners[$event])) {
                 if ($tabRequests) { $this->web->setTabRequests(false); }
@@ -236,6 +240,7 @@ final class Page
                 if ($faviconRequests) { $this->web->setFaviconRequests(false); }
                 if ($topRequests) { $this->web->setTopColorRequests(false); }
                 if ($audibleRequests) { $this->web->setAudibleRequests(false); }
+                if ($pipRequests) { $this->web->setPictureInPictureRequests(false); }
             }
         };
     }
@@ -1287,6 +1292,7 @@ final class Page
             $w->onAddress = function (string $url): void { if (self::historyStub($url) === null) { $this->emit('addressChanged', $url); } };
             $w->onNewTab = fn(string $url, bool $background) => $this->emit('newTabRequested', $url, $background);
             $w->onWindowOpen = $this->chromiumPopup(...);
+            $w->onPictureInPicture = fn(bool $active, bool $playing) => $this->emit('pictureInPictureChanged', $active, $playing);
             $w->onFavicon = fn(string $url, string $png) => $this->emit('faviconChanged', $url, $png);
             $w->onDownloadProgress = fn(DownloadProgress $progress) => $this->emit('downloadProgress', $progress);
         }

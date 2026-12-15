@@ -462,6 +462,7 @@ Page events, with `$win->page()->on($event, $fn)`:
 | `topColorChanged` (with `0xRRGGBB`) | Chromium preview: the color along the page's top edge as it is drawn changed (`topColor()`), as Arc's split panes take it; read as the page draws, at most once a second, while this event has a listener |
 | `renderProcessGone` (with the reason) | the web content process crashed or was killed, and the page shows nothing until it loads again; `reload()` recovers. The reason is `terminated` for the system WebView, and for Chromium Electron's: `crashed`, `killed`, `oom`, `abnormal-exit`, `launch-failed` or `integrity-failure` |
 | `audibleChanged` | the page started or stopped making sound (`isAudible()`, `setAudioMuted()`) |
+| `pictureInPictureChanged` (with `bool $active, bool $playing`) | Chromium preview: a video of the page went into or out of picture in picture (`isPictureInPictureActive()`), and whether it plays: out of it and still playing is its window's "Back to tab", which a browser answers by showing the tab; the window's close pauses the video |
 | `captureStateChanged` | the page started or stopped capturing the camera, the microphone or the display (`captureState()`, `setCaptureState()`) |
 | `willDownload`, `downloadDone` | a download requests a destination or ends (`DownloadEvent`, `Download`); Chromium requires an explicit `path` decision, default empty |
 | `faviconChanged` | Chromium preview, opt-in document URL and bounded favicon PNG bytes (cookie-free) |

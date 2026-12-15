@@ -68,7 +68,7 @@ try { new PageHandle(\FFI::cdef(''), 0); }
 catch (\RuntimeException $e) { $rejected = str_contains($e->getMessage(), 'Invalid Chromium page handle'); }
 check($rejected, 'CEF: typed page rejects zero native handle');
 check(!str_contains($smoke, 'FFI::cdef') && str_contains($smoke, 'ChromiumRuntime::start'), 'CEF: smoke uses the reusable PHP runtime rather than its own FFI declarations');
-same([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
+same([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28], array_map(fn(PageEventKind $kind) => $kind->value, PageEventKind::cases()), 'CEF: event ABI kind values');
 check(str_contains($host, 'method("Storage.clearDataForOrigin")') && str_contains($host, 'current != origin') && str_contains($host, 'release(page->devToolsObserver);') && !str_contains($host, 'send_dev_tools_message('), 'CEF: fixed origin cleanup only, with confirmation check and observer teardown');
 // The top color (Arc's split panes): the top row of the screencast's frames, one a second at most, as acknowledging them a second on
 // asks; no capture of a part of the page, which changes its viewport for the time of it and flashes the page.
@@ -151,13 +151,13 @@ check(method_exists(\MyPHP\Page::class, 'setFileSelectionHandler') && method_exi
     && property_exists(\MyPHP\AuthRequest::class, 'origin'), 'CEF: typed auth and explicit file-selection APIs');
 same([0, 1, 2], array_map(fn(\MyPHP\PermissionDecision $decision) => $decision->value, \MyPHP\PermissionDecision::cases()), 'CEF: permission decision ABI distinguishes dismissal');
 // A prompt the host answers itself is told to the app's log with its reasons: the app is not asked, and nothing else said why a page's request failed.
-check(str_contains($host, 'StatusMessage, PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen };') && \MyPHP\Plugins\Chromium\PageEventKind::PermissionRefused->value === 21
+check(str_contains($host, 'StatusMessage, PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen, PictureInPicture };') && \MyPHP\Plugins\Chromium\PageEventKind::PermissionRefused->value === 21
     && str_contains($host, 'page->post({PermissionRefused, why, static_cast<int>(mask), origin});')
     && str_contains($host, 'enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16 };'),
     'CEF: a permission prompt answered without the app posts why, with the kinds asked and the origin');
 // Page's 'focus' (Electron's webContents 'focus'): the host's focus handler posts Focus, the ABI's 22nd event, as the browser gets
 // the focus; LocalPage hands it on, Page emits it.
-check(str_contains($host, 'PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen };') && \MyPHP\Plugins\Chromium\PageEventKind::Focus->value === 22
+check(str_contains($host, 'PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen, PictureInPicture };') && \MyPHP\Plugins\Chromium\PageEventKind::Focus->value === 22
     && str_contains($host, 'client->get_focus_handler = focusHandler;') && str_contains($host, 'handler->on_got_focus') && str_contains($host, 'page->post({Focus,'), 'CEF: the browser getting the focus is posted as Focus');
 $focusPage = (new \ReflectionClass(\MyPHP\Plugins\Chromium\LocalPage::class))->newInstanceWithoutConstructor();
 $focused = 0; $focusPage->onFocus = function () use (&$focused): void { $focused++; };
@@ -324,6 +324,14 @@ check(\MyPHP\Plugins\Chromium\PageEventKind::WindowOpen->value === 27 && str_con
     && str_contains($pageSrc, '$w->onWindowOpen = $this->chromiumPopup(...);') && str_contains($pageSrc, 'Plugins\\Chromium\\Preview::adopting($popup')
     && str_contains($pageSrc, '$this->webView === null || $this->closesWindow'),
     'CEF: Page hands a Chromium popup to setWindowOpenHandler, its window shows it and closes as it closes itself');
+// pictureInPictureChanged: the media script tells a video going into or out of picture in picture and whether it plays, read a
+// moment after leaving (the window's close pauses it, "Back to tab" does not), while the app listens.
+check(\MyPHP\Plugins\Chromium\PageEventKind::PictureInPicture->value === 28 && str_contains($host, "document.addEventListener('leavepictureinpicture'")
+    && str_contains($host, 'const size_t v = at + 15;') && str_contains($host, 'state->post({PictureInPicture, body[v] == \'1\' ? 1 : 0, body[v + 2] == \'1\' ? 1 : 0, {}, {}});')
+    && str_contains($host, 'int myphp_cef_picture_in_picture_requests(uint64_t id, int enabled)') && strlen('"payload":"pip:') === 15
+    && str_contains($pageSrc, "\$w->onPictureInPicture = fn(bool \$active, bool \$playing) => \$this->emit('pictureInPictureChanged', \$active, \$playing);")
+    && in_array('pictureInPictureChanged', \MyPHP\Page::EVENTS, true),
+    'CEF: a page tells its video going into and out of picture in picture, and whether it plays on');
 foreach (['zoomIn', 'zoomOut', 'resetZoom'] as $method) {
     check(method_exists(\MyPHP\Page::class, $method), 'CEF: public Page native zoom command ' . $method);
 }

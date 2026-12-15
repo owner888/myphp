@@ -13,12 +13,13 @@ use WeakReference;
 /** @internal Restricted preview adapter; never injects the PHP bridge. */
 final class LocalPage implements Platform\Page
 {
-    public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null, $onAddress = null, $onNewTab = null, $onFavicon = null, $onStatusMessage = null, $onFocus = null, $onMouseDown = null, $onTopColor = null, $onWindowOpen = null;
+    public ?Closure $onNavigate = null, $onCommit = null, $onFinish = null, $onFail = null, $onGone = null, $onTitle = null, $onChange = null, $onLoading = null, $onAddress = null, $onNewTab = null, $onFavicon = null, $onStatusMessage = null, $onFocus = null, $onMouseDown = null, $onTopColor = null, $onWindowOpen = null, $onPictureInPicture = null;
     public ?Closure $onOpen = null, $onClosedByPage = null, $onPanel = null, $onContextMenu = null, $onPermission = null, $onFiles = null;
     public ?Closure $onDownload = null, $onDownloadDone = null, $onDownloadProgress = null, $onScheme = null, $onSchemeDownload = null, $onAuth = null, $onCertificate = null;
     private bool $closed = false;
     /** Whether the page plays sound, as it last told (setAudibleRequests). */
     private bool $audible = false;
+    private bool $pipActive = false; // a video of the page in picture in picture, as the page told (PageEventKind::PictureInPicture)
     private int $findRequest = 0;
     private ?Closure $findCompletion = null;
     private ?string $findText = null;
@@ -124,6 +125,10 @@ final class LocalPage implements Platform\Page
                     $error = match ($status) { DownloadStatus::Completed => $quarantined ? null : 'Download completed but macOS quarantine could not be verified', DownloadStatus::Canceled => 'Download canceled', default => 'Download interrupted (' . $e->flags . ')' };
                     ($this->onDownloadDone)?->__invoke($e->url, $e->text, $error);
                 }
+                break;
+            case PageEventKind::PictureInPicture:
+                $this->pipActive = $e->code === 1;
+                ($this->onPictureInPicture)?->__invoke($this->pipActive, ($e->flags & 1) !== 0);
                 break;
             case PageEventKind::WindowOpen:
                 if ($this->onWindowOpen === null) { // nobody decides: it goes, as a refused popup
@@ -334,6 +339,10 @@ final class LocalPage implements Platform\Page
     }
 
     public function handle(): mixed { return $this->page->nativeClipView(); }
+    public function setPictureInPictureRequests(bool $enabled): void
+    {
+        if (!$this->closed && !$this->page->setPictureInPictureRequests($enabled)) { throw new RuntimeException('Chromium picture in picture request policy refused'); }
+    }
     public function setWindowOpenRequests(bool $enabled): void
     {
         if (!$this->closed && !$this->page->setWindowOpenRequests($enabled)) { throw new RuntimeException('Chromium window open policy refused'); }
@@ -441,7 +450,7 @@ final class LocalPage implements Platform\Page
     {
         if (!$this->closed && !$this->page->pictureInPicture($script)) { throw new \RuntimeException('Chromium did not take the picture in picture request'); }
     }
-    public function pictureInPictureActive(): bool { return false; }
+    public function pictureInPictureActive(): bool { return $this->pipActive; }
     public function leavingPage(bool $pip): void { if ($pip) { $this->unsupported('picture in picture'); } }
     public function evaluate(string $js, $completion = null): void { $this->unsupported('PHP JavaScript evaluation'); }
     public function deliver(array $message): void { $this->unsupported('PHP bridge'); }

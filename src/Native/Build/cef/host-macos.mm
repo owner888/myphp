@@ -50,7 +50,7 @@
 @end
 
 namespace {
-enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen };
+enum EventKind { Address = 1, Title, Commit, Finish, Fail, Loading, Closed, NewTab, FindResult, DownloadRequest, DownloadUpdate, Favicon, SiteDataCleared, PermissionAsked, PermissionCanceled, AuthAsked, AuthCanceled, FileSelectionAsked, FileSelectionCanceled, StatusMessage, PermissionRefused, Focus, MouseDown, TopColor, Gone, Audible, WindowOpen, PictureInPicture };
 // Why a permission prompt was answered here, the app not asked (PermissionRefused's code).
 enum PermissionRefusal { RefusedOff = 1, RefusedBusy = 2, RefusedOrigin = 4, RefusedNotMain = 8, RefusedKinds = 16 };
 enum DownloadPhase { AwaitingDestination, Downloading, Paused, Completed, Canceled, Interrupted };
@@ -115,6 +115,10 @@ struct PageState {
     // Whether the page plays sound (Page::isAudible, audibleChanged), as WebKit's _isPlayingAudio, while the app listens: a
     // script of the page's tells, through a DevTools binding, whether a video or a sound of it plays audibly.
     bool audibleRequests = false, audible = false, audibleStarted = false;
+    // A video of the page going into or out of picture in picture (Page's pictureInPictureChanged), told by the same script,
+    // while the app listens: whether it is in it and whether the video plays, which tells "Back to tab" (it plays on) from
+    // the window's close (Chromium pauses it).
+    bool pipRequests = false;
     // The color along the page's top edge as drawn (Page::topColor), as Arc's split panes take it: the top row of the page's
     // frames as Chromium's screencast sends them, scaled down, the color most of it has. A frame is acknowledged a second on,
     // so that at most one a second comes, and only as the page draws; a capture of a part of the page would change its
@@ -1580,9 +1584,13 @@ bool attachDevTools(const std::shared_ptr<PageState>& page, cef_browser_host_t* 
         auto state = Ref<cef_dev_tools_message_observer_t>::fromApi(self)->page;
         const auto name = utf8(method);
         if (name == "Page.screencastFrame") topColorFrame(state, params, size);
-        else if (name == "Runtime.bindingCalled" && state->audibleRequests && params) {
+        else if (name == "Runtime.bindingCalled" && params) {
             const std::string body(static_cast<const char*>(params), size);
-            if (body.find("\"name\":\"__myphpAudible\"") != std::string::npos) tellAudible(state, body.find("\"payload\":\"1\"") != std::string::npos);
+            if (body.find("\"name\":\"__myphpAudible\"") == std::string::npos) {}
+            else if (const auto at = body.find("\"payload\":\"pip:"); at != std::string::npos) {
+                const size_t v = at + 15; // past "payload":"pip:
+                if (state->pipRequests && body.size() > v + 2) state->post({PictureInPicture, body[v] == '1' ? 1 : 0, body[v + 2] == '1' ? 1 : 0, {}, {}});
+            } else if (state->audibleRequests) tellAudible(state, body.find("\"payload\":\"1\"") != std::string::npos);
         }
         release(source);
     };
@@ -1623,10 +1631,13 @@ const char* audibleScript = R"JS((() => {
     if (on !== told) { told = on; __myphpAudible(on ? '1' : '0'); }
   };
   for (const type of ['play', 'playing', 'pause', 'ended', 'volumechange', 'emptied']) document.addEventListener(type, tell, true);
+  // Picture in picture, as "pip:<in>:<plays>": its video's state read a moment after leaving, the window's close pausing it.
+  document.addEventListener('enterpictureinpicture', e => __myphpAudible('pip:1:' + (e.target.paused ? 0 : 1)), true);
+  document.addEventListener('leavepictureinpicture', e => setTimeout(() => __myphpAudible('pip:0:' + (e.target.paused ? 0 : 1)), 100), true);
   tell();
 })())JS";
 void startAudible(const std::shared_ptr<PageState>& page) {
-    if (!page->audibleRequests || page->audibleStarted || page->closing || page->closed) return;
+    if (!(page->audibleRequests || page->pipRequests) || page->audibleStarted || page->closing || page->closed) return;
     String nameKey("name"), name("__myphpAudible"), sourceKey("source"), expressionKey("expression"), script(audibleScript);
     auto* binding = cef_dictionary_value_create();
     auto* onNew = cef_dictionary_value_create();
@@ -1644,7 +1655,7 @@ void startAudible(const std::shared_ptr<PageState>& page) {
 // The script in the document the main frame finished: Page.addScriptToEvaluateOnNewDocument did not reach YouTube's
 // (its window.__myphpAudibleOn was undefined, the binding there), so each document gets it as it loads; it runs once.
 void runAudibleScript(const std::shared_ptr<PageState>& page) {
-    if (!page->audibleRequests || !page->audibleStarted || page->closing || page->closed) return;
+    if (!(page->audibleRequests || page->pipRequests) || !page->audibleStarted || page->closing || page->closed) return;
     String expressionKey("expression"), script(audibleScript);
     auto* params = cef_dictionary_value_create();
     if (!params || !params->set_string(params, &expressionKey.value, &script.value)) { release(params); NSLog(@"MyPHP CEF: audible script could not be run"); return; }
@@ -1942,6 +1953,14 @@ int myphp_cef_audible_requests(uint64_t id, int enabled) {
     NativeCall call;
     page->audibleRequests = enabled != 0;
     if (enabled) startAudible(page); else tellAudible(page, false);
+    return 1;
+}
+int myphp_cef_picture_in_picture_requests(uint64_t id, int enabled) {
+    auto page = findPage(id);
+    if (!page || page->closing || page->closed) return 0;
+    NativeCall call;
+    page->pipRequests = enabled != 0;
+    if (enabled) { startAudible(page); runAudibleScript(page); }
     return 1;
 }
 int myphp_cef_download_requests(uint64_t id, int enabled) {

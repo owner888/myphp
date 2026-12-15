@@ -75,6 +75,7 @@ final class PageHandle
         return (bool)$this->ffi->myphp_cef_download_url($this->activeId(), $url);
     }
     public function setFaviconRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_favicon_requests($this->activeId(), $enabled ? 1 : 0); }
+    public function setPictureInPictureRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_picture_in_picture_requests($this->activeId(), $enabled ? 1 : 0); }
     public function setAudibleRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_audible_requests($this->activeId(), $enabled ? 1 : 0); }
     public function setTopColorRequests(bool $enabled): bool { return (bool)$this->ffi->myphp_cef_top_color_requests($this->activeId(), $enabled ? 1 : 0); }
     private function requireHttpURL(string $url): void

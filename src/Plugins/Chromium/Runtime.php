@@ -84,6 +84,7 @@ final class Runtime
             int myphp_cef_favicon_requests(uint64_t, int);
             int myphp_cef_top_color_requests(uint64_t, int);
             int myphp_cef_audible_requests(uint64_t, int);
+            int myphp_cef_picture_in_picture_requests(uint64_t, int);
             int myphp_cef_set_menu_labels(const char*);
             int myphp_cef_clear_site_data(uint64_t, const char*, uint64_t);
             int myphp_cef_download_decide(uint64_t, uint32_t, const char*);
