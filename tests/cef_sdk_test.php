@@ -172,6 +172,11 @@ $pressed = 0; $focusPage->onMouseDown = function () use (&$pressed): void { $pre
 same([1, 1], [$pressed, $focused], 'CEF: a MouseDown event reaches the page\'s mouseDown handler, not its focus one');
 // Page's 'renderProcessGone' (Electron's render-process-gone): the request handler posts Gone, the ABI's 25th event, with the reason
 // in Electron's words, and drops the prompts the page's process asked; LocalPage hands it on, Page emits it.
+// A new page's empty document, which can start loading after the download its first navigation turned into was approved,
+// keeps the approval (a download typed into a new tab was lost to it); a download that does not start says why.
+check(str_contains($host, "if (frameURL(frame) != \"about:blank\") {\n                if (!page->approvedDownloadURL.empty())")
+    && str_contains($host, 'NSLog(@"MyPHP CEF: download not started: approved=%d') && str_contains($host, 'NSLog(@"MyPHP CEF: download refused: requests=%d'),
+    'CEF: a new page\'s empty document keeps the download approval; a download not started is logged');
 check(\MyPHP\Plugins\Chromium\PageEventKind::Gone->value === 25 && str_contains($host, 'handler->on_render_process_terminated')
     && str_contains($host, "cancelPermission(page); cancelFileSelection(page);\n        page->post({Gone, code, 0, {}, terminationReason(status)});"), 'CEF: a page\'s process ending is posted as Gone');
 preg_match('/std::string terminationReason\(cef_termination_status_t status\) \{(.*?)\n\}/s', $host, $reasons);

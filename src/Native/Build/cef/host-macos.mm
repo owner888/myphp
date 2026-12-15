@@ -754,7 +754,12 @@ cef_load_handler_t* loadHandler(cef_client_t* client) {
             cancelPermission(page);
             cancelFileSelection(page);
             page->findRequest = 0; // old document's pending search is no longer current
-            page->approvedDownloadURL.clear(); // unused approval belongs to the prior document
+            // An unused approval belongs to the prior document, and goes with it. Not to the empty document a new page starts
+            // with: it can come after the download its first navigation turned into was approved, and starts no download itself.
+            if (frameURL(frame) != "about:blank") {
+                if (!page->approvedDownloadURL.empty()) NSLog(@"MyPHP CEF: download approval dropped by a main-frame load start");
+                page->approvedDownloadURL.clear();
+            }
             ++page->faviconRevision;
             page->faviconCandidates.clear(); page->faviconDocument.clear(); page->faviconIndex = 0;
             page->post({Commit, static_cast<int>(transition), 0, frameURL(frame), {}});
@@ -1090,6 +1095,8 @@ cef_download_handler_t* downloadHandler(cef_client_t* client) {
         const auto url = utf8(target);
         const bool allowed = !page->closing && !page->closed && page->downloadRequests.load() && menuURL(url) && utf8(method) == "GET";
         if (allowed) page->approvedDownloadURL = url;
+        else NSLog(@"MyPHP CEF: download refused: requests=%d closing=%d http=%d get=%d", page->downloadRequests.load() ? 1 : 0,
+            (page->closing || page->closed) ? 1 : 0, menuURL(url) ? 1 : 0, utf8(method) == "GET" ? 1 : 0);
         release(source);
         return allowed;
     };
@@ -1109,6 +1116,11 @@ cef_download_handler_t* downloadHandler(cef_client_t* client) {
             download.url = url;
             download.total = item->get_total_bytes(item);
             page->post({DownloadRequest, AwaitingDestination, 0, url, utf8(suggested), id, 0, download.total});
+        } else {
+            // Not silently: the download ends here, unasked, and the page shows nothing of it.
+            NSLog(@"MyPHP CEF: download not started: approved=%d requests=%d closing=%d valid=%d http=%d known=%d overflow=%d",
+                approved ? 1 : 0, page->downloadRequests.load() ? 1 : 0, (page->closing || page->closed) ? 1 : 0, item->is_valid(item) ? 1 : 0,
+                (menuURL(url) && menuURL(original)) ? 1 : 0, page->downloads.contains(id) ? 1 : 0, page->overflow ? 1 : 0);
         }
         release(callback); release(item); release(source);
         return 1; // never delegate to an unattended default download
