@@ -1,0 +1,5 @@
+{
+  "name": "GlassBenchmark",
+  "identifier": "com.example.myphp.glassbenchmark",
+  "entry": "main.php"
+}

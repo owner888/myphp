@@ -62,7 +62,7 @@ final class NavigationStack extends View
           $navBarNode = $hideBar ? null : $c->navigationBar($this->router->title(), $this->router,
               $trailingItems === [] ? null : $renderItems($trailingItems),
               $large,
-              $leadingItems === [] ? null : $renderItems($leadingItems));
+              $leadingItems === [] ? null : $renderItems($leadingItems), $env->androidBarGlass);
           $c->safeArea(function () use ($c, $env, $backdrop): void {
               $this->router->view($c, function (Route $r) use ($c, $env, $backdrop): void {
                   $e = $env->with(['route' => $r, 'stack' => $this, 'title' => null, 'titleMode' => null, 'toolbar' => null, 'backdrop' => $backdrop]);

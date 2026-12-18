@@ -1,6 +1,6 @@
 # other-modifiers
 
-Generated for MyPHP 1.216.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
+Generated for MyPHP 1.217.0. Do not edit generated declarations. `D\` = `MyPHP\UI\Declarative\`; global functions/enums need no import. `&` requires a variable/property. Class method types use their source namespace/imports. Read [verified usage notes](../usage.md) for behavior and test the real app.
 
 ## View modifiers (`src/UI/Declarative/View.php`)
 - `public function accessibilityHidden(bool $hidden = true): static;`
@@ -9,6 +9,7 @@ Generated for MyPHP 1.216.0. Do not edit generated declarations. `D\` = `MyPHP\U
 - `public function accessibilityValue(string $value): static;` — Sets the accessibility value of the view, as SwiftUI's accessibilityValue.
 - `public function allowsHitTesting(bool $enabled): static;` — Whether the view takes the pointer: false lets a press through to what is under it, as SwiftUI's allowsHitTesting; assistive technology still presses it.
 - `public function alternatingRowBackgrounds(bool $enabled = true): static;` — The rows of the ListView inside on backgrounds that alternate, as SwiftUI's alternatingRowBackgrounds() on macOS.
+- `public function androidBarGlass(bool $enabled = true): static;` — Opt the enclosed TabView and NavigationStack bars into live GPU glass on Android. Off by default.
 - `public function animation(?\MyPHP\UI\Animation $animation, mixed $value): static;`
 - `public function blur(float $radius): static;` — Blurs the view by $radius points, as SwiftUI's blur(radius:).
 - `public function bold(bool $on = true): static;`

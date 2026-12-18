@@ -136,7 +136,7 @@ final class TabView extends View
                 }, $minimize, $backdrop, $this->accessory === null ? null : function () use ($c, $env): void {
                     $v = ($this->accessory)();
                     if ($v instanceof View) { View::renderAll($c, $env->along(Node::ROW), [$v]); }
-                }, \MyPHP\UI\Context::TABS_TOP, $onShowSidebar);
+                }, \MyPHP\UI\Context::TABS_TOP, $onShowSidebar, $env->androidBarGlass);
                 if ($backdrop->color !== null) { $n->background($backdrop->color); }
                 if ($this->selection === $chosenAtStart) { $this->selection = $this->tabs[$index]->value ?? $this->selection; }
                 $c->end();
@@ -156,7 +156,7 @@ final class TabView extends View
             }, $minimize, $backdrop, $this->accessory === null ? null : function () use ($c, $env): void {
                 $v = ($this->accessory)();
                 if ($v instanceof View) { View::renderAll($c, $env->along(Node::ROW), [$v]); }
-            });
+            }, androidBarGlass: $env->androidBarGlass);
             if ($backdrop->color !== null) { $n->background($backdrop->color); } // the floating tab bar over the page's color, as iOS's
             // What the page chose while it was built (a button that says: go to that tab) stays: only a selection nobody moved takes the tab shown
             if ($this->selection === $chosenAtStart) { $this->selection = $this->tabs[$index]->value ?? $this->selection; }

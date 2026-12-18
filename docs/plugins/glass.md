@@ -11,7 +11,28 @@ $view = fn() => Text('On glass')
     ->padding();
 ```
 
-On Android and Linux, keep the material on the floating control, not its full-screen container. The OpenGL renderer copies and blurs the visible area plus room for refraction and filtering. Overlapping panes still process their backgrounds in order. Perspective transforms and custom shaders that read the backdrop retain full-frame sampling.
+On Android and Linux, keep the material on the floating control, not its full-screen container. The OpenGL renderer copies and blurs the visible area plus room for refraction and filtering. Nearby panes with the same blur can share a pass when the second sees the same pixels. Overlapping panes still process their backgrounds in order. A static background can reuse its blur across frames; moving content underneath, an atlas update or a canvas redraw invalidates it. Perspective transforms and custom shaders that read the backdrop retain full-frame sampling.
+
+## Compare Android bar materials
+
+`->androidBarGlass()` enables live glass on the floating tab controls and navigation buttons in the view it modifies. It does not change menus, other platforms, or explicit `glassEffect()` materials. Apply it to the container, not the page inside it. Bind it to a preference to switch at runtime:
+
+```php
+$live = false;
+$tab = 0;
+$view = function () use (&$tab, &$live) {
+    return TabView(selection: $tab)(
+        Tab('Settings', systemImage: 'gearshape', value: 0)(
+            Toggle('Live glass', isOn: $live)->navigationTitle('Settings')
+        ),
+        Tab('Home', systemImage: 'house', value: 1)(Text('Home')),
+    )->androidBarGlass($live);
+};
+```
+
+Try `myphp run -d android examples/glass-benchmark`. Keep the same pattern, wait for a Standard reading, then switch on **Live glass**. The two rows retain the latest complete sample for each mode. Turn off **Motion** to hold the pattern still while frames continue. Leave the view untouched to measure reuse, then scroll to force fresh samples. Changing Motion or pressing Reset clears both patterns. Compare the same motion and scroll speed; even a small copy can force a mobile GPU to flush its tiles.
+
+`WindowOptions(onAndroidFrame: $callback)` calls `$callback(int $nowNs, float $drawMs, float $swapMs)` after each successful Android native UI swap. The example counts swaps over actual elapsed monotonic time, not display refreshes. **GL ms** is wall time in the renderer, excluding PHP UI construction. **Swap ms** includes any wait in `eglSwapBuffers`. Neither is a GPU timestamp. Keep this callback short.
 
 ## Styles and options
 

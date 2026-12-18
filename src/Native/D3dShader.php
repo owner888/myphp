@@ -646,7 +646,7 @@ final class D3dShader
 
     /** The backdrop's blur: a fullscreen triangle, a 1-D Gaussian along uDir (texels of the source); vs and ps. */
     public const BLUR = <<<'HLSL'
-    cbuffer Blur : register(b0) { float2 uDir; float uSigma; float uPad; };
+    cbuffer Blur : register(b0) { float2 uDir; float uSigma; float uDstWidth; };
     Texture2D uSrc : register(t0);
     SamplerState sLinear : register(s0);
     struct V { float4 position : SV_Position; float2 uv : TEXCOORD0; };
@@ -658,15 +658,41 @@ final class D3dShader
         return o;
     }
     float4 ps(V v) : SV_Target {
-        uint w, h;
-        uSrc.GetDimensions(w, h);
-        float2 texel = 1.0 / float2(w, h);
+        uint width, height;
+        uSrc.GetDimensions(width, height);
+        float2 size = float2(width, height);
+        float2 stepUV = uDir / size;
         float4 sum = (float4)0.0; float wsum = 0.0;
         int taps = int(ceil(uSigma * 3.0));
-        for (int i = -taps; i <= taps; i++) {
-            float k = exp(-float(i * i) / (2.0 * uSigma * uSigma));
-            sum += uSrc.SampleLevel(sLinear, v.uv + uDir * float(i) * texel, 0) * k;
-            wsum += k;
+        float scale = -0.5 / (uSigma * uSigma);
+        // Odd-width downsampling has a different phase at each pixel: retain the original taps.
+        bool halfStep = size.x != uDstWidth;
+        if (halfStep && size.x != 2.0 * uDstWidth) {
+            for (int i = -taps; i <= taps; i++) {
+                float w = exp(float(i * i) * scale);
+                sum += uSrc.SampleLevel(sLinear, v.uv + stepUV * float(i), 0.0) * w;
+                wsum += w;
+            }
+        } else {
+            // At 2:1 each tap straddles two texels, so fold adjacent weights before pairing.
+            // At 1:1 an odd radius splits the centre between the two innermost samples.
+            float prev = 0.0;
+            for (int i = taps; i > 0; i -= 2) {
+                float2 j = float2(i, i - 1);
+                float2 w = exp(j * j * scale);
+                float2 pair = halfStep ? 0.5 * (w + float2(prev, w.x)) : float2(w.x, i == 1 ? 0.5 : w.y);
+                float weight = pair.x + pair.y;
+                float offset = float(i) + (halfStep ? 0.5 : 0.0) - (weight > 0.0 ? pair.y / weight : 0.0);
+                float2 d = stepUV * offset;
+                sum += (uSrc.SampleLevel(sLinear, v.uv + d, 0.0) + uSrc.SampleLevel(sLinear, v.uv - d, 0.0)) * weight;
+                wsum += 2.0 * weight;
+                prev = w.y;
+            }
+            if ((taps & 1) == 0) {
+                float center = halfStep ? 1.0 + prev : 1.0;
+                sum += uSrc.SampleLevel(sLinear, v.uv, 0.0) * center;
+                wsum += center;
+            }
         }
         return sum / wsum;
     }

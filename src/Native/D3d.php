@@ -149,7 +149,7 @@ final class D3d
             typedef struct { uint32_t left, top, front, right, bottom, back; } D3D11_BOX;
             typedef struct { uint32_t Width, Height, Format; int32_t Stereo; DXGI_SAMPLE_DESC SampleDesc; uint32_t BufferUsage, BufferCount, Scaling, SwapEffect, AlphaMode, Flags; } DXGI_SWAP_CHAIN_DESC1;
             typedef struct { float viewport[2], atlas[2]; float scale, atlasScale, dark, flip, targetH; int32_t from; float pad[2]; } FRAME;
-            typedef struct { float dir[2]; float sigma, pad; } BLUR;
+            typedef struct { float dir[2]; float sigma, dstWidth; } BLUR;
 
             typedef struct { void *r0[3];
                 int32_t (*CreateBuffer)(void *self, const D3D11_BUFFER_DESC *desc, const D3D11_SUBRESOURCE_DATA *init, void **out);
@@ -645,7 +645,7 @@ final class D3d
         ($c->v->PSSetShaderResources)($c, 0, 1, $nulls);
         self::renderTo($dst, $w, $h);
         $b = $f->new('BLUR');
-        [$b->dir[0], $b->dir[1], $b->sigma] = [$dx, $dy, $sigma];
+        [$b->dir[0], $b->dir[1], $b->sigma, $b->dstWidth] = [$dx, $dy, $sigma, $w];
         $m = $f->new('D3D11_MAPPED_SUBRESOURCE');
         self::hr(($c->v->Map)($c, self::$blurBuffer, 0, self::MAP_WRITE_DISCARD, 0, FFI::addr($m)), 'Map (blur constants)');
         FFI::memcpy($m->pData, $b, FFI::sizeof($b));

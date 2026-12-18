@@ -17,7 +17,7 @@ Read this when a view misbehaves, throws, or looks wrong in a screenshot.
 
 ## 2. Mobile Packaging & Runtime Gotchas
 
-- **Glass on phones**: Built-in bars use UIKit materials on iOS and a translucent surface on Android. For live refraction, put `->glassEffect(new Glass())` on the floating control itself, not a full-screen wrapper. Android limits the background copy and blur to the area it needs, except for perspective or arbitrary backdrop shader reads.
+- **Glass on phones**: Built-in bars use UIKit materials on iOS and a translucent surface on Android by default. Apply `->androidBarGlass($enabled)` to `TabView` or `NavigationStack` to opt in on Android. Compare both modes with `examples/glass-benchmark` (Motion off keeps rendering a still pattern to test blur reuse); `WindowOptions(onAndroidFrame: ...)` reports a monotonic ns timestamp, GL draw and swap wall times in ms, not hardware GPU time. For live refraction, put `->glassEffect(new Glass())` on the floating control itself, not a full-screen wrapper. Android limits the background copy and blur to the area it needs, except for perspective or arbitrary backdrop shader reads.
 
 - **Files excluded from mobile bundles**: `myphp run` / `myphp build` automatically exclude `tests/`, `test/`, `*.local.php`, and patterns in `myphp.json`'s `"exclude"`. Store local API URLs/keys needed on the phone in `config.env.php` (gitignored), not `config.local.php`.
 - **Non-ASCII app names on iOS**: Keep `"name"` in `myphp.json` as an ASCII identifier (`"DrBearTeacher"`) and set `"displayName"` to the localized home-screen title (`"熊博士教师"`).

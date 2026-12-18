@@ -630,13 +630,39 @@ final class GlShader
     out vec4 fragColor;
     void main() {
         vec2 uv = gl_FragCoord.xy / uDstSize; // absolute coordinates even for a partial viewport
-        vec2 texel = 1.0 / vec2(textureSize(uSrc, 0));
+        vec2 size = vec2(textureSize(uSrc, 0));
+        vec2 stepUV = uDir / size;
         vec4 sum = vec4(0.0); float wsum = 0.0;
         int taps = int(ceil(uSigma * 3.0));
-        for (int i = -taps; i <= taps; i++) {
-            float w = exp(-float(i * i) / (2.0 * uSigma * uSigma));
-            sum += texture(uSrc, uv + uDir * float(i) * texel) * w;
-            wsum += w;
+        float scale = -0.5 / (uSigma * uSigma);
+        // Odd-width downsampling has a different phase at each pixel: retain the original taps.
+        bool halfStep = size.x != uDstSize.x;
+        if (halfStep && size.x != 2.0 * uDstSize.x) {
+            for (int i = -taps; i <= taps; i++) {
+                float w = exp(float(i * i) * scale);
+                sum += textureLod(uSrc, uv + stepUV * float(i), 0.0) * w;
+                wsum += w;
+            }
+        } else {
+            // At 2:1 each tap straddles two texels, so fold adjacent weights before pairing.
+            // At 1:1 an odd radius splits the centre between the two innermost samples.
+            float prev = 0.0;
+            for (int i = taps; i > 0; i -= 2) {
+                vec2 j = vec2(i, i - 1);
+                vec2 w = exp(j * j * scale);
+                vec2 pair = halfStep ? 0.5 * (w + vec2(prev, w.x)) : vec2(w.x, i == 1 ? 0.5 : w.y);
+                float weight = pair.x + pair.y;
+                float offset = float(i) + (halfStep ? 0.5 : 0.0) - (weight > 0.0 ? pair.y / weight : 0.0);
+                vec2 d = stepUV * offset;
+                sum += (textureLod(uSrc, uv + d, 0.0) + textureLod(uSrc, uv - d, 0.0)) * weight;
+                wsum += 2.0 * weight;
+                prev = w.y;
+            }
+            if ((taps & 1) == 0) {
+                float center = halfStep ? 1.0 + prev : 1.0;
+                sum += textureLod(uSrc, uv, 0.0) * center;
+                wsum += center;
+            }
         }
         fragColor = sum / wsum;
     }

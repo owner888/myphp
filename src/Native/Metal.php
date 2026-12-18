@@ -536,20 +536,46 @@ final class Metal
     }
 
     // The blur of the backdrop: a fullscreen triangle, a 1-D Gaussian along dir (texels of the source), run twice.
-    struct Blur { float2 dir; float sigma; float pad; };
+    struct Blur { float2 dir; float sigma; float dstWidth; };
     struct BV { float4 pos [[position]]; float2 uv; };
     vertex BV blur_vertex(uint vid [[vertex_id]]) {
         float2 uv = float2((vid << 1) & 2, vid & 2);
         BV o; o.pos = float4(uv * 2.0 - 1.0, 0.0, 1.0); o.uv = float2(uv.x, 1.0 - uv.y); return o;
     }
     float4 blurAlong(BV v, constant Blur& b, texture2d<float> src, sampler s) {
-        float2 texel = 1.0 / float2(src.get_width(), src.get_height());
+        float2 size = float2(src.get_width(), src.get_height());
+        float2 stepUV = b.dir / size;
         float4 sum = float4(0.0); float wsum = 0.0;
         int taps = int(ceil(b.sigma * 3.0));
-        for (int i = -taps; i <= taps; i++) {
-            float w = exp(-float(i * i) / (2.0 * b.sigma * b.sigma));
-            sum += src.sample(s, v.uv + b.dir * float(i) * texel) * w;
-            wsum += w;
+        float scale = -0.5 / (b.sigma * b.sigma);
+        // Odd-width downsampling has a different phase at each pixel: retain the original taps.
+        bool halfStep = size.x != b.dstWidth;
+        if (halfStep && size.x != 2.0 * b.dstWidth) {
+            for (int i = -taps; i <= taps; i++) {
+                float w = exp(float(i * i) * scale);
+                sum += src.sample(s, v.uv + stepUV * float(i), level(0.0)) * w;
+                wsum += w;
+            }
+        } else {
+            // At 2:1 each tap straddles two texels, so fold adjacent weights before pairing.
+            // At 1:1 an odd radius splits the centre between the two innermost samples.
+            float prev = 0.0;
+            for (int i = taps; i > 0; i -= 2) {
+                float2 j = float2(i, i - 1);
+                float2 w = exp(j * j * scale);
+                float2 pair = halfStep ? 0.5 * (w + float2(prev, w.x)) : float2(w.x, i == 1 ? 0.5 : w.y);
+                float weight = pair.x + pair.y;
+                float offset = float(i) + (halfStep ? 0.5 : 0.0) - (weight > 0.0 ? pair.y / weight : 0.0);
+                float2 d = stepUV * offset;
+                sum += (src.sample(s, v.uv + d, level(0.0)) + src.sample(s, v.uv - d, level(0.0))) * weight;
+                wsum += 2.0 * weight;
+                prev = w.y;
+            }
+            if ((taps & 1) == 0) {
+                float center = halfStep ? 1.0 + prev : 1.0;
+                sum += src.sample(s, v.uv, level(0.0)) * center;
+                wsum += center;
+            }
         }
         return sum / wsum;
     }
@@ -690,7 +716,7 @@ final class Metal
         $this->uniforms = ObjC::$c->new('float[8]'); // viewport.xy, atlas.xy, scale, atlasScale, dark, pad
         $this->shaderImages = new \WeakMap();
         $this->shaderCanvases = new \WeakMap();
-        $this->blurParams = ObjC::$c->new('float[4]'); // dir.xy, sigma, pad
+        $this->blurParams = ObjC::$c->new('float[4]'); // dir.xy, sigma, destination width
     }
 
     /** Whether the theme is dark: the glass tones its backdrop differently. */
@@ -1656,8 +1682,8 @@ final class Metal
             if (count($this->canvasBlurTemps) > 16) {
                 foreach ($this->canvasBlurTemps as $k => $t) { if ($k !== $key) { ObjC::msg('v:', $t, 'release'); unset($this->canvasBlurTemps[$k]); } }
             }
-            $this->blurPass($cb, $target, $tmp, 1.0, 0.0, $c->blur, $this->canvasBlurPipeline);
-            $this->blurPass($cb, $tmp, $target, 0.0, 1.0, $c->blur, $this->canvasBlurPipeline);
+            $this->blurPass($cb, $target, $tmp, $c->w, 1.0, 0.0, $c->blur, $this->canvasBlurPipeline);
+            $this->blurPass($cb, $tmp, $target, $c->w, 0.0, 1.0, $c->blur, $this->canvasBlurPipeline);
         }
         if ($c->slot === null) {
             return; // its own texture
@@ -1701,11 +1727,12 @@ final class Metal
         ObjC::msg('v:pp', $blit, 'copyFromTexture:toTexture:', $texture, $this->snapshot);
         ObjC::msg('v:', $blit, 'endEncoding');
         // Half size, so the blur's sigma is halved; each pass is a fullscreen triangle.
-        $this->blurPass($cb, $this->snapshot, $this->blurTemp, 1.0, 0.0, max(0.5, $sigma / 2));
-        $this->blurPass($cb, $this->blurTemp, $this->backdrop, 0.0, 1.0, max(0.5, $sigma / 2));
+        $width = max(1, intdiv($w, 2));
+        $this->blurPass($cb, $this->snapshot, $this->blurTemp, $width, 1.0, 0.0, max(0.5, $sigma / 2));
+        $this->blurPass($cb, $this->blurTemp, $this->backdrop, $width, 0.0, 1.0, max(0.5, $sigma / 2));
     }
 
-    private function blurPass($cb, $src, $dst, float $dx, float $dy, float $sigma, $pipeline = null): void
+    private function blurPass($cb, $src, $dst, int $width, float $dx, float $dy, float $sigma, $pipeline = null): void
     {
         $desc = ObjC::msg('p:', ObjC::cls('MTLRenderPassDescriptor'), 'renderPassDescriptor');
         $ca = ObjC::msg('p:L', ObjC::msg('p:', $desc, 'colorAttachments'), 'objectAtIndexedSubscript:', 0);
@@ -1714,7 +1741,7 @@ final class Metal
         ObjC::msg('v:L', $ca, 'setStoreAction:', 1); // store
         $enc = ObjC::msg('p:p', $cb, 'renderCommandEncoderWithDescriptor:', $desc);
         ObjC::msg('v:p', $enc, 'setRenderPipelineState:', $pipeline ?? $this->blurPipeline);
-        $this->blurParams[0] = $dx; $this->blurParams[1] = $dy; $this->blurParams[2] = $sigma;
+        $this->blurParams[0] = $dx; $this->blurParams[1] = $dy; $this->blurParams[2] = $sigma; $this->blurParams[3] = $width;
         ObjC::msg('v:pLL', $enc, 'setFragmentBytes:length:atIndex:', $this->blurParams, 16, 0);
         ObjC::msg('v:pL', $enc, 'setFragmentTexture:atIndex:', $src, 0);
         ObjC::msg('v:LLL', $enc, 'drawPrimitives:vertexStart:vertexCount:', 3, 0, 3); // triangle

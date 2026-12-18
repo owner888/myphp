@@ -561,16 +561,15 @@ final class Node
      * the theme, or $dark, implies (Plugins\Glass\Vibrancy); told once a
      * window in the log.
      */
-    public function systemMaterial(string $material, ?bool $dark = null): static
+    public function systemMaterial(string $material, ?bool $dark = null, bool $androidBarGlass = false): static
     {
         if ($material !== 'glass' && $material !== 'clear-glass' && !isset(\MyPHP\Window::MATERIALS[$material])) {
             throw new \InvalidArgumentException("no system material \"$material\"");
         }
         $rt = $this->context?->runtime;
         if ($rt !== null && !$rt->systemMaterials) {
-            if (\MyPHP\App::isAndroid()) {
-                // On mobile TBDR GPUs (Adreno/Mali), mid-frame FBO 0 glCopyTexSubImage2D + full-screen blur passes stall
-                // tile memory every frame; render a single-pass translucent surface with subtle border & elevation shadow.
+            if (\MyPHP\App::isAndroid() && !($androidBarGlass && $material === 'glass')) {
+                // Even a local copy can force a tile resolve. Only opted-in bars pay for live glass.
                 $isDark = $dark ?? ($this->context?->theme->dark ?? false);
                 $this->shadow(0, 4, 16, 0, 0x000000, $isDark ? 0.35 : 0.12);
                 $this->border(1 / max($this->context?->scale ?? 1.0, 1.0), $isDark ? 0x38383a : 0xd1d1d6);

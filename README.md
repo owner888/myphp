@@ -350,6 +350,7 @@ myphp run -d macos examples/protocol         # a frontend at myphp://localhost/,
 myphp run -d macos examples/photos ~/Pictures # a photo browser: thumbnail grid, one full size, arrow keys
 myphp run -d macos examples/http             # an HTTP client over curl: requests kept in a list, JSON colored
 myphp run -d macos examples/glass            # Liquid Glass over a photo
+myphp run -d android examples/glass-benchmark # compare default bars and ->androidBarGlass(); Motion off tests reuse
 myphp run -d macos examples/widgets          # the small controls on one page
 myphp run -d macos examples/inbox            # native UI, 300-row list, prints fps once a second
 myphp run -d macos examples/inbox 1000       # 9 000 nodes per frame
@@ -748,6 +749,7 @@ myphp run -d macos examples/protocol         # myphp://localhost/ 上的前端�
 myphp run -d macos examples/photos ~/Pictures # 照片浏览：缩略图网格、单张全尺寸、方向键翻页
 myphp run -d macos examples/http             # HTTP 客户端（curl 子进程）：请求列表、JSON 着色
 myphp run -d macos examples/glass            # 照片上的 Liquid Glass
+myphp run -d android examples/glass-benchmark # 对比默认栏和 ->androidBarGlass()；关闭 Motion 可测试静态背景复用
 myphp run -d macos examples/widgets          # 小控件合集
 myphp run -d macos examples/inbox            # 原生 UI，300 行列表，每秒打印一次 fps
 myphp run -d macos examples/inbox 1000       # 每帧 9 000 个节点

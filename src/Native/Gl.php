@@ -68,6 +68,9 @@ final class Gl
     /** The FBO the renderer draws its own targets with, and the textures the glass reads: a copy of the target, the half-size blur in progress, the blurred backdrop. */
     private int $fbo = 0, $snapshot = 0, $blurTemp = 0, $backdrop = 0;
     private array $backdropSize = [0, 0];
+    private ?GlBackdrop $savedBackdrop = null;
+    /** Actual two-pass backdrop blurs in the last draw, not the number of glass controls. */
+    public private(set) int $backdropBlurs = 0;
     /** @var array<string, int> the textures canvases render into, by size, and those their blurs go through */
     private array $canvasTargets = [], $canvasBlurTemps = [];
     /** @var list<DisplayList> the frames' lists, two: the one drawing, and the last (lastFrame) */
@@ -325,6 +328,7 @@ final class Gl
     /** The glyph atlas text draws from (R8), uploaded whole now and its changed rows each frame. */
     public function attachAtlas(Atlas $atlas, float $scale): void
     {
+        $this->savedBackdrop?->forget();
         $g = self::$f;
         $ids = $g->new('unsigned int[1]');
         ($g->epoxy_glGenTextures)(1, $ids);
@@ -345,6 +349,7 @@ final class Gl
     /** The image atlas: a texture array of ImageAtlas::MAX + CanvasAtlas::PAGES layers (ImageAtlas::slice gives them out), each the glyph atlas's size. */
     public function attachImages(ImageAtlas $images): void
     {
+        $this->savedBackdrop?->forget();
         if ($images->w !== $this->atlas->w || $images->h !== $this->atlas->h) {
             throw new RuntimeException('the image atlas must be the glyph atlas\'s size');
         }
@@ -400,6 +405,7 @@ final class Gl
         $this->drawList($list, $target, $pw, $ph, $clear);
         $err = ($g->epoxy_glGetError)();
         if ($err !== 0) {
+            $this->savedBackdrop?->forget();
             Logger::error("GL error after drawList: 0x" . dechex($err), "opengl");
         }
         // a new frame's list is the last from now; the last drawn again (the render signal's) stays so
@@ -475,6 +481,7 @@ final class Gl
 
     private function uploadRows(int $target, int $layer, Atlas $a, int $from, int $to): void
     {
+        $this->savedBackdrop?->forget();
         $g = self::$f;
         $rows = $to - $from;
         $bytes = $g->cast('char*', $a->pix) + $from * $a->w * $a->bpp;
@@ -714,6 +721,7 @@ final class Gl
     private function drawList(DisplayList $list, int $fbo, int $pw, int $ph, array $clear): void
     {
         $g = self::$f;
+        $this->backdropBlurs = 0;
         ($g->epoxy_glDisable)(self::SCISSOR_TEST);
         ($g->epoxy_glDisable)(self::DEPTH_TEST);
         ($g->epoxy_glDisable)(self::CULL_FACE);
@@ -725,12 +733,21 @@ final class Gl
         }
         $list->cull();
         $this->bindList($list);
+        if ($list->glass === []) {
+            $this->drawRuns($list, 0, $list->n);
+            return;
+        }
+        $passes = GlBackdrop::passes($list, $pw, $ph, $this->target[2], $this->target[3] > 0);
+        $this->savedBackdrop ??= new GlBackdrop();
+        if ($this->savedBackdrop->reuse($list, $passes, $this->target, $clear, $this->atlasScale, $this->dark)) {
+            $this->drawRuns($list, 0, $list->n);
+            return;
+        }
         $start = 0;
-        foreach ($list->glass as [$at, $sigma]) {
-            $area = self::backdropArea($list, $at, $sigma, $pw, $ph, $this->target[2], $this->target[3] > 0);
-            if ($area === null) { continue; } // fully clipped: no fragment reads the backdrop
+        foreach ($passes as [$at, $sigma, $area]) {
             $this->drawRuns($list, $start, $at - $start);
             $this->blur($fbo, $pw, $ph, $sigma, $area);
+            ++$this->backdropBlurs;
             ($g->epoxy_glBindFramebuffer)(self::FRAMEBUFFER, $fbo);
             ($g->epoxy_glViewport)(0, 0, $pw, $ph);
             $this->useProgram($this->quadProgram, $this->u); // the list is still in its ring slot
@@ -779,6 +796,7 @@ final class Gl
         ($g->epoxy_glDrawArraysInstanced)(self::TRIANGLE_STRIP, 0, 4, $n);
         $err = ($g->epoxy_glGetError)();
         if ($err !== 0) {
+            $this->savedBackdrop?->forget();
             Logger::error("GL error in drawQuads at=$at, n=$n: 0x" . dechex($err), "opengl");
         }
     }
@@ -893,6 +911,7 @@ final class Gl
      */
     private function renderCanvas(Canvas $c): void
     {
+        $this->savedBackdrop?->forget();
         if ($c->loose()) {
             Logger::warn("a canvas of {$c->w}x{$c->h}, larger than a page, is not drawn by the OpenGL renderer yet", 'gl');
             return;

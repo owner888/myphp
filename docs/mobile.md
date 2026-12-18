@@ -163,8 +163,10 @@ macOS-style theme and metrics. `Color::systemGroupedBackground` and
 
 The built-in tab and navigation bars use UIKit materials on iOS
 (`UIGlassEffect` on iOS 26, system blur on iOS 16–18). Android keeps the
-floating shape with a translucent fill, outline and shadow, without live
-refraction. For a custom floating surface, `->glassEffect(new Glass())`
+floating shape with a translucent fill, outline and shadow by default.
+Use `->androidBarGlass(true)` on a `TabView` or `NavigationStack` for live
+refraction on Android, or pass `false` to opt a nested stack out.
+For a custom floating surface, `->glassEffect(new Glass())`
 uses [MyPHP's GPU glass](plugins/glass.md) on both platforms. On Android,
 a small pane normally copies and blurs only its part of the background
 plus the margins needed for refraction and filtering.

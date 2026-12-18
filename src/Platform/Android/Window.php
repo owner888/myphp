@@ -20,6 +20,7 @@ final class Window implements Platform\Window
     private ?Page $mainPage = null;
     private bool $mainVisible = false;
     private ?\Closure $afterPresent = null;
+    private ?\Closure $onAndroidFrame = null;
     private bool $asked = false;
     /** What TalkBack was last given of the frames, which it is given again only as it changes. */
     private ?AccessElements $access = null;
@@ -81,6 +82,7 @@ final class Window implements Platform\Window
     {
         $this->frame = $frame;
         $this->afterPresent = $afterPresent;
+        $this->onAndroidFrame = $o->onAndroidFrame;
         // TalkBack reads the frames' elements, once a screen reader is on (onAccessOn): the activity's virtual views (MyphpAccess)
         $this->access = new AccessElements();
         $this->w->runtime->onAccess = function (AccessTree $t): void {
@@ -428,10 +430,12 @@ final class Window implements Platform\Window
 
             $egl = Android::egl();
             $ret = $egl->eglSwapBuffers($this->eglDisplay, $this->eglSurface);
-            $this->drawn = [$list->n, count($list->glass), ($t1 - $t0) / 1e6, (hrtime(true) - $t1) / 1e6];
+            $t2 = hrtime(true);
+            $this->drawn = [$list->n, $this->gl->backdropBlurs, ($t1 - $t0) / 1e6, ($t2 - $t1) / 1e6];
             if (!$ret) {
                 Logger::error("eglSwapBuffers failed: " . $egl->eglGetError(), "android");
             } else {
+                $this->onAndroidFrame?->__invoke($t2, $this->drawn[2], $this->drawn[3]);
                 if ($this->touchActive && ($this->w->input?->mouseDown ?? false)) {
                     $this->downFrameDrawn = true;
                 }

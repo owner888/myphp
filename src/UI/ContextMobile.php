@@ -56,7 +56,7 @@ trait ContextMobile
      * (iOS 26's tabViewBottomAccessory, Telegram's update capsule); over the page's bottom where the bar is hidden.
      * @param list<array{0: SVG|Closure(int): Image|null, 1: string}> $items @param Closure(int, string): void $content
      */
-    public function tabView(array $items, int &$index, Closure $content, int $minimize = 0, ?object $backdrop = null, ?Closure $accessory = null, ?string $forcePlacement = null, ?Closure $onShowSidebar = null): Node
+    public function tabView(array $items, int &$index, Closure $content, int $minimize = 0, ?object $backdrop = null, ?Closure $accessory = null, ?string $forcePlacement = null, ?Closure $onShowSidebar = null, bool $androidBarGlass = false): Node
     {
         $t = $this->theme;
         $index = max(0, min($index, count($items) - 1));
@@ -126,7 +126,7 @@ trait ContextMobile
                       $barIndex = $small->moreList || $index >= $moreFrom ? $moreFrom : $index;
                   }
                   $shownIndex = $barIndex;
-                  $bar = $this->tabBar($barItems, $barIndex, $this->animate($n, 'tabsSmall', $small->small ? 1 : 0, 0.25), $expand);
+                  $bar = $this->tabBar($barItems, $barIndex, $this->animate($n, 'tabsSmall', $small->small ? 1 : 0, 0.25), $expand, $androidBarGlass);
                   if ($moreFrom === null) { $index = $barIndex; }
                   elseif ($barIndex !== $shownIndex) { // another of the bar's tabs, or More, chosen
                       if ($barIndex === $moreFrom) { $small->moreList = true; $small->moreAt = $index; } else { $index = $barIndex; $small->moreList = false; }
@@ -145,13 +145,13 @@ trait ContextMobile
               // iPadOS 26's: a capsule of glass centered over the page under the status bar, each tab's title in it, the chosen one on a capsule of its own
               $this->row(0, 8)->alignSelf(Node::STRETCH)->shrink(0)->size(0, 52 + $top)->padding($top + 4, 16, 4, 16)->alignItems(Node::CENTER)->justify(Node::CENTER);
                 if ($onShowSidebar !== null) { // iPadOS & Android Pad HIG TabView(.sidebarAdaptable): circular glass sidebar button beside the floating top tab capsule
-                    $sbBtn = $this->row(0, 0)->size(44, 44)->radius(22)->systemMaterial('glass')->center()->focusable()->shrink(0)->role(Role::BUTTON)->label('Show Sidebar');
+                    $sbBtn = $this->row(0, 0)->size(44, 44)->radius(22)->systemMaterial('glass', androidBarGlass: $androidBarGlass)->center()->focusable()->shrink(0)->role(Role::BUTTON)->label('Show Sidebar');
                       if (!($this->runtime?->systemMaterials ?? true) && !\MyPHP\App::isAndroid()) { $this->box(0, 0, $t->background)->absolute()->top(0)->bottom(0)->start(0)->end(0)->radius(22)->role(Role::NONE)->bgAlpha = 0.72; }
                       $this->image(Image::symbol('sidebar.left', 18, $t->accent), 18, 18)->role(Role::NONE);
                     $this->end();
                     if ($this->clicked($sbBtn)) { $onShowSidebar(); $n->changed = true; }
                 }
-                $pill = $this->row(0, 0)->size(0, 44)->padding(4)->radius(22)->systemMaterial('glass')->alignItems(Node::STRETCH)->shrink(1)->minWidth(0)->focusGroup(Node::HORIZONTAL, selects: true)->role(Role::TAB_LIST);
+                $pill = $this->row(0, 0)->size(0, 44)->padding(4)->radius(22)->systemMaterial('glass', androidBarGlass: $androidBarGlass)->alignItems(Node::STRETCH)->shrink(1)->minWidth(0)->focusGroup(Node::HORIZONTAL, selects: true)->role(Role::TAB_LIST);
                   if (!($this->runtime?->systemMaterials ?? true) && !\MyPHP\App::isAndroid()) { $this->box(0, 0, $t->background)->absolute()->top(0)->bottom(0)->start(0)->end(0)->radius(22)->role(Role::NONE)->bgAlpha = 0.72; }
                   foreach ($items as $i => [, $label]) {
                       $on = $i === $index;
@@ -231,7 +231,7 @@ trait ContextMobile
      * it stays. Not the reference implementation's.
      * @param list<array{0: SVG|Closure(int): Image|null, 1: string, 2?: bool}> $items an icon (an SVG, or a function of the color drawing one), a label, and whether it is apart (prominent)
      */
-    public function tabBar(array $items, int &$index, float $small = 0.0, ?bool &$expand = null): Node
+    public function tabBar(array $items, int &$index, float $small = 0.0, ?bool &$expand = null, bool $androidBarGlass = false): Node
     {
         $expand = false;
         $this->tabRetapped = null;
@@ -244,7 +244,7 @@ trait ContextMobile
         $n = $this->row(0, 0)->alignSelf(Node::STRETCH)->shrink(0)->padding(8, 16 + $apart, $bottom, 16)->justify($small > 0 ? Node::START : Node::CENTER)->alignItems(Node::STRETCH)
             ->focusGroup(Node::HORIZONTAL, selects: true)->role(Role::TAB_LIST);
           $full = max($this->width - 32 - $apart, 64.0);
-          $pill = $this->row(4, 0, 1)->size(0, 56)->radius(28)->alignItems(Node::STRETCH)->systemMaterial('glass');
+          $pill = $this->row(4, 0, 1)->size(0, 56)->radius(28)->alignItems(Node::STRETCH)->systemMaterial('glass', androidBarGlass: $androidBarGlass);
           if ($small > 0) { $pill->maxWidth($full + (64 - $full) * $small); } // narrowing to the chosen tab's 64
             if (!($this->runtime?->systemMaterials ?? true) && !\MyPHP\App::isAndroid()) {
                 $this->box(0, 0, $t->background)->absolute()->top(0)->bottom(0)->start(0)->end(0)->radius(28)->role(Role::NONE)->bgAlpha = 0.72;
@@ -274,7 +274,7 @@ trait ContextMobile
               [$svg, $label] = $items[$search];
               $on = $search === $index;
               $color = $on ? $t->accent : $t->text;
-              $circle = $this->column(0, 0)->absolute()->end(16)->bottom($bottom)->size(56, 56)->radius(28)->systemMaterial('glass')->center()->focusable()->role(Role::TAB)->label($label);
+              $circle = $this->column(0, 0)->absolute()->end(16)->bottom($bottom)->size(56, 56)->radius(28)->systemMaterial('glass', androidBarGlass: $androidBarGlass)->center()->focusable()->role(Role::TAB)->label($label);
               $circle->on = $on; $circle->checked($on);
                 if (!($this->runtime?->systemMaterials ?? true) && !\MyPHP\App::isAndroid()) { $this->box(0, 0, $t->background)->absolute()->top(0)->bottom(0)->start(0)->end(0)->radius(28)->role(Role::NONE)->bgAlpha = 0.72; }
                 if ($on) { $this->box(0, 0, $t->text)->absolute()->top(4)->bottom(4)->start(4)->end(4)->radius(24)->role(Role::NONE)->bgAlpha = 0.08; } // chosen: a capsule of its own, as the bar's tabs
@@ -312,7 +312,7 @@ trait ContextMobile
      * bar's start (a ToolbarItem placed 'leading') where there is no way back.
      * Build it first in a column that fills the window. Not the reference implementation's.
      */
-    public function navigationBar(string $title, ?Router $router = null, ?Closure $trailing = null, ?Scrollable $largeTitle = null, ?Closure $leading = null): Node
+    public function navigationBar(string $title, ?Router $router = null, ?Closure $trailing = null, ?Scrollable $largeTitle = null, ?Closure $leading = null, bool $androidBarGlass = false): Node
     {
         $t = $this->theme;
         $top = $this->safeArea[0];
@@ -323,13 +323,13 @@ trait ContextMobile
           // the leading third, the title and the trailing third share the width, so the title centers in the bar
           $lead = $this->row(0, 0, 1)->basis(0)->alignItems(Node::CENTER)->justify(Node::START);
             if ($router !== null && $router->canGoBack()) {
-                $back = $this->column(0, 0)->size($button, $button)->radius($button / 2)->systemMaterial('glass')->center()->focusable()->role(Role::BUTTON)->label($this->texts()->get('back'));
+                $back = $this->column(0, 0)->size($button, $button)->radius($button / 2)->systemMaterial('glass', androidBarGlass: $androidBarGlass)->center()->focusable()->role(Role::BUTTON)->label($this->texts()->get('back'));
                   $a = $this->box(12, 20, 0)->shrink(0); $a->color = null;
                   $a->draw(static fn(Painter $p, array $r) => self::disclosure($p->displayList(), [$r[0] - 4, $r[1], 20, 20], 180, $p->theme()->accent));
                 $this->end();
                 if ($this->clicked($back)) { $router->back(); }
             } elseif ($leading !== null) { // the items at the bar's start, in a circle (single icon) or capsule of glass as the trailing ones are
-                $pill = $this->row(0, $side)->minHeight($button)->padding(0, $side)->radius($button / 2)->systemMaterial('glass')->alignItems(Node::CENTER)->shrink(0);
+                $pill = $this->row(0, $side)->minHeight($button)->padding(0, $side)->radius($button / 2)->systemMaterial('glass', androidBarGlass: $androidBarGlass)->alignItems(Node::CENTER)->shrink(0);
                 $pill->menuAnchor = true;
                   $leading();
                 $this->end();
@@ -343,7 +343,7 @@ trait ContextMobile
           }
           $this->row(0, 0, 1)->basis(0)->alignItems(Node::CENTER)->justify(Node::END);
             if ($trailing !== null) {
-                $pill = $this->row(0, $side)->minHeight($button)->padding(0, $side)->radius($button / 2)->systemMaterial('glass')->alignItems(Node::CENTER)->shrink(0); // as wide as its items, each on one line ("13 frames" did not wrap in UIKit's bar either)
+                $pill = $this->row(0, $side)->minHeight($button)->padding(0, $side)->radius($button / 2)->systemMaterial('glass', androidBarGlass: $androidBarGlass)->alignItems(Node::CENTER)->shrink(0); // as wide as its items, each on one line ("13 frames" did not wrap in UIKit's bar either)
                 $pill->menuAnchor = true;
                   $trailing();
                 $this->end();
@@ -363,6 +363,7 @@ trait ContextMobile
         if ($btn->color !== null) {
             $pill->color = $btn->color;
             $pill->systemMaterial = null;
+            $pill->material = null; // a prominent icon uses its solid fill instead of sampling the backdrop
             $pill->alpha = $btn->alpha;
             $btn->color = null;
             $btn->padding(0)->minWidth(0)->minHeight(0)->size($button, $button)->justify(Node::CENTER)->alignItems(Node::CENTER);

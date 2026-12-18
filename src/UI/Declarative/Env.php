@@ -50,6 +50,8 @@ final class Env
     public ?NavigationStack $stack = null;
     /** Whether a bar above takes the toolbar of the view built (a NavigationSplitView's detail): no bar of its own. @internal */
     public bool $toolbarTaken = false;
+    /** Opt in to live backdrop sampling for Android navigation and tab controls. */
+    public bool $androidBarGlass = false;
     /** In a Mac's NavigationSplitView sidebar drawn as its ListView: rows as the source list's, its search field a capsule, as SwiftUI's sidebar list style. @internal */
     public bool $inSidebar = false;
     public string|Text|null $title = null;

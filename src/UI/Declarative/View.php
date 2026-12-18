@@ -282,6 +282,9 @@ abstract class View
      */
     public function glassEffect(\MyPHP\UI\Material $material, \Color|ColorValue|null $tint = null): static { $this->mods[] = ['glass', [$material, $tint]]; return $this; }
 
+    /** Opt the enclosed TabView and NavigationStack bars into live GPU glass on Android. Off by default. */
+    public function androidBarGlass(bool $enabled = true): static { $this->sets['androidBarGlass'] = $enabled; return $this; }
+
     public function hidden(bool $hidden = true): static { if ($hidden) { $this->mods[] = ['hidden', []]; } return $this; }
 
     // ---- identity, events, accessibility -----------------------------------

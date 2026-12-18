@@ -77,5 +77,7 @@ final class WindowOptions
         public ?array $trafficLightPosition = null,
         /** Keeps a hidden title bar ($titleBarStyle) but hides its window controls, for an app that draws its own: Context::titleBar is then zero. */
         public bool $hideWindowButtons = false,
+        /** Android native UI only: after a successful swap, monotonic time (ns), GL draw and EGL swap wall times (ms), not GPU timestamps. @var ?\Closure(int, float, float): void */
+        public ?\Closure $onAndroidFrame = null,
     ) {}
 }
