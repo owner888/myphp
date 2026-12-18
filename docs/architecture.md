@@ -400,6 +400,8 @@ children translucent: each quad's alpha times the opacity in effect
 
 ## Liquid Glass
 
+**GL-BACKDROP-01 — local backdrop on Android and Linux.** A small floating control used to copy the whole GL target and shade both half-size textures in full. `Gl::backdropArea` works backwards: intersect the affine quad with its clip and the window, allow the lens to move a sample towards and across the centre by at most 1.6 bezels, then include the bilinear neighbours. The vertical pass needs extra half-size rows from the horizontal pass, which reads extra full-size columns from the snapshot. Keep the textures allocated at target and half sizes and copy to matching offsets: changing the viewport, not the sampling grid (`gl_FragCoord / uDstSize`), avoids reallocations and shifting samples when a pane moves over an odd-sized window. Window and readback rows run opposite ways. A perspective quad or arbitrary shader can still need the whole target. Restore the quad program without uploading the list again. The `gl_backdrop` test's 56 pt bar at 3× on 1440×3200 copies 1368×274; this does not measure tile resolves or device bandwidth. Android's built-in bars remain translucent, without backdrop reads.
+
 A material (`UI\Material`, the reference implementation's) fills a container in place of a
 background color: `->material()` takes it, shaped by `->radius()`, and the
 tree painter calls its `paintMaterial()` with a `Painter` over the node's

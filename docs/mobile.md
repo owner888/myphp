@@ -161,11 +161,13 @@ segmented controls 32 — the one design on both. Desktop layouts use
 macOS-style theme and metrics. `Color::systemGroupedBackground` and
 `secondarySystemGroupedBackground` are a `Form`'s page and sections.
 
-On iOS the glass of the tab bar and the navigation bar, and any
-`glassEffect()`, is UIKit's: Liquid Glass (UIGlassEffect) on iOS 26,
-the system's blurs on iOS 16 to 18, over the page so the page shows
-through it as it scrolls under. Android has no system glass for what
-myphp draws, and draws its own (`Plugins\Glass`), as Linux does.
+The built-in tab and navigation bars use UIKit materials on iOS
+(`UIGlassEffect` on iOS 26, system blur on iOS 16–18). Android keeps the
+floating shape with a translucent fill, outline and shadow, without live
+refraction. For a custom floating surface, `->glassEffect(new Glass())`
+uses [MyPHP's GPU glass](plugins/glass.md) on both platforms. On Android,
+a small pane normally copies and blurs only its part of the background
+plus the margins needed for refraction and filtering.
 
 ## The system's settings
 

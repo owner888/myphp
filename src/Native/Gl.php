@@ -108,7 +108,7 @@ final class Gl
         $this->quadProgram = $this->program(GlShader::COMMON . "\n" . GlShader::VERTEX, GlShader::COMMON . "\n" . GlShader::FRAGMENT);
         $this->u = $this->locations($this->quadProgram, self::COMMON_UNIFORMS);
         $this->blurProgram = $this->program(GlShader::BLUR_VERTEX, GlShader::BLUR_FRAGMENT);
-        foreach (['uSrc', 'uDir', 'uSigma'] as $n) {
+        foreach (['uSrc', 'uDir', 'uSigma', 'uDstSize'] as $n) {
             $this->bu[$n] = (self::$f->epoxy_glGetUniformLocation)($this->blurProgram, $n);
         }
         $ids = $f->new('unsigned int[1]');
@@ -727,11 +727,13 @@ final class Gl
         $this->bindList($list);
         $start = 0;
         foreach ($list->glass as [$at, $sigma]) {
+            $area = self::backdropArea($list, $at, $sigma, $pw, $ph, $this->target[2], $this->target[3] > 0);
+            if ($area === null) { continue; } // fully clipped: no fragment reads the backdrop
             $this->drawRuns($list, $start, $at - $start);
-            $this->blur($fbo, $pw, $ph, $sigma);
+            $this->blur($fbo, $pw, $ph, $sigma, $area);
             ($g->epoxy_glBindFramebuffer)(self::FRAMEBUFFER, $fbo);
             ($g->epoxy_glViewport)(0, 0, $pw, $ph);
-            $this->bindList($list);
+            $this->useProgram($this->quadProgram, $this->u); // the list is still in its ring slot
             $start = $at;
         }
         $this->drawRuns($list, $start, $list->n - $start);
@@ -781,8 +783,67 @@ final class Gl
         }
     }
 
-    /** Copies $fbo's pixels so far and blurs them, at half size, into the backdrop the glass reads. */
-    private function blur(int $fbo, int $pw, int $ph, float $sigma): void
+    /**
+     * Work backwards from the samples in GlShader::backdropAt. Keep the textures and their sampling grid
+     * fixed, even for odd targets and a moving glass. Only the copy and the two viewports move.
+     * @internal
+     * @return ?array{array{int,int,int,int}, array{int,int,int,int}, array{int,int,int,int}} copy, horizontal and vertical passes, in GL pixels
+     */
+    public static function backdropArea(DisplayList $list, int $at, float $sigma, int $pw, int $ph, float $scale, bool $bottomUp): ?array
+    {
+        $w = max(1, intdiv($pw, 2)); $h = max(1, intdiv($ph, 2));
+        $b = $list->buf; $k = $at * DisplayList::FLOATS_PER_RECT;
+        $kind = (int)$b[$k + 9];
+        $entry = intdiv($kind, (int)DisplayList::KIND_STRIDE);
+        $kind %= (int)DisplayList::KIND_STRIDE;
+        $m = $list->xforms; $i = $entry * DisplayList::FLOATS_PER_TRANSFORM;
+        if (($kind !== 5 && $kind !== 7 && $kind !== 8) || $m[$i + 6] != 0 || $m[$i + 7] != 0) {
+            // An arbitrary shader can read anywhere; a perspective quad can cross the near plane.
+            return [[0, 0, $pw, $ph], [0, 0, $w, $h], [0, 0, $w, $h]];
+        }
+        $rx = $b[$k + 2] / 2; $ry = $b[$k + 3] / 2;
+        $cx = $b[$k] + $rx; $cy = $b[$k + 1] + $ry;
+        $x = $cx; $y = $cy; $dx = $rx; $dy = $ry;
+        if ($entry !== 0) { // affine bounds in window points, as the vertex shader maps the quad
+            $x = $m[$i] * $cx + $m[$i + 2] * $cy + $m[$i + 4];
+            $y = $m[$i + 1] * $cx + $m[$i + 3] * $cy + $m[$i + 5];
+            $dx = abs($m[$i] * $rx) + abs($m[$i + 2] * $ry);
+            $dy = abs($m[$i + 1] * $rx) + abs($m[$i + 3] * $ry);
+        }
+        $left = max(0, $x - $dx, $b[$k + 12]);
+        $top = max(0, $y - $dy, $b[$k + 13]);
+        $right = min($pw / $scale, $x + $dx, $b[$k + 12] + $b[$k + 14]);
+        $bottom = min($ph / $scale, $y + $dy, $b[$k + 13] + $b[$k + 15]);
+        if ($right <= $left || $bottom <= $top) { return null; }
+        if ($kind === 5) {
+            // glassNormal points away from vRect's centre and glassLens peaks at 1. Only samples on
+            // the right can move left (and vice versa), by at most 1.6 bezels, even through a clip.
+            $bend = 1.6 * min($b[$k + DisplayList::FLOATS_PER_RECT], $rx, $ry);
+            $left = min($left, max($left, $cx) - $bend);
+            $top = min($top, max($top, $cy) - $bend);
+            $right = max($right, min($right, $cx) + $bend);
+            $bottom = max($bottom, min($bottom, $cy) + $bend);
+        }
+        if ($bottomUp) { [$top, $bottom] = [$ph / $scale - $bottom, $ph / $scale - $top]; }
+
+        // A linear sample may read either neighbour on the half-size grid.
+        $x = max(0, (int)floor($left * $scale * $w / $pw) - 1);
+        $y = max(0, (int)floor($top * $scale * $h / $ph) - 1);
+        $endX = min($w, (int)ceil($right * $scale * $w / $pw) + 1);
+        $endY = min($h, (int)ceil($bottom * $scale * $h / $ph) + 1);
+
+        // The vertical kernel reads half-size rows; the horizontal kernel reads full-size columns.
+        $taps = (int)ceil(max(0.5, $sigma / 2) * 3) + 1; // include the linearly filtered outer tap
+        $ty = max(0, $y - $taps); $endTy = min($h, $endY + $taps);
+        $sx = max(0, (int)floor($x * $pw / $w) - $taps);
+        $sy = (int)floor($ty * $ph / $h);
+        $endSx = min($pw, (int)ceil($endX * $pw / $w) + $taps);
+        $endSy = (int)ceil($endTy * $ph / $h);
+        return [[$sx, $sy, $endSx - $sx, $endSy - $sy], [$x, $ty, $endX - $x, $endTy - $ty], [$x, $y, $endX - $x, $endY - $y]];
+    }
+
+    /** Copies the required pixels of $fbo and blurs them at half size, in place on the target's grid. */
+    private function blur(int $fbo, int $pw, int $ph, float $sigma, array $area): void
     {
         $g = self::$f;
         if ($this->backdropSize !== [$pw, $ph]) {
@@ -796,25 +857,28 @@ final class Gl
         }
         ($g->epoxy_glBindFramebuffer)(self::READ_FRAMEBUFFER, $fbo);
         ($g->epoxy_glBindTexture)(self::TEXTURE_2D, $this->snapshot);
-        ($g->epoxy_glCopyTexSubImage2D)(self::TEXTURE_2D, 0, 0, 0, 0, 0, $pw, $ph);
-        $s = max(0.5, $sigma / 2); // half size: the sigma is halved
-        $this->blurPass($this->snapshot, $this->blurTemp, max(1, intdiv($pw, 2)), max(1, intdiv($ph, 2)), 1.0, 0.0, $s);
-        $this->blurPass($this->blurTemp, $this->backdrop, max(1, intdiv($pw, 2)), max(1, intdiv($ph, 2)), 0.0, 1.0, $s);
+        [[$x, $y, $cw, $ch], $horizontal, $vertical] = $area;
+        ($g->epoxy_glCopyTexSubImage2D)(self::TEXTURE_2D, 0, $x, $y, $x, $y, $cw, $ch);
+        $s = max(0.5, $sigma / 2);
+        $w = max(1, intdiv($pw, 2)); $h = max(1, intdiv($ph, 2));
+        $this->blurPass($this->snapshot, $this->blurTemp, $w, $h, 1.0, 0.0, $s, $horizontal);
+        $this->blurPass($this->blurTemp, $this->backdrop, $w, $h, 0.0, 1.0, $s, $vertical);
     }
 
     /** Draws $src blurred along ($dx, $dy) into $dst ($w × $h) through the renderer's FBO. */
-    private function blurPass(int $src, int $dst, int $w, int $h, float $dx, float $dy, float $sigma): void
+    private function blurPass(int $src, int $dst, int $w, int $h, float $dx, float $dy, float $sigma, ?array $viewport = null): void
     {
         $g = self::$f;
         ($g->epoxy_glBindFramebuffer)(self::FRAMEBUFFER, $this->fbo);
         ($g->epoxy_glFramebufferTexture2D)(self::FRAMEBUFFER, self::COLOR_ATTACHMENT0, self::TEXTURE_2D, $dst, 0);
-        ($g->epoxy_glViewport)(0, 0, $w, $h);
+        ($g->epoxy_glViewport)(...($viewport ?? [0, 0, $w, $h]));
         ($g->epoxy_glDisable)(self::BLEND);
         ($g->epoxy_glUseProgram)($this->blurProgram);
         ($g->epoxy_glBindVertexArray)($this->vao);
         ($g->epoxy_glActiveTexture)(self::TEXTURE0);
         ($g->epoxy_glBindTexture)(self::TEXTURE_2D, $src);
         ($g->epoxy_glUniform1i)($this->bu['uSrc'], 0);
+        ($g->epoxy_glUniform2f)($this->bu['uDstSize'], $w, $h);
         ($g->epoxy_glUniform2f)($this->bu['uDir'], $dx, $dy);
         ($g->epoxy_glUniform1f)($this->bu['uSigma'], $sigma);
         ($g->epoxy_glDrawArrays)(self::TRIANGLES, 0, 3);

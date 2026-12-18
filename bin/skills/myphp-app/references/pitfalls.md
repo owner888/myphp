@@ -17,6 +17,8 @@ Read this when a view misbehaves, throws, or looks wrong in a screenshot.
 
 ## 2. Mobile Packaging & Runtime Gotchas
 
+- **Glass on phones**: Built-in bars use UIKit materials on iOS and a translucent surface on Android. For live refraction, put `->glassEffect(new Glass())` on the floating control itself, not a full-screen wrapper. Android limits the background copy and blur to the area it needs, except for perspective or arbitrary backdrop shader reads.
+
 - **Files excluded from mobile bundles**: `myphp run` / `myphp build` automatically exclude `tests/`, `test/`, `*.local.php`, and patterns in `myphp.json`'s `"exclude"`. Store local API URLs/keys needed on the phone in `config.env.php` (gitignored), not `config.local.php`.
 - **Non-ASCII app names on iOS**: Keep `"name"` in `myphp.json` as an ASCII identifier (`"DrBearTeacher"`) and set `"displayName"` to the localized home-screen title (`"熊博士教师"`).
 - **Unsupported desktop APIs on mobile**: Menu bar (`App::setMenu`), system tray (`Tray`), Dock (`Dock`), global shortcuts (`GlobalShortcut`), window placement (`setBounds`/`minimize`), and save/prompt/login/directory dialogs throw `MyPHP\Platform\Unsupported` on iOS and Android (`docs/mobile.md`).

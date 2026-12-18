@@ -72,7 +72,7 @@
         "src/UI/Declarative/ListView.php": "dd113d96a120d07612d4b68e6300b3ad679563899e2616f0c8e71bcd1d02f4ce",
         "src/UI/Declarative/MagnifyGesture.php": "a5ab5467d8b7111852f02ddb1f1ab5c55300206bdc4041e56a1e43449269e070",
         "src/UI/Declarative/MarkDimension.php": "09f2e2fbbcef576c004ef0ece442d925dfa9075de0809c5fa5b7fb1bf58d1aed",
-        "src/UI/Declarative/Menu.php": "36e69d2ac9ee18a9c1ad757a4b0633004014c510bc176545d82e49967635a4c0",
+        "src/UI/Declarative/Menu.php": "de8eba96c19b2c39d869dc06bb5e9b730746d4b2c16f70dfceb49647982aa643",
         "src/UI/Declarative/NavigationLink.php": "ce659de3ee3740569811e831cb9a241701dcd326f971bc98e55090da755a8c55",
         "src/UI/Declarative/NavigationSplitView.php": "f5da46b46020e7ed94ff75730f86de7bd94b4f96591d6a6604df66233dbf8ddb",
         "src/UI/Declarative/NavigationStack.php": "c376c11c208df77b5407cb60e45187e03b58738a382d6a84f96fd01f19112f8f",

@@ -11,6 +11,8 @@ $view = fn() => Text('On glass')
     ->padding();
 ```
 
+On Android and Linux, keep the material on the floating control, not its full-screen container. The OpenGL renderer copies and blurs the visible area plus room for refraction and filtering. Overlapping panes still process their backgrounds in order. Perspective transforms and custom shaders that read the backdrop retain full-frame sampling.
+
 ## Styles and options
 
 - **`Style::Regular`** (the default) frosts what shows through and adapts its tone to light or dark mode so text and icons remain legible over any background, with optical refraction and a hairline rim light along the edges.

@@ -615,11 +615,9 @@ final class GlShader
     /** The backdrop's blur: a fullscreen triangle, a 1-D Gaussian along uDir (texels of the source). */
     public const BLUR_VERTEX = <<<'GLSL'
     #version 330 core
-    out vec2 vUV;
     void main() {
         vec2 uv = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
         gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
-        vUV = uv;
     }
     GLSL;
 
@@ -628,15 +626,16 @@ final class GlShader
     uniform sampler2D uSrc;
     uniform vec2 uDir;
     uniform float uSigma;
-    in vec2 vUV;
+    uniform vec2 uDstSize;
     out vec4 fragColor;
     void main() {
+        vec2 uv = gl_FragCoord.xy / uDstSize; // absolute coordinates even for a partial viewport
         vec2 texel = 1.0 / vec2(textureSize(uSrc, 0));
         vec4 sum = vec4(0.0); float wsum = 0.0;
         int taps = int(ceil(uSigma * 3.0));
         for (int i = -taps; i <= taps; i++) {
             float w = exp(-float(i * i) / (2.0 * uSigma * uSigma));
-            sum += texture(uSrc, vUV + uDir * float(i) * texel) * w;
+            sum += texture(uSrc, uv + uDir * float(i) * texel) * w;
             wsum += w;
         }
         fragColor = sum / wsum;
