@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MyPHP\Tests;
 
-use MyPHP\UI\{Content, Key, Node};
+use MyPHP\UI\{AccessNode, Content, Role};
 
 $usage = (string) file_get_contents(dirname(__DIR__) . '/bin/skills/myphp-app/references/usage.md');
 $dir = sys_get_temp_dir() . '/myphp-skill-usage-' . getmypid();
@@ -32,32 +32,35 @@ try {
     $state->units = 'metric'; $h->frame(3);
     same([['metric', 'imperial'], ['imperial', 'metric']], $state->changes, 'external state observed');
 
-    $state = new class { public bool $available = false, $locked = false; public int $exports = 0; };
-    $h = $view('disabled-form', $state);
-    $row = static function (Headless $h): ?Node {
-        // Find the native button row, not its child text.
-        $walk = function (Node $n) use (&$walk, $h): ?Node {
-            if ($n->role === \MyPHP\UI\Role::BUTTON && $h->byText('Export', $n) !== null) { return $n; }
-            foreach ($n->kids as $k) { if (($r = $walk($k)) !== null) { return $r; } }
-            return null;
-        };
-        $r = $walk($h->root); $walk = null;
-        return $r;
+    // Desktop push buttons infer their role; touch cells set it explicitly. Check the role
+    // and disabled state exposed to accessibility, and exercise hit testing in both layouts.
+    $disabled = static function (Headless $h): ?bool {
+        foreach ($h->rt->accessTree->nodes as $n) {
+            if ($n->role === Role::BUTTON && $n->label === 'Export') { return ($n->states & AccessNode::DISABLED) !== 0; }
+        }
+        return null;
     };
-    check($row($h)?->isDisabled() === true, 'disabled direct Form Button row is disabled to accessibility/hit testing');
-    $h->clickText('Export'); $h->frame(3);
-    same(0, $state->exports, 'disabled direct Form Button action never runs');
-    $state->available = true; $h->frame(3);
-    check($row($h)?->isDisabled() === false, 'enabled native row');
-    $h->clickText('Export'); $h->frame(3);
-    same(1, $state->exports, 'enabled Form Button runs');
-    $state->locked = true; $h->frame(3);
-    check($row($h)?->isDisabled() === true, 'inherited disabled state');
-    $h->clickText('Export'); $h->frame(3);
-    same(1, $state->exports, 'inherited disabled prevents action');
-    $state->locked = false; $state->available = false; $h->frame(3);
-    $h->clickText('Export'); $h->frame(3);
-    same(1, $state->exports, 'disabled again');
+    foreach (['desktop' => false, 'touch' => true] as $layout => $touch) {
+        $state = new class { public bool $available = false, $locked = false; public int $exports = 0; };
+        $h = $view('disabled-form', $state);
+        $h->rt->touch = $touch;
+        $h->input->push(['accessOn']);
+        $h->frame(3);
+        same(true, $disabled($h), "$layout: disabled direct Form Button is disabled to accessibility");
+        $h->clickText('Export'); $h->frame(3);
+        same(0, $state->exports, "$layout: disabled direct Form Button action never runs");
+        $state->available = true; $h->frame(3);
+        same(false, $disabled($h), "$layout: enabled Form Button");
+        $h->clickText('Export'); $h->frame(3);
+        same(1, $state->exports, "$layout: enabled Form Button runs");
+        $state->locked = true; $h->frame(3);
+        same(true, $disabled($h), "$layout: inherited disabled state");
+        $h->clickText('Export'); $h->frame(3);
+        same(1, $state->exports, "$layout: inherited disabled prevents action");
+        $state->locked = false; $state->available = false; $h->frame(3);
+        $h->clickText('Export'); $h->frame(3);
+        same(1, $state->exports, "$layout: disabled again");
+    }
 
     $state = new class { public bool $show = false; public string $draft = '', $saved = ''; };
     $h = $view('finite-sheet', $state);
